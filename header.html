@@ -158,19 +158,12 @@
     </button>
     <div class="category-quick-links">
       <a href="todays-deals.html" class="category-quick-link" data-i18n="todays_deals">Today's Deals</a>
+      <a href="best-sellers.html" class="category-quick-link" data-i18n="best_sellers">Best Sellers</a>
+      <a href="buy-again.html" class="category-quick-link" data-i18n="buy_again_nav_label">Buy Again</a>
       <a href="coupons.html" class="category-quick-link" data-i18n="nav_coupons">Coupons</a>
       <a href="gift-cards.html" class="category-quick-link" data-i18n="nav_gift_cards">Gift Cards</a>
-      <a href="buy-again.html" class="category-quick-link" data-i18n="buy_again_nav_label">Buy Again</a>
-      <a href="best-sellers.html" class="category-quick-link" data-i18n="best_sellers">Best Sellers</a>
-      <a href="products.html" class="category-quick-link" data-i18n="all_products">All Products</a>
-      <a href="products.html?search=mobile" class="category-quick-link" data-i18n="mobiles">Mobiles</a>
-      <a href="laptop.html" class="category-quick-link" data-i18n="laptops">Laptops</a>
-      <a href="pc-builder.html" class="category-quick-link" data-i18n="pc_builder">PC Builder</a>
-      <a href="creator-studio.html" class="category-quick-link" data-i18n="creator_studio">Creator Studio</a>
+      <a href="prime.html" class="category-quick-link nav-prime-link" data-i18n="prime_nav_link">ElectroMart Plus</a>
       <a href="help.html" class="category-quick-link" data-i18n="customer_service">Customer Service</a>
-    </div>
-    <div class="category-nav-promo">
-      <a href="business.html" class="category-promo-link" data-i18n="fast_delivery">⚡ Fast Delivery | GST Invoicing</a>
     </div>
   </nav>
 
@@ -189,86 +182,68 @@
     <div class="dept-slider-track" id="deptSliderTrack">
       <!-- MAIN PANEL -->
       <div class="dept-panel" id="deptMainPanel">
-        <!-- Trending -->
-        <div class="dept-section-title" data-i18n="menu_trending">Trending</div>
-        <a class="dept-menu-item" href="best-sellers.html" data-i18n="best_sellers">Best Sellers</a>
-        <a class="dept-menu-item" href="todays-deals.html" data-i18n="todays_deals">Today's Deals</a>
-        <a class="dept-menu-item" href="coupons.html" data-i18n="nav_coupons">Coupons</a>
-        <a class="dept-menu-item" href="products.html?filter=new" data-i18n="new_arrivals">New Arrivals</a>
 
-        <hr class="dept-menu-divider" />
+            <!-- SECTION 1: Trending -->
+            <section class="dept-section dept-section-trending" data-section="trending">
+              <div class="dept-section-title" data-i18n="menu_trending">Trending</div>
+              <a class="dept-menu-item" href="best-sellers.html" data-i18n="best_sellers">Best Sellers</a>
+              <a class="dept-menu-item" href="products.html?filter=new" data-i18n="new_arrivals">New Releases</a>
+              <a class="dept-menu-item" href="todays-deals.html" data-i18n="todays_deals">Today's Deals</a>
+            </section>
 
-        <!-- Shop by Department -->
-        <div class="dept-section-title" data-i18n="menu_shop_department">Shop by Department</div>
-        <button class="dept-menu-item dept-submenu-trigger" type="button" data-submenu="pc-components">
-          <span data-i18n="components_parts">PC Components &amp; Parts</span>
-          <span class="dept-arrow" aria-hidden="true">›</span>
-        </button>
-        <button class="dept-menu-item dept-submenu-trigger" type="button" data-submenu="laptops-desktops">
-          <span data-i18n="laptops_desktops">Laptops &amp; Desktops</span>
-          <span class="dept-arrow" aria-hidden="true">›</span>
-        </button>
-        <a class="dept-menu-item" href="products.html?search=mobile">
-          <span data-i18n="mobiles_accessories">Mobiles &amp; Accessories</span>
-          <span class="dept-arrow" aria-hidden="true">›</span>
-        </a>
-        <a class="dept-menu-item" href="products.html?search=audio">
-          <span data-i18n="audio_headphones">Audio &amp; Headphones</span>
-          <span class="dept-arrow" aria-hidden="true">›</span>
-        </a>
-        <div id="deptShopMore" class="dept-collapsible" hidden>
-          <a class="dept-menu-item" href="printer.html">
-            <span data-i18n="printers_office">Printers &amp; Office</span>
-            <span class="dept-arrow" aria-hidden="true">›</span>
-          </a>
-          <a class="dept-menu-item" href="barebone-desktop.html">
-            <span data-i18n="barebone_desktops">Barebone Desktops</span>
-            <span class="dept-arrow" aria-hidden="true">›</span>
-          </a>
-          <a class="dept-menu-item" href="branded-desktop.html">
-            <span data-i18n="branded_desktops">Branded Desktops</span>
-            <span class="dept-arrow" aria-hidden="true">›</span>
-          </a>
-          <a class="dept-menu-item" href="pc-builder.html">
-            <span data-i18n="pc_builder_custom">PC Builder (Custom Rig)</span>
-            <span class="dept-arrow" aria-hidden="true">›</span>
-          </a>
-        </div>
-        <button id="deptSeeAllBtn" class="dept-menu-item dept-see-all-btn" type="button" aria-expanded="false">
-          <span id="deptSeeAllLabel" data-i18n="see_all">See all</span>
-          <span class="dept-toggle-arrow" id="deptSeeAllArrow" aria-hidden="true">▾</span>
-        </button>
+            <hr class="dept-menu-divider" />
 
-        <hr class="dept-menu-divider" />
+            <!-- SECTION 2: Shop By Department -->
+            <section class="dept-section dept-section-department" data-section="shop-by-department">
+              <div class="dept-section-title" data-i18n="menu_shop_department">Shop By Department</div>
+              <a class="dept-menu-item" href="products.html" data-i18n="all_products">All Products</a>
+              <a class="dept-menu-item" href="products.html?search=mobile" data-i18n="mobiles" title="Mobiles &amp; Accessories"><span data-i18n="mobiles_accessories">Mobiles</span></a>
+              <a class="dept-menu-item" href="laptop.html" data-i18n="laptops">Laptops</a>
+              <a class="dept-menu-item" href="products.html?search=audio" data-i18n="audio_headphones">Audio &amp; Headphones</a>
+              <a class="dept-menu-item" href="products.html?category=accessories" data-i18n="accessories">Accessories</a>
+              <a class="dept-menu-item" href="motherboard.html" data-i18n="components_parts">PC Components &amp; Parts</a>
+              <a class="dept-menu-item" href="laptop.html" data-i18n="laptops_desktops">Laptops &amp; Desktops</a>
+            </section>
 
-        <!-- Programs & Features -->
-        <div class="dept-section-title" data-i18n="menu_programs">Programs &amp; Features</div>
-        <a class="dept-menu-item" href="electromart-pay.html" data-i18n="electromart_pay_hub">ElectroMart Pay &amp; UPI Hub</a>
-        <a class="dept-menu-item" href="pc-builder.html" data-i18n="pc_builder_custom">PC Builder (Custom Rig)</a>
-        <a class="dept-menu-item" href="creator-studio.html" data-i18n="creator_studio">Creator Studio</a>
-        <a class="dept-menu-item" href="products.html?search=gst" data-i18n="business_gst_invoicing">Business &amp; GST Invoicing</a>
-        <a class="dept-menu-item" href="brands.html" data-i18n="top_brands_store">Top Brands Store</a>
-        <a class="dept-menu-item" href="customer-media.html" data-i18n="media_breadcrumb_gallery">Customer Photos &amp; Videos</a>
-        <a class="dept-menu-item" href="launchpad.html" data-i18n="nav_launchpad">ElectroMart Launchpad</a>
-        <a class="dept-menu-item" href="showroom.html" data-i18n="showroom_breadcrumb_3d">3D Interactive Showroom</a>
-        <a class="dept-menu-item" href="workspace-builder.html" data-i18n="workspace_title">Virtual Workspace Studio</a>
-        <a class="dept-menu-item" href="exchange.html" data-i18n="nav_device_exchange">Device Trade-In &amp; Exchange</a>
-        <a class="dept-menu-item" href="renewed.html" data-i18n="nav_renewed_store">ElectroMart Certified Renewed Store</a>
-        <a class="dept-menu-item" href="warranty.html" data-i18n="protection_plan">ElectroMart Protect &amp; Care</a>
+            <hr class="dept-menu-divider" />
 
-        <hr class="dept-menu-divider" />
+            <!-- SECTION 3: Programs & Specialty Hubs -->
+            <section class="dept-section dept-section-programs" data-section="programs">
+              <div class="dept-section-title" data-i18n="menu_programs">Programs &amp; Specialty Hubs</div>
+              <a class="dept-menu-item" href="pc-builder.html" data-i18n="pc_builder">PC Builder</a>
+              <a class="dept-menu-item" href="creator-studio.html" data-i18n="creator_studio">Creator Studio</a>
+              <a class="dept-menu-item" href="electromart-pay.html" data-i18n="electromart_pay_hub">ElectroMart Pay &amp; UPI Hub</a>
+              <a class="dept-menu-item" href="launchpad.html" data-i18n="nav_launchpad">ElectroMart Launchpad</a>
+              <a class="dept-menu-item" href="gaming.html" data-i18n="nav_gaming">ElectroMart Gaming Arena</a>
+              <a class="dept-menu-item" href="corporate-gifting.html" data-i18n="nav_corporate_gifting">Corporate Gifting</a>
+              <a class="dept-menu-item" href="business.html" data-i18n="business_gst_invoicing">B2B Bulk Portal</a>
+              <a class="dept-menu-item" href="subscriptions.html" data-i18n="nav_subscriptions">Subscribe &amp; Save</a>
+              <a class="dept-menu-item" href="emi.html" data-i18n="nav_emi">EMI Options</a>
+              <a class="dept-menu-item" href="loyalty.html" data-i18n="nav_loyalty">Loyalty Rewards</a>
+              <a class="dept-menu-item" href="edu-store.html" data-i18n="nav_edu">Student / Edu Store</a>
+              <a class="dept-menu-item" href="trade-in.html" data-i18n="nav_tradein">Trade-In</a>
+              <a class="dept-menu-item" href="products.html?search=gst" data-i18n="fast_delivery">Fast Delivery</a>
+              <div id="deptShopMore" class="dept-collapsible" hidden></div>
+              <button id="deptSeeAllBtn" class="dept-menu-item dept-see-all-btn" type="button" aria-expanded="false"><span id="deptSeeAllLabel" data-i18n="see_all">See all</span><span class="dept-toggle-arrow" id="deptSeeAllArrow" aria-hidden="true">▾</span></button>
+            </section>
 
-        <!-- Help & Settings -->
-        <div class="dept-section-title" data-i18n="menu_help_settings">Help &amp; Settings</div>
-        <a class="dept-menu-item" href="account.html" data-i18n="your_account">Your Account</a>
-        <a class="dept-menu-item" href="orders.html" data-i18n="returns_orders">Returns &amp; Orders</a>
-        <a class="dept-menu-item dept-drawer-lang-link" href="language-settings.html">🇮🇳 <span class="dept-drawer-lang-text" id="deptDrawerLangText">English</span></a>
-        <a class="dept-menu-item" href="faq.html" data-i18n="customer_service_help">Customer Service / Help</a>
-        <a class="dept-menu-item" href="auth.html" data-i18n="sign_in">Sign In</a>
-      </div>
+            <hr class="dept-menu-divider" />
 
-      <!-- SUBMENU PANEL -->
-      <div class="dept-panel" id="deptSubPanel">
+            <!-- SECTION 4: Help & Settings -->
+            <section class="dept-section dept-section-help" data-section="help-settings">
+              <div class="dept-section-title" data-i18n="menu_help_settings">Help &amp; Settings</div>
+              <a class="dept-menu-item" href="account.html" data-i18n="your_account">Your Account</a>
+              <a class="dept-menu-item" href="orders.html" data-i18n="returns_orders">Your Orders</a>
+              <a class="dept-menu-item" href="coupons.html" data-i18n="nav_coupons">Coupons</a>
+              <a class="dept-menu-item" href="gift-cards.html" data-i18n="nav_gift_cards">Gift Cards</a>
+              <a class="dept-menu-item" href="help.html" data-i18n="customer_service_help">Customer Service</a>
+              <a class="dept-menu-item" href="auth.html" data-i18n="drawer_sign_in">Sign In</a>
+              <a class="dept-menu-item dept-drawer-lang-link" href="language-settings.html">&#127470;&#127475; <span class="dept-drawer-lang-text" id="deptDrawerLangText">English</span></a>
+            </section>
+
+          </div>
+
+          <div class="dept-panel" id="deptSubPanel">
         <div class="dept-back-row" id="deptBackBtn" role="button" tabindex="0">
           <span class="dept-back-arrow">‹</span> <strong data-i18n="main_menu">MAIN MENU</strong>
         </div>

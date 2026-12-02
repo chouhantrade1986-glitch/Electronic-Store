@@ -76,6 +76,17 @@
         }
       });
     });
+
+    // Keep the 4 clean drawer sections (menu_trending / menu_shop_department /
+    // menu_programs / menu_help_settings) synced with translations across all 11 languages.
+    drawer.querySelectorAll('.dept-section').forEach((section) => {
+      const titleEl = section.querySelector('.dept-section-title, .drawer-subcategory-title');
+      if (!titleEl) return;
+      const key = titleEl.getAttribute('data-i18n');
+      if (key && dict && dict[key]) {
+        titleEl.textContent = dict[key];
+      }
+    });
   }
 
   function injectMenu(nav) {

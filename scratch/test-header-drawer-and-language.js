@@ -93,6 +93,26 @@ check(/Hello,?/.test(headerHtml) || /hello_sign_in_menu/.test(headerHtml) || /he
 check(/Trending/.test(headerHtml) || /menu_trending/.test(headerHtml) || /menu_trending/.test(headerJs),
   "drawer shows 'Trending'");
 
+// Streamlined top bar: exactly the 7 most useful primary links next to the All button.
+console.log('\n1b. Streamlined 7-link top sub-nav + no right-edge clipping:');
+const PRIMARY_LINKS = [
+  'todays_deals', 'best_sellers', 'buy_again_nav_label', 'nav_coupons',
+  'nav_gift_cards', 'prime_nav_link', 'customer_service'
+];
+for (const [label, src] of [['header.html', headerHtml], ['header.js', headerJs]]) {
+  const quick = (src.match(/<div class="category-quick-links">([\s\S]*?)<\/div>/i) || [, ''])[1] || '';
+  const linkCount = (quick.match(/class="category-quick-link/g) || []).length;
+  check(linkCount === 7, `${label}: top sub-nav has exactly 7 primary links (found ${linkCount})`);
+  check(PRIMARY_LINKS.every((k) => quick.includes(`data-i18n="${k}"`)),
+    `${label}: top sub-nav contains ${PRIMARY_LINKS.join(', ')}`);
+  check(quick.includes('ElectroMart Plus'), `${label}: visible 'Prime' replaced with 'ElectroMart Plus'`);
+  check(!/category-nav-promo/.test(src), `${label}: no extra promo strip on top bar`);
+  check(!/overflow:\s*hidden/.test(quick), `${label}: no overflow:hidden on top bar (no right-edge clipping)`);
+}
+check(!/👑 Prime/.test(headerHtml + headerJs), 'no visible 👑 Prime label anywhere in header');
+check(!/data-i18n="prime_nav_link"[^>]*>\s*(?:👑\s*)?Prime/.test(headerHtml + headerJs),
+  'no visible Prime label on ElectroMart Plus link');
+
 // ---------- 2. Outside-click close + Escape ----------
 console.log('\n2. Outside-click + Escape closing:');
 
@@ -146,6 +166,26 @@ check(/electromart_lang_v1/.test(headerJs + i18nBus) && /electromart_lang\b/.tes
   'dual-write language storage keys electromart_lang_v1 + electromart_lang');
 check(/preventDefault/.test(i18nBus) || /addEventListener\(\s*['"]click['"]/.test(i18nBus),
   'universal-i18n-bus.js wires language dropdown (click + preventDefault)');
+
+// 'All' drawer organized into 4 clean sections (menu-manager syncs them).
+console.log('\n3b. All drawer 4 clean sections:');
+const SECTION_KEYS = ['menu_trending', 'menu_shop_department', 'menu_programs', 'menu_help_settings'];
+for (const [label, src] of [['header.html', headerHtml], ['header.js', headerJs]]) {
+  const sectionCount = (src.match(/class="dept-section(?:\s|")/g) || []).length;
+  check(sectionCount === 4, `${label}: drawer has 4 clean .dept-section blocks (found ${sectionCount})`);
+  check(SECTION_KEYS.every((k) => src.includes(`data-i18n="${k}"`)),
+    `${label}: 4 section headers ${SECTION_KEYS.join(', ')}`);
+  const RESTORED_KEYS = [
+    'all_products', 'nav_emi', 'nav_subscriptions', 'nav_loyalty', 'nav_edu',
+    'nav_gaming', 'nav_launchpad', 'nav_tradein', 'fast_delivery',
+    'nav_corporate_gifting', 'business_gst_invoicing', 'nav_coupons', 'nav_gift_cards'
+  ];
+  check(RESTORED_KEYS.every((k) => src.includes(`data-i18n="${k}"`)),
+    `${label}: removed top-bar links preserved inside drawer (all_products, nav_emi, nav_subscriptions, nav_loyalty, nav_edu, nav_gaming, nav_launchpad, nav_tradein, fast_delivery, B2B/corporate gifting)`);
+}
+check(menuManager.includes('syncDrawerMenuItems'), 'menu-manager.js syncDrawerMenuItems syncs drawer');
+check(menuManager.includes('dept-section') || menuManager.includes('menu_trending') || menuManager.includes('menu_programs'),
+  'menu-manager.js syncs the 4 drawer sections');
 
 // ---------- 4. CI sync (scratch/run_all_tests.js + smoke-suite.yml) ----------
 console.log('\n4. scratch/run_all_tests.js & Smoke Suite CI sync:');

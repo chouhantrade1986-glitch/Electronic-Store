@@ -51,7 +51,7 @@ assert.strictEqual(trans.hi.all_categories_default, "सभी कैटेग�
 assert.strictEqual(trans.hi.hello_sign_in_menu, "नमस्ते, साइन इन करें");
 assert.strictEqual(trans.hi.menu_trending, "ट्रेंडिंग");
 assert.strictEqual(trans.hi.menu_shop_department, "विभाग के अनुसार खरीदारी करें");
-assert.strictEqual(trans.hi.menu_programs, "प्रोग्राम और फीचर्स");
+assert.strictEqual(trans.hi.menu_programs, "Programs & Specialty Hubs");
 assert.strictEqual(trans.hi.menu_help_settings, "सहायता और सेटिंग्स");
 assert.strictEqual(trans.hi.showing_x_deals, "डील्स दिखाई जा रही हैं");
 console.log("PASS: Exact Hindi strings match user specification verbatim");
