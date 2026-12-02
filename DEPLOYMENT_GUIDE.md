@@ -1,0 +1,287 @@
+# ElectroMart — Production Cloud Deployment Guide
+# इलेक्ट्रोमार्ट — प्रोडक्शन क्लाउड डिप्लॉयमेंट गाइड
+
+## Overview / अवलोकन
+
+This guide covers deploying ElectroMart to production on Render, Railway, DigitalOcean App Platform, or any VPS using Docker.
+
+यह गाइड ElectroMart को प्रोडक्शन में Render, Railway, DigitalOcean App Platform, या किसी भी VPS पर डिप्लॉय करने के लिए है।
+
+---
+
+## 1. Prerequisites / पूर्वापेक्षाएँ
+
+### English
+- A GitHub account with the ElectroMart repository pushed
+- A Render, Railway, or DigitalOcean account
+- A custom domain: `electromart.in`
+- OpenSSL (to generate the 32-byte PII_ENCRYPTION_KEY)
+- Node.js 22+ installed locally (for verification)
+
+### हिंदी
+- ElectroMart रिपॉजिटरी पुश के साथ एक GitHub खाता
+- Render, Railway, या DigitalOcean खाता
+- एक कस्टम डोमेन: `electromart.in`
+- 32-बाइट PII_ENCRYPTION_KEY जनरेट करने के लिए OpenSSL
+- सत्यापन के लिए Node.js 22+ स्थानीय रूप से स्थापित
+
+---
+
+## 2. Generate PII_ENCRYPTION_KEY / PII_ENCRYPTION_KEY जनरेट करें
+
+### English
+Run the following command to generate a cryptographically secure 32-byte key:
+
+```bash
+openssl rand -hex 32
+```
+
+Copy the output (64 hex characters). Set this as `PII_ENCRYPTION_KEY` in your deployment platform's environment variables.
+
+### हिंदी
+क्रिप्टोग्राफिकली सुरक्षित 32-बाइट की जनरेट करने के लिए निम्नलिखित कमांड चलाएं:
+
+```bash
+openssl rand -hex 32
+```
+
+आउटपुट (64 हेक्सैक्टर कैरेक्टर) को कॉपी करें। इसे अपने डिप्लॉयमेंट प्लेटफ़ॉर्म के एनवायरनमेंट वेरिएबल्स में `PII_ENCRYPTION_KEY` के रूप में सेट करें।
+
+---
+
+## 3. Generate JWT_SECRET / JWT_SECRET जनरेट करें
+
+### English
+```bash
+openssl rand -hex 32
+```
+
+Set this as `JWT_SECRET` in your deployment platform's environment variables.
+
+### हिंदी
+```bash
+openssl rand -hex 32
+```
+
+इसे अपने डिप्लॉयमेंट प्लेटफ़ॉर्म के एनवायरनमेंट वेरिएबल्स में `JWT_SECRET` के रूप में सेट करें।
+
+---
+
+## 4. Deploy on Render / Render पर डिप्लॉय करें
+
+### English
+
+1. Connect your GitHub repository to Render.
+2. Create a new **Web Service**.
+3. Use the `render.yaml` blueprint at the repository root (or manually configure):
+   - **Build Command**: `npm --prefix backend install`
+   - **Start Command**: `node backend/src/server.js`
+   - **Health Check Path**: `/api/health`
+   - **Runtime**: Node.js
+4. Add the following environment variables (do not commit them to Git):
+   - `NODE_ENV=production`
+   - `PORT=4000`
+   - `PII_ENCRYPTION_KEY=<your-32-byte-hex-key>`
+   - `JWT_SECRET=<your-32-byte-hex-key>`
+   - `PUBLIC_API_BASE_URL=https://api.electromart.in`
+   - `CORS_ORIGIN=https://electromart.in`
+5. Deploy. Render will run the build command, then start the backend.
+6. Verify `https://api.electromart.in/api/health` returns `200 OK`.
+
+### हिंदी
+
+1. अपना GitHub रिपॉजिटरी Render से कनेक्ट करें।
+2. एक नया **Web Service** बनाएं।
+3. रिपॉजिटरी रूट में `render.yaml` ब्लूप्रिंट का उपयोग करें (या मैन्युअली कॉन्फ़िगर करें):
+   - **बिल्ड कमांड**: `npm --prefix backend install`
+   - **स्टार्ट कमांड**: `node backend/src/server.js`
+   - **हेल्थ चेक पाथ**: `/api/health`
+   - **रनटाइम**: Node.js
+4. निम्नलिखित एनवायरनमेंट वेरिएबल्स जोड़ें (इन्हें Git में कमिट न करें):
+   - `NODE_ENV=production`
+   - `PORT=4000`
+   - `PII_ENCRYPTION_KEY=<आपका-32-बाइट-हेक्स-की>`
+   - `JWT_SECRET=<आपका-32-बाइट-हेक्स-की>`
+   - `PUBLIC_API_BASE_URL=https://api.electromart.in`
+   - `CORS_ORIGIN=https://electromart.in`
+5. डिप्लॉय करें। Render बिल्ड कमांड चलाएगा, फिर बैकएंड शुरू करेगा।
+6. सत्यापित करें कि `https://api.electromart.in/api/health` `200 OK` लौटाता है.
+
+---
+
+## 5. Deploy on Railway / Railway पर डिप्लॉय करें
+
+### English
+
+1. Connect your GitHub repository to Railway.
+2. Add the `Dockerfile` at the repository root (Railway auto-detects it).
+3. Set environment variables in the Railway dashboard:
+   - `NODE_ENV=production`
+   - `PORT=4000`
+   - `PII_ENCRYPTION_KEY=<your-key>`
+   - `JWT_SECRET=<your-key>`
+   - `PUBLIC_API_BASE_URL=https://api.electromart.in`
+   - `CORS_ORIGIN=https://electromart.in`
+4. Deploy. Railway builds the Docker image and starts the container.
+5. Verify `https://<your-railway-domain>/api/health` returns `200 OK`.
+
+### हिंदी
+
+1. अपना GitHub रिपॉजिटरी Railway से कनेक्ट करें।
+2. रिपॉजिटरी रूट में `Dockerfile` जोड़ें (Railway इसे ऑटो-डिटेक्ट करता है)।
+3. Railway डैशबोर्ड में एनवायरनमेंट वेरिएबल्स सेट करें:
+   - `NODE_ENV=production`
+   - `PORT=4000`
+   - `PII_ENCRYPTION_KEY=<आपकी-की>`
+   - `JWT_SECRET=<आपकी-की>`
+   - `PUBLIC_API_BASE_URL=https://api.electromart.in`
+   - `CORS_ORIGIN=https://electromart.in`
+4. डिप्लॉय करें। Railway डॉकर इमेज बनाता है और कंटेनर शुरू करता है।
+5. सत्यापित करें कि `https://<आपका-रेलवे-डोमेन>/api/health` `200 OK` लौटाता है.
+
+---
+
+## 6. Deploy with Docker on VPS / VPS पर डॉकर से डिप्लॉय करें
+
+### English
+
+1. Clone the repository on your VPS.
+2. Build the image:
+
+```bash
+docker build -t electromart-backend .
+```
+
+3. Run with environment variables:
+
+```bash
+docker run -d \
+  --name electromart-backend \
+  -p 4000:4000 \
+  --env-file backend/.env.production \
+  electromart-backend
+```
+
+4. Set up a reverse proxy (nginx, Caddy, or Cloudflare Tunnel) to expose `https://api.electromart.in`.
+5. Verify `https://api.electromart.in/api/health` returns `200 OK`.
+
+### हिंदी
+
+1. अपने VPS पर रिपॉजिटरी क्लोन करें।
+2. इमेज बनाएं:
+
+```bash
+docker build -t electromart-backend .
+```
+
+3. एनवायरनमेंट वेरिएबल्स के साथ चलाएं:
+
+```bash
+docker run -d \
+  --name electromart-backend \
+  -p 4000:4000 \
+  --env-file backend/.env.production \
+  electromart-backend
+```
+
+4. एक रिवर्स प्रॉक्सी (nginx, Caddy, या Cloudflare Tunnel) सेट अप करें ताकि `https://api.electromart.in` एक्सपोज़ हो सके।
+5. सत्यापित करें कि `https://api.electromart.in/api/health` `200 OK` लौटाता है.
+
+---
+
+## 7. DNS Setup for electromart.in / electromart.in के लिए DNS सेटअप
+
+### English
+
+Add the following DNS records at your domain registrar:
+
+| Type | Name | Value | TTL |
+|------|------|-------|-----|
+| A | @ | `<your-server-ip>` | 300 |
+| CNAME | www | `electromart.in` | 300 |
+| CNAME | api | `<your-render-or-railway-domain>` | 300 |
+
+Wait for DNS propagation (up to 48 hours, usually minutes).
+
+### हिंदी
+
+अपने डोमेन रजिस्ट्रार पर निम्नलिखित DNS रिकॉर्ड जोड़ें:
+
+| प्रकार | नाम | मान | TTL |
+|------|------|------|-----|
+| A | @ | `<आपका-सर्वर-आईपी>` | 300 |
+| CNAME | www | `electromart.in` | 300 |
+| CNAME | api | `<आपका-रेंडर-या-रेलवे-डोमेन>` | 300 |
+
+DNS प्रोपेगेशन की प्रतीक्षा करें (अधिकतम 48 घंटे, आमतौर पर मिनटों में).
+
+---
+
+## 8. Environment Variables Summary / एनवायरनमेंट वेरिएबल सारांश
+
+| Variable | Required | Description / विवरण |
+|----------|----------|----------------------|
+| `NODE_ENV` | Yes | Set to `production` |
+| `PORT` | Yes | Backend port, default `4000` |
+| `PII_ENCRYPTION_KEY` | Yes | 32-byte hex key for AES-256-GCM PII encryption |
+| `JWT_SECRET` | Yes | Secret for signing JWT tokens |
+| `PUBLIC_API_BASE_URL` | Yes | Public API base URL, e.g. `https://api.electromart.in` |
+| `CORS_ORIGIN` | No | Allowed CORS origin, e.g. `https://electromart.in` |
+| `LOG_LEVEL` | No | Logging level, default `info` |
+
+---
+
+## 9. Post-Deployment Verification / डिप्लॉयमेंट के बाद सत्यापन
+
+### English
+
+Run the following checks after deployment:
+
+```bash
+# Health check
+curl https://api.electromart.in/api/health
+
+# Frontend config
+curl https://api.electromart.in/api/config.js
+
+# Run local test suites
+node scratch/run_all_tests.js
+npm --prefix backend run test:unit
+node scratch/test-brand-safety-and-legal-compliance.js
+```
+
+### हिंदी
+
+डिप्लॉयमेंट के बाद निम्नलिखित जांच चलाएं:
+
+```bash
+# हेल्थ चेक
+curl https://api.electromart.in/api/health
+
+# फ्रंटेंड कॉन्फिग
+curl https://api.electromart.in/api/config.js
+
+# लोकल टेस्ट सूट चलाएं
+node scratch/run_all_tests.js
+npm --prefix backend run test:unit
+node scratch/test-brand-safety-and-legal-compliance.js
+```
+
+---
+
+## 10. Security Checklist / सुरक्षा चेकलिस्ट
+
+- [ ] `backend/.env` is not committed to Git
+- [ ] `backend/src/data/db.json` and `.bak` are not committed (local encrypted snapshots only)
+- [ ] `PII_ENCRYPTION_KEY` is set in platform environment variables, not in code
+- [ ] `JWT_SECRET` is set in platform environment variables, not in code
+- [ ] `stash@{0}` is preserved (not dropped)
+- [ ] Brand safety test passes: 100% pure ElectroMart, zero third-party marketplace references
+- [ ] Health check endpoint returns `200 OK`
+- [ ] All 87 frontend suites and 175 backend unit tests pass
+
+---
+
+**ElectroMart — Production Ready / इलेक्ट्रोमार्ट — प्रोडक्शन के लिए तैयार**
+
+

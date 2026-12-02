@@ -1,0 +1,36 @@
+# ElectroMart .dockerignore — Exclude sensitive and dev-only files from Docker build context
+
+# Environment and secrets
+backend/.env
+backend/.env.*
+
+# Local encrypted database snapshots — never shipped in image
+backend/src/data/db.json
+backend/src/data/db.json.bak
+backend/src/data/*.sqlite
+backend/src/data/*.sqlite-*
+
+# QA / test reports and artifacts
+scratch/
+qa-reports/
+qa-*.png
+qa-*.pdf
+qa-*-dom.html
+
+# Node modules (reinstalled via npm ci in Dockerfile)
+node_modules/
+backend/node_modules/
+
+# Logs
+*.log
+*.err
+backend-*.log
+backend-*.err
+
+# Git
+.git/
+.gitignore
+
+# OS files
+.DS_Store
+Thumbs.db

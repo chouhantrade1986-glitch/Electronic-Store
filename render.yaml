@@ -1,0 +1,23 @@
+# Render.com Production Deployment Blueprint for ElectroMart
+services:
+  - type: web
+    name: electromart-backend
+    env: node
+    region: frankfurt
+    buildCommand: npm --prefix backend install
+    startCommand: node backend/src/server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: PII_ENCRYPTION_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: PUBLIC_API_BASE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
