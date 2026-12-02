@@ -1,3 +1,5 @@
+/* ElectroMart Phase 54 Part A: ?dept=&brand=&part= filters + brand-first grouping (catalog-brands.js). */
+(function(){try{var q=new URLSearchParams(window.location.search||'');var dept=q.get('dept')||'';var brand=q.get('brand')||'';var part=q.get('part')||'';window.EMDepartmentFilter={dept:dept,brand:brand,part:part};function apply(){if(!window.EMCatalogBrands)return;var items=(window.EM_CATALOG||[]);var shop=window.EMCatalogBrands.shopByBrand(items,{dept:dept,brand:brand,part:part});window.EMShopByBrand=shop;}apply();document.addEventListener('DOMContentLoaded',apply);}catch(e){}})();
 const CART_STORAGE_KEY = "electromart_cart_v1";
 const CATALOG_STORAGE_KEY = "electromart_catalog_v1";
 const CATEGORY_STORAGE_KEY = "electromart_categories_v1";
