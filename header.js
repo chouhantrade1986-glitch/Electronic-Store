@@ -443,8 +443,17 @@
       }
     };
 
+    let deptCloseTimer = null;
+
     function openSidebar() {
       if (!deptSidebar || !deptOverlay) return;
+      // Clear any pending close so reopening is instant.
+      if (deptCloseTimer) { clearTimeout(deptCloseTimer); deptCloseTimer = null; }
+      // Lift overlay + drawer out of any clipping/stacking-context ancestor so they
+      // render full-height over all page content (position: fixed, z-index 9999/10000).
+      if (deptOverlay.parentNode !== document.body) document.body.appendChild(deptOverlay);
+      if (deptSidebar.parentNode !== document.body) document.body.appendChild(deptSidebar);
+      if (deptClose && deptClose.parentNode !== document.body) document.body.appendChild(deptClose);
       deptSidebar.removeAttribute('hidden');
       deptOverlay.removeAttribute('hidden');
       if (deptClose) {
@@ -455,10 +464,12 @@
         deptSidebar.classList.add('open');
       }, 10);
       if (deptTrigger) deptTrigger.setAttribute('aria-expanded', 'true');
+      document.body.classList.add('dept-drawer-open');
     }
 
     function closeSidebar() {
       if (!deptSidebar || !deptOverlay) return;
+      // Close immediately (no outside-click swallow); restore hidden after the slide-out.
       deptSidebar.classList.remove('open');
       if (deptClose) {
         deptClose.classList.remove('visible');
@@ -471,10 +482,13 @@
         if (deptSeeAllArrow) deptSeeAllArrow.textContent = '▾';
       }
       if (deptTrigger) deptTrigger.setAttribute('aria-expanded', 'false');
-      setTimeout(() => {
+      document.body.classList.remove('dept-drawer-open');
+      if (deptCloseTimer) clearTimeout(deptCloseTimer);
+      deptCloseTimer = setTimeout(() => {
         deptSidebar.setAttribute('hidden', '');
         deptOverlay.setAttribute('hidden', '');
         if (deptClose) deptClose.setAttribute('hidden', '');
+        deptCloseTimer = null;
       }, 280);
     }
 
@@ -482,6 +496,22 @@
     if (deptClose) deptClose.addEventListener('click', closeSidebar);
     if (deptCloseInside) deptCloseInside.addEventListener('click', closeSidebar);
     if (deptOverlay) deptOverlay.addEventListener('click', closeSidebar);
+
+    // Expose for menu-manager.js / external callers.
+    window.openElectroMartSidebar = openSidebar;
+    window.closeElectroMartSidebar = closeSidebar;
+
+    // Close on ANY click outside the drawer (backdrop OR document), and ignore clicks inside.
+    document.addEventListener('click', (e) => {
+      if (!deptSidebar || !deptSidebar.classList.contains('open')) return;
+      const target = e.target;
+      if (deptSidebar.contains(target)) return;                                   // inside drawer
+      if (deptTrigger && (target === deptTrigger || deptTrigger.contains(target))) return; // the 'All' trigger
+      if (deptClose && (target === deptClose || deptClose.contains(target))) return;       // close buttons
+      if (deptCloseInside && (target === deptCloseInside || deptCloseInside.contains(target))) return;
+      if (deptOverlay && (target === deptOverlay || deptOverlay.contains(target))) return; // backdrop (handled above)
+      closeSidebar();                                                             // click on page/document outside
+    });
 
     // See all / See less toggle in drawer
     if (deptSeeAllBtn && deptShopMore) {

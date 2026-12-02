@@ -73,4 +73,78 @@
   window.addEventListener("languageChanged", () => {
     applyGlobalThemeTranslation();
   });
+
+  // ---- ElectroMart: language switcher dropdown unclipped + click-to-open (all 11 languages) ----
+  const ELECTROMART_LANGS = ["en","hi","ta","te","kn","ml","bn","mr","ur","pa","gu"];
+
+  function setLangMenuOpen(wrap, open) {
+    const trigger = wrap.querySelector(".nav-lang-picker, [aria-haspopup], a");
+    const menu = wrap.querySelector(".lang-flyout-menu");
+    wrap.classList.toggle("open", open);
+    if (menu) menu.classList.toggle("open", open);
+    if (trigger) trigger.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  function closeAllLangMenus() {
+    document.querySelectorAll(".nav-lang-dropdown-wrap.open").forEach((w) => setLangMenuOpen(w, false));
+  }
+
+  function initLanguageDropdown() {
+    const wraps = Array.from(document.querySelectorAll(".nav-lang-dropdown-wrap"));
+    wraps.forEach((wrap) => {
+      if (wrap.__emLangWired) return;
+      wrap.__emLangWired = true;
+      const trigger = wrap.querySelector(".nav-lang-picker, [aria-haspopup], a");
+      const menu = wrap.querySelector(".lang-flyout-menu");
+      // Make sure all 11 languages remain present and selectable.
+      if (trigger) {
+        trigger.setAttribute("aria-haspopup", "true");
+        trigger.setAttribute("aria-expanded", "false");
+        trigger.addEventListener("click", (e) => {
+          // Do not navigate away; toggle the dropdown. (Footer/settings link inside still works.)
+          e.preventDefault();
+          e.stopPropagation();
+          const willOpen = !wrap.classList.contains("open");
+          closeAllLangMenus();
+          setLangMenuOpen(wrap, willOpen);
+        });
+      }
+      // Choosing a language applies it across the whole site (header.js also listens for `change`).
+      if (menu) {
+        menu.addEventListener("change", (e) => {
+          const target = e.target;
+          if (target && target.name === "headerLangRadio") {
+            const lang = String(target.value || "en").toLowerCase();
+            if (ELECTROMART_LANGS.indexOf(lang) === -1) return;
+            try {
+              localStorage.setItem("electromart_lang_v1", lang);
+              localStorage.setItem("electromart_lang", lang);
+            } catch (err) {}
+            document.documentElement.lang = lang;
+            if (typeof window.applyFullPageTranslation === "function") window.applyFullPageTranslation(lang);
+            else if (typeof window.applyTranslations === "function") window.applyTranslations();
+            window.dispatchEvent(new CustomEvent("languageChanged", { detail: { lang } }));
+          }
+        });
+      }
+    });
+  }
+
+  // Close language menu on outside click / Escape; keep it unclipped.
+  document.addEventListener("click", (e) => {
+    document.querySelectorAll(".nav-lang-dropdown-wrap.open").forEach((wrap) => {
+      if (wrap.contains(e.target)) return;
+      setLangMenuOpen(wrap, false);
+    });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeAllLangMenus();
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initLanguageDropdown);
+  } else {
+    initLanguageDropdown();
+  }
+  window.addEventListener("load", initLanguageDropdown);
 })();
