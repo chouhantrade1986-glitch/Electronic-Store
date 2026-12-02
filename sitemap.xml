@@ -56,3 +56,7 @@
   <url><loc>https://electromart.in/accessibility-statement.html</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
   <url><loc>https://electromart.in/thank-you.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
 </urlset>
+
+<url><loc>https://electromart.in/computers.html</loc></url>
+<url><loc>https://electromart.in/laptops.html</loc></url>
+<url><loc>https://electromart.in/printers.html</loc></url>
