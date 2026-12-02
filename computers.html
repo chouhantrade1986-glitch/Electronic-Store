@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Computers & Parts — ElectroMart</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="shared-search.css"><link rel="stylesheet" href="amazon-theme.css">
+<title>Computers & Parts — ElectroMart</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="shared-search.css"><link rel="stylesheet" href="amazon-theme.css"><link rel="stylesheet" href="department-hub.css">
 </head><body class="amazon-layout"><div id="headerContainer"></div>
 <main class="dept-hub" style="max-width:1200px;margin:auto;padding:16px">
 <h1>Computers & Parts</h1>
@@ -8,8 +8,9 @@
 <section id="partsGrid" class="parts-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:16px"></section>
 </main>
 <script src="translations.js"></script><script src="products-data.js"></script><script src="universal-i18n-bus.js"></script>
-<script src="header.js"></script><script src="menu-manager.js"></script><script src="auth-state.js"></script><script src="shared-search.js"></script><script src="catalog-brands.js"></script>
+<script src="header.js"></script><script src="menu-manager.js"></script><script src="auth-state.js"></script><script src="shared-search.js"></script><script src="catalog-brands.js"></script><script src="department-hub.js"></script>
 <script>(function(){var dept="Computers & Parts";var parts=["Laptops","Desktops & CPUs","RAM & Storage SSDs","Printer Heads & Cartridges","Accessories & Peripherals","Printers"];
 function draw(){var B=window.EMCatalogBrands;if(!B)return;var items=(window.EM_CATALOG||[]);var shop=B.shopByBrand(items,{dept:dept});var sb=document.getElementById('shopByBrand');sb.innerHTML='<h2>Shop by Brand</h2>'+shop.map(function(b){return '<a class="brand-pill" href="products.html?dept='+encodeURIComponent(dept)+'&brand='+encodeURIComponent(b.brand)+'">'+b.brand+' ('+b.count+')</a>';}).join(' ');
 var pg=document.getElementById('partsGrid');pg.innerHTML=parts.map(function(p){return '<a class="part-card" href="products.html?dept='+encodeURIComponent(dept)+'&part='+encodeURIComponent(p)+'"><strong>'+p+'</strong></a>';}).join('');}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',draw);else draw();})();</script></body></html>
+<script>document.addEventListener('DOMContentLoaded',function(){if(window.EMInitDepartmentHub)window.EMInitDepartmentHub('computers');});</script>
