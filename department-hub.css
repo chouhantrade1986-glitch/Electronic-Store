@@ -37,4 +37,9 @@ aside.dept-sidebar-rail label{display:block;font-size:.85rem;margin:4px 0}
 .dept-product-card{display:flex;flex-direction:column;justify-content:space-between;height:100%}
 .dept-deal-badge{background:#cc0c39;color:#fff;display:inline-block;border-radius:4px;padding:2px 8px;font-size:.72rem;font-weight:800}
 .dept-mrp{text-decoration:line-through;color:#565959;font-size:.85rem}.dept-off{color:#cc0c39;font-size:.85rem;font-weight:700}
-.dept-free{color:#007600;font-size:.8rem}.btn-dept-cart{margin-top:auto}
+.dept-free{color:#007600;font-size:.8rem}.btn-dept-cart{margin-top:auto}@media (min-width: 900px) {
+  #deptHubRoot, .dept-hub-container { display: grid; grid-template-columns: 250px 1fr; gap: 20px; align-items: start; }
+  .dept-hero, .dept-brand-strip { grid-column: 1 / -1; }
+  .dept-parts-grid { grid-column: 1; display: flex; flex-direction: column; gap: 8px; background: #fff; border: 1px solid #d5d9d9; border-radius: 8px; padding: 14px; }
+  .dept-toolbar, .dept-products-grid { grid-column: 2; }
+}
