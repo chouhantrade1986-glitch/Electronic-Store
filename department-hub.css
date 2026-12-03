@@ -42,4 +42,9 @@ aside.dept-sidebar-rail label{display:block;font-size:.85rem;margin:4px 0}
   .dept-hero, .dept-brand-strip { grid-column: 1 / -1; }
   .dept-parts-grid { grid-column: 1; display: flex; flex-direction: column; gap: 8px; background: #fff; border: 1px solid #d5d9d9; border-radius: 8px; padding: 14px; }
   .dept-toolbar, .dept-products-grid { grid-column: 2; }
+}@media (min-width: 900px) {
+  main:has(.dept-products-grid), .dept-hub, #deptHubRoot { display: grid !important; grid-template-columns: 240px 1fr !important; gap: 20px !important; align-items: start !important; }
+  .dept-hero, .dept-brand-strip, .dept-breadcrumb { grid-column: 1 / -1 !important; }
+  .dept-parts-grid { grid-column: 1 !important; display: flex !important; flex-direction: column !important; gap: 8px !important; background: #fff; border: 1px solid #d5d9d9; border-radius: 8px; padding: 14px; }
+  .dept-toolbar, .dept-products-grid, .dept-active-filters { grid-column: 2 !important; }
 }
