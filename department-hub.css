@@ -18,3 +18,12 @@
 .dept-product-card .dept-stars{color:#ffa41c}
 .btn-dept-cart{background:#ffd814;border:1px solid #fcd200;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;color:#0f1111}
 .btn-dept-cart:hover{background:#f7ca00}
+.dept-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:1px solid #d5d9d9;border-radius:8px;padding:12px;margin:12px 0}
+.dept-search{flex:1 1 200px;padding:8px 12px;border:1px solid #d5d9d9;border-radius:8px}
+.dept-price-pills{display:flex;flex-wrap:wrap;gap:6px}.dept-price-pill{border:1px solid #d5d9d9;background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer}.dept-price-pill.active{background:#232f3e;color:#fff}
+.dept-sort{font-size:.85rem}.dept-sort select{padding:6px;border-radius:8px;border:1px solid #d5d9d9}
+.dept-active-chips{display:flex;flex-wrap:wrap;gap:6px;width:100%}.dept-chip{background:#e7f3ff;border:1px solid #d5d9d9;border-radius:999px;padding:4px 10px;cursor:pointer}.dept-clear-all{background:#fff;border:1px solid #d5d9d9;border-radius:8px;padding:4px 10px;cursor:pointer}
+.dept-result-count{width:100%;font-size:.85rem;color:#565959}
+.dept-product-card .dept-brand-badge{display:inline-block;background:#f0f2f2;border-radius:6px;padding:2px 8px;font-weight:700;font-size:.75rem;margin-bottom:4px}
+.dept-product-card .dept-stock{color:#007600;font-size:.8rem}.dept-product-card .dept-rating{color:#565959}
+.dept-product-card .btn-dept-cart{width:100%}
