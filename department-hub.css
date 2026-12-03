@@ -26,4 +26,15 @@
 .dept-result-count{width:100%;font-size:.85rem;color:#565959}
 .dept-product-card .dept-brand-badge{display:inline-block;background:#f0f2f2;border-radius:6px;padding:2px 8px;font-weight:700;font-size:.75rem;margin-bottom:4px}
 .dept-product-card .dept-stock{color:#007600;font-size:.8rem}.dept-product-card .dept-rating{color:#565959}
-.dept-product-card .btn-dept-cart{width:100%}
+.dept-product-card .btn-dept-cart{width:100%}.dept-layout-2col{display:grid;grid-template-columns:245px 1fr;gap:20px;align-items:start}
+@media(max-width:900px){.dept-layout-2col{grid-template-columns:1fr}}
+aside.dept-sidebar-rail{background:#ffffff;border:1px solid #d5d9d9;padding:14px;border-radius:8px;position:sticky;top:12px}
+aside.dept-sidebar-rail h4{margin:10px 0 6px;font-size:.9rem;text-transform:uppercase;color:#232f3e}
+aside.dept-sidebar-rail label{display:block;font-size:.85rem;margin:4px 0}
+.dept-filter-stars{display:block;color:#ffa41c;font-size:.85rem;margin:4px 0}
+.dept-brand-strip{display:flex;gap:10px;overflow-x:auto;padding:8px 0;white-space:nowrap;margin:10px 0}
+.dept-brand-tile{display:inline-flex;align-items:center;justify-content:center;min-width:84px;height:44px;padding:6px 10px;border:1px solid #d5d9d9;border-radius:8px;background:#ffffff;font-weight:800;font-size:.8rem;flex:0 0 auto}
+.dept-product-card{display:flex;flex-direction:column;justify-content:space-between;height:100%}
+.dept-deal-badge{background:#cc0c39;color:#fff;display:inline-block;border-radius:4px;padding:2px 8px;font-size:.72rem;font-weight:800}
+.dept-mrp{text-decoration:line-through;color:#565959;font-size:.85rem}.dept-off{color:#cc0c39;font-size:.85rem;font-weight:700}
+.dept-free{color:#007600;font-size:.8rem}.btn-dept-cart{margin-top:auto}
