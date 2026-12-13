@@ -22,6 +22,9 @@ if (!files.includes('test-amazon-phase52.js')) {
 if (!files.includes('test-amazon-phase58.js')) {
   throw new Error('Phase 58 PDP buy box parity and cart performance contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase59.js')) {
+  throw new Error('Phase 59 homepage category shelves and horizontal deal rails contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

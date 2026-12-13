@@ -336,3 +336,124 @@
   height: auto !important;
   overflow-y: auto !important;
 }
+
+/* Phase 59: homepage department shelves + bestselling rail */
+.amz-category-shelves {
+  max-width: 1480px;
+  margin: 24px auto;
+  padding: 0 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  box-sizing: border-box;
+}
+.amz-category-shelves-title {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 700;
+  color: #0f1111;
+}
+.amz-cat-card {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid #e3e6e6;
+  border-radius: 8px;
+  padding: 20px;
+  min-height: 360px;
+  box-sizing: border-box;
+  box-shadow: 0 2px 8px rgba(15, 17, 17, 0.06);
+}
+.amz-cat-title {
+  margin: 0 0 14px;
+  font-size: 19px;
+  line-height: 1.25;
+  font-weight: 700;
+  color: #0f1111;
+}
+.amz-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+  margin: 0 0 16px;
+}
+.amz-cat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: #0f1111;
+  border-radius: 6px;
+  transition: background 0.15s ease;
+}
+.amz-cat-tile:hover {
+  background: #f7f8f8;
+}
+.amz-cat-thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: #f7f8f8;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.amz-cat-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.amz-cat-tile span {
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 500;
+  text-align: center;
+  color: #0f1111;
+}
+.amz-cat-link {
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #007185;
+  text-decoration: none;
+}
+.amz-cat-link:hover {
+  color: #c7511f;
+  text-decoration: underline;
+}
+.amz-bestselling-shelf .amz-shelf-row {
+  scroll-behavior: smooth;
+}
+.amz-hp-atc-btn,
+.amz-shelf-add-btn,
+.btn-amz-cta {
+  background: #ffd814;
+  border: 1px solid #fcd200;
+}
+.amz-hp-atc-btn:hover,
+.amz-shelf-add-btn:hover,
+.btn-amz-cta:hover {
+  background: #ffa41c;
+  border-color: #ffa41c;
+}
+@media (max-width: 1200px) {
+  .amz-category-shelves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 768px) {
+  .amz-category-shelves {
+    grid-template-columns: 1fr;
+    padding: 0 12px;
+    gap: 14px;
+  }
+  .amz-cat-card {
+    min-height: 0;
+    padding: 16px;
+  }
+}

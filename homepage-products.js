@@ -213,6 +213,195 @@
     }
   ];
 
+  // Phase 59: Bestselling laptops & components rail. Every card carries a
+  // "Limited time deal" badge and INR pricing inherited from the shelf renderer.
+  const HOMEPAGE_BESTSELLERS = [
+    {
+      id: "bs-lap-ideapad",
+      link: "laptops.html",
+      image: "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=300&q=80",
+      rating: "★★★★☆",
+      reviews: "3,482",
+      dealBadgeKey: "limited_time_deal",
+      price: 54990,
+      mrp: 72990,
+      title: {
+        en: "Lenovo IdeaPad Slim 5 (Intel Core i5, 16GB RAM, 512GB SSD)",
+        hi: "लेनोवो आइडियापैड स्लिम 5 (इंटेल कोर i5, 16GB रैम, 512GB एसएसडी)",
+        ta: "லெனோவோ ஐடியாபேட் ஸ்லிம் 5 (இன்டெல் கோர் i5, 16GB ரேம், 512GB SSD)",
+        te: "లెనోవో ఐడియాప్యాడ్ స్లిమ్ 5 (ఇంటెల్ కోర్ i5, 16GB ర్యామ్, 512GB SSD)",
+        kn: "ಲೆನೋವೊ ಐಡಿಯಾಪ್ಯಾಡ್ ಸ್ಲಿಮ್ 5 (ಇಂಟೆಲ್ ಕೋರ್ i5, 16GB RAM, 512GB SSD)",
+        ml: "ലെനോവോ ഐഡിയാപാഡ് സ്ലിം 5 (ഇന്റൽ കോർ i5, 16GB റാം, 512GB SSD)",
+        bn: "লেনোভো আইডিয়াপ্যাড স্লিম ৫ (ইন্টেল কোর i5, 16GB র‍্যাম, 512GB SSD)",
+        mr: "लेनोव्हो आयडियापॅड स्लिम 5 (इंटेल कोर i5, 16GB रॅम, 512GB SSD)",
+        ur: "لینووو آئیڈیا پیڈ سلِم 5 (انٹیل کور i5، 16GB ریم، 512GB ایس ایس ڈی)",
+        pa: "ਲੈਨੋਵੋ ਆਈਡੀਆਪੈਡ ਸਲਿਮ 5 (ਇੰਟੇਲ ਕੋਰ i5, 16GB ਰੈਮ, 512GB SSD)",
+        gu: "લેનોવો આઇડિયાપેડ સ્લિમ 5 (ઇન્ટેલ કોર i5, 16GB રેમ, 512GB SSD)"
+      }
+    },
+    {
+      id: "bs-lap-victus",
+      link: "laptops.html",
+      image: "https://images.unsplash.com/photo-1541807084-5c52b6b3adef?w=300&q=80",
+      rating: "★★★★☆",
+      reviews: "2,914",
+      dealBadgeKey: "limited_time_deal",
+      price: 58990,
+      mrp: 74990,
+      title: {
+        en: "HP Victus 15 Gaming Laptop (AMD Ryzen 5, RTX 3050, 16GB RAM)",
+        hi: "एचपी विक्टस 15 गेमिंग लैपटॉप (एएमडी राइजन 5, RTX 3050, 16GB रैम)",
+        ta: "HP விக்டஸ் 15 கேமிங் லேப்டாப் (AMD ரைசன் 5, RTX 3050, 16GB ரேம்)",
+        te: "HP విక్టస్ 15 గేమింగ్ ల్యాప్‌టాప్ (AMD రైజెన్ 5, RTX 3050, 16GB ర్యామ్)",
+        kn: "HP ವಿಕ್ಟಸ್ 15 ಗೇಮಿಂಗ್ ಲ್ಯಾಪ್‌ಟಾಪ್ (AMD ರೈಜನ್ 5, RTX 3050, 16GB RAM)",
+        ml: "HP വിക്ടസ് 15 ഗെയിമിംഗ് ലാപ്‌ടോപ്പ് (AMD റൈസൻ 5, RTX 3050, 16GB റാം)",
+        bn: "HP ভিক্টাস ১৫ গেমিং ল্যাপটপ (AMD রাইজেন 5, RTX 3050, 16GB র‍্যাম)",
+        mr: "HP व्हिक्टस 15 गेमिंग लॅपटॉप (AMD रायझेन 5, RTX 3050, 16GB रॅम)",
+        ur: "HP وکٹس 15 گیمنگ لیپ ٹاپ (AMD رائزن 5، RTX 3050، 16GB ریم)",
+        pa: "HP ਵਿਕਟਸ 15 ਗੇਮਿੰਗ ਲੈਪਟਾਪ (AMD ਰਾਈਜ਼ਨ 5, RTX 3050, 16GB ਰੈਮ)",
+        gu: "HP વિક્ટસ 15 ગેમિંગ લેપટોપ (AMD રાઇઝન 5, RTX 3050, 16GB રેમ)"
+      }
+    },
+    {
+      id: "bs-lap-macbook",
+      link: "laptops.html",
+      image: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=300&q=80",
+      rating: "★★★★★",
+      reviews: "6,205",
+      dealBadgeKey: "limited_time_deal",
+      price: 99900,
+      mrp: 114900,
+      title: {
+        en: "Apple MacBook Air 13\" (M3 chip, 8GB RAM, 256GB SSD)",
+        hi: "एप्पल मैकबुक एयर 13\" (M3 चिप, 8GB रैम, 256GB एसएसडी)",
+        ta: "ஆப்பிள் மேக்புக் ஏர் 13\" (M3 சிப், 8GB ரேம், 256GB SSD)",
+        te: "యాపిల్ మ్యాక్‌బుక్ ఎయిర్ 13\" (M3 చిప్, 8GB ర్యామ్, 256GB SSD)",
+        kn: "ಆ್ಯಪಲ್ ಮ್ಯಾಕ್‌ಬುಕ್ ಏರ್ 13\" (M3 ಚಿಪ್, 8GB RAM, 256GB SSD)",
+        ml: "ആപ്പിൾ മാക്ബുക്ക് എയർ 13\" (M3 ചിപ്പ്, 8GB റാം, 256GB SSD)",
+        bn: "অ্যাপল ম্যাকবুক এয়ার ১৩\" (M3 চিপ, 8GB র‍্যাম, 256GB SSD)",
+        mr: "अ‍ॅपल मॅकबुक एअर 13\" (M3 चिप, 8GB रॅम, 256GB SSD)",
+        ur: "ایپل میکن بک ایئر 13\" (M3 چپ، 8GB ریم، 256GB ایس ایس ڈی)",
+        pa: "ਐਪਲ ਮੈਕਬੁੱਕ ਏਅਰ 13\" (M3 ਚਿੱਪ, 8GB ਰੈਮ, 256GB SSD)",
+        gu: "એપલ મેકબુક એર 13\" (M3 ચિપ, 8GB રેમ, 256GB SSD)"
+      }
+    },
+    {
+      id: "bs-lap-vivobook",
+      link: "laptops.html",
+      image: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=300&q=80",
+      rating: "★★★★☆",
+      reviews: "1,733",
+      dealBadgeKey: "limited_time_deal",
+      price: 42990,
+      mrp: 55990,
+      title: {
+        en: "ASUS VivoBook 15 (Intel Core i3, 8GB RAM, 512GB SSD)",
+        hi: "आसुस विवोबुक 15 (इंटेल कोर i3, 8GB रैम, 512GB एसएसडी)",
+        ta: "ஆசஸ் விவோபுக் 15 (இன்டெல் கோர் i3, 8GB ரேம், 512GB SSD)",
+        te: "ఆసస్ వివోబుక్ 15 (ఇంటెల్ కోర్ i3, 8GB ర్యామ్, 512GB SSD)",
+        kn: "ಆಸಸ್ ವಿವೋಬುಕ್ 15 (ಇಂಟೆಲ್ ಕೋರ್ i3, 8GB RAM, 512GB SSD)",
+        ml: "ആസസ് വിവോബുക്ക് 15 (ഇന്റൽ കോർ i3, 8GB റാം, 512GB SSD)",
+        bn: "আসুস ভিভোবুক ১৫ (ইন্টেল কোর i3, 8GB র‍্যাম, 512GB SSD)",
+        mr: "आसस व्हिव्होबुक 15 (इंटेल कोर i3, 8GB रॅम, 512GB SSD)",
+        ur: "آسس ویوو بک 15 (انٹیل کور i3، 8GB ریم، 512GB ایس ایس ڈی)",
+        pa: "ਆਸਸ ਵਿਵੋਬੁੱਕ 15 (ਇੰਟੇਲ ਕੋਰ i3, 8GB ਰੈਮ, 512GB SSD)",
+        gu: "આસસ વિવોબુક 15 (ઇન્ટેલ કોર i3, 8GB રેમ, 512GB SSD)"
+      }
+    },
+    {
+      id: "bs-cmp-rtx4060",
+      link: "computers.html",
+      image: "https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=300&q=80",
+      rating: "★★★★★",
+      reviews: "4,061",
+      dealBadgeKey: "limited_time_deal",
+      price: 29990,
+      mrp: 38990,
+      title: {
+        en: "NVIDIA GeForce RTX 4060 8GB Graphics Card",
+        hi: "एनवीडिया जियफोर्स RTX 4060 8GB ग्राफ़िक्स कार्ड",
+        ta: "என்விடியா ஜிய்ஃபோர்ஸ் RTX 4060 8GB கிராபிக்ஸ் கார்டு",
+        te: "ఎన్విడియా జీఫోర్స్ RTX 4060 8GB గ్రాఫిక్స్ కార్డ్",
+        kn: "ಎನ್ವಿಡಿಯಾ ಜಿಫೋರ್ಸ್ RTX 4060 8GB ಗ್ರಾಫಿಕ್ಸ್ ಕಾರ್ಡ್",
+        ml: "എൻവിഡിയ ജിയോഫോഴ്സ് RTX 4060 8GB ഗ്രാഫിക്സ് കാർഡ്",
+        bn: "এনভিডিয়া জিফোর্স RTX 4060 8GB গ্রাফিক্স কার্ড",
+        mr: "एनव्हिडिया जिफोर्स RTX 4060 8GB ग्राफिक्स कार्ड",
+        ur: "اینویڈیا جیفورس RTX 4060 8GB گرافکس کارڈ",
+        pa: "ਐਨਵੀਡੀਆ ਜੀਫੋਰਸ RTX 4060 8GB ਗ੍ਰਾਫਿਕਸ ਕਾਰਡ",
+        gu: "એનવિડિયા જીફોર્સ RTX 4060 8GB ગ્રાફિક્સ કાર્ડ"
+      }
+    },
+    {
+      id: "bs-cmp-ryzen7",
+      link: "computers.html",
+      image: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=300&q=80",
+      rating: "★★★★★",
+      reviews: "2,388",
+      dealBadgeKey: "limited_time_deal",
+      price: 36499,
+      mrp: 44500,
+      title: {
+        en: "AMD Ryzen 7 7800X3D 8-Core Desktop Processor",
+        hi: "एएमडी राइजन 7 7800X3D 8-कोर डेस्कटॉप प्रोसेसर",
+        ta: "AMD ரைசன் 7 7800X3D 8-கோர் டெஸ்க்டாப் ப்ராசசர்",
+        te: "AMD రైజెన్ 7 7800X3D 8-కోర్ డెస్క్‌టాప్ ప్రాసెసర్",
+        kn: "AMD ರೈಜನ್ 7 7800X3D 8-ಕೋರ್ ಡೆಸ್ಕ್‌ಟಾಪ್ ಪ್ರೊಸೆಸರ್",
+        ml: "AMD റൈസൻ 7 7800X3D 8-കോർ ഡെസ്ക്ടോപ്പ് പ്രൊസസ്സർ",
+        bn: "AMD রাইজেন ৭ 7800X3D ৮-কোর ডেস্কটপ প্রসেসর",
+        mr: "AMD रायझेन 7 7800X3D 8-कोर डेस्कटॉप प्रोसेसर",
+        ur: "AMD رائزن 7 7800X3D 8-کور ڈیسک ٹاپ پروسیسر",
+        pa: "AMD ਰਾਈਜ਼ਨ 7 7800X3D 8-ਕੋਰ ਡੈਸਕਟਾਪ ਪ੍ਰੋਸੈਸਰ",
+        gu: "AMD રાઇઝન 7 7800X3D 8-કોર ડેસ્કટોપ પ્રોસેસર"
+      }
+    },
+    {
+      id: "bs-cmp-ssd",
+      link: "computers.html",
+      image: "https://images.unsplash.com/photo-1628557044797-f21a177c37ec?w=300&q=80",
+      rating: "★★★★☆",
+      reviews: "5,127",
+      dealBadgeKey: "limited_time_deal",
+      price: 8999,
+      mrp: 12999,
+      title: {
+        en: "Samsung 990 EVO 1TB NVMe M.2 Internal SSD",
+        hi: "सैमसंग 990 EVO 1TB NVMe M.2 इंटरनल एसएसडी",
+        ta: "சாம்சங் 990 EVO 1TB NVMe M.2 உள் SSD",
+        te: "సామ్‌సంగ్ 990 EVO 1TB NVMe M.2 ఇంటర్నల్ SSD",
+        kn: "ಸ್ಯಾಮ್‌ಸಂಗ್ 990 EVO 1TB NVMe M.2 ಆಂತರಿಕ SSD",
+        ml: "സാംസങ് 990 EVO 1TB NVMe M.2 ഇന്റേണൽ SSD",
+        bn: "স্যামসাং ৯৯০ EVO 1TB NVMe M.2 ইন্টারনাল SSD",
+        mr: "सॅमसंग 990 EVO 1TB NVMe M.2 अंतर्गत SSD",
+        ur: "سام سنگ 990 EVO 1TB NVMe M.2 اندرونی ایس ایس ڈی",
+        pa: "ਸੈਮਸੰਗ 990 EVO 1TB NVMe M.2 ਅੰਦਰੂਨੀ SSD",
+        gu: "સેમસંગ 990 EVO 1TB NVMe M.2 આંતરિક SSD"
+      }
+    },
+    {
+      id: "bs-cmp-monitor",
+      link: "computers.html",
+      image: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=300&q=80",
+      rating: "★★★★☆",
+      reviews: "2,046",
+      dealBadgeKey: "limited_time_deal",
+      price: 21999,
+      mrp: 32999,
+      title: {
+        en: "LG UltraGear 27\" 165Hz QHD Gaming Monitor",
+        hi: "एलजी अल्ट्रागियर 27\" 165Hz QHD गेमिंग मॉनिटर",
+        ta: "LG அல்ட்ராகியர் 27\" 165Hz QHD கேமிங் மானிட்டர்",
+        te: "LG అల్ట్రాగియర్ 27\" 165Hz QHD గేమింగ్ మానిటర్",
+        kn: "LG ಅಲ್ಟ್ರಾಗಿಯರ್ 27\" 165Hz QHD ಗೇಮಿಂಗ್ ಮಾನಿಟರ್",
+        ml: "LG അൾട്രാഗിയർ 27\" 165Hz QHD ഗെയിമിംഗ് മോണിറ്റർ",
+        bn: "LG আল্ট্রাগিয়ার ২৭\" 165Hz QHD গেমিং মনিটর",
+        mr: "LG अल्ट्रागियर 27\" 165Hz QHD गेमिंग मॉनिटर",
+        ur: "LG الٹرا گیئر 27\" 165Hz QHD گیمنگ مانیٹر",
+        pa: "LG ਅਲਟਰਾਗੀਅਰ 27\" 165Hz QHD ਗੇਮਿੰਗ ਮਾਨੀਟਰ",
+        gu: "LG અલ્ટ્રાગિયર 27\" 165Hz QHD ગેમિંગ મોનિટર"
+      }
+    }
+  ];
+
   const HOMEPAGE_DEALS = [
     {
       id: "d1",
@@ -246,7 +435,7 @@
       price: 49990,
       oldPrice: 65000,
       discount: 23,
-      badgeKey: "todays_hot_deals",
+      badgeKey: "limited_time_deal",
       claimed: 60,
       title: {
         en: "AstraBook Pro 14\"",
@@ -399,7 +588,7 @@
       wrappers.forEach((wrapper) => {
         if (wrapper.dataset && wrapper.dataset.paddlesAttached === "true") return;
         if (wrapper.dataset) wrapper.dataset.paddlesAttached = "true";
-        const row = wrapper.querySelector(".amz-deal-strip-row, .amz-shelf-row, #homeTopPicksGrid, #homeDealsGrid, #homeRecommendedShelfRow, #homeBrowsingHistoryRow");
+        const row = wrapper.querySelector(".amz-deal-strip-row, .amz-shelf-row, #homeTopPicksGrid, #homeDealsGrid, #homeBestsellingRail, #homeRecommendedShelfRow, #homeBrowsingHistoryRow");
         const prevBtn = wrapper.querySelector(".amz-carousel-paddle.prev");
         const nextBtn = wrapper.querySelector(".amz-carousel-paddle.next");
         if (row && prevBtn) {
@@ -509,6 +698,35 @@
       }).join("");
     }
 
+    // 3b. Bestselling Laptops & Components Rail
+    const bestSellersContainer = document.getElementById("homeBestsellingRail");
+    if (bestSellersContainer) {
+      bestSellersContainer.innerHTML = HOMEPAGE_BESTSELLERS.map((prod) => {
+        const titleText = (prod.title && (prod.title[activeLang] || prod.title.en)) || "Product";
+        const safeTitle = titleText.replace(/"/g, "&quot;");
+        const jsTitle = titleText.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+        const badgeLabel = prod.dealBadgeKey === "limited_time_deal" ? limitedTimeDealText : (dict[prod.dealBadgeKey] || prod.dealBadgeKey);
+        return `
+          <div class="amz-shelf-card">
+            <a href="${prod.link}" class="amz-shelf-img-wrap">
+              <img src="${prod.image}" alt="${safeTitle}" loading="lazy">
+            </a>
+            <a href="${prod.link}" class="amz-shelf-product-title" title="${safeTitle}">${titleText}</a>
+            <div class="amz-shelf-rating">
+              <span class="amz-shelf-stars">${prod.rating}</span>
+              <span>(${prod.reviews})</span>
+            </div>
+            <div class="amz-shelf-price-row">
+              <span class="amz-shelf-deal-badge">${badgeLabel}</span>
+              <div class="amz-shelf-price"><sup>₹</sup>${prod.price.toLocaleString("en-IN")}</div>
+              <div class="amz-shelf-mrp">M.R.P.: ${moneyINR(prod.mrp)}</div>
+            </div>
+            <button class="amz-hp-atc-btn amz-shelf-add-btn add-btn" type="button" onclick="addToCart({id: '${prod.id}', name: '${jsTitle}', price: ${prod.price}, image: '${prod.image}'}, this)">${addToCartText}</button>
+          </div>
+        `;
+      }).join("");
+    }
+
     // 4. Browsing History Row
     const historyContainer = document.getElementById("homeBrowsingHistoryRow");
     if (historyContainer) {
@@ -540,6 +758,7 @@
   // Export globally
   window.HOMEPAGE_TOP_PICKS = HOMEPAGE_TOP_PICKS;
   window.HOMEPAGE_RECOMMENDED = HOMEPAGE_RECOMMENDED;
+  window.HOMEPAGE_BESTSELLERS = HOMEPAGE_BESTSELLERS;
   window.HOMEPAGE_DEALS = HOMEPAGE_DEALS;
   window.renderHomepageProducts = renderHomepageProducts;
   window.renderProducts = renderHomepageProducts;
