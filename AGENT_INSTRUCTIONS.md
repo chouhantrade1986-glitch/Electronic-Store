@@ -1,5 +1,49 @@
 # ElectroMart — AI Agent Guidelines & Architecture Manual (AI एजेंट दिशा-निर्देश)
 
+---
+
+## 0. AUTONOMOUS AMAZON-CLONE ROADMAP (Phase 57+) — START HERE / स्वायत्त रोडमैप
+
+> **Operating mode:** Har naya session **autonomously** kaam shuru kare. User se "kya banana hai?" poochhna zaroori nahi — neeche diye standards aur queue ko padhkar agla adhoora item uthao, TDD se poora karo, sabhi gates pass karo, commit + push karo, aur Hindi report do. Koi bhi kaam tab tak "done" nahi jab tak Definition of Done (Section 0.4) poora na ho.
+
+### 0.1 Mission
+ElectroMart ko har page par **100% authentic Amazon-clone style theme & UX** dena — layout, spacing, typography, colour tokens, interaction patterns — jabki **100% pure ElectroMart customer-facing branding** (zero third-party marketplace naam) bani rahe.
+
+### 0.2 Non-negotiable clone standards (har page par lagu)
+| # | Standard | Exact requirement |
+|---|---|---|
+| 1 | **PDP layout** | `product-detail.html` par **3-column** structure: (a) left image gallery/thumbnails, (b) centre details (title, rating, price block, bullets, offers), (c) right **Buy Box** (`#buyBox`) sticky. |
+| 2 | **Homepage category grids** | `index.html` par har category shelf **4 cards per row** desktop par (`repeat(4, minmax(0, 1fr))`), 2 per row tablet, 1–2 mobile. |
+| 3 | **Department sidebars** | `computers.html` / `laptops.html` / `printers.html` par **2-column** layout: 240px sticky `aside.dept-sidebar-rail` + `1fr` deal-card grid (`department-hub.css`). |
+| 4 | **CTA colour tokens** | Add to Cart = **`#ffd814`** (hover `#f7ca00`), Buy Now = **`#ffa41c`** (hover `#fa8900`). Kisi bhi page par inhe badalna mana hai. |
+| 5 | **Header sub-nav** | Shared header me theek **7 links** (`class="category-quick-link"`) — Today's Deals, Best Sellers, Buy Again, Coupons, Gift Cards, ElectroMart Plus, Customer Service. |
+| 6 | **"All" drawer** | `#deptSidebar` me theek **4 sections** (`class="dept-section"`): Trending, Shop by Department, Programs, Help & Settings. |
+| 7 | **11-language i18n** | Har naya customer-facing string `translations.js` ki **saari 11 dictionaries** (`en, hi, ta, te, kn, ml, bn, mr, ur, pa, gu`) me ho; language hamesha dono keys me likho (`electromart_lang_v1` + `electromart_lang`). |
+| 8 | **Mobile header** | ≤600px par compact header (wrap + icon-only location pin + full-width search). Document scrollWidth viewport se kabhi bada na ho (390px baseline). |
+| 9 | **Brand safety** | Badge = **"ElectroMart's Choice"**, filters = **"ElectroMart Filters"**, currency ₹ INR. Koi third-party marketplace naam customer-visible text/alt/title/aria/placeholder/tooltip me nahi. |
+| 10 | **Data protection (permanent)** | `backend/src/data/db.json`, `db.json.bak`, `backend/.env`, `opencode.json`, `openconfig.json` ko **kabhi modify/stage/commit/push mat karo**; `stash@{0}` kabhi drop mat karo. Baseline/smoke run se pehle inki SHA256 lo, temp me backup lo, aur run ke baad **byte-for-byte** verify karo. |
+
+### 0.3 Self-driving phase queue (agla item upar se uthao)
+1. **Phase 57 (completed 13 Dec 2026):** Roadmap embed, safe visual-baseline refresh (13/13, `db.json` untouched), `.gitignore` hygiene, verification + push. **Next up: Phase 58.**
+2. **Phase 58:** PDP 3-column Buy Box parity audit — gallery rail, price block (M.R.P. strikethrough, deal %, FREE Delivery), sticky Buy Box qty + Add to Cart/Buy Now tokens.
+3. **Phase 59:** Homepage 4-card category shelves + horizontal scroll rails parity across all 11 languages.
+4. **Phase 60:** Department hub parity — part/brand filter facets, sort bar, pagination, equal-height deal cards on all three hubs.
+5. **Phase 61:** Cart → Checkout → Orders end-to-end UX parity (order summary rail, delivery slot, coupon chips, address cards).
+6. **Phase 62:** Accessibility & RTL sweep (Urdu RTL, focus rings, keyboard nav, `aria-*` labels) on every core page.
+7. **Phase 63:** Performance & visual-baseline hardening (lazy images, CLS, CI baseline re-lock, mobile 390px regression lock).
+
+### 0.4 Definition of Done (kisi bhi phase ke liye)
+- Focused failing test pehle likha (TDD), phir implementation.
+- `node scratch/run_all_tests.js` → **saare suites PASS** (currently 91/91).
+- `npm --prefix backend run test:unit` → **175/175 PASS**.
+- `node scratch/test-brand-safety-and-legal-compliance.js` → **PASS**.
+- `npm run smoke:baseline:verify` → **13/13** (agar layout badla ho to baseline CI me re-lock, `db.json` ko chhue bina).
+- 390px mobile: `pageWidth == viewportWidth`, 0 console errors.
+- Sirf safe files commit; `db.json`/`.bak`/`.env`/`opencode.json`/`openconfig.json` untouched; `stash@{0}` intact.
+- Commit local identity: `Arif Mohmmad <chouhantrade1986@gmail.com>` (`--local`), push `origin/main`, phir Hindi कार्य प्रगति रिपोर्ट.
+
+---
+
 > [!IMPORTANT]
 > **सभी AI एजेंट्स (VS Code, Claude, Copilot, Antigravity) के लिए अनिवार्य नियम:**
 > 1. ElectroMart एक पूर्ण ई-कॉमर्स प्लेटफ़ॉर्म है जो परिचित भारतीय marketplace UX patterns और **11 भारतीय भाषाओं (i18n)** पर आधारित है।

@@ -1,6 +1,6 @@
 ﻿{
     "baselineType":  "ui-visual",
-    "generatedAt":  "2026-11-27T22:54:55Z",
+    "generatedAt":  "2026-12-13T13:59:47Z",
     "sourceDir":  "C:\\Users\\Lenovo E530\\Documents\\GitHub\\Electronic-Store\\qa-reports\\ui",
     "destinationDir":  "C:\\Users\\Lenovo E530\\Documents\\GitHub\\Electronic-Store\\qa-baselines\\ui",
     "files":  [
@@ -36,38 +36,38 @@
                   },
                   {
                       "name":  "qa-phase52-pdp-reviews.png",
-                      "bytes":  419818,
-                      "sha256":  "EFD833A2133321D63C94B3D61BA1569F7A799E523636ADB9614B69E779AF280C"
+                      "bytes":  416260,
+                      "sha256":  "7642712900955DC76112B867A8CC5FA1B77D443C4A7876A8103FC36E91A7673F"
                   },
                   {
                       "name":  "qa-phase52-coupons.png",
-                      "bytes":  320451,
-                      "sha256":  "BC05BD01EB41FE4AA1870FF60536B7578B825C10280C71956B579C4E3C38D6DF"
+                      "bytes":  313513,
+                      "sha256":  "C8960471815DAE6843BC2FF7691EB6FE2F0E6CD241015AE9281F9E288D4126B3"
                   },
                   {
                       "name":  "qa-phase52-buy-again.png",
-                      "bytes":  206998,
-                      "sha256":  "1DC4CB2CE6EE1599FC11C0594787889151F37671B92312D6E443E7E9D03B5905"
+                      "bytes":  204174,
+                      "sha256":  "7CD53E3F06E9F610653C568898F586129413E71142C80C2D5051D4B6A2833DB0"
                   },
                   {
                       "name":  "qa-phase52-coupons-hi-desktop.png",
-                      "bytes":  301855,
-                      "sha256":  "3F476FA8381248CCA99807032B89547416F0AD136678553F22E9AE67BDA12875"
+                      "bytes":  294429,
+                      "sha256":  "720D70351852041B6FCD0BF0D2B77A0DA6AAE296364C98028622D8E4A9A011B0"
                   },
                   {
                       "name":  "qa-phase52-buy-again-hi-mobile.png",
-                      "bytes":  107061,
-                      "sha256":  "CA09237914E418BE06E455ABD22F62EAC71C97A3DB2D3014F53B1BD1DCFCD86E"
+                      "bytes":  109053,
+                      "sha256":  "AE078DB9D6002891202EC31ABC356C88758C695489205B72FF90CD3263666D66"
                   },
                   {
                       "name":  "qa-phase52-buy-again-ur-desktop.png",
-                      "bytes":  207823,
-                      "sha256":  "C329B4002F3C719A8193498E04A472B30E2B5B642E9FE0A7BE1D90125805F7BB"
+                      "bytes":  204251,
+                      "sha256":  "CFC09EFD6E2CE0D3D4CA1AF7AE10DA70FC4B58135903FAE059E031BA61432DFE"
                   },
                   {
                       "name":  "qa-phase52-coupons-ur-mobile.png",
-                      "bytes":  254551,
-                      "sha256":  "770DB49317BFE7768CD9D4704D71DC7EB51393A2A43EA0CC2B7FCBD1F37D4AD9"
+                      "bytes":  260860,
+                      "sha256":  "75889A36A9CD8EBB1B35E29E630CE1048F149C261917E6A161D35FDD3409020C"
                   }
               ]
 }

@@ -32,3 +32,13 @@ qa-*-dom.html
 
 # Keep locked visual baseline images versioned
 !qa-baselines/ui/*.png
+
+# Local agent/tooling config (never commit or push)
+opencode.json
+openconfig.json
+
+# Temporary test-output artifacts from local runs
+deploy_test_output.txt
+exit_code.txt
+frontend_test_output.txt
+terminal_check.txt
