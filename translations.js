@@ -2199,14 +2199,15 @@
       }
     }
 
-    // 11. Trigger Dynamic Homepage Products, Deals & Cart Re-render
+    // 11. Trigger Dynamic Homepage Products & Deals Re-render.
+    // Phase 58: the cart is intentionally NOT re-rendered here. renderCart() schedules its
+    // own translation refresh, so calling it from inside applyFullPageTranslation created a
+    // mutual loop (translate -> renderCart -> translate) and re-rendered translated rows back
+    // to English defaults. The universal-i18n-bus re-renders the cart on language change.
     if (typeof window.renderHomepageProducts === "function") {
       window.renderHomepageProducts(selectedLang);
     } else if (typeof window.renderProducts === "function") {
       window.renderProducts(selectedLang);
-    }
-    if (typeof window.renderCart === "function") {
-      window.renderCart();
     }
     if (typeof window.renderBestSellers === "function") {
       window.renderBestSellers(selectedLang);
@@ -10211,6 +10212,10 @@ const AMAZON_COMPARE_HUB_I18N = {
         localStorage.setItem("electromart_lang_v1", selectedLang);
         localStorage.setItem("electromart_lang", selectedLang);
         applyFullPageTranslation(selectedLang);
+        // Let the universal i18n bus re-render language-dependent lists (incl. the cart).
+        try {
+          window.dispatchEvent(new CustomEvent("languageChanged", { detail: { lang: selectedLang } }));
+        } catch (err) {}
       }
     });
 

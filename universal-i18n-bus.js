@@ -32,26 +32,34 @@
       }
     });
 
-    // 4. Trigger active page re-renderers
-    if (typeof window.renderProductDetailPage === "function" && (window.currentLoadedProduct || window.activeRenderedProduct)) {
-      window.renderProductDetailPage(window.currentLoadedProduct || window.activeRenderedProduct);
-    }
-    if (typeof window.renderProductsList === "function" && window.allLoadedProducts) {
-      window.renderProductsList(window.allLoadedProducts);
-    }
-    if (typeof window.renderHomepageProducts === "function") {
-      window.renderHomepageProducts(lang);
-    } else if (typeof window.renderProducts === "function") {
-      window.renderProducts(lang);
-    }
-    if (typeof window.renderTodaysDeals === "function") {
-      window.renderTodaysDeals(lang);
-    }
-    if (typeof window.renderBestSellers === "function") {
-      window.renderBestSellers(lang);
-    }
-    if (typeof window.renderCart === "function") {
-      window.renderCart();
+    // 4. Trigger active page re-renderers (deferred: these are layout-heavy and
+    // must not block DOMContentLoaded / first paint on low-end hardware).
+    const rerender = () => {
+      if (typeof window.renderProductDetailPage === "function" && (window.currentLoadedProduct || window.activeRenderedProduct)) {
+        window.renderProductDetailPage(window.currentLoadedProduct || window.activeRenderedProduct);
+      }
+      if (typeof window.renderProductsList === "function" && window.allLoadedProducts) {
+        window.renderProductsList(window.allLoadedProducts);
+      }
+      if (typeof window.renderHomepageProducts === "function") {
+        window.renderHomepageProducts(lang);
+      } else if (typeof window.renderProducts === "function") {
+        window.renderProducts(lang);
+      }
+      if (typeof window.renderTodaysDeals === "function") {
+        window.renderTodaysDeals(lang);
+      }
+      if (typeof window.renderBestSellers === "function") {
+        window.renderBestSellers(lang);
+      }
+      if (typeof window.renderCart === "function") {
+        window.renderCart();
+      }
+    };
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(rerender);
+    } else {
+      rerender();
     }
   }
 

@@ -149,17 +149,25 @@
       || cat.indexOf("printer") !== -1
       || cat.indexOf("cartridge") !== -1);
 
+    // Shared laptop classifier: model families also count even when the upstream
+    // category is a generic store/accessory bucket (e.g. "accessory" for Acer Aspire,
+    // "asus-store" for TUF), while obvious accessories stay out.
+    var laptopFamily = /\baspire\b|\bpredator\b|\bnitro\b|\bswift\b|\blegion\b|\bthinkbook\b|\btuf\b|\bstrix\b|\brog\b|\bprobook\b|\belitebook\b|\bvictus\b|\benvy\b|\bomen\b|\bsatellite\b/.test(s);
+    var accessoryNoun = /mouse|keyboard|sleeve|backpack|\bbag\b|\bcover\b|\bcase\b|\bstand\b|cooling pad|\bdock\b|\bhub\b|charger|adapter/.test(s);
+    var isLaptop = /laptop|notebook|thinkpad|ideapad|vivobook|zenbook|pavilion|inspiron|macbook|chromebook|latitude|vostro/.test(s)
+      || cat.indexOf("laptop") !== -1
+      || cat === "apple"
+      || (laptopFamily && !accessoryNoun);
+
     if (dept === "printers") {
       return isPrinter;
     }
     if (dept === "laptops") {
-      return /laptop|notebook|thinkpad|ideapad|vivobook|zenbook|pavilion|inspiron|macbook|chromebook|latitude|vostro/.test(s)
-        || cat.indexOf("laptop") !== -1
-        || cat === "apple";
+      return isLaptop;
     }
     // computers
     if (isPrinter) return false;
-    if (/laptop|notebook/.test(s) || cat.indexOf("laptop") !== -1) return false;
+    if (isLaptop) return false;
     if (/phone|smartphone|smartwatch|activity tracker|vr headset|virtual reality|smart tv|television|\bled\b.*\btv\b|soundbar|projector|earbud|headphone|bluetooth speaker/.test(s)) {
       return false;
     }

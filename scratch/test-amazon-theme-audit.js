@@ -104,6 +104,17 @@ assert.strictEqual(hub.deptMatch(ssd, 'computers'), true, 'SSD must match comput
 assert.strictEqual(hub.partMatch(ssd, 'Internal SSDs & Storage', 'computers'), true, 'partMatch must filter SSDs');
 assert.strictEqual(hub.partMatch(i3Cpu, 'Internal SSDs & Storage', 'computers'), false, 'partMatch must exclude CPU from SSDs');
 
+// Phase 58: laptop model families must reach the laptops hub even when the upstream
+// category is a generic bucket, and must not leak into computers; peripherals stay out.
+const aspire = { id: 'asp1', name: 'Acer Aspire 5 A515-45-R4KX Ryzen 5 5500U 8 GB 512 GB SSD', category: 'accessory', brand: 'Acer', price: 54990, status: 'active' };
+const tufLaptop = { id: 'tuf1', name: 'ASUS TUF Gaming F15 FX506HEB Intel Core i5 GTX 1650', category: 'asus-store', brand: 'ASUS', price: 72990, status: 'active' };
+const rogMouse = { id: 'm1', name: 'ASUS ROG Strix Impact Gaming Mouse', category: 'accessory', brand: 'ASUS', price: 2499, status: 'active' };
+assert.strictEqual(hub.deptMatch(aspire, 'laptops'), true, 'Acer Aspire laptop must match laptops despite a generic "accessory" category');
+assert.strictEqual(hub.deptMatch(aspire, 'computers'), false, 'Acer Aspire laptop must not leak into computers');
+assert.strictEqual(hub.deptMatch(tufLaptop, 'laptops'), true, 'ASUS TUF gaming laptop must match laptops');
+assert.strictEqual(hub.deptMatch(tufLaptop, 'computers'), false, 'ASUS TUF laptop must not leak into computers');
+assert.strictEqual(hub.deptMatch(rogMouse, 'laptops'), false, 'ROG gaming mouse must NOT match laptops');
+
 // Cart map contract check: must preserve/write { [id]: qty } map, NOT array
 store.electromart_cart_v1 = JSON.stringify({ existingItem: 2 });
 hub.addCart(ssd, null);

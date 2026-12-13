@@ -24,8 +24,8 @@ ElectroMart ko har page par **100% authentic Amazon-clone style theme & UX** den
 | 10 | **Data protection (permanent)** | `backend/src/data/db.json`, `db.json.bak`, `backend/.env`, `opencode.json`, `openconfig.json` ko **kabhi modify/stage/commit/push mat karo**; `stash@{0}` kabhi drop mat karo. Baseline/smoke run se pehle inki SHA256 lo, temp me backup lo, aur run ke baad **byte-for-byte** verify karo. |
 
 ### 0.3 Self-driving phase queue (agla item upar se uthao)
-1. **Phase 57 (completed 13 Dec 2026):** Roadmap embed, safe visual-baseline refresh (13/13, `db.json` untouched), `.gitignore` hygiene, verification + push. **Next up: Phase 58.**
-2. **Phase 58:** PDP 3-column Buy Box parity audit — gallery rail, price block (M.R.P. strikethrough, deal %, FREE Delivery), sticky Buy Box qty + Add to Cart/Buy Now tokens.
+1. **Phase 57 (completed 13 Dec 2026):** Roadmap embed, safe visual-baseline refresh (13/13, `db.json` untouched), `.gitignore` hygiene, verification + push.
+2. **Phase 58 (completed 13 Dec 2026):** PDP 3-column Buy Box parity **verified & locked** (`scratch/test-amazon-phase58.js`), department-hub laptop-family classifier fixed (Acer Aspire / ASUS TUF now reach `laptops.html`, never leak into `computers.html`), `index.html` broken favicon PNGs replaced with the shipped `favicon.ico`, and the `cart.html` 30s navigation flake **root-caused & fixed** — an infinite `applyFullPageTranslation → renderCart → applyFullPageTranslation` loop plus synchronous post-render translation made the first paint a ~17s blocking task; cart now loads in ~1.3–2.1s with correct 11-language row labels and 0 console errors. Frontend 92/92, backend 175/175, baselines 13/13. **Next up: Phase 59.**
 3. **Phase 59:** Homepage 4-card category shelves + horizontal scroll rails parity across all 11 languages.
 4. **Phase 60:** Department hub parity — part/brand filter facets, sort bar, pagination, equal-height deal cards on all three hubs.
 5. **Phase 61:** Cart → Checkout → Orders end-to-end UX parity (order summary rail, delivery slot, coupon chips, address cards).
@@ -34,7 +34,7 @@ ElectroMart ko har page par **100% authentic Amazon-clone style theme & UX** den
 
 ### 0.4 Definition of Done (kisi bhi phase ke liye)
 - Focused failing test pehle likha (TDD), phir implementation.
-- `node scratch/run_all_tests.js` → **saare suites PASS** (currently 91/91).
+- `node scratch/run_all_tests.js` → **saare suites PASS** (currently 92/92).
 - `npm --prefix backend run test:unit` → **175/175 PASS**.
 - `node scratch/test-brand-safety-and-legal-compliance.js` → **PASS**.
 - `npm run smoke:baseline:verify` → **13/13** (agar layout badla ho to baseline CI me re-lock, `db.json` ko chhue bina).

@@ -634,6 +634,29 @@ function syncHeaderCartCount() {
   }
 }
 
+// Phase 58: full-page translation after a cart re-render is layout-heavy (it walks every
+// [data-i18n] node against the theme CSS). Running it inline turned the initial paint into
+// a ~17s blocking task on low-end hardware and tripped the 30s navigation budget. Coalesce
+// all requests and run the pass in its own macrotask so the page can yield between frames.
+let pendingTranslationFrame = 0;
+let lastCheckoutButtonText = "";
+function scheduleTranslationRefresh() {
+  if (typeof window.applyFullPageTranslation !== "function") return;
+  if (pendingTranslationFrame) return;
+  const lang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+  pendingTranslationFrame = setTimeout(() => {
+    pendingTranslationFrame = 0;
+    if (typeof window.applyFullPageTranslation === "function") {
+      window.applyFullPageTranslation(lang);
+    }
+    // applyFullPageTranslation rewrites the static #checkoutBtn label from data-i18n and drops
+    // the live "(n items)" suffix, so restore the count-aware label we rendered.
+    if (checkoutBtn && lastCheckoutButtonText) {
+      checkoutBtn.textContent = lastCheckoutButtonText;
+    }
+  }, 0);
+}
+
 function renderCart() {
   syncHeaderCartCount();
   const rows = getCartRows();
@@ -656,6 +679,7 @@ function renderCart() {
   totalEl.textContent = money(subtotal);
   orderTotalEl.textContent = money(total);
   checkoutBtn.textContent = `${proceedLabel} (${itemCount} ${itemsLabel})`;
+  lastCheckoutButtonText = checkoutBtn.textContent;
   checkoutBtn.disabled = itemCount === 0;
 
   const cartTaxLabel = document.getElementById("cartTaxLabel");
@@ -785,18 +809,14 @@ function renderCart() {
       </div>
     `;
     renderSavedForLater();
-    if (typeof window.applyFullPageTranslation === "function") {
-      window.applyFullPageTranslation(currentLang);
-    }
+    scheduleTranslationRefresh();
     return;
   }
 
   cartItemsEl.innerHTML = rows.map((row) => cartItemCard(row, currentLang)).join("");
   renderSavedForLater();
 
-  if (typeof window.applyFullPageTranslation === "function") {
-    window.applyFullPageTranslation(currentLang);
-  }
+  scheduleTranslationRefresh();
 }
 
 window.renderCart = renderCart;
@@ -1080,4 +1100,14 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   });
 }
 
-renderCart();
+// Phase 58: defer the first paint of the cart so parsing/DOMContentLoaded are not
+// blocked by cart layout work (measured ~3.4s of render on low-end hardware).
+if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => window.requestAnimationFrame(renderCart), { once: true });
+  } else {
+    window.requestAnimationFrame(renderCart);
+  }
+} else {
+  renderCart();
+}
