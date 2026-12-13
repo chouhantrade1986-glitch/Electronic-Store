@@ -738,6 +738,13 @@
   padding-top: 12px;
 }
 
+.tracking-panel .amz-tracking-progress-label {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f1111;
+}
+
 .tracking-note {
   margin: 0 0 10px;
   color: #374151;

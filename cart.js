@@ -508,6 +508,8 @@ function cartItemCard(row, currentLang) {
   const translations = window.EM_TRANSLATIONS?.[currentLang] || window.EM_TRANSLATIONS?.en || {};
   const quantityLabel = String(translations.qty_label || "Quantity").replace(/[:：]\s*$/, "");
   const removeLabel = translations.delete || "Remove";
+  const decreaseLabel = translations.p61_qty_decrease || "Decrease quantity";
+  const increaseLabel = translations.p61_qty_increase || "Increase quantity";
 
   // Qty options up to max(10, row.quantity)
   const maxOptions = Math.max(10, row.quantity);
@@ -561,11 +563,13 @@ function cartItemCard(row, currentLang) {
         </label>
         
         <div class="amz-item-actions-row">
-          <div class="amz-qty-select-wrap">
-            <span style="font-size:12px;color:#565959;margin-right:4px;" data-i18n="qty_label">Qty:</span>
-            <select class="amz-qty-select" data-action="change-qty" data-id="${row.id}" aria-label="${escapeAttributeText(quantityLabel)}: ${safeTitle}">
+          <div class="amz-qty-stepper" role="group" aria-label="${escapeAttributeText(`${quantityLabel}: ${title}`)}">
+            <span class="amz-qty-stepper-label" data-i18n="qty_label">Qty:</span>
+            <button type="button" class="amz-qty-step-btn" data-action="qty-step" data-step="-1" data-id="${row.id}" aria-label="${escapeAttributeText(`${decreaseLabel}: ${title}`)}" ${row.quantity <= 1 ? "disabled" : ""}>−</button>
+            <select class="amz-qty-select" data-action="change-qty" data-id="${row.id}" aria-label="${escapeAttributeText(`${quantityLabel}: ${title}`)}">
               ${qtyOptions.join("")}
             </select>
+            <button type="button" class="amz-qty-step-btn" data-action="qty-step" data-step="1" data-id="${row.id}" aria-label="${escapeAttributeText(`${increaseLabel}: ${title}`)}">+</button>
           </div>
           <span class="amz-action-divider" aria-hidden="true">|</span>
           <button class="amz-action-link" data-action="remove" data-id="${row.id}" type="button" data-i18n="delete" aria-label="${escapeAttributeText(`${translations.delete || "Delete"}: ${title}`)}">Delete</button>
@@ -957,6 +961,15 @@ document.addEventListener("click", (event) => {
     updateQuantity(productId, 1);
   } else if (action === "decrease") {
     updateQuantity(productId, -1);
+  } else if (action === "qty-step") {
+    const step = Number(button.getAttribute("data-step")) || 0;
+    const row = getCartRows().find((item) => String(item.id) === productId);
+    if (row && step) {
+      const nextQty = Math.max(1, Math.min(10, Number(row.quantity || 1) + step));
+      if (nextQty !== Number(row.quantity)) {
+        setQuantity(productId, nextQty);
+      }
+    }
   } else if (action === "remove") {
     removeItem(productId);
   } else if (action === "remove-exchange") {

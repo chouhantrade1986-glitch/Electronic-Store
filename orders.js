@@ -1309,6 +1309,7 @@ function trackingPanel(order) {
 
   const stepperHtml = `
     <div class="amz-tracking-stepper-wrap">
+      <p class="amz-tracking-progress-label" data-i18n="p61_order_progress">Order progress</p>
       <div class="amz-tracking-stepper">
         <div class="amz-tracking-stepper-progress" style="width: ${stepperProgressPercent}%;"></div>
         ${milestones.map((m, idx) => {
@@ -1750,7 +1751,7 @@ function orderCard(order) {
           <div class="order-top-links">
             <a href="javascript:void(0);" class="view-order-details-link" data-id="${order.id}" data-i18n="view_order_details">View order details</a>
             <span>|</span>
-            <a href="invoice.html?orderId=${encodeURIComponent(order.id)}" target="_blank" rel="noopener" data-i18n="download_invoice">Invoice ▾</a>
+            <a href="invoice.html?orderId=${encodeURIComponent(order.id)}" target="_blank" rel="noopener" data-i18n="p61_view_invoice">View Invoice</a>
           </div>
         </div>
       </div>

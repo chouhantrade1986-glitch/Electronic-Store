@@ -6,6 +6,7 @@ const ORDER_NOTIFICATIONS_STORAGE_KEY = "electromart_order_notifications_v1";
 const OFFLINE_DEMO_STORAGE_KEY = "electromart_allow_offline_demo";
 const COUPON_STORAGE_KEY = "electromart_coupon_v1";
 const DELIVERY_SLOT_STORAGE_KEY = "electromart_delivery_slot_v1";
+const DELIVERY_SPEED_STORAGE_KEY = "electromart_delivery_speed_v1";
 const CHECKOUT_IDEMPOTENCY_STORAGE_KEY = "electromart_checkout_idempotency_v1";
 const CHECKOUT_CART_FINGERPRINT_STORAGE_KEY = "electromart_checkout_cart_fingerprint_v1";
 const EXCHANGE_IMEI_SESSION_PREFIX = "electromart_exchange_imei_v1:";
@@ -446,6 +447,81 @@ function saveDeliverySlotState(state) {
   } catch (error) {
     return;
   }
+}
+
+function getDeliverySpeed() {
+  try {
+    const raw = localStorage.getItem(DELIVERY_SPEED_STORAGE_KEY);
+    return raw === "express" ? "express" : "standard";
+  } catch (error) {
+    return "standard";
+  }
+}
+
+function saveDeliverySpeed(speed) {
+  try {
+    localStorage.setItem(DELIVERY_SPEED_STORAGE_KEY, speed === "express" ? "express" : "standard");
+  } catch (error) {
+    return;
+  }
+}
+
+function syncDeliverySpeedUI(speed) {
+  const chosen = speed === "express" ? "express" : "standard";
+  document.querySelectorAll('input[name="deliverySpeed"]').forEach((input) => {
+    input.checked = input.value === chosen;
+    const card = input.closest(".amz-delivery-speed-card");
+    if (card) card.classList.toggle("selected", input.checked);
+  });
+}
+
+function checkoutT(key, fallback) {
+  const lang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+  const dict = window.EM_TRANSLATIONS?.[lang] || window.EM_TRANSLATIONS?.en || {};
+  return dict[key] || fallback;
+}
+
+function renderInstrumentChips() {
+  const chipCoupon = document.getElementById("instrumentChipCoupon");
+  const chipGift = document.getElementById("instrumentChipGiftCard");
+  const chipWallet = document.getElementById("instrumentChipWallet");
+  const chipEmpty = document.getElementById("instrumentChipEmpty");
+  if (!chipCoupon || !chipGift || !chipWallet || !chipEmpty) return;
+
+  let visible = 0;
+
+  const coupon = typeof loadCouponState === "function" ? loadCouponState() : null;
+  if (coupon && coupon.code) {
+    chipCoupon.hidden = false;
+    chipCoupon.textContent = `${checkoutT("p61_instrument_coupon", "Coupon")}: ${coupon.code}`;
+    visible += 1;
+  } else {
+    chipCoupon.hidden = true;
+  }
+
+  const giftInput = document.getElementById("checkoutGiftCardCode");
+  const giftCode = String(giftInput?.value || "").trim();
+  if (giftCode) {
+    chipGift.hidden = false;
+    chipGift.textContent = `${checkoutT("p61_instrument_gift_card", "Gift Card")}: ••••${giftCode.slice(-4)}`;
+    visible += 1;
+  } else {
+    chipGift.hidden = true;
+  }
+
+  const walletToggle = document.getElementById("checkoutUseWalletBalance");
+  const walletRadio = document.getElementById("paymentMethodWallet");
+  const walletActive = Boolean((walletToggle && walletToggle.checked) || (walletRadio && walletRadio.checked));
+  if (walletActive) {
+    const balanceText = document.getElementById("checkoutWalletBalanceBadge")?.textContent?.trim() || "";
+    chipWallet.hidden = false;
+    chipWallet.textContent = `${checkoutT("p61_instrument_wallet", "ElectroMart Pay")}${balanceText ? `: ${balanceText}` : ""}`;
+    visible += 1;
+  } else {
+    chipWallet.hidden = true;
+  }
+
+  chipEmpty.hidden = visible > 0;
 }
 const staticCatalog = [
   { id: "1", name: "AstraBook Pro 14", price: 999, image: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=80" },
@@ -1207,7 +1283,9 @@ function getPricingBreakdown(rows) {
   const itemCount = rows.reduce((sum, row) => sum + row.quantity, 0);
   const subtotal = rows.reduce((sum, row) => sum + row.quantity * row.price + (row.protectionPlan ? row.quantity * row.protectionPlan.price : 0), 0);
   const primeActive = isPrimeActive();
-  const shipping = itemCount > 0 ? (primeActive || subtotal >= 499 ? 0 : 19) : 0;
+  const baseShipping = itemCount > 0 ? (primeActive || subtotal >= 499 ? 0 : 19) : 0;
+  const expressFee = itemCount > 0 && getDeliverySpeed() === "express" ? 99 : 0;
+  const shipping = baseShipping + expressFee;
   const couponState = loadCouponState();
   const coupon = evaluateCoupon(couponState?.code || "", subtotal, shipping);
   const appliedCoupon = COUPONS[coupon.code] || null;
@@ -1378,6 +1456,8 @@ function renderSummary(rows) {
       gstSplitBreakdown.hidden = true;
     }
   }
+  syncDeliverySpeedUI(getDeliverySpeed());
+  renderInstrumentChips();
   syncDeliverySlot(rows);
 }
 
@@ -2560,7 +2640,25 @@ async function initCheckout() {
 paymentMethodEls.forEach((element) => {
   element.addEventListener("change", () => {
     showPaymentDetails(getSelectedPaymentMethod());
+    renderInstrumentChips();
   });
+});
+
+// Phase 61: delivery speed selection updates the INR summary immediately.
+document.querySelectorAll('input[name="deliverySpeed"]').forEach((input) => {
+  input.addEventListener("change", () => {
+    saveDeliverySpeed(input.value);
+    syncDeliverySpeedUI(input.value);
+    renderSummary(currentCheckoutRows);
+  });
+});
+
+// Phase 61: instrument chips follow gift card / wallet input changes.
+["checkoutGiftCardCode", "checkoutUseWalletBalance", "paymentMethodWallet"].forEach((id) => {
+  const element = document.getElementById(id);
+  if (!element) return;
+  const eventName = element.tagName === "INPUT" && element.type === "text" ? "input" : "change";
+  element.addEventListener(eventName, renderInstrumentChips);
 });
 
 // Phase 44: re-quote the instalment whenever the bank or the tenure changes.

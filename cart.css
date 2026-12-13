@@ -601,6 +601,70 @@ a {
   text-align: center;
 }
 
+/* Phase 61: Amazon-style quantity stepper */
+.cart-page .amz-qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: #f0f2f2;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  box-shadow: 0 2px 5px rgba(15, 17, 17, 0.1);
+  padding: 2px 4px;
+}
+
+.cart-page .amz-qty-stepper-label {
+  font-size: 12px;
+  color: #565959;
+  margin: 0 4px 0 2px;
+}
+
+.cart-page .amz-qty-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #d5d9d9;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f1111;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.cart-page .amz-qty-step-btn:hover:not(:disabled) {
+  background: #f7fafa;
+  border-color: #a9b3b3;
+}
+
+.cart-page .amz-qty-step-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cart-page .amz-qty-stepper .amz-qty-select {
+  min-width: 42px;
+  text-align: center;
+}
+
+/* Phase 61: unified #ffd814 Proceed to Buy primary CTA */
+.cart-page #checkoutBtn {
+  background: #ffd814;
+  border: 1px solid #fcd200;
+  border-radius: 20px;
+  font-weight: 600;
+  color: #0f1111;
+  box-shadow: 0 2px 5px rgba(213, 217, 217, 0.5);
+}
+
+.cart-page #checkoutBtn:hover:not(:disabled) {
+  background: #f7ca00;
+}
+
 @media (max-width: 1080px) {
   .top-nav {
     grid-template-columns: 1fr;

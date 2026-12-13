@@ -250,6 +250,29 @@
           </div>
         </div>
         <div id="step3Body" class="amz-step-body" hidden>
+          <div class="amz-delivery-speed-group" id="deliverySpeedGroup" role="radiogroup" aria-label="Delivery speed">
+            <h3 class="amz-delivery-speed-title" data-i18n="p61_delivery_speed_title">Delivery speed</h3>
+            <div class="amz-delivery-speed-cards">
+              <label class="amz-delivery-speed-card selected" for="deliverySpeedStandard">
+                <input type="radio" name="deliverySpeed" id="deliverySpeedStandard" value="standard" checked />
+                <span class="amz-speed-copy">
+                  <strong data-i18n="p61_standard_delivery">Standard Delivery</strong>
+                  <span data-i18n="p61_standard_eta">FREE delivery in 3–5 days</span>
+                </span>
+                <span class="amz-speed-price" data-i18n="p61_free_delivery">FREE Delivery</span>
+              </label>
+              <label class="amz-delivery-speed-card" for="deliverySpeedExpress">
+                <input type="radio" name="deliverySpeed" id="deliverySpeedExpress" value="express" />
+                <span class="amz-speed-copy">
+                  <strong data-i18n="p61_express_delivery">Express Delivery</strong>
+                  <span data-i18n="p61_express_eta">Get it in 1–2 days</span>
+                </span>
+                <span class="amz-speed-price" data-i18n="p61_express_fee_label">Express Delivery fee</span>
+              </label>
+            </div>
+            <p id="deliverySpeedHelp" class="payment-note" data-i18n="p61_express_fee_note">Express Delivery adds ₹99. Standard Delivery is FREE on orders of ₹499 or more.</p>
+          </div>
+
           <div class="amz-delivery-slot-container">
             <h3 data-i18n="delivery_slot" style="font-size: 1.05rem; font-weight: 700; margin: 0 0 8px 0; color: #0f1111;">Choose a delivery window</h3>
             <label class="delivery-slot-label">
@@ -298,6 +321,16 @@
             <div id="clippedCouponsList" class="clipped-coupons-list" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px;"></div>
           </div>
           <button id="removeCouponBtn" type="button" class="remove-coupon-btn" hidden>Remove coupon</button>
+        </div>
+
+        <div class="amz-instrument-chips-wrap">
+          <p class="amz-instrument-chips-title" data-i18n="p61_instruments_title">Applied payment instruments</p>
+          <div id="checkoutInstrumentChips" class="amz-instrument-chips" aria-live="polite">
+            <span class="amz-instrument-chip" id="instrumentChipCoupon" hidden></span>
+            <span class="amz-instrument-chip" id="instrumentChipGiftCard" hidden></span>
+            <span class="amz-instrument-chip" id="instrumentChipWallet" hidden></span>
+            <span class="amz-instrument-chip amz-instrument-chip-empty" id="instrumentChipEmpty" data-i18n="p61_instrument_none">No instruments applied yet</span>
+          </div>
         </div>
 
         <p id="discountRow" hidden><span>Discount:</span> <strong id="discountValue">&#8377;0</strong></p>
