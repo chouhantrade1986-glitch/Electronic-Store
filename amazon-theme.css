@@ -2176,6 +2176,104 @@ body.dark-mode .dept-menu-divider {
   background: #333333 !important;
 }
 
+/* ===== Compact mobile header (≤600px): prevent horizontal page overflow =====
+   The desktop header is a nowrap flex row whose intrinsic width (brand + deliver
+   box + action rail + search) far exceeds a 390px viewport, which pushed the
+   document scrollWidth to ~764px. Below 600px the header now wraps, the location
+   button collapses to its pin, action cards drop their labels, and search owns
+   the full second row. */
+@media (max-width: 600px) {
+  .site-header .top-nav,
+  .top-nav {
+    flex-wrap: wrap !important;
+    row-gap: 6px !important;
+    column-gap: 4px !important;
+    padding: 6px 8px !important;
+    min-height: 52px !important;
+    box-sizing: border-box !important;
+    max-width: 100% !important;
+  }
+
+  .top-nav > .brand.logo-block {
+    flex: 0 0 auto !important;
+    margin-right: 0 !important;
+    padding: 2px !important;
+  }
+
+  .top-nav .brand-main {
+    font-size: 1.05rem !important;
+  }
+
+  .top-nav .brand-sub {
+    font-size: 0.7rem !important;
+  }
+
+  .top-nav .nav-deliver-box {
+    flex: 0 0 auto !important;
+    margin: 0 !important;
+    padding: 6px !important;
+  }
+
+  /* Both header variants: static markup (.nav-deliver-box / .deliver-text-group)
+     and the JS-injected header (#locationTrigger / .deliver-to-prefix). The pin
+     icon stays, the long "Deliver to <city>" copy collapses away. */
+  .top-nav .nav-deliver-box .deliver-text-group,
+  .top-nav #locationTrigger .deliver-text-group,
+  .top-nav #locationTrigger .deliver-to-prefix {
+    display: none !important;
+  }
+
+  .top-nav #locationTrigger {
+    flex: 0 0 auto !important;
+    margin: 0 !important;
+    padding: 6px !important;
+    gap: 0 !important;
+  }
+
+  .top-nav #locationTrigger .nav-location-icon {
+    display: block !important;
+  }
+
+  .top-nav .nav-actions {
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    margin-left: auto !important;
+    gap: 0 !important;
+  }
+
+  /* Returns & Orders stays available in the department drawer and account flyout. */
+  .top-nav .nav-actions .orders-link {
+    display: none !important;
+  }
+
+  .top-nav .nav-actions .nav-action-card,
+  .top-nav .nav-actions .orders-link,
+  .top-nav .nav-actions .cart-link {
+    padding: 4px 5px !important;
+  }
+
+  .top-nav .nav-actions .lang-text,
+  .top-nav .nav-actions .nav-arrow {
+    display: none !important;
+  }
+
+  .top-nav .nav-actions .account-link strong {
+    display: none !important;
+  }
+
+  .top-nav .nav-actions .cart-text {
+    display: none !important;
+  }
+
+  .top-nav .search-stack,
+  .top-nav .search-bar-wrapper {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    order: 10 !important;
+    margin: 0 !important;
+  }
+}
+
 /* Responsive adjustments: maintain single-row Amazon header */
 @media (max-width: 980px) {
   .site-header .top-nav,

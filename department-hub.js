@@ -1,44 +1,601 @@
-/* ElectroMart brand-first department hub + Phase 55 Amazon-style filters/sort/polish. */
-(function(){
-var PARTS={printers:["Printers","Toner Cartridges","Printer Heads","Ink & Cables"],laptops:["Laptops","Laptop RAM","SSDs","Chargers/Accessories"],computers:["Desktops","RAM","Internal SSDs","PSUs","Peripherals"]};
-var PRICE={all:[0,Infinity],u1000:[0,1000],'1k10k':[1000,10000],'10k40k':[10000,40000],over40k:[40000,Infinity]};
-var PRICE_LABELS={all:'All Prices',u1000:'Under ₹1,000','1k10k':'₹1,000 – ₹10,000','10k40k':'₹10,000 – ₹40,000',over40k:'Above ₹40,000'};
-function apiBase(){var c=window.__ELECTROMART_CONFIG__||{};return c.apiBaseUrl||c.PUBLIC_API_BASE_URL||(location.hostname==='127.0.0.1'||location.hostname==='localhost'?'http://localhost:4000/api':'/api');}
-function price(p){return p.price||p.mrp||0;}function rupee(n){return '₹'+Number(n||0).toLocaleString('en-IN');}
-function img(p){return p.image||p.img||p.imageUrl||p.thumbnail||'product-placeholder.svg';}
-function rating(p){return Number(p.rating||p.stars||p.avgRating||0);}function inStock(p){return p.inStock!==false&&p.stock!==0;}
-function deptMatch(p,dept){var s=((p.title||p.name||'')+' '+(p.category||'')).toLowerCase();if(dept==='printers')return /printer|toner|cartridge|ink/.test(s);if(dept==='laptops')return /laptop|notebook/.test(s);if(dept==='computers'&&/phone|smartphone|mobile/i.test(s))return false;return !/printer|laptop/.test(s);}
-function normBrand(p){return window.EMCatalogBrands?window.EMCatalogBrands.normalizeBrand(p.brand,p.title||p.name):(p.brand||'ElectroMart');}
-function addCart(p,btn){try{var k='electromart_cart_v1';var c=JSON.parse(localStorage.getItem(k)||'[]');c.push({id:p.id||p.sku,name:p.title||p.name,price:price(p),qty:1});localStorage.setItem(k,JSON.stringify(c));}catch(e){}if(btn){var t=btn.textContent;btn.textContent='Added ✓';setTimeout(function(){btn.textContent=t;},1200);}}
+/* ElectroMart unified department hub engine (Computers & Parts, Laptops & Accessories, Printers & Parts). */
+(function () {
+  "use strict";
 
-function render(root,dept,items){
-var list=items.filter(function(p){return deptMatch(p,dept);});
-var brands={};list.forEach(function(p){var b=normBrand(p);(brands[b]=brands[b]||[]).push(p);});
-root.innerHTML='<div class="dept-hero"><div class="dept-breadcrumb">Home &rsaquo; '+dept+'</div><h1>'+({computers:'Computers &amp; Parts',laptops:'Laptops &amp; Accessories',printers:'Printers &amp; Parts'}[dept]||dept)+'</h1><div class="dept-count" id="emTotal"></div></div>'
-+'<section class="dept-brand-strip" id="emBrandGrid"></section><section class="dept-parts-grid" id="emPartsGrid"></section>'
-+'<section class="dept-toolbar" id="emToolbar"><input id="emSearch" class="dept-search" type="search" placeholder="Search in '+dept+'…" aria-label="Search in department">'
-+'<div class="dept-price-pills" id="emPrice"></div>'
-+'<label class="dept-sort">Sort <select id="emSort"><option value="featured">Featured</option><option value="price_asc">Price: Low to High</option><option value="price_desc">Price: High to Low</option><option value="rating">Top Rated</option></select></label>'
-+'<div class="dept-active-chips" id="emChips"></div><div class="dept-result-count" id="emCount"></div></section>'
-+'<section class="dept-products-grid" id="emProductsGrid"></section>';
-root.querySelector('#emTotal').textContent=list.length+' items';
-var bg=root.querySelector('#emBrandGrid'),pg=root.querySelector('#emPartsGrid'),g=root.querySelector('#emProductsGrid');
-var state={dept:dept,brand:'',part:'',price:'all',q:'',sort:'featured',list:list};
-Object.keys(brands).sort().forEach(function(b){var c=document.createElement('div');c.className='dept-brand-tile';c.innerHTML='<span class="dept-brand-badge">'+b+'</span><span class="dept-count-pill">'+brands[b].length+'</span>';c.onclick=function(){state.brand=(state.brand===b?'':b);apply();};bg.appendChild(c);});
-(PARTS[dept]||[]).forEach(function(t){var c=document.createElement('div');c.className='dept-part-card';c.innerHTML='<strong>'+t+'</strong>';c.onclick=function(){state.part=(state.part===t?'':t);apply();};pg.appendChild(c);});
-Object.keys(PRICE).forEach(function(k){var b=document.createElement('button');b.className='dept-price-pill'+(k==='all'?' active':'');b.dataset.price=k;b.textContent=PRICE_LABELS[k];b.onclick=function(){state.price=k;[].forEach.call(root.querySelectorAll('.dept-price-pill'),function(x){x.classList.toggle('active',x.dataset.price===k);});apply();};root.querySelector('#emPrice').appendChild(b);});
-root.querySelector('#emSearch').oninput=function(e){state.q=e.target.value;apply();};
-root.querySelector('#emSort').onchange=function(e){state.sort=e.target.value;apply();};
-function apply(){var out=state.list.slice();if(state.brand)out=out.filter(function(p){return normBrand(p)===state.brand;});if(state.q){var q=state.q.toLowerCase();out=out.filter(function(p){return ((p.title||p.name||'')+' '+normBrand(p)+' '+(p.sku||p.id||'')).toLowerCase().indexOf(q)!==-1;});}var pr=PRICE[state.price]||PRICE.all;out=out.filter(function(p){var v=price(p);return v>=pr[0]&&v<pr[1];});if(state.sort==='price_asc')out.sort(function(a,b){return price(a)-price(b);});else if(state.sort==='price_desc')out.sort(function(a,b){return price(b)-price(a);});else if(state.sort==='rating')out.sort(function(a,b){return rating(b)-rating(a);});
-// active chips + clear all + live count
-var chips=root.querySelector('#emChips');chips.innerHTML='';
-function chip(label,clear){var c=document.createElement('button');c.className='dept-chip';c.textContent=label+' ×';c.onclick=function(){clear();apply();};chips.appendChild(c);}
-if(state.brand)chip(state.brand,function(){state.brand='';});if(state.part)chip(state.part,function(){state.part='';});if(state.q)chip('"'+state.q+'"',function(){state.q='';root.querySelector('#emSearch').value='';});if(state.price!=='all')chip(PRICE_LABELS[state.price],function(){state.price='all';[].forEach.call(root.querySelectorAll('.dept-price-pill'),function(x){x.classList.toggle('active',x.dataset.price==='all');});});
-if(chips.children.length){var cl=document.createElement('button');cl.className='dept-clear-all';cl.textContent='Clear All Filters';cl.onclick=function(){state.brand='';state.part='';state.q='';state.price='all';state.sort='featured';root.querySelector('#emSearch').value='';root.querySelector('#emSort').value='featured';[].forEach.call(root.querySelectorAll('.dept-price-pill'),function(x){x.classList.toggle('active',x.dataset.price==='all');});apply();};chips.appendChild(cl);}
-root.querySelector('#emCount').textContent='Showing '+out.length+' of '+state.list.length+' products';
-draw(g,out);}
-apply();}
-function draw(g,items){g.innerHTML='';items.forEach(function(p){var c=document.createElement('div');c.className='dept-product-card';c.innerHTML='<div class="dept-img-box"><img alt="" src="'+img(p)+'"></div><span class="dept-brand-badge">'+normBrand(p)+'</span><div class="dept-title">'+(p.title||p.name||'')+'</div><div class="dept-stars">★★★★☆ <span class="dept-rating">'+(rating(p)?rating(p).toFixed(1):'4.0')+'</span></div><span class="dept-stock ok">In Stock</span><div class="dept-price">'+rupee(price(p))+'</div><span class="dept-deal-badge">Limited time deal</span><span class="dept-mrp">'+rupee(Math.round(price(p)*1.18))+'</span> <span class="dept-off">(15% off)</span><div class="dept-free">FREE Delivery by ElectroMart</div><button class="btn-dept-cart">Add to Cart</button>';c.querySelector('.btn-dept-cart').onclick=function(){addCart(p,c.querySelector('.btn-dept-cart'));};g.appendChild(c);});}
-function init(dept){dept=(dept||'computers').toLowerCase();var root=document.querySelector('.dept-hub')||document.querySelector('main')||document.body;
-fetch(apiBase()+'/products').then(function(r){return r.json();}).then(function(d){var items=Array.isArray(d)?d:(d.products||d.items||[]);render(root,dept,items.length?items:(window.EM_CATALOG||[]));}).catch(function(){render(root,dept,window.EM_CATALOG||[]);});}
-window.EMInitDepartmentHub=init;})();
+  var CART_STORAGE_KEY = "electromart_cart_v1";
+
+  var DEPT_META = {
+    computers: {
+      title: "Computers & Parts",
+      subtitle: "Shop desktops, processors, motherboards, RAM, SSDs, power supplies & PC components.",
+      parts: [
+        "All Computers & Parts",
+        "Desktops & Workstations",
+        "Processors & Motherboards",
+        "RAM Memory",
+        "Internal SSDs & Storage",
+        "PSUs, UPS & Cabinets",
+        "Peripherals & Monitors"
+      ]
+    },
+    laptops: {
+      title: "Laptops & Accessories",
+      subtitle: "Explore creator, gaming & business laptops along with batteries, keyboards & adapters.",
+      parts: [
+        "All Laptops & Gear",
+        "Laptops & Notebooks",
+        "Laptop Batteries",
+        "Laptop Keyboards",
+        "Adapters & Chargers"
+      ]
+    },
+    printers: {
+      title: "Printers & Parts",
+      subtitle: "Find laser, ink tank & multifunction printers plus genuine toner & ink cartridges.",
+      parts: [
+        "All Printers & Supplies",
+        "Laser Printers",
+        "Ink Tank & Inkjet Printers",
+        "Toner & Cartridges"
+      ]
+    }
+  };
+
+  var PRICE_RANGES = {
+    all: [0, Infinity],
+    u1000: [0, 1000],
+    "1k10k": [1000, 10000],
+    "10k40k": [10000, 40000],
+    over40k: [40000, Infinity]
+  };
+
+  var PRICE_LABELS = {
+    all: "All Prices",
+    u1000: "Under ₹1,000",
+    "1k10k": "₹1,000 – ₹10,000",
+    "10k40k": "₹10,000 – ₹40,000",
+    over40k: "Above ₹40,000"
+  };
+
+  function apiBase() {
+    var cfg = window.__ELECTROMART_CONFIG__ || {};
+    if (cfg.apiBaseUrl || cfg.PUBLIC_API_BASE_URL) {
+      return String(cfg.apiBaseUrl || cfg.PUBLIC_API_BASE_URL).replace(/\/+$/, "");
+    }
+    var loc = window.location || {};
+    if (loc.hostname === "127.0.0.1" || loc.hostname === "localhost" || loc.protocol === "file:") {
+      return "http://localhost:4000/api";
+    }
+    return "/api";
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function getTitle(p) {
+    if (typeof window.getLocalizedTitle === "function") {
+      try {
+        var lang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+        var localized = window.getLocalizedTitle(p, lang);
+        if (localized) return localized;
+      } catch (e) {}
+    }
+    if (p && typeof p.title === "string") return p.title;
+    if (p && p.title && typeof p.title === "object") return p.title.en || Object.values(p.title)[0] || "";
+    return (p && p.name) || "ElectroMart Product";
+  }
+
+  function priceVal(p) {
+    return Number((p && (p.price || p.mrp || p.listPrice)) || 0);
+  }
+
+  function mrpVal(p) {
+    var pr = priceVal(p);
+    var raw = Number((p && (p.listPrice || p.mrp)) || 0);
+    return raw > pr ? raw : Math.round(pr * 1.18);
+  }
+
+  function rupee(n) {
+    return "₹" + Number(n || 0).toLocaleString("en-IN");
+  }
+
+  function imgSrc(p) {
+    return (p && (p.image || p.img || p.imageUrl || p.thumbnail)) || "product-placeholder.svg";
+  }
+
+  function ratingVal(p) {
+    var r = Number((p && (p.rating || p.stars || p.avgRating)) || 0);
+    return r > 0 ? Math.min(5, r) : 4.2;
+  }
+
+  function renderStarsText(val) {
+    var filled = Math.max(1, Math.min(5, Math.round(val)));
+    return "★".repeat(filled) + "☆".repeat(5 - filled);
+  }
+
+  function inStock(p) {
+    return p && p.inStock !== false && Number(p.stock) !== 0;
+  }
+
+  function normBrand(p) {
+    var t = getTitle(p);
+    if (window.EMCatalogBrands && typeof window.EMCatalogBrands.normalizeBrand === "function") {
+      return window.EMCatalogBrands.normalizeBrand(p && p.brand, t);
+    }
+    return (p && p.brand) || "ElectroMart";
+  }
+
+  function searchableText(p) {
+    var kw = Array.isArray(p && p.keywords) ? p.keywords.join(" ") : "";
+    return (getTitle(p) + " " + (p && p.category || "") + " " + normBrand(p) + " " + kw).toLowerCase();
+  }
+
+  function isActiveItem(p) {
+    return !p || !p.status || String(p.status).toLowerCase() === "active";
+  }
+
+  function deptMatch(p, dept) {
+    if (!p || !isActiveItem(p)) return false;
+    var s = searchableText(p);
+    var cat = String(p.category || "").toLowerCase();
+    var isProcessor = /\b(core\s+i[3579]|ryzen\s+[3579]|processor)\b/.test(s);
+    var isPrinter = !isProcessor && (/\b(printer|printers|toner|cartridge|cartridges|printhead|ink|inkjet|laserjet|ecotank|pixma|neverstop)\b/.test(s)
+      || cat.indexOf("printer") !== -1
+      || cat.indexOf("cartridge") !== -1);
+
+    if (dept === "printers") {
+      return isPrinter;
+    }
+    if (dept === "laptops") {
+      return /laptop|notebook|thinkpad|ideapad|vivobook|zenbook|pavilion|inspiron|macbook|chromebook|latitude|vostro/.test(s)
+        || cat.indexOf("laptop") !== -1
+        || cat === "apple";
+    }
+    // computers
+    if (isPrinter) return false;
+    if (/laptop|notebook/.test(s) || cat.indexOf("laptop") !== -1) return false;
+    if (/phone|smartphone|smartwatch|activity tracker|vr headset|virtual reality|smart tv|television|\bled\b.*\btv\b|soundbar|projector|earbud|headphone|bluetooth speaker/.test(s)) {
+      return false;
+    }
+    return /desktop|assembled desktop|tower|workstation|barebone|motherboard|processor|\bcpu\b|\bgpu\b|graphics card|\bram\b|ddr[345]|\bssd\b|\bhdd\b|solid state|hard disk|nvme|smps|psu|power supply|80 plus|atx|cabinet|\bups\b|keyboard|mouse|monitor|barcode|scanner|cooler|fan|computer|seagate|western digital|corsair/.test(s)
+      || /computer|desktop|adata|ant-esports|lapcare|assemble-desktop|external-hard-disks|barcode-scanner|computer-accessories/.test(cat);
+  }
+
+  function partMatch(p, part, dept) {
+    if (!part || part.indexOf("All ") === 0) return true;
+    var s = searchableText(p);
+    var cat = String(p.category || "").toLowerCase();
+    if (dept === "computers") {
+      if (part === "Desktops & Workstations") return /desktop|tower|workstation|barebone|assemble-desktop/.test(s);
+      if (part === "Processors & Motherboards") return /processor|core i|ryzen|motherboard|\bcpu\b/.test(s);
+      if (part === "RAM Memory") return /\bram\b|ddr[345]|u-dimm|dimm|memory/.test(s);
+      if (part === "Internal SSDs & Storage") return /\bssd\b|\bhdd\b|solid state|hard disk|nvme|storage/.test(s);
+      if (part === "PSUs, UPS & Cabinets") return /\bpsu\b|smps|power supply|\bups\b|cabinet|cooler|fan/.test(s);
+      if (part === "Peripherals & Monitors") return /keyboard|mouse|monitor|speaker|scanner|webcam|hub|cable/.test(s);
+    }
+    if (dept === "laptops") {
+      if (part === "Laptops & Notebooks") return !/battery|keyboard|adaptor|adapter|charger/.test(cat + " " + getTitle(p).toLowerCase()) && /laptop|notebook|macbook|vivobook|zenbook|pavilion|thinkpad/.test(s);
+      if (part === "Laptop Batteries") return /battery/.test(s);
+      if (part === "Laptop Keyboards") return /keyboard/.test(s);
+      if (part === "Adapters & Chargers") return /adaptor|adapter|charger/.test(s);
+    }
+    if (dept === "printers") {
+      if (part === "Laser Printers") return /laserjet|laser|neverstop/.test(s);
+      if (part === "Ink Tank & Inkjet Printers") return /ecotank|pixma|ink\s*tank|inkjet/.test(s);
+      if (part === "Toner & Cartridges") return /toner|cartridge/.test(s);
+    }
+    return true;
+  }
+
+  function loadCartMap() {
+    try {
+      var raw = localStorage.getItem(CART_STORAGE_KEY);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        var normalized = {};
+        parsed.forEach(function (entry) {
+          if (entry && entry.id != null) {
+            var k = String(entry.id);
+            normalized[k] = (normalized[k] || 0) + Math.max(1, Number(entry.qty || entry.quantity || 1));
+          }
+        });
+        return normalized;
+      }
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function addCart(p, btn) {
+    var id = String((p && (p.id || p.sku)) || "").trim();
+    if (!id) return;
+    try {
+      var cart = loadCartMap();
+      cart[id] = (Number(cart[id]) || 0) + 1;
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+      var total = Object.values(cart).reduce(function (sum, qty) { return sum + Number(qty || 0); }, 0);
+      var cartCountEl = document.getElementById("cartCount");
+      if (cartCountEl) cartCountEl.textContent = String(total);
+      try {
+        window.dispatchEvent(new CustomEvent("electromart:cartUpdated", { detail: { productId: id, total: total } }));
+      } catch (evtErr) {}
+    } catch (e) {}
+
+    if (btn) {
+      var orig = btn.dataset.origLabel || btn.textContent;
+      btn.dataset.origLabel = orig;
+      btn.classList.add("added");
+      btn.textContent = "✓ Added to Cart";
+      setTimeout(function () {
+        btn.classList.remove("added");
+        btn.textContent = orig;
+      }, 1400);
+    }
+  }
+
+  function readInitialQueryState(dept) {
+    var params = new URLSearchParams((window.location && window.location.search) || "");
+    var meta = DEPT_META[dept] || DEPT_META.computers;
+    var reqPart = params.get("part") || "";
+    var matchedPart = "";
+    if (reqPart) {
+      meta.parts.forEach(function (part) {
+        if (part.toLowerCase() === reqPart.toLowerCase()) matchedPart = part;
+      });
+    }
+    return {
+      brand: params.get("brand") || "",
+      part: matchedPart,
+      q: params.get("q") || params.get("search") || params.get("filter") || "",
+      price: PRICE_RANGES[params.get("price")] ? params.get("price") : "all",
+      minRating: Number(params.get("rating") || 0) || 0,
+      sort: params.get("sort") || "featured"
+    };
+  }
+
+  function render(root, dept, items, stateOverride) {
+    var meta = DEPT_META[dept] || DEPT_META.computers;
+    var list = (Array.isArray(items) ? items : []).filter(function (p) { return deptMatch(p, dept); });
+    var brands = {};
+    list.forEach(function (p) {
+      var b = normBrand(p);
+      (brands[b] = brands[b] || []).push(p);
+    });
+
+    var initState = stateOverride || readInitialQueryState(dept);
+    var state = {
+      dept: dept,
+      brand: initState.brand || "",
+      part: initState.part || "",
+      price: initState.price || "all",
+      minRating: initState.minRating || 0,
+      q: initState.q || "",
+      sort: initState.sort || "featured",
+      list: list
+    };
+
+    root.innerHTML =
+      '<div class="dept-hero">' +
+        '<div class="dept-hero-copy">' +
+          '<div class="dept-breadcrumb"><a href="index.html">Home</a> &rsaquo; ' + escapeHtml(meta.title) + "</div>" +
+          "<h1>" + escapeHtml(meta.title) + "</h1>" +
+          '<p class="dept-hero-sub">' + escapeHtml(meta.subtitle) + "</p>" +
+        "</div>" +
+        '<div class="dept-count" id="emTotal">' + list.length + " items</div>" +
+      "</div>" +
+      '<section class="dept-brand-strip" id="emBrandGrid" aria-label="Shop by Brand">' +
+        '<span class="dept-brand-strip-label">Shop by Brand</span>' +
+      "</section>" +
+      '<aside class="dept-sidebar-rail" aria-label="Department filters">' +
+        '<div class="dept-rail-section">' +
+          "<h2>Category</h2>" +
+          '<div class="dept-parts-grid" id="emPartsGrid"></div>' +
+        "</div>" +
+        '<div class="dept-rail-section">' +
+          "<h4>Avg. Customer Review</h4>" +
+          '<div class="dept-rating-list" id="emRatingGrid"></div>' +
+        "</div>" +
+        '<div class="dept-rail-section">' +
+          "<h4>Shop Other Departments</h4>" +
+          '<div class="dept-rail-links">' +
+            '<a href="computers.html">Computers &amp; Parts</a>' +
+            '<a href="laptops.html">Laptops &amp; Accessories</a>' +
+            '<a href="printers.html">Printers &amp; Parts</a>' +
+            '<a href="pc-builder.html">PC Builder &amp; Custom PC</a>' +
+          "</div>" +
+        "</div>" +
+      "</aside>" +
+      '<div class="dept-main-col">' +
+        '<section class="dept-toolbar" id="emToolbar">' +
+          '<input id="emSearch" class="dept-search" type="search" value="' + escapeHtml(state.q) + '" placeholder="Search in ' + escapeHtml(meta.title) + '…" aria-label="Search in department">' +
+          '<div class="dept-price-pills" id="emPrice"></div>' +
+          '<label class="dept-sort">Sort <select id="emSort">' +
+            '<option value="featured">Featured</option>' +
+            '<option value="price_asc">Price: Low to High</option>' +
+            '<option value="price_desc">Price: High to Low</option>' +
+            '<option value="rating">Avg. Customer Review</option>' +
+          "</select></label>" +
+          '<div class="dept-active-chips" id="emChips"></div>' +
+          '<div class="dept-result-count" id="emCount"></div>' +
+        "</section>" +
+        '<section class="dept-products-grid" id="emProductsGrid" aria-live="polite"></section>' +
+      "</div>";
+
+    var bg = root.querySelector("#emBrandGrid");
+    var pg = root.querySelector("#emPartsGrid");
+    var rg = root.querySelector("#emRatingGrid");
+    var prWrap = root.querySelector("#emPrice");
+    var g = root.querySelector("#emProductsGrid");
+    var searchEl = root.querySelector("#emSearch");
+    var sortEl = root.querySelector("#emSort");
+    if (sortEl) sortEl.value = state.sort;
+
+    Object.keys(brands).sort().forEach(function (b) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dept-brand-tile" + (state.brand === b ? " active" : "");
+      btn.dataset.brand = b;
+      btn.innerHTML = "<span>" + escapeHtml(b) + '</span><span class="dept-count-pill">' + brands[b].length + "</span>";
+      btn.onclick = function () {
+        state.brand = state.brand === b ? "" : b;
+        syncControls();
+        apply();
+      };
+      bg.appendChild(btn);
+    });
+
+    meta.parts.forEach(function (t) {
+      var isAll = t.indexOf("All ") === 0;
+      var count = isAll ? list.length : list.filter(function (p) { return partMatch(p, t, dept); }).length;
+      if (!isAll && count === 0) return;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dept-part-card" + ((isAll && !state.part) || state.part === t ? " active" : "");
+      btn.dataset.part = isAll ? "" : t;
+      btn.innerHTML = "<span>" + escapeHtml(t) + '</span><span class="dept-count-pill">' + count + "</span>";
+      btn.onclick = function () {
+        state.part = isAll ? "" : (state.part === t ? "" : t);
+        syncControls();
+        apply();
+      };
+      pg.appendChild(btn);
+    });
+
+    [4, 3].forEach(function (minR) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dept-filter-stars" + (state.minRating === minR ? " active" : "");
+      btn.dataset.rating = String(minR);
+      btn.innerHTML = '<span class="stars-gold">' + renderStarsText(minR) + "</span> <span>&amp; Up</span>";
+      btn.onclick = function () {
+        state.minRating = state.minRating === minR ? 0 : minR;
+        syncControls();
+        apply();
+      };
+      rg.appendChild(btn);
+    });
+
+    Object.keys(PRICE_RANGES).forEach(function (k) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "dept-price-pill" + (state.price === k ? " active" : "");
+      b.dataset.price = k;
+      b.textContent = PRICE_LABELS[k];
+      b.onclick = function () {
+        state.price = k;
+        syncControls();
+        apply();
+      };
+      prWrap.appendChild(b);
+    });
+
+    searchEl.oninput = function (e) {
+      state.q = e.target.value;
+      apply();
+    };
+    sortEl.onchange = function (e) {
+      state.sort = e.target.value;
+      apply();
+    };
+
+    function syncControls() {
+      [].forEach.call(bg.querySelectorAll(".dept-brand-tile"), function (el) {
+        el.classList.toggle("active", el.dataset.brand === state.brand);
+      });
+      [].forEach.call(pg.querySelectorAll(".dept-part-card"), function (el) {
+        el.classList.toggle("active", el.dataset.part === state.part);
+      });
+      [].forEach.call(rg.querySelectorAll(".dept-filter-stars"), function (el) {
+        el.classList.toggle("active", Number(el.dataset.rating) === state.minRating);
+      });
+      [].forEach.call(prWrap.querySelectorAll(".dept-price-pill"), function (el) {
+        el.classList.toggle("active", el.dataset.price === state.price);
+      });
+    }
+
+    function resetAll() {
+      state.brand = "";
+      state.part = "";
+      state.q = "";
+      state.price = "all";
+      state.minRating = 0;
+      state.sort = "featured";
+      searchEl.value = "";
+      sortEl.value = "featured";
+      syncControls();
+      apply();
+    }
+
+    function apply() {
+      var out = state.list.slice();
+      if (state.part) {
+        out = out.filter(function (p) { return partMatch(p, state.part, dept); });
+      }
+      if (state.brand) {
+        out = out.filter(function (p) { return normBrand(p) === state.brand; });
+      }
+      if (state.q) {
+        var q = state.q.toLowerCase().trim();
+        out = out.filter(function (p) {
+          return (getTitle(p) + " " + normBrand(p) + " " + (p.sku || p.id || "") + " " + (p.category || "")).toLowerCase().indexOf(q) !== -1;
+        });
+      }
+      var pr = PRICE_RANGES[state.price] || PRICE_RANGES.all;
+      out = out.filter(function (p) {
+        var v = priceVal(p);
+        return v >= pr[0] && v < pr[1];
+      });
+      if (state.minRating > 0) {
+        out = out.filter(function (p) { return ratingVal(p) >= state.minRating; });
+      }
+
+      if (state.sort === "price_asc") {
+        out.sort(function (a, b) { return priceVal(a) - priceVal(b); });
+      } else if (state.sort === "price_desc") {
+        out.sort(function (a, b) { return priceVal(b) - priceVal(a); });
+      } else if (state.sort === "rating") {
+        out.sort(function (a, b) { return ratingVal(b) - ratingVal(a); });
+      }
+
+      var chips = root.querySelector("#emChips");
+      chips.innerHTML = "";
+      function addChip(label, clearFn) {
+        var c = document.createElement("button");
+        c.type = "button";
+        c.className = "dept-chip";
+        c.textContent = label + " ×";
+        c.onclick = function () {
+          clearFn();
+          syncControls();
+          apply();
+        };
+        chips.appendChild(c);
+      }
+      if (state.brand) addChip(state.brand, function () { state.brand = ""; });
+      if (state.part) addChip(state.part, function () { state.part = ""; });
+      if (state.minRating > 0) addChip(state.minRating + "★ & Up", function () { state.minRating = 0; });
+      if (state.q) addChip('"' + state.q + '"', function () { state.q = ""; searchEl.value = ""; });
+      if (state.price !== "all") addChip(PRICE_LABELS[state.price], function () { state.price = "all"; });
+      if (chips.children.length) {
+        var cl = document.createElement("button");
+        cl.type = "button";
+        cl.className = "dept-clear-all";
+        cl.textContent = "Clear All Filters";
+        cl.onclick = resetAll;
+        chips.appendChild(cl);
+      }
+
+      root.querySelector("#emCount").textContent = "Showing " + out.length + " of " + state.list.length + " products";
+      draw(g, out);
+      root._emState = { brand: state.brand, part: state.part, price: state.price, minRating: state.minRating, q: state.q, sort: state.sort };
+    }
+
+    apply();
+  }
+
+  function draw(g, items) {
+    g.innerHTML = "";
+    if (!items.length) {
+      g.innerHTML = '<div class="dept-empty-state"><strong>No matching products found</strong><p>Try clearing a filter or searching for another item.</p></div>';
+      return;
+    }
+
+    items.forEach(function (p) {
+      var pr = priceVal(p);
+      var mrp = mrpVal(p);
+      var pct = mrp > pr ? Math.max(5, Math.round(((mrp - pr) / mrp) * 100)) : 15;
+      var title = getTitle(p);
+      var r = ratingVal(p);
+      var pid = encodeURIComponent(p.id || p.sku || "");
+      var href = "product-detail.html?id=" + pid;
+      var available = inStock(p);
+
+      var card = document.createElement("article");
+      card.className = "dept-product-card";
+      card.innerHTML =
+        '<a class="dept-img-box" href="' + href + '">' +
+          '<img alt="' + escapeHtml(title) + '" src="' + escapeHtml(imgSrc(p)) + '" loading="lazy" onerror="this.onerror=null;this.src=\'product-placeholder.svg\';" />' +
+        "</a>" +
+        '<span class="dept-brand-badge">' + escapeHtml(normBrand(p)) + "</span>" +
+        '<a class="dept-title-link" href="' + href + '" title="' + escapeHtml(title) + '">' + escapeHtml(title) + "</a>" +
+        '<div class="dept-stars" aria-label="Rated ' + r.toFixed(1) + ' out of 5">' +
+          "<span>" + renderStarsText(r) + "</span>" +
+          '<span class="dept-rating">' + r.toFixed(1) + "</span>" +
+        "</div>" +
+        '<span class="dept-deal-badge">Limited time deal</span>' +
+        '<div class="dept-price-row">' +
+          '<span class="dept-price">' + rupee(pr) + "</span>" +
+          '<span class="dept-mrp">' + rupee(mrp) + "</span>" +
+          '<span class="dept-off">(' + pct + "% off)</span>" +
+        "</div>" +
+        '<span class="dept-stock">' + (available ? "In Stock" : "Temporarily out of stock") + "</span>" +
+        '<div class="dept-free">FREE Delivery by ElectroMart</div>' +
+        '<button type="button" class="btn-dept-cart">Add to Cart</button>';
+
+      var addBtn = card.querySelector(".btn-dept-cart");
+      addBtn.onclick = function () {
+        addCart(p, addBtn);
+      };
+      g.appendChild(card);
+    });
+  }
+
+  var FALLBACK_PRINTERS = [
+    { id: "201", name: "Epson EcoTank L3250 All-in-One Ink Tank Wi-Fi Printer", brand: "Epson", category: "epson-printer", price: 15999, listPrice: 18999, rating: 4.5, stock: 12, image: "https://images.unsplash.com/photo-1612817159949-195b6eb9e31a?auto=format&fit=crop&w=900&q=80" },
+    { id: "202", name: "HP LaserJet Pro MFP 4104 Monochrome Laser Printer", brand: "HP", category: "all-printer", price: 28999, listPrice: 33999, rating: 4.7, stock: 8, image: "https://images.unsplash.com/photo-1614027164847-1b28cfe1df89?auto=format&fit=crop&w=900&q=80" },
+    { id: "203", name: "Canon PIXMA G3770 All-in-One Ink Tank Printer", brand: "Canon", category: "all-printer", price: 18499, listPrice: 21499, rating: 4.4, stock: 10, image: "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?auto=format&fit=crop&w=900&q=80" },
+    { id: "204", name: "HP 12A Compatible Black Laser Toner Cartridge", brand: "HP", category: "all-cartridge", price: 1049, listPrice: 1399, rating: 4.3, stock: 25, image: "https://images.unsplash.com/photo-1612810806695-30f7a8258391?auto=format&fit=crop&w=900&q=80" }
+  ];
+
+  function init(dept) {
+    dept = String(dept || "computers").toLowerCase();
+    var root = document.querySelector(".dept-hub") || document.querySelector("main") || document.body;
+    var localCatalog = Array.isArray(window.EM_CATALOG) ? window.EM_CATALOG.slice() : [];
+    if (dept === "printers" && !localCatalog.some(function (p) { return deptMatch(p, "printers"); })) {
+      localCatalog = localCatalog.concat(FALLBACK_PRINTERS);
+    }
+
+    // Synchronous initial paint from catalog so the page never stalls on a loading screen
+    if (localCatalog.length) {
+      render(root, dept, localCatalog);
+    }
+
+    if (typeof fetch !== "function") return;
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 6000) : null;
+
+    fetch(apiBase() + "/products", controller ? { signal: controller.signal } : undefined)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (timer) clearTimeout(timer);
+        var items = Array.isArray(d) ? d : (d && (d.products || d.items)) || [];
+        if (items.length) {
+          render(root, dept, items, root._emState);
+        } else if (!root.querySelector("#emProductsGrid")) {
+          render(root, dept, localCatalog);
+        }
+      })
+      .catch(function () {
+        if (timer) clearTimeout(timer);
+        if (!root.querySelector("#emProductsGrid")) {
+          render(root, dept, localCatalog);
+        }
+      });
+  }
+
+  window.EMInitDepartmentHub = init;
+  window.ElectroMartDepartmentHub = {
+    init: init,
+    deptMatch: deptMatch,
+    partMatch: partMatch,
+    addCart: addCart
+  };
+})();

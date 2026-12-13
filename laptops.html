@@ -1,16 +1,88 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Laptops & Accessories — ElectroMart</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="shared-search.css"><link rel="stylesheet" href="amazon-theme.css"><link rel="stylesheet" href="department-hub.css">
-</head><body class="amazon-layout"><div id="headerContainer"></div>
-<main class="dept-hub" style="max-width:1200px;margin:auto;padding:16px">
-<h1>Laptops & Accessories</h1>
-<section id="shopByBrand" class="shop-by-brand em-shop-by-brand"><h2>Shop by Brand</h2></section>
-<section id="partsGrid" class="parts-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:16px"></section>
-</main>
-<script src="translations.js"></script><script src="products-data.js"></script><script src="universal-i18n-bus.js"></script>
-<script src="header.js"></script><script src="menu-manager.js"></script><script src="auth-state.js"></script><script src="shared-search.js"></script><script src="catalog-brands.js"></script><script src="department-hub.js"></script>
-<script>(function(){var dept="Laptops & Accessories";var parts=["Laptops","Desktops & CPUs","RAM & Storage SSDs","Printer Heads & Cartridges","Accessories & Peripherals","Printers"];
-function draw(){var B=window.EMCatalogBrands;if(!B)return;var items=(window.EM_CATALOG||[]);var shop=B.shopByBrand(items,{dept:dept});var sb=document.getElementById('shopByBrand');sb.innerHTML='<h2>Shop by Brand</h2>'+shop.map(function(b){return '<a class="brand-pill" href="products.html?dept='+encodeURIComponent(dept)+'&brand='+encodeURIComponent(b.brand)+'">'+b.brand+' ('+b.count+')</a>';}).join(' ');
-var pg=document.getElementById('partsGrid');pg.innerHTML=parts.map(function(p){return '<a class="part-card" href="products.html?dept='+encodeURIComponent(dept)+'&part='+encodeURIComponent(p)+'"><strong>'+p+'</strong></a>';}).join('');}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',draw);else draw();})();</script></body></html>
-<script>document.addEventListener('DOMContentLoaded',function(){if(window.EMInitDepartmentHub)window.EMInitDepartmentHub('laptops');});</script>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laptops &amp; Accessories — ElectroMart</title>
+  <meta name="description" content="Explore creator, gaming &amp; business laptops along with batteries, keyboards, adapters &amp; accessories at ElectroMart." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="android-compat.css?v=20260410a" />
+  <link rel="stylesheet" href="styles.css?v=20260315c" />
+  <link rel="stylesheet" href="shared-search.css?v=20260314g" />
+  <link rel="stylesheet" href="amazon-theme.css?v=20260411a" />
+  <link rel="stylesheet" href="department-hub.css?v=20261206a" />
+</head>
+<body class="amazon-layout">
+  <div id="headerContainer"></div>
+
+  <main class="dept-hub" id="deptHubRoot">
+    <section id="shopByBrand" class="shop-by-brand em-shop-by-brand dept-brand-strip">
+      <h2 class="dept-brand-strip-label">Shop by Brand</h2>
+    </section>
+    <section id="partsGrid" class="parts-grid dept-parts-grid"></section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-top" onclick="window.scrollTo({top: 0, behavior: 'smooth'});" role="button" aria-label="Back to top" tabindex="0">
+      <a href="#top" class="back-to-top-link" data-i18n="back_to_top" onclick="window.scrollTo({top: 0, behavior: 'smooth'}); return false;">Back to top</a>
+    </div>
+    <div class="footer-columns">
+      <div class="footer-col">
+        <h4 data-i18n="footer_know_us">Get to Know Us</h4>
+        <ul>
+          <li><a href="index.html" data-i18n="footer_about">About ElectroMart</a></li>
+          <li><a href="business.html" data-i18n="nav_business">ElectroMart Business</a></li>
+          <li><a href="launchpad.html" data-i18n="nav_launchpad">ElectroMart Launchpad</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4 data-i18n="menu_shop_department">Shop By Department</h4>
+        <ul>
+          <li><a href="computers.html">Computers &amp; Parts</a></li>
+          <li><a href="laptops.html">Laptops &amp; Accessories</a></li>
+          <li><a href="printers.html">Printers &amp; Parts</a></li>
+          <li><a href="pc-builder.html">PC Builder</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4 data-i18n="footer_earn">Make Money with Us</h4>
+        <ul>
+          <li><a href="corporate-gifting.html" data-i18n="nav_corporate_gifting">Corporate Gifting</a></li>
+          <li><a href="gift-cards.html" data-i18n="nav_gift_cards">Gift Cards</a></li>
+          <li><a href="coupons.html" data-i18n="nav_coupons">Coupons</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4 data-i18n="footer_help_you">Let Us Help You</h4>
+        <ul>
+          <li><a href="account.html" data-i18n="footer_your_account">Your Account</a></li>
+          <li><a href="orders.html" data-i18n="footer_your_orders">Your Orders</a></li>
+          <li><a href="shipping-policy.html" data-i18n="footer_shipping">Shipping Rates &amp; Policies</a></li>
+          <li><a href="refund-policy.html" data-i18n="footer_returns">Returns &amp; Replacements</a></li>
+          <li><a href="help.html" data-i18n="footer_help">Help</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="copyright">&copy; 1996-2026, ElectroMart.in, Inc. or its affiliates</p>
+  </footer>
+
+  <script src="translations.js"></script>
+  <script src="products-data.js"></script>
+  <script src="universal-i18n-bus.js"></script>
+  <script src="header.js"></script>
+  <script src="menu-manager.js"></script>
+  <script src="auth-state.js"></script>
+  <script src="shared-search.js"></script>
+  <script src="catalog-brands.js"></script>
+  <script src="department-hub.js?v=20261206a"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      if (window.EMInitDepartmentHub) {
+        window.EMInitDepartmentHub("laptops");
+      }
+    });
+  </script>
+</body>
+</html>

@@ -27,7 +27,7 @@ a {
 .site-header {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 1000;
   box-shadow: 0 10px 24px rgba(2, 8, 23, 0.28);
 }
 
@@ -86,36 +86,7 @@ a {
   background: rgba(15, 23, 42, 0.48);
 }
 
-.cart-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid #ffe000 !important;
-  background: linear-gradient(180deg, #bfdbfe 0%, #ffd200 100%);
-  color: #111827 !important;
-  border-radius: 10px !important;
-  padding: 7px 10px !important;
-  font-weight: 800;
-}
-
-#cartCount {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  margin-left: 0;
-  border-radius: 999px;
-  background: #0f172a;
-  color: #f8fafc;
-  font-size: 0.85rem;
-  font-weight: 800;
-}
-
-.header-links .cart-link:hover {
-  border-color: #e6be00 !important;
-  background: linear-gradient(180deg, #fff3a3 0%, #0046be 100%);
-  transform: translateY(-1px);
-}
+/* Header cart, sub-nav & search styling is governed by amazon-theme.css & shared-search.css */
 
 .sub-nav {
   display: flex;
@@ -1008,54 +979,13 @@ body.quick-view-open {
     flex: 0 0 auto;
   }
 
-  .search-form {
-    grid-template-columns: 112px minmax(0, 1fr) 88px;
-    gap: 0;
-    padding: 2px;
-    overflow: hidden;
-    position: sticky;
-    top: 8px;
-    z-index: 4;
-  }
-
   .search-context {
     display: none;
-  }
-
-  .search-context-select {
-    min-width: 112px;
-    min-height: 42px;
-    border-right: 1px solid #cbd5e1;
-    border-bottom: none;
-    border-radius: 8px 0 0 8px;
   }
 
   .nav-search-facade-wrap .search-context-select {
     min-width: 0 !important;
     max-width: 100% !important;
-  }
-
-  .search-input-wrap,
-  .search-form button {
-    width: 100%;
-  }
-
-  .search-form input {
-    border-radius: 0;
-    min-height: 42px;
-    padding: 0 12px;
-  }
-
-  .search-form button {
-    min-width: 88px;
-    min-height: 42px;
-    padding: 0 12px;
-    border-radius: 0 8px 8px 0;
-  }
-
-  .search-form button::before {
-    width: 14px;
-    height: 14px;
   }
 
   .search-suggestions {

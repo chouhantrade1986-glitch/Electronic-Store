@@ -1,6 +1,6 @@
 # ElectroMart — Project Status (परियोजना की वर्तमान स्थिति)
 
-**अंतिम अद्यतन (Last Updated):** 28 नवंबर 2026 (Phase 53: CI Visual Baseline Capture & Offline Cart Illustration; 87 frontend suites + 175 backend unit tests = 262 passing checks)
+**अंतिम अद्यतन (Last Updated):** 6 दिसंबर 2026 (Unified Department Hubs & Storefront Theme Audit: `computers.html`, `laptops.html`, `printers.html`, `department-hub.js/css`, legacy URL & core storefront alignment; 91 frontend suites + 175 backend unit tests = 266 passing checks)
 **शाखा (Branch):** `main`  
 **वातावरण (Environment):** Windows / Node.js 22+
 
@@ -10,7 +10,8 @@
 
 | **घटक** | **टेस्ट सूट** | **स्थिति** | **परिणाम** |
 | --- | --- | --- | --- |
-| **फ्रंटएंड व i18n रिग्रेशन टेस्ट्स** | `node scratch/run_all_tests.js` | ✅ **PASS** | 87 / 87 टेस्ट सूट्स उत्तीर्ण (100%) |
+| **फ्रंटएंड व i18n रिग्रेशन टेस्ट्स** | `node scratch/run_all_tests.js` | ✅ **PASS** | 91 / 91 टेस्ट सूट्स उत्तीर्ण (100%) |
+| **Department Hubs & Storefront Audit** | `node scratch/test-amazon-theme-audit.js` / `test-department-hubs.js` | ✅ **PASS** | `computers.html`, `laptops.html`, `printers.html` + 11 core pages verified (100%) |
 | **Phase 52/53 विज़ुअल बेसलाइन टेस्ट** | `scratch/test-amazon-phase52.js` / visual-only Playwright | ✅ **PASS** | 7 new captures plus 6 core smoke captures; 13/13 local verify; Hindi/Urdu mobile & desktop checks; no console errors or content overflow |
 | **Phase 51 सिक्योरिटी, रेटिंग्स व Q&A टेस्ट** | `scratch/test-amazon-phase51.js` / backend review and SQLite tests | ✅ **PASS** | DTO redaction, auth session, server filters, Q&A and PII normalization |
 | **Customer Reviews & Q&A API टेस्ट** | `scratch/test-amazon-phase50.js` / `backend/tests/product-reviews.test.js` | ✅ **PASS** | API contract, verified purchase, encrypted reviewer identity, rating summary, helpful vote |
@@ -49,7 +50,7 @@
 | **बैकएंड यूनिट टेस्ट्स** | `npm run test:unit` (in `backend/`) | ✅ **PASS** | 175 / 175 टेस्ट उत्तीर्ण (100%) |
 | **API व ब्राउज़र smoke** | GitHub Actions Smoke Suite (Run #607) | ✅ **PASS** | Commit `26b3505`: smoke suite, Phase 52 capture, and all 13/13 visual baseline hashes passed. |
 | **विज़ुअल baseline सत्यापन** | `npm run smoke:baseline:verify` | ✅ **PASS** | 13 / 13 screenshots सत्यापित locally |
-| **कुल यूनिट/फ्रंटएंड टेस्ट पास स्कोर** | संपूर्ण सिस्टम | ✅ **PASS** | **262 / 262 (100% Pass Rate)** |
+| **कुल यूनिट/फ्रंटएंड टेस्ट पास स्कोर** | संपूर्ण सिस्टम | ✅ **PASS** | **266 / 266 (100% Pass Rate)** |
 
 ### सुरक्षा व प्रोडक्शन रोडमैप स्थिति
 
@@ -83,6 +84,12 @@
 
 - **Buy Again & Fast Reorder Hub (Phase 48):** `buy-again.html`, `buy-again.js`, and `buy-again.css` provide a dedicated responsive reorder page using the existing ElectroMart shell and styling tokens. Signed-in customers load history through authenticated `GET /api/orders/my`; the page aggregates unit purchase counts by product, records the latest order date and unit price, and compares that price with the current catalog. Guests, unavailable order history, and accounts without purchases see a clearly labeled sample catalog. Search, purchase period, category, quantity, Add to Cart, and Buy It Now controls are available. The shared header, Orders page tab, 11-language translations, and sitemap include the hub. `scratch/test-amazon-phase48.js` is automatically discovered and explicitly required by `scratch/run_all_tests.js`.
 - **Test baseline after Phase 48:** 83 frontend suites + 173 backend unit tests = 256 passing checks; brand safety passes separately.
+
+- **Department Hubs & Storefront Theme Audit (6 Dec 2026):** Unified `computers.html`, `laptops.html`, and `printers.html` (`department-hub.css`, `department-hub.js`) with valid inside-`</body>` scripts, shared `Barlow` font & `site-footer`, 240px sticky `aside.dept-sidebar-rail` + compact `dept-brand-strip` + 1fr equal-height Amazon-style deal cards (`Limited time deal`, strikethrough `M.R.P.`, `FREE Delivery by ElectroMart`, `#ffd814` `Add to Cart`), clickable `product-detail.html?id=...` links, synchronous catalog initial render, working `state.part` & star-rating filters, accurate `deptMatch` (fixed ThinkPad matching Printers and phone/TV matching Computers), and canonical `{ [id]: qty }` `electromart_cart_v1` cart updates. Aligned active navigation/homepage links (`header.html`, `header.js`, `index.html`, `homepage-products.js`) to `computers.html` / `laptops.html` / `printers.html`, updated `products.css` sticky header z-index & cart trolley styling, unified `Barlow` Google font links across core hubs (`products.html`, `coupons.html`, `buy-again.html`, `gift-cards.html`, `corporate-gifting.html`), and added `scratch/test-amazon-theme-audit.js` (91/91 frontend suites + 175/175 backend unit tests = 266/266 PASS).
+
+- **Phase 52/53 Note (Baseline & Mobile Header):** `smoke:baseline:verify` passed against the 13 locked CI baselines before re-capture; local `qa-ui-smoke.js --visual-only` produces host-specific Chrome PNG byte hashes. The 390px mobile `.top-nav` horizontal overflow (`pageWidth` 764/736 on `buy-again-hi-mobile` & `coupons-ur-mobile` since `e659e4b`) is now **fixed** — see Phase 56 below.
+
+- **Phase 56 Mobile Header Responsive Polish (13 Dec 2026, completed):** `amazon-theme.css` gains a `@media (max-width: 600px)` compact header block. The desktop header is a nowrap flex row whose intrinsic width (120px brand + 294px location button + 311px action rail + search) pushed `documentElement.scrollWidth` to 764px on a 390px viewport. The compact header now wraps, collapses the location button to its pin (long `Deliver to <city>` copy hidden with an `aria-label` added to both `header.html` and `header.js` variants), hides the language text/arrow and cart text, drops the `Returns & Orders` rail item (still reachable from the drawer and account flyout), and gives the search bar its own full-width row. Result: `qa-ui-smoke.js --visual-only` reports `pageWidth` 390/390 on both mobile baselines with 0 console errors and 7/7 cases passing. `scratch/test-amazon-theme-audit.js` section 7 locks the contract.
 
 - **Personalized Recommendations & Frequently Viewed Together Engine (Phase 49):** `recommendations.js` ranks in-stock B2C catalog items deterministically from bounded recent browsing history (category, brand, and keyword affinity), with a featured/rating fallback for new visitors. The homepage recommendation shelf now reflects that ranking. The product detail page records bounded, non-identifying product/time co-view events in `electromart_view_events_v1` and shows co-view-ranked products; when local co-view evidence is sparse it falls back to related catalog picks. Both surfaces use text-safe DOM rendering and the new 11-language keys in `translations.js`. Shared script order was corrected on the homepage and product detail page, with all executable scripts in the body. `scratch/test-amazon-phase49.js` covers deterministic ranking, exclusions, co-view frequency, page wiring, i18n, and branding.
 - **Historical Phase 49 checkpoint:** 84 frontend suites + 173 backend unit tests = 257 passing checks at that phase; later phase totals are listed at the top.

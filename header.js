@@ -91,7 +91,11 @@
             <span class="amz-checkout-lock-text" data-i18n="checkout_secure_badge">100% Secure</span>
           </div>
         </div>
-        <button class="deliver-btn" id="locationTrigger" type="button" aria-haspopup="dialog" aria-controls="locationModal">
+        <button class="deliver-btn" id="locationTrigger" type="button" aria-haspopup="dialog" aria-controls="locationModal" aria-label="Deliver to location">
+          <svg class="nav-location-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+            <circle cx="12" cy="10" r="3"></circle>
+          </svg>
           <span class="deliver-to-prefix"><span data-i18n="deliver_to_prefix">Deliver to</span> <strong id="deliveryLocationText">New Delhi 110001</strong></span>
         </button>
         <div class="search-stack search-bar-wrapper">
@@ -261,7 +265,7 @@
               <a class="dept-menu-item" href="products.html?category=accessories" data-i18n="accessories">Accessories</a>
               <a class="dept-menu-item" href="printers.html" data-i18n="printers_office">Printers</a>
               <a class="dept-menu-item" href="computers.html" data-i18n="components_parts">PC Components &amp; Parts</a>
-              <a class="dept-menu-item" href="laptop.html" data-i18n="laptops_desktops">Laptops &amp; Desktops</a>
+              <a class="dept-menu-item" href="laptops.html" data-i18n="laptops_desktops">Laptops &amp; Desktops</a>
             </section>
 
             <hr class="dept-menu-divider" />
@@ -408,11 +412,11 @@
         title: 'Laptops & Desktops',
         titleKey: 'laptops_desktops',
         items: [
-          { name: 'All Laptops', url: 'laptop.html', key: 'subcat_all_laptops' },
-          { name: 'Gaming Laptops', url: 'laptop.html?filter=gaming', key: 'subcat_gaming_laptops' },
+          { name: 'All Laptops', url: 'laptops.html', key: 'subcat_all_laptops' },
+          { name: 'Gaming Laptops', url: 'laptops.html?q=gaming', key: 'subcat_gaming_laptops' },
           { name: 'Branded Desktops', url: 'branded-desktop.html', key: 'subcat_branded_desktops' },
           { name: 'Barebone Desktops', url: 'barebone-desktop.html', key: 'subcat_barebone_desktops' },
-          { name: 'All Desktop Computers', url: 'desktops.html', key: 'subcat_all_desktops' }
+          { name: 'All Desktop Computers', url: 'computers.html', key: 'subcat_all_desktops' }
         ]
       }
     };

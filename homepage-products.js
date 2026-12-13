@@ -7,7 +7,7 @@
   const HOMEPAGE_TOP_PICKS = [
     {
       id: "p1",
-      link: "laptop.html",
+      link: "laptops.html",
       image: "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?w=250&q=80",
       rating: "⭐⭐⭐⭐⭐",
       reviews: "4,129",
@@ -98,7 +98,7 @@
   const HOMEPAGE_RECOMMENDED = [
     {
       id: "lap-pavilion",
-      link: "laptop.html",
+      link: "laptops.html",
       image: "https://images.unsplash.com/photo-1541807084-5c52b6b3adef?w=300&q=80",
       rating: "★★★★☆",
       reviews: "1,842",
@@ -190,7 +190,7 @@
     },
     {
       id: "prn-canon-g3010",
-      link: "printer.html",
+      link: "printers.html",
       image: "https://images.unsplash.com/photo-1612817159949-195b6eb9e31a?auto=format&fit=crop&w=300&q=80",
       rating: "★★★★☆",
       reviews: "3,115",
