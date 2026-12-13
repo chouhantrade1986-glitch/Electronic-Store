@@ -135,6 +135,67 @@
   font-weight: 700;
 }
 
+/* Phase 60: left-rail brand checkbox facets with live counts */
+aside .dept-brand-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  overflow: visible;
+  padding: 0 0 12px;
+  margin: 0 0 12px;
+}
+
+.dept-brand-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 210px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.dept-brand-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 0.86rem;
+  color: #0f1111;
+  cursor: pointer;
+  user-select: none;
+}
+
+.dept-brand-checkbox:hover {
+  background: #f7fafa;
+  border-color: #d5d9d9;
+}
+
+.dept-brand-checkbox.active {
+  background: #fef8f2;
+  border-color: #e77600;
+  font-weight: 700;
+}
+
+.dept-brand-checkbox input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #007185;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.dept-brand-checkbox .dept-brand-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 2-Column Amazon-Style Layout: 240px left filter sidebar + 1fr main results */
 aside.dept-sidebar-rail {
   background: #ffffff;
@@ -303,6 +364,18 @@ aside.dept-sidebar-rail h4 {
   gap: 6px;
 }
 
+/* Phase 60: price facet list in the left rail */
+.dept-price-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dept-price-list .dept-price-pill {
+  width: 100%;
+  text-align: left;
+}
+
 .dept-price-pill {
   border: 1px solid var(--em-market-border, #d5d9d9);
   background: #ffffff;
@@ -392,10 +465,90 @@ aside.dept-sidebar-rail h4 {
   color: #565959;
 }
 
+/* Phase 60: results bar (range + sort) and pagination */
+.dept-results-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #ffffff;
+  border: 1px solid var(--em-market-border, #d5d9d9);
+  border-radius: 8px;
+  padding: 10px 14px;
+  box-shadow: var(--em-market-shadow-card);
+}
+
+.dept-results-bar .dept-result-count {
+  width: auto;
+  flex: 1 1 220px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.dept-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 0 4px;
+}
+
+.dept-pagination[hidden] {
+  display: none;
+}
+
+.dept-page-btn {
+  min-width: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--em-market-border, #d5d9d9);
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f1111;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dept-page-btn:hover:not(:disabled) {
+  background: #f0f8fa;
+  border-color: #007185;
+}
+
+.dept-page-btn.active {
+  background: #232f3e;
+  border-color: #232f3e;
+  color: #ffffff;
+}
+
+.dept-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dept-page-gap {
+  padding: 0 4px;
+  color: #565959;
+  font-weight: 700;
+}
+
+.dept-page-label {
+  width: 100%;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #565959;
+}
+
 /* Equal-height Product Deal Grid */
 .dept-products-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 14px;
   align-items: stretch;
 }

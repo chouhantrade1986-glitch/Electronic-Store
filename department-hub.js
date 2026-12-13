@@ -57,6 +57,18 @@
     over40k: "Above ₹40,000"
   };
 
+  // Phase 60: i18n keys for the generated price facet labels (all 11 languages).
+  var PRICE_LABEL_KEYS = {
+    all: "dept_price_all",
+    u1000: "dept_price_under_1k",
+    "1k10k": "dept_price_1k_10k",
+    "10k40k": "dept_price_10k_40k",
+    over40k: "dept_price_over_40k"
+  };
+
+  // Phase 60: 24 cards per page keeps 600+ item catalogs fast to paint.
+  var PAGE_SIZE = 24;
+
   function apiBase() {
     var cfg = window.__ELECTROMART_CONFIG__ || {};
     if (cfg.apiBaseUrl || cfg.PUBLIC_API_BASE_URL) {
@@ -78,10 +90,41 @@
       .replace(/'/g, "&#39;");
   }
 
+  function currentLang() {
+    try {
+      return (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+    } catch (e) {
+      return "en";
+    }
+  }
+
+  // Translate a generated hub label, falling back to the English dictionary and
+  // finally to the supplied inline default so the hub never renders a raw key.
+  function t(key, fallback) {
+    var lang = currentLang();
+    var dict = window.EM_TRANSLATIONS || {};
+    var value = (dict[lang] && dict[lang][key]) || (dict.en && dict.en[key]);
+    return typeof value === "string" && value ? value : (fallback != null ? fallback : key);
+  }
+
+  function tpl(template, vars) {
+    return String(template == null ? "" : template).replace(/\{(\w+)\}/g, function (match, name) {
+      return vars && vars[name] != null ? String(vars[name]) : match;
+    });
+  }
+
+  function deptTitle(dept) {
+    return t("dept_title_" + dept, (DEPT_META[dept] || DEPT_META.computers).title);
+  }
+
+  function priceLabel(key) {
+    return t(PRICE_LABEL_KEYS[key] || PRICE_LABEL_KEYS.all, PRICE_LABELS[key] || PRICE_LABELS.all);
+  }
+
   function getTitle(p) {
     if (typeof window.getLocalizedTitle === "function") {
       try {
-        var lang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+        var lang = currentLang();
         var localized = window.getLocalizedTitle(p, lang);
         if (localized) return localized;
       } catch (e) {}
@@ -201,6 +244,101 @@
     return true;
   }
 
+  // Phase 60 pure facet helpers — shared by the live hub and the regression
+  // contract test so filtering, sorting and paging can never drift apart.
+
+  function filterItems(items, state, dept) {
+    var out = Array.isArray(items) ? items.slice() : [];
+    var st = state || {};
+    if (st.part) {
+      out = out.filter(function (p) { return partMatch(p, st.part, dept); });
+    }
+    if (st.brand) {
+      out = out.filter(function (p) { return normBrand(p) === st.brand; });
+    }
+    if (st.q) {
+      var q = String(st.q).toLowerCase().trim();
+      if (q) {
+        out = out.filter(function (p) {
+          return (searchableText(p) + " " + (p.sku || p.id || "")).toLowerCase().indexOf(q) !== -1;
+        });
+      }
+    }
+    var range = PRICE_RANGES[st.price] || PRICE_RANGES.all;
+    out = out.filter(function (p) {
+      var v = priceVal(p);
+      return v >= range[0] && v < range[1];
+    });
+    if (Number(st.minRating) > 0) {
+      out = out.filter(function (p) { return ratingVal(p) >= Number(st.minRating); });
+    }
+    return out;
+  }
+
+  function sortItems(items, sort) {
+    var out = Array.isArray(items) ? items.slice() : [];
+    if (sort === "price_asc") {
+      out.sort(function (a, b) { return priceVal(a) - priceVal(b); });
+    } else if (sort === "price_desc") {
+      out.sort(function (a, b) { return priceVal(b) - priceVal(a); });
+    } else if (sort === "rating") {
+      out.sort(function (a, b) { return ratingVal(b) - ratingVal(a); });
+    }
+    return out;
+  }
+
+  function paginate(items, page, pageSize) {
+    var list = Array.isArray(items) ? items : [];
+    var size = Math.max(1, Number(pageSize) || PAGE_SIZE);
+    var total = list.length;
+    var totalPages = Math.max(1, Math.ceil(total / size));
+    var current = Math.min(Math.max(1, Number(page) || 1), totalPages);
+    var startIndex = (current - 1) * size;
+    var pageItems = list.slice(startIndex, startIndex + size);
+    return {
+      items: pageItems,
+      total: total,
+      totalPages: totalPages,
+      page: current,
+      start: total ? startIndex + 1 : 0,
+      end: startIndex + pageItems.length
+    };
+  }
+
+  // Live brand counts stay visible while another brand is selected so users can
+  // switch facets without losing the rest of the department.
+  function brandFacetCounts(items, state, dept) {
+    var st = state || {};
+    var base = filterItems(items, {
+      part: st.part,
+      q: st.q,
+      price: st.price,
+      minRating: st.minRating
+    }, dept);
+    var counts = {};
+    base.forEach(function (p) {
+      var b = normBrand(p);
+      counts[b] = (counts[b] || 0) + 1;
+    });
+    return counts;
+  }
+
+  function pageWindow(current, totalPages) {
+    var pages = [];
+    if (totalPages <= 7) {
+      for (var i = 1; i <= totalPages; i += 1) pages.push(i);
+      return pages;
+    }
+    pages.push(1);
+    if (current > 4) pages.push("…");
+    var from = Math.max(2, current - 1);
+    var to = Math.min(totalPages - 1, current + 1);
+    for (var n = from; n <= to; n += 1) pages.push(n);
+    if (current < totalPages - 3) pages.push("…");
+    pages.push(totalPages);
+    return pages;
+  }
+
   function loadCartMap() {
     try {
       var raw = localStorage.getItem(CART_STORAGE_KEY);
@@ -241,7 +379,7 @@
       var orig = btn.dataset.origLabel || btn.textContent;
       btn.dataset.origLabel = orig;
       btn.classList.add("added");
-      btn.textContent = "✓ Added to Cart";
+      btn.textContent = t("dept_added_to_cart", "✓ Added to Cart");
       setTimeout(function () {
         btn.classList.remove("added");
         btn.textContent = orig;
@@ -265,18 +403,14 @@
       q: params.get("q") || params.get("search") || params.get("filter") || "",
       price: PRICE_RANGES[params.get("price")] ? params.get("price") : "all",
       minRating: Number(params.get("rating") || 0) || 0,
-      sort: params.get("sort") || "featured"
+      sort: params.get("sort") || "featured",
+      page: Math.max(1, Number(params.get("page") || 1) || 1)
     };
   }
 
   function render(root, dept, items, stateOverride) {
     var meta = DEPT_META[dept] || DEPT_META.computers;
     var list = (Array.isArray(items) ? items : []).filter(function (p) { return deptMatch(p, dept); });
-    var brands = {};
-    list.forEach(function (p) {
-      var b = normBrand(p);
-      (brands[b] = brands[b] || []).push(p);
-    });
 
     var initState = stateOverride || readInitialQueryState(dept);
     var state = {
@@ -287,54 +421,62 @@
       minRating: initState.minRating || 0,
       q: initState.q || "",
       sort: initState.sort || "featured",
+      page: Math.max(1, Number(initState.page) || 1),
       list: list
     };
 
     root.innerHTML =
       '<div class="dept-hero">' +
         '<div class="dept-hero-copy">' +
-          '<div class="dept-breadcrumb"><a href="index.html">Home</a> &rsaquo; ' + escapeHtml(meta.title) + "</div>" +
-          "<h1>" + escapeHtml(meta.title) + "</h1>" +
+          '<div class="dept-breadcrumb"><a href="index.html">Home</a> &rsaquo; ' + escapeHtml(deptTitle(dept)) + "</div>" +
+          "<h1>" + escapeHtml(deptTitle(dept)) + "</h1>" +
           '<p class="dept-hero-sub">' + escapeHtml(meta.subtitle) + "</p>" +
         "</div>" +
-        '<div class="dept-count" id="emTotal">' + list.length + " items</div>" +
+        '<div class="dept-count" id="emTotal">' + escapeHtml(tpl(t("dept_items_count", "{count} items"), { count: list.length })) + "</div>" +
       "</div>" +
-      '<section class="dept-brand-strip" id="emBrandGrid" aria-label="Shop by Brand">' +
-        '<span class="dept-brand-strip-label">Shop by Brand</span>' +
-      "</section>" +
-      '<aside class="dept-sidebar-rail" aria-label="Department filters">' +
+      '<aside class="dept-sidebar-rail" aria-label="' + escapeHtml(t("dept_filter_category", "Category")) + '">' +
+        '<section class="dept-brand-strip dept-rail-section" id="emBrandStrip" aria-label="' + escapeHtml(t("dept_filter_shop_by_brand", "Shop by Brand")) + '">' +
+          '<span class="dept-brand-strip-label">' + escapeHtml(t("dept_filter_shop_by_brand", "Shop by Brand")) + "</span>" +
+          '<div class="dept-brand-list" id="emBrandGrid"></div>' +
+        "</section>" +
         '<div class="dept-rail-section">' +
-          "<h2>Category</h2>" +
+          "<h2>" + escapeHtml(t("dept_filter_category", "Category")) + "</h2>" +
           '<div class="dept-parts-grid" id="emPartsGrid"></div>' +
         "</div>" +
         '<div class="dept-rail-section">' +
-          "<h4>Avg. Customer Review</h4>" +
+          "<h4>" + escapeHtml(t("dept_filter_price", "Price")) + "</h4>" +
+          '<div class="dept-price-list" id="emPrice"></div>' +
+        "</div>" +
+        '<div class="dept-rail-section">' +
+          "<h4>" + escapeHtml(t("dept_filter_rating", "Avg. Customer Review")) + "</h4>" +
           '<div class="dept-rating-list" id="emRatingGrid"></div>' +
         "</div>" +
         '<div class="dept-rail-section">' +
-          "<h4>Shop Other Departments</h4>" +
+          "<h4>" + escapeHtml(t("dept_filter_shop_other", "Shop Other Departments")) + "</h4>" +
           '<div class="dept-rail-links">' +
-            '<a href="computers.html">Computers &amp; Parts</a>' +
-            '<a href="laptops.html">Laptops &amp; Accessories</a>' +
-            '<a href="printers.html">Printers &amp; Parts</a>' +
+            '<a href="computers.html">' + escapeHtml(t("dept_title_computers", "Computers & Parts")) + "</a>" +
+            '<a href="laptops.html">' + escapeHtml(t("dept_title_laptops", "Laptops & Accessories")) + "</a>" +
+            '<a href="printers.html">' + escapeHtml(t("dept_title_printers", "Printers & Parts")) + "</a>" +
             '<a href="pc-builder.html">PC Builder &amp; Custom PC</a>' +
           "</div>" +
         "</div>" +
       "</aside>" +
       '<div class="dept-main-col">' +
         '<section class="dept-toolbar" id="emToolbar">' +
-          '<input id="emSearch" class="dept-search" type="search" value="' + escapeHtml(state.q) + '" placeholder="Search in ' + escapeHtml(meta.title) + '…" aria-label="Search in department">' +
-          '<div class="dept-price-pills" id="emPrice"></div>' +
-          '<label class="dept-sort">Sort <select id="emSort">' +
-            '<option value="featured">Featured</option>' +
-            '<option value="price_asc">Price: Low to High</option>' +
-            '<option value="price_desc">Price: High to Low</option>' +
-            '<option value="rating">Avg. Customer Review</option>' +
-          "</select></label>" +
+          '<input id="emSearch" class="dept-search" type="search" value="' + escapeHtml(state.q) + '" placeholder="' + escapeHtml(tpl(t("dept_filter_search_placeholder", "Search in {dept}…"), { dept: deptTitle(dept) })) + '" aria-label="' + escapeHtml(tpl(t("dept_filter_search_placeholder", "Search in {dept}…"), { dept: deptTitle(dept) })) + '">' +
           '<div class="dept-active-chips" id="emChips"></div>' +
-          '<div class="dept-result-count" id="emCount"></div>' +
+        "</section>" +
+        '<section class="dept-results-bar" id="emResultsBar">' +
+          '<div class="dept-result-count" id="emCount" aria-live="polite"></div>' +
+          '<label class="dept-sort">' + escapeHtml(t("dept_sort_label", "Sort by")) + ' <select id="emSort">' +
+            '<option value="featured">' + escapeHtml(t("dept_sort_featured", "Featured")) + "</option>" +
+            '<option value="price_asc">' + escapeHtml(t("dept_sort_price_asc", "Price: Low to High")) + "</option>" +
+            '<option value="price_desc">' + escapeHtml(t("dept_sort_price_desc", "Price: High to Low")) + "</option>" +
+            '<option value="rating">' + escapeHtml(t("dept_sort_rating", "Avg. Customer Review")) + "</option>" +
+          "</select></label>" +
         "</section>" +
         '<section class="dept-products-grid" id="emProductsGrid" aria-live="polite"></section>' +
+        '<nav class="dept-pagination" id="emPagination" aria-label="' + escapeHtml(t("dept_pagination_label", "Pagination")) + '"></nav>' +
       "</div>";
 
     var bg = root.querySelector("#emBrandGrid");
@@ -342,35 +484,48 @@
     var rg = root.querySelector("#emRatingGrid");
     var prWrap = root.querySelector("#emPrice");
     var g = root.querySelector("#emProductsGrid");
+    var pageNav = root.querySelector("#emPagination");
+    var countEl = root.querySelector("#emCount");
     var searchEl = root.querySelector("#emSearch");
     var sortEl = root.querySelector("#emSort");
     if (sortEl) sortEl.value = state.sort;
 
-    Object.keys(brands).sort().forEach(function (b) {
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "dept-brand-tile" + (state.brand === b ? " active" : "");
-      btn.dataset.brand = b;
-      btn.innerHTML = "<span>" + escapeHtml(b) + '</span><span class="dept-count-pill">' + brands[b].length + "</span>";
-      btn.onclick = function () {
-        state.brand = state.brand === b ? "" : b;
-        syncControls();
-        apply();
-      };
-      bg.appendChild(btn);
-    });
+    function renderBrands() {
+      if (!bg) return;
+      var counts = brandFacetCounts(state.list, state, dept);
+      bg.innerHTML = "";
+      Object.keys(counts).sort(function (a, b) { return a.localeCompare(b); }).forEach(function (b) {
+        var label = document.createElement("label");
+        label.className = "dept-brand-checkbox" + (state.brand === b ? " active" : "");
+        label.innerHTML =
+          '<input type="checkbox" value="' + escapeHtml(b) + '"' + (state.brand === b ? " checked" : "") + ">" +
+          '<span class="dept-brand-name">' + escapeHtml(b) + "</span>" +
+          '<span class="dept-count-pill">' + counts[b] + "</span>";
+        var box = label.querySelector("input");
+        if (box) {
+          box.onchange = function () {
+            state.brand = state.brand === b ? "" : b;
+            state.page = 1;
+            syncControls();
+            apply();
+          };
+        }
+        bg.appendChild(label);
+      });
+    }
 
-    meta.parts.forEach(function (t) {
-      var isAll = t.indexOf("All ") === 0;
-      var count = isAll ? list.length : list.filter(function (p) { return partMatch(p, t, dept); }).length;
+    meta.parts.forEach(function (part) {
+      var isAll = part.indexOf("All ") === 0;
+      var count = isAll ? list.length : list.filter(function (p) { return partMatch(p, part, dept); }).length;
       if (!isAll && count === 0) return;
       var btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "dept-part-card" + ((isAll && !state.part) || state.part === t ? " active" : "");
-      btn.dataset.part = isAll ? "" : t;
-      btn.innerHTML = "<span>" + escapeHtml(t) + '</span><span class="dept-count-pill">' + count + "</span>";
+      btn.className = "dept-part-card" + ((isAll && !state.part) || state.part === part ? " active" : "");
+      btn.dataset.part = isAll ? "" : part;
+      btn.innerHTML = "<span>" + escapeHtml(part) + '</span><span class="dept-count-pill">' + count + "</span>";
       btn.onclick = function () {
-        state.part = isAll ? "" : (state.part === t ? "" : t);
+        state.part = isAll ? "" : (state.part === part ? "" : part);
+        state.page = 1;
         syncControls();
         apply();
       };
@@ -382,9 +537,10 @@
       btn.type = "button";
       btn.className = "dept-filter-stars" + (state.minRating === minR ? " active" : "");
       btn.dataset.rating = String(minR);
-      btn.innerHTML = '<span class="stars-gold">' + renderStarsText(minR) + "</span> <span>&amp; Up</span>";
+      btn.innerHTML = '<span class="stars-gold">' + renderStarsText(minR) + "</span> <span>" + escapeHtml(t("dept_filter_rating_up", "& Up")) + "</span>";
       btn.onclick = function () {
         state.minRating = state.minRating === minR ? 0 : minR;
+        state.page = 1;
         syncControls();
         apply();
       };
@@ -396,28 +552,33 @@
       b.type = "button";
       b.className = "dept-price-pill" + (state.price === k ? " active" : "");
       b.dataset.price = k;
-      b.textContent = PRICE_LABELS[k];
+      b.textContent = priceLabel(k);
       b.onclick = function () {
         state.price = k;
+        state.page = 1;
         syncControls();
         apply();
       };
       prWrap.appendChild(b);
     });
 
-    searchEl.oninput = function (e) {
-      state.q = e.target.value;
-      apply();
-    };
-    sortEl.onchange = function (e) {
-      state.sort = e.target.value;
-      apply();
-    };
+    if (searchEl) {
+      searchEl.oninput = function (e) {
+        state.q = e.target.value;
+        state.page = 1;
+        apply();
+      };
+    }
+    if (sortEl) {
+      sortEl.onchange = function (e) {
+        state.sort = e.target.value;
+        state.page = 1;
+        apply();
+      };
+    }
 
     function syncControls() {
-      [].forEach.call(bg.querySelectorAll(".dept-brand-tile"), function (el) {
-        el.classList.toggle("active", el.dataset.brand === state.brand);
-      });
+      renderBrands();
       [].forEach.call(pg.querySelectorAll(".dept-part-card"), function (el) {
         el.classList.toggle("active", el.dataset.part === state.part);
       });
@@ -436,74 +597,132 @@
       state.price = "all";
       state.minRating = 0;
       state.sort = "featured";
-      searchEl.value = "";
-      sortEl.value = "featured";
+      state.page = 1;
+      if (searchEl) searchEl.value = "";
+      if (sortEl) sortEl.value = "featured";
       syncControls();
       apply();
     }
 
-    function apply() {
-      var out = state.list.slice();
-      if (state.part) {
-        out = out.filter(function (p) { return partMatch(p, state.part, dept); });
-      }
-      if (state.brand) {
-        out = out.filter(function (p) { return normBrand(p) === state.brand; });
-      }
-      if (state.q) {
-        var q = state.q.toLowerCase().trim();
-        out = out.filter(function (p) {
-          return (getTitle(p) + " " + normBrand(p) + " " + (p.sku || p.id || "") + " " + (p.category || "")).toLowerCase().indexOf(q) !== -1;
-        });
-      }
-      var pr = PRICE_RANGES[state.price] || PRICE_RANGES.all;
-      out = out.filter(function (p) {
-        var v = priceVal(p);
-        return v >= pr[0] && v < pr[1];
-      });
-      if (state.minRating > 0) {
-        out = out.filter(function (p) { return ratingVal(p) >= state.minRating; });
-      }
+    function goToPage(page) {
+      state.page = page;
+      apply();
+    }
 
-      if (state.sort === "price_asc") {
-        out.sort(function (a, b) { return priceVal(a) - priceVal(b); });
-      } else if (state.sort === "price_desc") {
-        out.sort(function (a, b) { return priceVal(b) - priceVal(a); });
-      } else if (state.sort === "rating") {
-        out.sort(function (a, b) { return ratingVal(b) - ratingVal(a); });
+    function renderPagination(pageData) {
+      if (!pageNav) return;
+      pageNav.innerHTML = "";
+      if (pageData.totalPages <= 1) {
+        pageNav.hidden = true;
+        return;
+      }
+      pageNav.hidden = false;
+
+      var prev = document.createElement("button");
+      prev.type = "button";
+      prev.className = "dept-page-btn dept-page-prev";
+      prev.textContent = "‹ " + t("dept_pagination_prev", "Previous");
+      prev.disabled = pageData.page <= 1;
+      prev.onclick = function () { goToPage(pageData.page - 1); };
+      pageNav.appendChild(prev);
+
+      pageWindow(pageData.page, pageData.totalPages).forEach(function (entry) {
+        if (entry === "…") {
+          var gap = document.createElement("span");
+          gap.className = "dept-page-gap";
+          gap.textContent = "…";
+          pageNav.appendChild(gap);
+          return;
+        }
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "dept-page-btn dept-page-num" + (entry === pageData.page ? " active" : "");
+        btn.textContent = String(entry);
+        btn.setAttribute("aria-current", entry === pageData.page ? "page" : "false");
+        btn.onclick = function () { goToPage(entry); };
+        pageNav.appendChild(btn);
+      });
+
+      var next = document.createElement("button");
+      next.type = "button";
+      next.className = "dept-page-btn dept-page-next";
+      next.textContent = t("dept_pagination_next", "Next") + " ›";
+      next.disabled = pageData.page >= pageData.totalPages;
+      next.onclick = function () { goToPage(pageData.page + 1); };
+      pageNav.appendChild(next);
+
+      var label = document.createElement("span");
+      label.className = "dept-page-label";
+      label.textContent = tpl(t("dept_pagination_page", "Page {page} of {pages}"), {
+        page: pageData.page,
+        pages: pageData.totalPages
+      });
+      pageNav.appendChild(label);
+    }
+
+    function apply() {
+      var out = filterItems(state.list, state, dept);
+      out = sortItems(out, state.sort);
+      var pageData = paginate(out, state.page, PAGE_SIZE);
+      state.page = pageData.page;
+
+      var title = deptTitle(dept);
+      if (countEl) {
+        countEl.textContent = pageData.total
+          ? tpl(t("dept_results_range", "{start}–{end} of {total} results for {dept}"), {
+            start: pageData.start,
+            end: pageData.end,
+            total: pageData.total,
+            dept: title
+          })
+          : tpl(t("dept_results_zero", "No results for {dept}"), { dept: title });
       }
 
       var chips = root.querySelector("#emChips");
-      chips.innerHTML = "";
-      function addChip(label, clearFn) {
-        var c = document.createElement("button");
-        c.type = "button";
-        c.className = "dept-chip";
-        c.textContent = label + " ×";
-        c.onclick = function () {
-          clearFn();
-          syncControls();
-          apply();
-        };
-        chips.appendChild(c);
-      }
-      if (state.brand) addChip(state.brand, function () { state.brand = ""; });
-      if (state.part) addChip(state.part, function () { state.part = ""; });
-      if (state.minRating > 0) addChip(state.minRating + "★ & Up", function () { state.minRating = 0; });
-      if (state.q) addChip('"' + state.q + '"', function () { state.q = ""; searchEl.value = ""; });
-      if (state.price !== "all") addChip(PRICE_LABELS[state.price], function () { state.price = "all"; });
-      if (chips.children.length) {
-        var cl = document.createElement("button");
-        cl.type = "button";
-        cl.className = "dept-clear-all";
-        cl.textContent = "Clear All Filters";
-        cl.onclick = resetAll;
-        chips.appendChild(cl);
+      if (chips) {
+        chips.innerHTML = "";
+        function addChip(chipLabel, clearFn) {
+          var c = document.createElement("button");
+          c.type = "button";
+          c.className = "dept-chip";
+          c.textContent = chipLabel + " ×";
+          c.onclick = function () {
+            clearFn();
+            state.page = 1;
+            syncControls();
+            apply();
+          };
+          chips.appendChild(c);
+        }
+        if (state.brand) addChip(state.brand, function () { state.brand = ""; });
+        if (state.part) addChip(state.part, function () { state.part = ""; });
+        if (state.minRating > 0) {
+          addChip(state.minRating + "★ " + t("dept_filter_rating_up", "& Up"), function () { state.minRating = 0; });
+        }
+        if (state.q) addChip('"' + state.q + '"', function () { state.q = ""; if (searchEl) searchEl.value = ""; });
+        if (state.price !== "all") addChip(priceLabel(state.price), function () { state.price = "all"; });
+        if (chips.children.length) {
+          var cl = document.createElement("button");
+          cl.type = "button";
+          cl.className = "dept-clear-all";
+          cl.textContent = t("dept_filter_clear_all", "Clear all");
+          cl.onclick = resetAll;
+          chips.appendChild(cl);
+        }
       }
 
-      root.querySelector("#emCount").textContent = "Showing " + out.length + " of " + state.list.length + " products";
-      draw(g, out);
-      root._emState = { brand: state.brand, part: state.part, price: state.price, minRating: state.minRating, q: state.q, sort: state.sort };
+      renderBrands();
+      renderPagination(pageData);
+      draw(g, pageData.items);
+      root._emState = {
+        brand: state.brand,
+        part: state.part,
+        price: state.price,
+        minRating: state.minRating,
+        q: state.q,
+        sort: state.sort,
+        page: state.page
+      };
     }
 
     apply();
@@ -512,7 +731,9 @@
   function draw(g, items) {
     g.innerHTML = "";
     if (!items.length) {
-      g.innerHTML = '<div class="dept-empty-state"><strong>No matching products found</strong><p>Try clearing a filter or searching for another item.</p></div>';
+      g.innerHTML =
+        '<div class="dept-empty-state"><strong>' + escapeHtml(t("dept_no_results_title", "No matching products found")) + "</strong>" +
+        "<p>" + escapeHtml(t("dept_no_results_hint", "Try clearing a filter or searching for another item.")) + "</p></div>";
       return;
     }
 
@@ -538,15 +759,15 @@
           "<span>" + renderStarsText(r) + "</span>" +
           '<span class="dept-rating">' + r.toFixed(1) + "</span>" +
         "</div>" +
-        '<span class="dept-deal-badge">Limited time deal</span>' +
+        '<span class="dept-deal-badge">' + escapeHtml(t("dept_deal_badge", "Limited time deal")) + "</span>" +
         '<div class="dept-price-row">' +
           '<span class="dept-price">' + rupee(pr) + "</span>" +
           '<span class="dept-mrp">' + rupee(mrp) + "</span>" +
           '<span class="dept-off">(' + pct + "% off)</span>" +
         "</div>" +
-        '<span class="dept-stock">' + (available ? "In Stock" : "Temporarily out of stock") + "</span>" +
-        '<div class="dept-free">FREE Delivery by ElectroMart</div>' +
-        '<button type="button" class="btn-dept-cart">Add to Cart</button>';
+        '<span class="dept-stock">' + escapeHtml(available ? t("dept_in_stock", "In Stock") : t("dept_out_of_stock", "Temporarily out of stock")) + "</span>" +
+        '<div class="dept-free">' + escapeHtml(t("dept_free_delivery", "FREE Delivery by ElectroMart")) + "</div>" +
+        '<button type="button" class="btn-dept-cart">' + escapeHtml(t("dept_add_to_cart", "Add to Cart")) + "</button>";
 
       var addBtn = card.querySelector(".btn-dept-cart");
       addBtn.onclick = function () {
@@ -604,6 +825,12 @@
     init: init,
     deptMatch: deptMatch,
     partMatch: partMatch,
-    addCart: addCart
+    addCart: addCart,
+    PAGE_SIZE: PAGE_SIZE,
+    filterItems: filterItems,
+    sortItems: sortItems,
+    paginate: paginate,
+    brandFacetCounts: brandFacetCounts,
+    render: render
   };
 })();
