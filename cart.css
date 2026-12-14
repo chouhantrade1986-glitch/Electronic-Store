@@ -807,4 +807,337 @@ html[dir="rtl"] .cart-main .cart-summary .summary-row {
   flex-direction: row-reverse;
 }
 
+/* ==========================================================================
+   Phase 68 — empty-cart hero, recently viewed rail, bottom rails, sign-in strip
+   ========================================================================== */
+.cart-page [hidden],
+.cart-page .cart-main [hidden],
+.cart-page .cart-listing .section-head[hidden] {
+  display: none !important;
+}
+
+.cart-page .amz-empty-cart-wrap.amz-empty-cart-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 28px 8px 18px;
+  border-bottom: 1px solid #e7e7e7;
+}
+
+.cart-page .amz-empty-cart-img {
+  width: 140px;
+  height: 116px;
+  flex: 0 0 140px;
+}
+
+.cart-page .amz-empty-cart-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cart-page .amz-empty-cart-content h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 500;
+  color: #0f1111;
+}
+
+.cart-page .amz-empty-cart-desc {
+  margin: 0;
+  color: #565959;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.cart-page .amz-empty-cart-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.cart-page .amz-empty-deals-btn,
+.cart-page .amz-empty-signin-btn,
+.cart-page .amz-empty-signup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 6px 16px;
+  border-radius: 18px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.cart-page .amz-empty-deals-btn,
+.cart-page .amz-empty-signin-btn {
+  background: #ffd814;
+  border: 1px solid #fcd200;
+  color: #0f1111;
+  box-shadow: 0 2px 5px rgba(213, 217, 217, 0.5);
+}
+
+.cart-page .amz-empty-deals-btn:hover,
+.cart-page .amz-empty-signin-btn:hover {
+  background: #f7ca00;
+}
+
+.cart-page .amz-empty-signup-btn {
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+  color: #0f1111;
+  box-shadow: 0 2px 5px rgba(213, 217, 217, 0.5);
+}
+
+.cart-page .amz-empty-signup-btn:hover {
+  background: #f7fafa;
+}
+
+/* Empty-cart right rail: recently viewed compact Add-to-Cart cards */
+.cart-page .amz-cart-empty-rail h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.cart-page .amz-recently-viewed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cart-page .amz-recent-card {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e7e7e7;
+}
+
+.cart-page .amz-recent-card:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.cart-page .amz-recent-thumb {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e7e7e7;
+  border-radius: 4px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.cart-page .amz-recent-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.cart-page .amz-recent-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cart-page .amz-recent-title {
+  color: #007185;
+  font-size: 12px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-decoration: none;
+}
+
+.cart-page .amz-recent-title:hover {
+  color: #c7511f;
+  text-decoration: underline;
+}
+
+.cart-page .amz-recent-price {
+  color: #b12704;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cart-page .amz-recent-add-btn {
+  align-self: flex-start;
+  width: auto;
+  background: #ffd814;
+  border: 1px solid #fcd200;
+  border-radius: 14px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f1111;
+  cursor: pointer;
+}
+
+.cart-page .amz-recent-add-btn:hover {
+  background: #f7ca00;
+}
+
+/* Bottom recommendation rails + personalized sign-in strip */
+.cart-page .amz-cart-rails {
+  width: min(1500px, 96vw);
+  margin: 0 auto 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cart-page .amz-cart-rail-card {
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  padding: 18px 20px 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.cart-page .amz-cart-rail-card .amz-shelf-header {
+  margin-bottom: 10px;
+}
+
+.cart-page .amz-cart-signin-strip {
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.cart-page .amz-cart-signin-copy h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.cart-page .amz-cart-signin-copy p {
+  margin: 0;
+  font-size: 13px;
+  color: #565959;
+}
+
+.cart-page .amz-cart-signin-copy a {
+  color: #007185;
+  text-decoration: none;
+}
+
+.cart-page .amz-cart-signin-btn {
+  background: #ffd814;
+  border: 1px solid #fcd200;
+  border-radius: 20px;
+  padding: 8px 40px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f1111;
+  text-decoration: none;
+  text-align: center;
+  box-shadow: 0 2px 5px rgba(213, 217, 217, 0.5);
+}
+
+.cart-page .amz-cart-signin-btn:hover {
+  background: #f7ca00;
+}
+
+/* Keep the populated buy box compact */
+.cart-page .amz-subtotal-row .summary-items,
+.cart-page .amz-subtotal-row .summary-total {
+  margin: 0;
+}
+
+.cart-page .amz-subtotal-row .summary-total {
+  margin: 2px 0 10px;
+}
+
+.cart-page .cart-summary .delivery-box,
+.cart-page .cart-summary .coupon-box {
+  margin: 8px 0;
+  padding: 8px 10px;
+}
+
+.cart-page .cart-summary .delivery-box h2 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.cart-page .cart-summary .delivery-estimate,
+.cart-page .cart-summary .reservation-message {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.cart-page .cart-summary .coupon-box {
+  gap: 4px;
+}
+
+.cart-page .cart-summary .coupon-box label {
+  font-size: 12px;
+}
+
+.cart-page .cart-summary .coupon-row input,
+.cart-page .cart-summary .coupon-row button {
+  min-height: 30px;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .cart-page .amz-empty-cart-wrap.amz-empty-cart-hero {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .cart-page .amz-empty-cart-img {
+    width: 110px;
+    height: 92px;
+    flex: 0 0 auto;
+  }
+
+  .cart-page .amz-cart-rails {
+    width: 100%;
+    padding: 0 10px;
+    box-sizing: border-box;
+  }
+
+  .cart-page .amz-cart-rail-card .amz-shelf-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .cart-page .amz-cart-rail-card .amz-shelf-see-more {
+    white-space: nowrap;
+  }
+
+  .cart-page .amz-cart-signin-btn {
+    width: 100%;
+  }
+}
+
+html[dir="rtl"] .cart-page .amz-recent-card,
+html[dir="rtl"] .cart-page .amz-cart-signin-strip {
+  direction: rtl;
+  text-align: right;
+}
+
 

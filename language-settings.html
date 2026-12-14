@@ -22,7 +22,7 @@
 
     .lang-settings-page {
       max-width: 980px;
-      margin: 24px auto 50px auto;
+      margin: 18px auto 28px auto;
       padding: 0 18px;
       box-sizing: border-box;
     }
@@ -92,10 +92,11 @@
       margin: 0 0 22px 0;
     }
 
+    /* Phase 68: compact the 11-language list so every row is visible at once. */
     .lang-options-list {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 2px;
     }
 
     .lang-option-row {
@@ -107,8 +108,14 @@
       line-height: 20px;
       color: #0f1111;
       user-select: none;
-      padding: 2px 0;
+      padding: 6px 10px;
       width: fit-content;
+      border-radius: 6px;
+      transition: background 0.15s ease;
+    }
+
+    .lang-option-row:hover {
+      background: #f7fafa;
     }
 
     .lang-option-row input[type="radio"] {
@@ -135,7 +142,36 @@
       border: 0;
       border-top: 1px solid #e7e7e7;
       width: 220px;
-      margin: 6px 0 8px 0;
+      margin: 2px 0 4px 0;
+    }
+
+    /* Phase 68: Currency / Region summary in the right column. */
+    .lang-currency-panel {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border: 1px solid #d5d9d9;
+      border-radius: 8px;
+      background: #f7fafa;
+    }
+
+    .lang-currency-panel h4 {
+      margin: 0 0 8px 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f1111;
+    }
+
+    .lang-currency-line {
+      margin: 0 0 4px 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f1111;
+    }
+
+    .lang-region-line {
+      margin: 0;
+      font-size: 13px;
+      color: #565959;
     }
 
     /* Full-width divider above Save Changes */
@@ -200,7 +236,38 @@
       box-shadow: 0 0 0 3px #c8f3fa, 0 1px 2px rgba(15, 17, 17, 0.15);
     }
 
-    /* Amazon Recommendations Banner */
+    /* Phase 68: full-width browsing-trends product rail below the language card. */
+    .p68-lang-rail {
+      width: 100%;
+      background: #ffffff;
+      border-top: 1px solid #e7e7e7;
+      border-bottom: 1px solid #e7e7e7;
+      padding: 22px 0 6px 0;
+      box-sizing: border-box;
+    }
+
+    .p68-lang-rail-inner {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 0 20px;
+      box-sizing: border-box;
+    }
+
+    .p68-lang-rail .amz-shelf-header {
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .p68-lang-rail-inner {
+        padding: 0 12px;
+      }
+
+      .p68-lang-rail .amz-shelf-title {
+        font-size: 17px;
+      }
+    }
+
+    /* ElectroMart Recommendations Banner */
     .recommendations-banner {
       margin-top: 48px;
       padding-top: 24px;
@@ -414,25 +481,45 @@
           </form>
         </div>
 
-        <!-- Right Column Informational Note matching Amazon India -->
+        <!-- Right Column Informational Note matching ElectroMart India -->
         <aside class="lang-settings-info-card">
           <h4 data-i18n="lang_info_title">Translation</h4>
           <p data-i18n="lang_info_desc">We will translate the most important information for your browsing, shopping and communications. Our translations are provided for your convenience. The English version of ElectroMart.in is the definitive version. <a href="#">Learn more</a></p>
-        </aside>
-      </div>
-    </div>
 
-    <!-- Recommendations Banner matching Amazon India -->
-    <div class="recommendations-banner">
-      <h3 class="recommendations-title" id="recTitle" data-i18n="recommendations_title">See personalized recommendations</h3>
-      <a href="auth.html" class="recommendations-signin-btn" id="recSignInBtn" data-i18n="sign_in">Sign in</a>
-      <div class="recommendations-new-cust">
-        <span data-i18n="new_customer">New customer?</span> <a href="auth.html" data-i18n="start_here">Start here.</a>
+          <div class="lang-currency-panel" id="currencyRegionPanel">
+            <h4 data-i18n="p68_currency_region">Currency / Region</h4>
+            <p class="lang-currency-line" data-i18n="p68_currency_inr">INR ₹ — Indian Rupee</p>
+            <p class="lang-region-line" data-i18n="p68_region_india">India</p>
+          </div>
+        </aside>
       </div>
     </div>
   </main>
 
-  <!-- Amazon Back to Top & Footer Section -->
+  <!-- Phase 68: full-width browsing-trends product rail below the language card -->
+  <section class="p68-lang-rail" id="langRecommendationRail" aria-labelledby="langRailTitle">
+    <div class="p68-lang-rail-inner">
+      <div class="amz-shelf-header">
+        <h2 class="amz-shelf-title" id="langRailTitle" data-i18n="p68_recommended_browsing_trends">Recommended based on your browsing trends</h2>
+        <a href="products.html" class="amz-shelf-see-more" data-i18n="see_all_recommendations">See all recommendations &rsaquo;</a>
+      </div>
+      <div class="amz-carousel-wrapper">
+        <button class="amz-carousel-paddle prev" aria-label="Previous recommendations" type="button">&#10094;</button>
+        <div class="amz-shelf-row" id="langRecommendedRail" aria-label="Recommended based on your browsing trends"></div>
+        <button class="amz-carousel-paddle next" aria-label="Next recommendations" type="button">&#10095;</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="recommendations-banner" id="langSignInStrip">
+    <h3 class="recommendations-title" id="recTitle" data-i18n="recommendations_title">See personalized recommendations</h3>
+    <a href="auth.html" class="recommendations-signin-btn" id="recSignInBtn" data-i18n="sign_in">Sign in</a>
+    <div class="recommendations-new-cust">
+      <span data-i18n="new_customer">New customer?</span> <a href="auth.html" data-i18n="start_here">Start here.</a>
+    </div>
+  </div>
+
+  <!-- ElectroMart Back to Top & Footer Section -->
   <a href="#" class="back-to-top" id="backToTop" data-i18n="back_to_top" onclick="window.scrollTo({top: 0, behavior: 'smooth'}); return false;">
     Back to top
   </a>
@@ -509,8 +596,104 @@
   </footer>
 
   <script src="translations.js?v=20260412b"></script>
+  <script src="products-data.js"></script>
+  <script src="universal-i18n-bus.js"></script>
   <script src="header.js?v=20260412b"></script>
   <script src="shared-search.js?v=20260412b"></script>
+  <script src="homepage-products.js"></script>
+  <script>
+    /* Phase 68: full-width browsing-trends rail rendered from the shared catalog. */
+    (function initPhase68LanguageRail() {
+      const RECENT_KEY = "electromart_recently_viewed_v1";
+
+      const escapeText = (value) => String(value || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+      const catalogList = () => {
+        if (Array.isArray(window.EM_CATALOG) && window.EM_CATALOG.length) {
+          return window.EM_CATALOG;
+        }
+        return [];
+      };
+
+      const recentIds = () => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+          return Array.isArray(parsed) ? parsed.map(String) : [];
+        } catch (error) {
+          return [];
+        }
+      };
+
+      function renderLanguageRail(lang) {
+        const row = document.getElementById("langRecommendedRail");
+        if (!row) return;
+        const activeLang = (lang || localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+        const dict = (window.EM_TRANSLATIONS && (window.EM_TRANSLATIONS[activeLang] || window.EM_TRANSLATIONS.en)) || {};
+        const addToCartText = dict.add_to_cart || "Add to Cart";
+        const products = catalogList();
+        if (!products.length) {
+          row.innerHTML = "";
+          return;
+        }
+
+        const byId = new Map(products.map((product) => [String(product.id), product]));
+        const picked = [];
+        recentIds().forEach((id) => {
+          const match = byId.get(id);
+          if (match && !picked.includes(match)) picked.push(match);
+        });
+        products.forEach((product) => {
+          if (picked.length < 10 && !picked.includes(product)) picked.push(product);
+        });
+
+        row.innerHTML = picked.slice(0, 10).map((product) => {
+          const titleText = product.name || product.title || "Product";
+          const safeTitle = escapeText(titleText);
+          const image = (Array.isArray(product.images) && product.images[0]) || product.image || "product-placeholder.svg";
+          const price = Number(product.price || 0);
+          const priceText = "₹" + price.toLocaleString("en-IN");
+          const productId = encodeURIComponent(product.id);
+          return `
+            <div class="amz-shelf-card">
+              <a href="product-detail.html?id=${productId}" class="amz-shelf-img-wrap">
+                <img src="${image}" alt="${safeTitle}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';">
+              </a>
+              <a href="product-detail.html?id=${productId}" class="amz-shelf-product-title" title="${safeTitle}">${safeTitle}</a>
+              <div class="amz-shelf-price-row">
+                <div class="amz-shelf-price">${priceText}</div>
+              </div>
+              <button class="amz-hp-atc-btn amz-shelf-add-btn" type="button" data-p68-rail-add="${productId}">${addToCartText}</button>
+            </div>
+          `;
+        }).join("");
+
+        row.onclick = (event) => {
+          const button = event.target.closest("[data-p68-rail-add]");
+          if (!button || typeof window.addToCart !== "function") return;
+          const id = decodeURIComponent(button.getAttribute("data-p68-rail-add") || "");
+          const product = byId.get(id);
+          if (!product) return;
+          window.addToCart({
+            id: product.id,
+            name: product.name || product.title || "Product",
+            price: Number(product.price || 0),
+            image: (Array.isArray(product.images) && product.images[0]) || product.image || ""
+          }, button);
+        };
+      }
+
+      window.EMRenderPhase68LanguageRail = renderLanguageRail;
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => renderLanguageRail(), { once: true });
+      } else {
+        renderLanguageRail();
+      }
+    })();
+  </script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const LANGUAGE_STORAGE_KEY = "electromart_lang_v1";
@@ -530,6 +713,9 @@
       if (typeof window.applyFullPageTranslation === "function") {
         window.applyFullPageTranslation(savedLang);
       }
+      if (typeof window.EMRenderPhase68LanguageRail === "function") {
+        window.EMRenderPhase68LanguageRail(savedLang);
+      }
 
       // Live real-time preview on radio selection (matching Amazon!)
       document.querySelectorAll('input[name="languagePref"]').forEach((radio) => {
@@ -544,6 +730,9 @@
           }
           if (typeof window.applyTranslations === "function") {
             window.applyTranslations(previewLang);
+          }
+          if (typeof window.EMRenderPhase68LanguageRail === "function") {
+            window.EMRenderPhase68LanguageRail(previewLang);
           }
         });
       });

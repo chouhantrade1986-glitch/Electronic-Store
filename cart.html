@@ -45,7 +45,7 @@
 
       <!-- Main Cart Listing -->
       <section class="cart-listing">
-        <div class="section-head">
+        <div class="section-head" id="cartListingHead">
           <div>
             <h1 data-i18n="shopping_cart">Shopping Cart</h1>
             <button id="toggleSelectAllBtn" class="amz-deselect-link" type="button" data-i18n="deselect_all_items">Deselect all items</button>
@@ -62,7 +62,7 @@
           <strong id="cartBottomSubtotalValue">₹0.00</strong>
         </div>
 
-        <div class="cart-actions">
+        <div class="cart-actions" id="cartClearActions">
           <button id="clearCart" class="clear-btn" type="button" data-i18n="clear_cart">Clear Cart</button>
         </div>
       </section>
@@ -76,6 +76,7 @@
 
     <!-- Right Sidebar Buy Box -->
     <aside class="cart-summary">
+      <div id="cartSummaryFilled">
       <div id="summaryFdQualifier" class="amz-fd-qualified" style="margin-bottom: 12px;" hidden>
         <svg class="amz-fd-check-icon" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
@@ -85,8 +86,10 @@
         </div>
       </div>
 
-      <p class="summary-items" id="summaryItems">Subtotal (0 items):</p>
-      <p class="summary-total"><strong id="totalValue">₹0.00</strong></p>
+      <div class="amz-subtotal-row">
+        <p class="summary-items" id="summaryItems">Subtotal (0 items):</p>
+        <p class="summary-total"><strong id="totalValue">₹0.00</strong></p>
+      </div>
 
       <div class="amz-gift-check-wrap">
         <input type="checkbox" id="giftOrderCheck" />
@@ -102,13 +105,13 @@
 
       <p class="secure-line" data-i18n="secure_checkout">Secure checkout with encrypted payment.</p>
 
-      <div class="delivery-box">
+      <div class="delivery-box" id="cartDeliveryBox">
         <h2 data-i18n="delivery_estimate">Delivery Estimate</h2>
         <p id="cartDeliveryEstimate" class="delivery-estimate">Choose a slot at checkout for the earliest available delivery window.</p>
         <p id="cartReservationMessage" class="reservation-message"></p>
       </div>
 
-      <div class="coupon-box">
+      <div class="coupon-box" id="cartCouponBox">
         <label for="couponInput" data-i18n="coupon_code">Coupon code</label>
         <div class="coupon-row">
           <input id="couponInput" type="text" placeholder="SAVE10" />
@@ -118,16 +121,59 @@
         <button id="removeCouponBtn" type="button" class="remove-coupon-btn" hidden>Remove coupon</button>
       </div>
 
-      <hr />
-      <h2 data-i18n="order_summary">Order Summary</h2>
-      <p><span id="subtotalLabel" data-i18n="cart_subtotal">Subtotal (Excl. Tax)</span><strong id="subtotalValue">₹0.00</strong></p>
-      <p><span data-i18n="shipping">Shipping</span><strong id="shippingValue">₹0.00</strong></p>
-      <p id="discountRow" hidden><span data-i18n="discount">Discount</span><strong id="discountValue">-₹0.00</strong></p>
-      <p id="exchangeDiscountRow" class="exchange-discount-row" hidden><span data-i18n="exchange_discount">Exchange Discount</span><strong id="exchangeDiscountValue" style="color: #007600;">-₹0.00</strong></p>
-      <p><span id="cartTaxLabel" data-i18n="tax">Estimated GST (18%)</span><strong id="taxValue">₹0.00</strong></p>
-      <p class="total"><span data-i18n="order_total">Order Total</span><strong id="orderTotalValue">₹0.00</strong></p>
+      <div id="orderSummaryBlock" class="amz-order-summary-block">
+        <hr />
+        <h2 data-i18n="order_summary">Order Summary</h2>
+        <p><span id="subtotalLabel" data-i18n="cart_subtotal">Subtotal (Excl. Tax)</span><strong id="subtotalValue">₹0.00</strong></p>
+        <p><span data-i18n="shipping">Shipping</span><strong id="shippingValue">₹0.00</strong></p>
+        <p id="discountRow" hidden><span data-i18n="discount">Discount</span><strong id="discountValue">-₹0.00</strong></p>
+        <p id="exchangeDiscountRow" class="exchange-discount-row" hidden><span data-i18n="exchange_discount">Exchange Discount</span><strong id="exchangeDiscountValue" style="color: #007600;">-₹0.00</strong></p>
+        <p><span id="cartTaxLabel" data-i18n="tax">Estimated GST (18%)</span><strong id="taxValue">₹0.00</strong></p>
+        <p class="total"><span data-i18n="order_total">Order Total</span><strong id="orderTotalValue">₹0.00</strong></p>
+      </div>
+      </div>
+
+      <!-- Phase 68: empty-cart right rail shows recently viewed items instead of the buy box -->
+      <div id="cartSummaryEmpty" class="amz-cart-empty-rail" hidden>
+        <h2 data-i18n="p68_recently_viewed_title">Your recently viewed items</h2>
+        <div id="cartRecentlyViewedList" class="amz-recently-viewed-list"></div>
+      </div>
     </aside>
   </main>
+
+  <!-- Phase 68: bottom product rails + personalized sign-in strip -->
+  <section class="amz-cart-rails" id="cartRecommendationRails" aria-label="Product recommendations">
+    <div class="amz-cart-rail-card">
+      <div class="amz-shelf-header">
+        <h2 class="amz-shelf-title" data-i18n="p68_recent_history_bought">Customers who bought items in your Recent History also bought</h2>
+      </div>
+      <div class="amz-carousel-wrapper">
+        <button class="amz-carousel-paddle prev" aria-label="Previous recommendations" type="button">&#10094;</button>
+        <div class="amz-shelf-row" id="cartRecentBoughtRail"></div>
+        <button class="amz-carousel-paddle next" aria-label="Next recommendations" type="button">&#10095;</button>
+      </div>
+    </div>
+
+    <div class="amz-cart-rail-card">
+      <div class="amz-shelf-header">
+        <h2 class="amz-shelf-title" data-i18n="p68_shopping_trends">Recommended based on your shopping trends</h2>
+        <a href="products.html" class="amz-shelf-see-more" data-i18n="see_all_recommendations">See all recommendations &rsaquo;</a>
+      </div>
+      <div class="amz-carousel-wrapper">
+        <button class="amz-carousel-paddle prev" aria-label="Previous recommendations" type="button">&#10094;</button>
+        <div class="amz-shelf-row" id="cartRecommendedRail"></div>
+        <button class="amz-carousel-paddle next" aria-label="Next recommendations" type="button">&#10095;</button>
+      </div>
+    </div>
+
+    <div class="amz-cart-signin-strip" id="cartSignInStrip">
+      <div class="amz-cart-signin-copy">
+        <h3 data-i18n="recommendations_title">See personalized recommendations</h3>
+        <p><span data-i18n="new_customer">New customer?</span> <a href="auth.html" data-i18n="start_here">Start here.</a></p>
+      </div>
+      <a href="auth.html" class="amz-cart-signin-btn" data-i18n="sign_in">Sign in</a>
+    </div>
+  </section>
 
   <script src="translations.js"></script>
   <script src="products-data.js"></script>

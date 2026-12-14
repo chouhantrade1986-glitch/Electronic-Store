@@ -49,6 +49,9 @@ if (!files.includes('test-amazon-phase66.js')) {
 if (!files.includes('test-amazon-phase67.js')) {
   throw new Error('Phase 67 video audit UI polish contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase68.js')) {
+  throw new Error('Phase 68 language settings and cart parity contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

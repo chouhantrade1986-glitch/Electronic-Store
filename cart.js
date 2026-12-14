@@ -87,6 +87,11 @@ const discountRow = document.getElementById("discountRow");
 const discountValue = document.getElementById("discountValue");
 const cartDeliveryEstimate = document.getElementById("cartDeliveryEstimate");
 const cartReservationMessage = document.getElementById("cartReservationMessage");
+const cartSummaryFilledEl = document.getElementById("cartSummaryFilled");
+const cartSummaryEmptyEl = document.getElementById("cartSummaryEmpty");
+const cartRecentlyViewedListEl = document.getElementById("cartRecentlyViewedList");
+const cartRecentBoughtRailEl = document.getElementById("cartRecentBoughtRail");
+const cartRecommendedRailEl = document.getElementById("cartRecommendedRail");
 const inrFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
@@ -321,6 +326,195 @@ function getCartRows() {
 
 function money(value) {
   return inrFormatter.format(Number(value || 0));
+}
+
+/* ==========================================================================
+   Phase 68 — recently viewed, empty-cart hero and bottom recommendation rails
+   ========================================================================== */
+function getRailCatalog() {
+  const map = new Map();
+  if (typeof window !== "undefined" && Array.isArray(window.EM_CATALOG)) {
+    window.EM_CATALOG.forEach((product) => {
+      if (!product) return;
+      const id = String(product.id);
+      map.set(id, {
+        id,
+        name: product.name || product.title || `Product #${id}`,
+        price: Number(product.price || 0),
+        listPrice: Number(product.listPrice || product.mrp || 0),
+        image: (Array.isArray(product.images) && product.images[0]) || product.image || fallbackCatalogImage,
+        rating: Number(product.rating || 4.3),
+        reviews: Number(product.reviews || 0),
+        stock: product.stock !== undefined ? Number(product.stock) : 10
+      });
+    });
+  }
+  if (!map.size) {
+    catalog.forEach((product) => {
+      const id = String(product.id);
+      map.set(id, {
+        id,
+        name: product.name,
+        price: Number(product.price || 0),
+        image: product.image || fallbackCatalogImage,
+        rating: 4.3,
+        reviews: 0,
+        stock: 10
+      });
+    });
+  }
+  return Array.from(map.values());
+}
+
+function rotateProducts(list, offset) {
+  if (!Array.isArray(list) || !list.length) return [];
+  const start = ((Number(offset) || 0) % list.length + list.length) % list.length;
+  return list.slice(start).concat(list.slice(0, start));
+}
+
+function getRecentlyViewedForCart(limit = 4) {
+  const all = getRailCatalog();
+  const byId = new Map(all.map((product) => [product.id, product]));
+  let ids = [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem("electromart_recently_viewed_v1") || "[]");
+    ids = Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch (error) {
+    ids = [];
+  }
+  const picked = [];
+  ids.forEach((id) => {
+    const match = byId.get(String(id));
+    if (match && !picked.includes(match)) picked.push(match);
+  });
+  all.forEach((product) => {
+    if (picked.length < limit && !picked.includes(product)) picked.push(product);
+  });
+  return picked.slice(0, limit);
+}
+
+function getRailAddLabel(currentLang) {
+  const dict = window.EM_TRANSLATIONS?.[currentLang] || window.EM_TRANSLATIONS?.en || {};
+  return dict.add_to_cart || "Add to Cart";
+}
+
+function recentlyViewedCard(product, currentLang) {
+  const localized = typeof window.getLocalizedTitle === "function"
+    ? window.getLocalizedTitle(product, currentLang)
+    : product.name;
+  const safeTitle = escapeAttributeText(localized || product.name || "Product");
+  const image = escapeAttributeText(product.image || fallbackCatalogImage);
+  const safeId = escapeAttributeText(product.id);
+  const link = `product-detail.html?id=${encodeURIComponent(product.id)}`;
+  return `
+    <div class="amz-recent-card" data-product-id="${safeId}">
+      <a class="amz-recent-thumb" href="${link}">
+        <img src="${image}" alt="${safeTitle}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';">
+      </a>
+      <div class="amz-recent-info">
+        <a class="amz-recent-title" href="${link}" title="${safeTitle}">${safeTitle}</a>
+        <span class="amz-recent-price">${money(product.price)}</span>
+        <button type="button" class="amz-recent-add-btn" data-action="rail-add" data-id="${safeId}" data-i18n="add_to_cart">${escapeAttributeText(getRailAddLabel(currentLang))}</button>
+      </div>
+    </div>
+  `;
+}
+
+function cartRailCard(product, currentLang) {
+  const localized = typeof window.getLocalizedTitle === "function"
+    ? window.getLocalizedTitle(product, currentLang)
+    : product.name;
+  const safeTitle = escapeAttributeText(localized || product.name || "Product");
+  const image = escapeAttributeText(product.image || fallbackCatalogImage);
+  const safeId = escapeAttributeText(product.id);
+  const link = `product-detail.html?id=${encodeURIComponent(product.id)}`;
+  const rating = Number(product.rating || 4.3).toFixed(1);
+  const reviews = Number(product.reviews || 0);
+  const reviewsLabel = reviews > 0 ? `(${reviews.toLocaleString("en-IN")})` : "";
+  return `
+    <div class="amz-shelf-card" data-product-id="${safeId}">
+      <a href="${link}" class="amz-shelf-img-wrap">
+        <img src="${image}" alt="${safeTitle}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';">
+      </a>
+      <a href="${link}" class="amz-shelf-product-title" title="${safeTitle}">${safeTitle}</a>
+      <div class="amz-shelf-rating">
+        <span class="amz-shelf-stars">${rating} ★</span>
+        <span>${reviewsLabel}</span>
+      </div>
+      <div class="amz-shelf-price-row">
+        <div class="amz-shelf-price"><sup>₹</sup>${Number(product.price || 0).toLocaleString("en-IN")}</div>
+      </div>
+      <button class="amz-hp-atc-btn amz-shelf-add-btn" type="button" data-action="rail-add" data-id="${safeId}" data-i18n="add_to_cart">${escapeAttributeText(getRailAddLabel(currentLang))}</button>
+    </div>
+  `;
+}
+
+function wireCartRailPaddles() {
+  if (!document.documentElement || typeof document.documentElement.getAttribute !== "function") return;
+  if (typeof document.querySelectorAll !== "function") return;
+  const rtl = (document.documentElement.getAttribute("dir") || "").toLowerCase() === "rtl";
+  document.querySelectorAll(".amz-cart-rails .amz-carousel-wrapper").forEach((wrapper) => {
+    if (wrapper.dataset && wrapper.dataset.paddleWired === "true") return;
+    if (wrapper.dataset) wrapper.dataset.paddleWired = "true";
+    const row = wrapper.querySelector(".amz-shelf-row");
+    const prevBtn = wrapper.querySelector(".amz-carousel-paddle.prev");
+    const nextBtn = wrapper.querySelector(".amz-carousel-paddle.next");
+    if (!row) return;
+    if (prevBtn) {
+      prevBtn.addEventListener("click", () => row.scrollBy({ left: rtl ? 420 : -420, behavior: "smooth" }));
+    }
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => row.scrollBy({ left: rtl ? -420 : 420, behavior: "smooth" }));
+    }
+  });
+}
+
+function renderCartSupportRails(currentLang, isEmpty) {
+  if (isEmpty && cartRecentlyViewedListEl) {
+    cartRecentlyViewedListEl.innerHTML = getRecentlyViewedForCart(4)
+      .map((product) => recentlyViewedCard(product, currentLang))
+      .join("");
+  }
+  if (!isEmpty && cartRecentlyViewedListEl) {
+    cartRecentlyViewedListEl.innerHTML = "";
+  }
+  const all = getRailCatalog();
+  if (cartRecentBoughtRailEl) {
+    cartRecentBoughtRailEl.innerHTML = rotateProducts(all, 2).slice(0, 10)
+      .map((product) => cartRailCard(product, currentLang))
+      .join("");
+  }
+  if (cartRecommendedRailEl) {
+    cartRecommendedRailEl.innerHTML = rotateProducts(all, 5).slice(0, 10)
+      .map((product) => cartRailCard(product, currentLang))
+      .join("");
+  }
+  wireCartRailPaddles();
+}
+
+function addRailProductToCart(productId) {
+  const key = String(productId || "").trim();
+  if (!key) return;
+  const product = getRailCatalog().find((item) => item.id === key);
+  if (!product) return;
+  const cartMap = loadCartMap();
+  cartMap[key] = (Number(cartMap[key]) || 0) + 1;
+  saveCartMap(cartMap);
+  const catMap = loadCatalogMap();
+  if (!catMap[key]) {
+    catMap[key] = {
+      id: key,
+      name: product.name,
+      price: Number(product.price || 0),
+      image: product.image || fallbackCatalogImage,
+      stock: product.stock !== undefined ? Number(product.stock) : 10
+    };
+    saveCatalogMap(catMap);
+  }
+  renderCart();
+  if (typeof window.syncCartCount === "function") {
+    window.syncCartCount();
+  }
 }
 
 function normalizeCouponCode(value) {
@@ -674,6 +868,28 @@ function renderCart() {
   const subtotalLabel = t.cart_subtotal || "Subtotal";
   const itemsLabel = t.items || "items";
   const proceedLabel = t.proceed_to_buy || "Proceed to Buy";
+  const isEmpty = rows.length === 0;
+
+  // Phase 68: empty carts hide the unused buy box, delivery estimate, coupon and
+  // order summary, and show recently viewed items in the 320px rail instead.
+  if (document.body && document.body.classList) {
+    document.body.classList.toggle("cart-is-empty", isEmpty);
+    document.body.classList.toggle("cart-has-items", !isEmpty);
+  }
+  if (cartSummaryFilledEl) cartSummaryFilledEl.hidden = isEmpty;
+  if (cartSummaryEmptyEl) cartSummaryEmptyEl.hidden = !isEmpty;
+  const deliveryBox = document.getElementById("cartDeliveryBox");
+  if (deliveryBox) deliveryBox.hidden = isEmpty;
+  const couponBox = document.getElementById("cartCouponBox");
+  if (couponBox) couponBox.hidden = isEmpty;
+  const orderSummaryBlock = document.getElementById("orderSummaryBlock");
+  if (orderSummaryBlock) orderSummaryBlock.hidden = isEmpty;
+  const listingHead = document.getElementById("cartListingHead");
+  if (listingHead) listingHead.hidden = isEmpty;
+  const bottomSubtotal = document.getElementById("cartBottomSubtotal");
+  if (bottomSubtotal) bottomSubtotal.hidden = isEmpty;
+  const clearActions = document.getElementById("cartClearActions");
+  if (clearActions) clearActions.hidden = isEmpty;
 
   cartMetaEl.textContent = `${itemCount} ${itemsLabel}`;
   summaryItemsEl.textContent = `${subtotalLabel} (${itemCount} ${itemsLabel}):`;
@@ -796,29 +1012,39 @@ function renderCart() {
     }
   }
 
-  if (rows.length === 0) {
+  if (isEmpty) {
     const emptyMsg = t.cart_empty || "Your ElectroMart Cart is empty.";
+    const emptyDesc = t.p68_empty_cart_desc || "Check your Saved for later items below or discover great deals across all categories.";
+    const shopDealsLabel = t.p68_shop_todays_deals || "Shop today's deals";
+    const signInLabel = t.p68_sign_in_account || "Sign in to your account";
+    const signUpLabel = t.p68_sign_up_now || "Sign up now";
     cartItemsEl.innerHTML = `
-      <div class="amz-empty-cart-wrap">
+      <div class="amz-empty-cart-wrap amz-empty-cart-hero">
         <svg class="amz-empty-cart-img" viewBox="0 0 120 100" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
           <path d="M8 12h12l10 51a8 8 0 0 0 8 6h48a8 8 0 0 0 8-6l8-35H26" fill="none" stroke="#687078" stroke-linecap="round" stroke-linejoin="round" stroke-width="6" />
           <path d="M42 81a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm38 0a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z" fill="#687078" />
           <path d="M52 20h22m-11-11v22" stroke="#ffa41c" stroke-linecap="round" stroke-width="5" />
         </svg>
         <div class="amz-empty-cart-content">
-          <h2 data-i18n="cart_empty">${emptyMsg}</h2>
-          <p style="color:#565959;font-size:14px;margin:0 0 10px;">Check your Saved for later items below or discover great deals across all categories.</p>
-          <a href="todays-deals.html" class="amz-empty-deals-btn" data-i18n="todays_deals">Explore Today's Deals</a>
+          <h2 data-i18n="cart_empty">${escapeAttributeText(emptyMsg)}</h2>
+          <p class="amz-empty-cart-desc" data-i18n="p68_empty_cart_desc">${escapeAttributeText(emptyDesc)}</p>
+          <div class="amz-empty-cart-cta-row">
+            <a href="todays-deals.html" class="amz-empty-deals-btn" id="emptyCartDealsBtn" data-i18n="p68_shop_todays_deals">${escapeAttributeText(shopDealsLabel)}</a>
+            <a href="auth.html" class="amz-empty-signin-btn" id="emptyCartSignInBtn" data-i18n="p68_sign_in_account">${escapeAttributeText(signInLabel)}</a>
+            <a href="auth.html?mode=signup" class="amz-empty-signup-btn" id="emptyCartSignUpBtn" data-i18n="p68_sign_up_now">${escapeAttributeText(signUpLabel)}</a>
+          </div>
         </div>
       </div>
     `;
     renderSavedForLater();
+    renderCartSupportRails(currentLang, true);
     scheduleTranslationRefresh();
     return;
   }
 
   cartItemsEl.innerHTML = rows.map((row) => cartItemCard(row, currentLang)).join("");
   renderSavedForLater();
+  renderCartSupportRails(currentLang, false);
 
   scheduleTranslationRefresh();
 }
@@ -986,6 +1212,8 @@ document.addEventListener("click", (event) => {
     saveForLater(productId);
   } else if (action === "move-to-cart") {
     moveToCart(productId);
+  } else if (action === "rail-add") {
+    addRailProductToCart(productId);
   } else if (action === "remove-saved") {
     removeSavedItem(productId);
   } else if (action === "see-more") {

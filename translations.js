@@ -32077,3 +32077,169 @@ if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
     if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE62_ACCESSIBILITY_I18N[lang]);
   });
 }
+
+/* ==========================================================================
+   Phase 68 — Language settings & cart page parity copy in 11 Indian languages
+   ========================================================================== */
+var PHASE68_LANG_CART_I18N = {
+  en: {
+    cart_empty: "Your ElectroMart Cart is empty.",
+    p68_currency_region: "Currency / Region",
+    p68_currency_inr: "INR ₹ — Indian Rupee",
+    p68_region_india: "India",
+    p68_recommended_browsing_trends: "Recommended based on your browsing trends",
+    p68_shop_todays_deals: "Shop today's deals",
+    p68_sign_in_account: "Sign in to your account",
+    p68_sign_up_now: "Sign up now",
+    p68_empty_cart_desc: "Check your Saved for later items below or discover great deals across all categories.",
+    p68_recently_viewed_title: "Your recently viewed items",
+    p68_recent_history_bought: "Customers who bought items in your Recent History also bought",
+    p68_shopping_trends: "Recommended based on your shopping trends"
+  },
+  hi: {
+    cart_empty: "आपका इलेक्ट्रोमार्ट कार्ट खाली है।",
+    p68_currency_region: "मुद्रा / क्षेत्र",
+    p68_currency_inr: "INR ₹ — भारतीय रुपया",
+    p68_region_india: "भारत",
+    p68_recommended_browsing_trends: "आपकी ब्राउज़िंग प्रवृत्तियों के आधार पर अनुशंसित",
+    p68_shop_todays_deals: "आज के डील्स खरीदें",
+    p68_sign_in_account: "अपने खाते में साइन इन करें",
+    p68_sign_up_now: "अभी साइन अप करें",
+    p68_empty_cart_desc: "नीचे अपने 'बाद के लिए सहेजे गए' आइटम देखें या सभी श्रेणियों में बेहतरीन डील्स खोजें।",
+    p68_recently_viewed_title: "आपके हाल में देखे गए आइटम",
+    p68_recent_history_bought: "जिन ग्राहकों ने आपके हाल के इतिहास में आइटम खरीदे, उन्होंने यह भी खरीदा",
+    p68_shopping_trends: "आपकी खरीदारी प्रवृत्तियों के आधार पर अनुशंसित"
+  },
+  ta: {
+    cart_empty: "உங்கள் ElectroMart கார்ட் காலியாக உள்ளது.",
+    p68_currency_region: "நாணயம் / பிராந்தியம்",
+    p68_currency_inr: "INR ₹ — இந்திய ரூபாய்",
+    p68_region_india: "இந்தியா",
+    p68_recommended_browsing_trends: "உங்கள் உலாவல் போக்குகளின் அடிப்படையில் பரிந்துரைக்கப்பட்டது",
+    p68_shop_todays_deals: "இன்றைய சலுகைகளை வாங்குங்கள்",
+    p68_sign_in_account: "உங்கள் கணக்கில் உள்நுழைக",
+    p68_sign_up_now: "இப்போது பதிவு செய்யுங்கள்",
+    p68_empty_cart_desc: "கீழே உங்கள் 'பின்னர் பார்ப்பதற்காக' சேமித்த பொருட்களைப் பார்க்கவும் அல்லது அனைத்து வகைகளிலும் சிறந்த சலுகைகளைக் கண்டறியவும்.",
+    p68_recently_viewed_title: "நீங்கள் சமீபத்தில் பார்த்த பொருட்கள்",
+    p68_recent_history_bought: "உங்கள் சமீபத்திய வரலாற்றில் பொருட்களை வாங்கிய வாடிக்கையாளர்கள் இதையும் வாங்கினார்கள்",
+    p68_shopping_trends: "உங்கள் ஷாப்பிங் போக்குகளின் அடிப்படையில் பரிந்துரைக்கப்பட்டது"
+  },
+  te: {
+    cart_empty: "మీ ElectroMart కార్ట్ ఖాళీగా ఉంది.",
+    p68_currency_region: "కరెన్సీ / ప్రాంతం",
+    p68_currency_inr: "INR ₹ — భారతీయ రూపాయి",
+    p68_region_india: "భారతదేశం",
+    p68_recommended_browsing_trends: "మీ బ్రౌజింగ్ ధోరణుల ఆధారంగా సిఫార్సు చేయబడింది",
+    p68_shop_todays_deals: "నేటి డీల్స్ షాపింగ్ చేయండి",
+    p68_sign_in_account: "మీ ఖాతాలో సైన్ ఇన్ చేయండి",
+    p68_sign_up_now: "ఇప్పుడే సైన్ అప్ చేయండి",
+    p68_empty_cart_desc: "క్రింద మీ 'తర్వాత కోసం సేవ్ చేసినవి' చూడండి లేదా అన్ని వర్గాలలో గొప్ప డీల్స్ కనుగొనండి.",
+    p68_recently_viewed_title: "మీరు ఇటీవల చూసిన వస్తువులు",
+    p68_recent_history_bought: "మీ ఇటీవలి చరిత్రలో వస్తువులు కొన్న కస్టమర్లు వీటిని కూడా కొన్నారు",
+    p68_shopping_trends: "మీ షాపింగ్ ధోరణుల ఆధారంగా సిఫార్సు చేయబడింది"
+  },
+  kn: {
+    cart_empty: "ನಿಮ್ಮ ElectroMart ಕಾರ್ಟ್ ಖಾಲಿಯಾಗಿದೆ.",
+    p68_currency_region: "ಕರೆನ್ಸಿ / ಪ್ರದೇಶ",
+    p68_currency_inr: "INR ₹ — ಭಾರತೀಯ ರೂಪಾಯಿ",
+    p68_region_india: "ಭಾರತ",
+    p68_recommended_browsing_trends: "ನಿಮ್ಮ ಬ್ರೌಸಿಂಗ್ ಪ್ರವೃತ್ತಿಗಳ ಆಧಾರದ ಮೇಲೆ ಶಿಫಾರಸು ಮಾಡಲಾಗಿದೆ",
+    p68_shop_todays_deals: "ಇಂದಿನ ಡೀಲ್‌ಗಳನ್ನು ಖರೀದಿಸಿ",
+    p68_sign_in_account: "ನಿಮ್ಮ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    p68_sign_up_now: "ಈಗಲೇ ಸೈನ್ ಅಪ್ ಮಾಡಿ",
+    p68_empty_cart_desc: "ಕೆಳಗೆ ನಿಮ್ಮ 'ನಂತರಕ್ಕಾಗಿ ಉಳಿಸಲಾಗಿದೆ' ಐಟಂಗಳನ್ನು ನೋಡಿ ಅಥವಾ ಎಲ್ಲಾ ವರ್ಗಗಳಲ್ಲಿ ಉತ್ತಮ ಡೀಲ್‌ಗಳನ್ನು ಕಂಡುಹಿಡಿಯಿರಿ.",
+    p68_recently_viewed_title: "ನೀವು ಇತ್ತೀಚೆಗೆ ವೀಕ್ಷಿಸಿದ ಐಟಂಗಳು",
+    p68_recent_history_bought: "ನಿಮ್ಮ ಇತ್ತೀಚಿನ ಇತಿಹಾಸದಲ್ಲಿ ಐಟಂಗಳನ್ನು ಖರೀದಿಸಿದ ಗ್ರಾಹಕರು ಇವನ್ನೂ ಖರೀದಿಸಿದರು",
+    p68_shopping_trends: "ನಿಮ್ಮ ಶಾಪಿಂಗ್ ಪ್ರವೃತ್ತಿಗಳ ಆಧಾರದ ಮೇಲೆ ಶಿಫಾರಸು ಮಾಡಲಾಗಿದೆ"
+  },
+  ml: {
+    cart_empty: "നിങ്ങളുടെ ElectroMart കാർട്ട് ശൂന്യമാണ്.",
+    p68_currency_region: "കറൻസി / പ്രദേശം",
+    p68_currency_inr: "INR ₹ — ഇന്ത്യൻ രൂപ",
+    p68_region_india: "ഇന്ത്യ",
+    p68_recommended_browsing_trends: "നിങ്ങളുടെ ബ്രൗസിംഗ് ട്രെൻഡുകളെ അടിസ്ഥാനമാക്കി ശുപാർശ ചെയ്തത്",
+    p68_shop_todays_deals: "ഇന്നത്തെ ഡീലുകൾ ഷോപ്പ് ചെയ്യുക",
+    p68_sign_in_account: "നിങ്ങളുടെ അക്കൗണ്ടിലേക്ക് സൈൻ ഇൻ ചെയ്യുക",
+    p68_sign_up_now: "ഇപ്പോൾ സൈൻ അപ്പ് ചെയ്യുക",
+    p68_empty_cart_desc: "താഴെ നിങ്ങളുടെ 'പിന്നീട് വേണ്ടവ' സേവ് ചെയ്ത ഇനങ്ങൾ പരിശോധിക്കുക അല്ലെങ്കിൽ എല്ലാ വിഭാഗങ്ങളിലും മികച്ച ഡീലുകൾ കണ്ടെത്തുക.",
+    p68_recently_viewed_title: "നിങ്ങൾ അടുത്തിടെ കണ്ട ഇനങ്ങൾ",
+    p68_recent_history_bought: "നിങ്ങളുടെ അടുത്തിടെയുള്ള ചരിത്രത്തിലെ ഇനങ്ങൾ വാങ്ങിയ ഉപഭോക്താക്കൾ ഇവയും വാങ്ങി",
+    p68_shopping_trends: "നിങ്ങളുടെ ഷോപ്പിംഗ് ട്രെൻഡുകളെ അടിസ്ഥാനമാക്കി ശുപാർശ ചെയ്തത്"
+  },
+  bn: {
+    cart_empty: "আপনার ElectroMart কার্ট খালি।",
+    p68_currency_region: "মুদ্রা / অঞ্চল",
+    p68_currency_inr: "INR ₹ — ভারতীয় রুপি",
+    p68_region_india: "ভারত",
+    p68_recommended_browsing_trends: "আপনার ব্রাউজিং প্রবণতার ভিত্তিতে প্রস্তাবিত",
+    p68_shop_todays_deals: "আজকের ডিল কিনুন",
+    p68_sign_in_account: "আপনার অ্যাকাউন্টে সাইন ইন করুন",
+    p68_sign_up_now: "এখনই সাইন আপ করুন",
+    p68_empty_cart_desc: "নিচে আপনার 'পরে দেখার জন্য সংরক্ষিত' আইটেম দেখুন অথবা সব বিভাগে সেরা ডিল খুঁজুন।",
+    p68_recently_viewed_title: "আপনি সম্প্রতি দেখেছেন এমন আইটেম",
+    p68_recent_history_bought: "যারা আপনার সাম্প্রতিক ইতিহাসের আইটেম কিনেছেন তারা এগুলিও কিনেছেন",
+    p68_shopping_trends: "আপনার কেনাকাটার প্রবণতার ভিত্তিতে প্রস্তাবিত"
+  },
+  mr: {
+    cart_empty: "तुमचे ElectroMart कार्ट रिकामे आहे.",
+    p68_currency_region: "चलन / प्रदेश",
+    p68_currency_inr: "INR ₹ — भारतीय रुपया",
+    p68_region_india: "भारत",
+    p68_recommended_browsing_trends: "तुमच्या ब्राउझिंग ट्रेंडवर आधारित शिफारस",
+    p68_shop_todays_deals: "आजच्या डील्स खरेदी करा",
+    p68_sign_in_account: "तुमच्या खात्यात साइन इन करा",
+    p68_sign_up_now: "आता साइन अप करा",
+    p68_empty_cart_desc: "खाली तुमचे 'नंतरसाठी जतन केलेले' आयटम पहा किंवा सर्व श्रेणींमध्ये उत्तम डील्स शोधा.",
+    p68_recently_viewed_title: "तुम्ही अलीकडे पाहिलेले आयटम",
+    p68_recent_history_bought: "तुमच्या अलीकडच्या इतिहासातील आयटम खरेदी करणाऱ्या ग्राहकांनी हे देखील खरेदी केले",
+    p68_shopping_trends: "तुमच्या खरेदी ट्रेंडवर आधारित शिफारस"
+  },
+  ur: {
+    cart_empty: "آپ کا ElectroMart کارٹ خالی ہے۔",
+    p68_currency_region: "کرنسی / خطہ",
+    p68_currency_inr: "INR ₹ — بھارتی روپیہ",
+    p68_region_india: "بھارت",
+    p68_recommended_browsing_trends: "آپ کے براؤزنگ رجحانات کی بنیاد پر تجویز کردہ",
+    p68_shop_todays_deals: "آج کے ڈیلز خریدیں",
+    p68_sign_in_account: "اپنے اکاؤنٹ میں سائن ان کریں",
+    p68_sign_up_now: "ابھی سائن اپ کریں",
+    p68_empty_cart_desc: "نیچے اپنے 'بعد کے لیے محفوظ' آئٹمز دیکھیں یا تمام زمروں میں بہترین ڈیلز دریافت کریں۔",
+    p68_recently_viewed_title: "آپ کے حال ہی میں دیکھے گئے آئٹمز",
+    p68_recent_history_bought: "جن گاہکوں نے آپ کی حالیہ تاریخ کے آئٹمز خریدے انہوں نے یہ بھی خریدا",
+    p68_shopping_trends: "آپ کے خریداری رجحانات کی بنیاد پر تجویز کردہ"
+  },
+  pa: {
+    cart_empty: "ਤੁਹਾਡਾ ElectroMart ਕਾਰਟ ਖਾਲੀ ਹੈ।",
+    p68_currency_region: "ਕਰੰਸੀ / ਖੇਤਰ",
+    p68_currency_inr: "INR ₹ — ਭਾਰਤੀ ਰੁਪਇਆ",
+    p68_region_india: "ਭਾਰਤ",
+    p68_recommended_browsing_trends: "ਤੁਹਾਡੇ ਬ੍ਰਾਊਜ਼ਿੰਗ ਰੁਝਾਨਾਂ ਦੇ ਆਧਾਰ 'ਤੇ ਸਿਫ਼ਾਰਸ਼ ਕੀਤਾ ਗਿਆ",
+    p68_shop_todays_deals: "ਅੱਜ ਦੀਆਂ ਡੀਲਾਂ ਖਰੀਦੋ",
+    p68_sign_in_account: "ਆਪਣੇ ਖਾਤੇ ਵਿੱਚ ਸਾਈਨ ਇਨ ਕਰੋ",
+    p68_sign_up_now: "ਹੁਣੇ ਸਾਈਨ ਅੱਪ ਕਰੋ",
+    p68_empty_cart_desc: "ਹੇਠਾਂ ਆਪਣੀਆਂ 'ਬਾਅਦ ਲਈ ਸੰਭਾਲੀਆਂ' ਵਸਤੂਆਂ ਦੇਖੋ ਜਾਂ ਸਾਰੀਆਂ ਸ਼੍ਰੇਣੀਆਂ ਵਿੱਚ ਵਧੀਆ ਡੀਲਾਂ ਲੱਭੋ।",
+    p68_recently_viewed_title: "ਤੁਹਾਡੇ ਹਾਲ ਹੀ ਵਿੱਚ ਦੇਖੇ ਗਏ ਆਈਟਮ",
+    p68_recent_history_bought: "ਜਿਨ੍ਹਾਂ ਗਾਹਕਾਂ ਨੇ ਤੁਹਾਡੀ ਹਾਲੀਆ ਇਤਿਹਾਸ ਵਾਲੀਆਂ ਵਸਤੂਆਂ ਖਰੀਦੀਆਂ ਉਨ੍ਹਾਂ ਨੇ ਇਹ ਵੀ ਖਰੀਦਿਆ",
+    p68_shopping_trends: "ਤੁਹਾਡੇ ਖਰੀਦਦਾਰੀ ਰੁਝਾਨਾਂ ਦੇ ਆਧਾਰ 'ਤੇ ਸਿਫ਼ਾਰਸ਼ ਕੀਤਾ ਗਿਆ"
+  },
+  gu: {
+    cart_empty: "તમારું ElectroMart કાર્ટ ખાલી છે.",
+    p68_currency_region: "ચલણ / પ્રદેશ",
+    p68_currency_inr: "INR ₹ — ભારતીય રૂપિયો",
+    p68_region_india: "ભારત",
+    p68_recommended_browsing_trends: "તમારા બ્રાઉઝિંગ ટ્રેન્ડના આધારે ભલામણ કરેલ",
+    p68_shop_todays_deals: "આજના ડીલ્સ ખરીદો",
+    p68_sign_in_account: "તમારા ખાતામાં સાઇન ઇન કરો",
+    p68_sign_up_now: "હમણાં સાઇન અપ કરો",
+    p68_empty_cart_desc: "નીચે તમારી 'પછી માટે સાચવેલી' વસ્તુઓ જુઓ અથવા બધી શ્રેણીઓમાં શ્રેષ્ઠ ડીલ્સ શોધો.",
+    p68_recently_viewed_title: "તમે તાજેતરમાં જોયેલી વસ્તુઓ",
+    p68_recent_history_bought: "જે ગ્રાહકોએ તમારા તાજેતરના ઇતિહાસની વસ્તુઓ ખરીદી તેમણે આ પણ ખરીદી",
+    p68_shopping_trends: "તમારા ખરીદી ટ્રેન્ડના આધારે ભલામણ કરેલ"
+  }
+};
+
+if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
+  Object.keys(PHASE68_LANG_CART_I18N).forEach((lang) => {
+    if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE68_LANG_CART_I18N[lang]);
+  });
+}
