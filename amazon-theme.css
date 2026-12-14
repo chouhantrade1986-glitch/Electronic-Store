@@ -1812,21 +1812,45 @@ form[data-shared-search="1"] input[type="search"]:focus {
   flex-shrink: 0 !important;
 }
 
-.cart-count-badge,
-#cartCount {
+/* Phase 68: high-contrast count pill floating over the open basket bowl.
+   The old transparent orange digits sat directly on the white SVG strokes and
+   were unreadable for 0/1/2/3/10+. The solid #f08804 pill with a #131921 ring
+   separates the 14px bold digits from the trolley lines on desktop and 390px. */
+.cart-link #cartCount,
+.cart-icon-container #cartCount,
+.cart-count-badge {
   position: absolute !important;
-  top: -3px !important;
-  left: 13px !important;
-  color: #f08804 !important;
-  background: transparent !important;
-  font-size: 16px !important;
+  top: -8px !important;
+  left: 2px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 20px !important;
+  width: auto !important;
+  height: 20px !important;
+  padding: 2px 5px !important;
+  box-sizing: content-box !important;
+  background: #f08804 !important;
+  color: #111111 !important;
+  font-size: 14px !important;
   font-weight: 800 !important;
   line-height: 1 !important;
+  font-variant-numeric: tabular-nums;
   text-align: center !important;
-  width: 19px !important;
-  height: auto !important;
-  border-radius: 0 !important;
+  white-space: nowrap !important;
+  border: 2px solid #131921 !important;
+  border-radius: 999px !important;
+  z-index: 5 !important;
   margin: 0 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+  pointer-events: none !important;
+}
+
+html[dir="rtl"] .cart-link #cartCount,
+html[dir="rtl"] .cart-icon-container #cartCount,
+html[dir="rtl"] .cart-count-badge {
+  left: auto !important;
+  right: 2px !important;
 }
 
 .cart-text {
@@ -2321,6 +2345,50 @@ body.dark-mode .dept-menu-divider {
     left: auto !important;
     right: 16px !important;
     top: 16px !important;
+  }
+}
+
+/* Phase 68: the 980px single-row rule above outranked the 600px wrap block, and
+   the mobile-only `width: 100%` on .deliver-btn/.nav-actions pushed the cart off
+   screen at 390px. Restore the two-row mobile header (brand + delivery + actions,
+   then a full-width search) so the cart and its count pill stay on screen, and
+   reserve the resulting 136px height so the page never shifts after injection. */
+@media (max-width: 600px) {
+  .site-header .top-nav.shared-search-ready,
+  .site-header .top-nav {
+    flex-wrap: wrap !important;
+    align-items: center !important;
+  }
+  .top-nav .deliver-btn {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .top-nav .nav-actions {
+    width: auto !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-wrap: nowrap !important;
+  }
+  .top-nav .nav-actions .orders-link {
+    display: none !important;
+  }
+  .top-nav .nav-actions .cart-text,
+  .top-nav .nav-actions .lang-text,
+  .top-nav .nav-actions .nav-arrow {
+    display: none !important;
+  }
+  .top-nav .nav-actions .account-link strong {
+    display: none !important;
+  }
+  .site-header .top-nav .search-stack,
+  .site-header .top-nav .search-bar-wrapper {
+    order: 10 !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+  #headerContainer {
+    min-height: 136px !important;
   }
 }
 

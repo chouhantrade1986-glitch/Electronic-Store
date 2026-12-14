@@ -149,6 +149,95 @@ for (const [name, cssText] of [
   );
 }
 
+// --- 2b. Header cart count badge — high-contrast pill above the basket -----
+for (const file of ['header.html', 'header.js']) {
+  assert.ok(
+    read(file).includes('<span id="cartCount" class="cart-count-badge">0</span>'),
+    `${file} must render the cart count badge inside the cart icon container`
+  );
+}
+
+const badgeRule = theme.match(
+  /\.cart-link #cartCount,\s*\.cart-icon-container #cartCount,\s*\.cart-count-badge\s*\{([^}]*)\}/
+);
+assert.ok(badgeRule, 'amazon-theme.css must style the header cart count badge');
+const badgeCss = badgeRule[1];
+for (const [prop, value] of [
+  ['background', '#f08804'],
+  ['color', '#111111'],
+  ['font-weight', '800'],
+  ['font-size', '14px'],
+  ['line-height', '1'],
+  ['min-width', '20px'],
+  ['height', '20px'],
+  ['border-radius', '999px'],
+  ['z-index', '5']
+]) {
+  assert.match(
+    badgeCss,
+    new RegExp(`${prop}:\\s*${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*!important;`),
+    `the cart badge must set ${prop}: ${value} !important`
+  );
+}
+assert.match(badgeCss, /padding:\s*2px 5px\s*!important;/, 'the cart badge must use 2px 5px padding');
+assert.match(badgeCss, /border:\s*2px solid #131921\s*!important;/, 'the cart badge must use a 2px #131921 ring');
+assert.doesNotMatch(badgeCss, /background:\s*transparent/, 'the cart badge must not be transparent');
+assert.match(badgeCss, /position:\s*absolute\s*!important;/, 'the cart badge must float over the icon container');
+assert.match(badgeCss, /width:\s*auto\s*!important;/, '10+ must widen the pill instead of overflowing a fixed width');
+assert.match(badgeCss, /display:\s*inline-flex\s*!important;/, 'the cart badge must centre its digits');
+assert.match(badgeCss, /align-items:\s*center\s*!important;/, 'the cart badge must vertically centre its digits');
+assert.match(badgeCss, /justify-content:\s*center\s*!important;/, 'the cart badge must horizontally centre its digits');
+assert.match(badgeCss, /box-sizing:\s*content-box\s*!important;/, 'the 20px pill must exclude border/padding so digits stay sharp');
+const badgeTop = badgeCss.match(/top:\s*(-?\d+px)\s*!important;/);
+assert.ok(badgeTop && Number.parseInt(badgeTop[1], 10) < 0, 'the cart badge must lift above the basket rim');
+assert.match(badgeCss, /left:\s*\d+px\s*!important;/, 'LTR cart badge must be horizontally positioned');
+
+const rtlBadge = theme.match(
+  /html\[dir="rtl"\]\s+\.cart-link #cartCount,\s*html\[dir="rtl"\]\s+\.cart-icon-container #cartCount,\s*html\[dir="rtl"\]\s+\.cart-count-badge\s*\{[^}]*\}/s
+);
+assert.ok(rtlBadge, 'amazon-theme.css must mirror the cart badge for html[dir="rtl"]');
+assert.match(rtlBadge[0], /left:\s*auto\s*!important;/, 'RTL cart badge must reset left to auto');
+assert.match(rtlBadge[0], /right:\s*\d+px\s*!important;/, 'RTL cart badge must anchor from the right');
+
+// The mobile header keeps the badge visible; only the "Cart" word is hidden.
+assert.match(
+  theme,
+  /\.top-nav \.nav-actions \.cart-text\s*\{\s*display:\s*none\s*!important;/,
+  'the 600px header must hide only the Cart label'
+);
+assert.doesNotMatch(
+  theme,
+  /\.cart-count-badge[^{]*\{[^}]*display:\s*none/,
+  'the cart count badge must stay visible on 390px mobile headers'
+);
+
+// Phase 68 mobile header: two rows so the cart (and its pill) never leave the viewport.
+const mobileFix = theme.match(
+  /@media \(max-width: 600px\)\s*\{\s*\.site-header \.top-nav\.shared-search-ready,[\s\S]*?#headerContainer \{\s*min-height:\s*136px !important;\s*\}\s*\}/
+);
+assert.ok(mobileFix, 'amazon-theme.css must restore the two-row header at 390px');
+assert.match(mobileFix[0], /flex-wrap:\s*wrap\s*!important;/, 'the 390px header must wrap into two rows');
+assert.match(
+  mobileFix[0],
+  /\.top-nav \.deliver-btn\s*\{\s*width:\s*auto\s*!important;\s*min-width:\s*0\s*!important;/,
+  'the location button must stop forcing the 100% mobile width'
+);
+assert.match(
+  mobileFix[0],
+  /\.top-nav \.nav-actions\s*\{[^}]*width:\s*auto\s*!important;/,
+  'the nav actions must shrink to their icons instead of a 100% grid'
+);
+assert.match(
+  mobileFix[0],
+  /order:\s*10\s*!important;[\s\S]*?flex:\s*1 1 100%\s*!important;/,
+  'the search bar must claim the second mobile row'
+);
+assert.match(
+  mobileFix[0],
+  /#headerContainer\s*\{\s*min-height:\s*136px !important;/,
+  'the 390px header height must be reserved before header injection'
+);
+
 // ===========================================================================
 // 3. Printers & Ink quad-box — four distinct, bright catalog thumbnails
 // ===========================================================================
