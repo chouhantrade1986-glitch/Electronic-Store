@@ -129,9 +129,15 @@
               localStorage.setItem("electromart_lang", lang);
             } catch (err) {}
             document.documentElement.lang = lang;
-            document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
-            if (typeof window.applyFullPageTranslation === "function") window.applyFullPageTranslation(lang);
-            else if (typeof window.applyTranslations === "function") window.applyTranslations();
+            // Phase 65: hand direction + copy to the translation engine first.
+            // It restarts the document when LTR/RTL actually changes so the page
+            // is never mirrored in place (that live mirror was ~0.76 CLS).
+            if (typeof window.applyFullPageTranslation === "function") {
+              window.applyFullPageTranslation(lang);
+            } else {
+              document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
+              if (typeof window.applyTranslations === "function") window.applyTranslations();
+            }
             window.dispatchEvent(new CustomEvent("languageChanged", { detail: { lang } }));
           }
         });

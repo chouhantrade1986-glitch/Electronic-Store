@@ -1671,7 +1671,8 @@
         "photo-1603302576837-37561b2e2302": "photo-1593640408182-31c70c8268f5", // Vector Gaming
         "photo-1591488320449-011701bb6704": "photo-1587831990711-23ca6441447b", // Titan Office Tower
         "photo-1587202372775-e229f172b9d7": "photo-1547082299-de196ea013d6", // Vortex Gaming Rig
-        "photo-1517336714739-489689fd1ca8": "photo-1517336714739-489689fd1ca8", // AstraStudio (self fallback)
+        "photo-1496181133206-80ce9b88a853": "photo-1496181133206-80ce9b88a853", // AstraStudio (self fallback)
+        "photo-1517336714739-489689fd1ca8": "photo-1496181133206-80ce9b88a853", // retired 404 photo -> AstraStudio
         // Phones & Accessories
         "photo-1511707171634-5f897ff02aa9": "photo-1533228100845-08145b01de14", // Nimbus Phone
         "photo-1505740420928-5e560c06d30e": "photo-1484704849700-f032a568e944", // Pulse ANC

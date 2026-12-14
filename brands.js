@@ -22,7 +22,7 @@ const fallbackBrandProducts = [
   { id: "202", name: "HP LaserJet Pro MFP 4104", brand: "HP", category: "printer", segment: "b2c", price: 28999, rating: 4.7, image: "https://images.unsplash.com/photo-1614027164847-1b28cfe1df89?auto=format&fit=crop&w=900&q=80" },
   { id: "203", name: "Canon PIXMA G3770 All-in-One", brand: "Canon", category: "printer", segment: "b2c", price: 18499, rating: 4.4, image: "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?auto=format&fit=crop&w=900&q=80" },
   { id: "product_1772722039220", name: "Lenovo V15 G4 (2024)", brand: "Lenovo", category: "laptop", segment: "b2c", price: 36000, listPrice: 36000, rating: 0, image: "" },
-  { id: "product_1773480601001", name: "AstraStudio Creator 16", brand: "AstraTech", category: "laptop", collections: ["laptop", "creator-studio", "computer"], segment: "b2c", price: 129999, listPrice: 139999, rating: 4.8, image: "https://images.unsplash.com/photo-1517336714739-489689fd1ca8?auto=format&fit=crop&w=900&q=80", featured: true },
+  { id: "product_1773480601001", name: "AstraStudio Creator 16", brand: "AstraTech", category: "laptop", collections: ["laptop", "creator-studio", "computer"], segment: "b2c", price: 129999, listPrice: 139999, rating: 4.8, image: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=80", featured: true },
   { id: "product_1773480601002", name: "OrbitX ViewPro 32 4K", brand: "OrbitX", category: "computer", collections: ["computer", "creator-studio"], segment: "b2c", price: 32999, listPrice: 37999, rating: 4.7, image: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&w=900&q=80", featured: true },
   { id: "product_1773480601003", name: "PulseCast Pro USB Microphone", brand: "PulseWave", category: "audio", collections: ["audio", "creator-studio"], segment: "b2c", price: 8999, listPrice: 10999, rating: 4.6, image: "https://images.unsplash.com/photo-1516280440614-37939bbacd81?auto=format&fit=crop&w=900&q=80" },
   { id: "product_1773480601004", name: "Nimbus StreamCam 4K", brand: "Nimbus", category: "accessory", collections: ["accessory", "creator-studio"], segment: "b2c", price: 6999, listPrice: 8499, rating: 4.5, image: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=900&q=80" }
@@ -341,7 +341,7 @@ function renderDirectory() {
   });
 
   brandDirectoryMeta.textContent = filtered.length === directory.length
-    ? `${directory.length} brands • ${allBrandProducts.length} live products`
+    ? `${directory.length} brands ï¿½ ${allBrandProducts.length} live products`
     : `Showing ${filtered.length} of ${directory.length} brands`;
 
   if (!filtered.length) {
@@ -373,7 +373,7 @@ function renderDirectory() {
           <p>${escapeHtml(brand.heroProduct || `Shop ${brand.label} products across the store.`)}</p>
           <div class="brand-directory-meta">
             <span class="brand-directory-pill">From ${escapeHtml(money(brand.minPrice))}</span>
-            <span class="brand-directory-pill">${escapeHtml(brand.categories.slice(0, 2).join(" • "))}</span>
+            <span class="brand-directory-pill">${escapeHtml(brand.categories.slice(0, 2).join(" ï¿½ "))}</span>
           </div>
           <a class="brand-card-action" href="${brandStoreUrl(brand.label)}">Open brand store</a>
         </div>
@@ -432,7 +432,7 @@ function renderCategoryLanes() {
       .sort((left, right) => right[1].count - left[1].count || left[1].label.localeCompare(right[1].label))
       .map(([key, group]) => `
         <button type="button" class="brand-category-chip${activeCategory === key ? " is-active" : ""}" data-brand-category="${escapeHtml(key)}">
-          ${escapeHtml(group.label)} • ${group.count}
+          ${escapeHtml(group.label)} ï¿½ ${group.count}
         </button>
       `)
   ];

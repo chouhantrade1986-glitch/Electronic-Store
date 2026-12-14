@@ -172,7 +172,7 @@
 .index-inline-style-047 { color: #007185 !important; text-decoration: none !important; font-size: 0.85rem !important; font-weight: 500 !important; }
 .index-inline-style-048 { font-size: 1.2rem !important; font-weight: 700 !important; margin-bottom: 0.75rem !important; color: #0f1111 !important; }
 .index-inline-style-049 { flex-grow: 1 !important; display: flex !important; flex-direction: column !important; justify-content: center !important; align-items: center !important; text-align: center !important; }
-.index-inline-style-050 { width: 100% !important; max-height: 210px !important; object-fit: cover !important; margin-bottom: 0.75rem !important; border-radius: 4px !important; }
+.index-inline-style-050 { width: 100% !important; height: 210px !important; max-height: 210px !important; object-fit: cover !important; margin-bottom: 0.75rem !important; border-radius: 4px !important; }
 .index-inline-style-051 { font-size: 0.9rem !important; color: #0f1111 !important; margin-bottom: 0.75rem !important; line-height: 1.4 !important; }
 .index-inline-style-052 { color: #007185 !important; text-decoration: none !important; font-size: 0.85rem !important; font-weight: 500 !important; }
 .index-inline-style-053 { font-size: 1.2rem !important; font-weight: 700 !important; margin-bottom: 0.75rem !important; color: #0f1111 !important; }
@@ -455,5 +455,65 @@
   .amz-cat-card {
     min-height: 0;
     padding: 16px;
+  }
+}
+/* ==========================================================================
+   Phase 65 - Stable geometry reservations (non-image CLS = 0)
+   The hero rotates every few seconds and the header/nav are injected after
+   first paint; reserving these boxes keeps late layout work from moving the
+   document (English, Hindi and Urdu alike).
+   ========================================================================== */
+#headerContainer {
+  min-height: 117px;
+}
+
+.hero-carousel {
+  min-height: 520px;
+}
+
+.hero-slide,
+.hero-slide.active {
+  min-height: 520px;
+}
+
+/* Equal-height text blocks stop a longer translated headline from resizing
+   the carousel when the active slide changes. */
+.hero-content h1 {
+  min-height: 2.2em;
+}
+
+.hero-content p {
+  min-height: 2.8em;
+}
+
+.hero-content {
+  min-height: 325px;
+}
+
+.category-quick-links {
+  min-height: 36px;
+}
+
+@media (max-width: 900px) {
+  #headerContainer {
+    min-height: 92px;
+  }
+
+  .hero-carousel,
+  .hero-slide,
+  .hero-slide.active {
+    min-height: 900px;
+  }
+
+  .hero-content h1 {
+    min-height: 0;
+  }
+
+  .hero-content p {
+    min-height: 0;
+  }
+
+  .hero-content {
+    min-height: 0;
   }
 }

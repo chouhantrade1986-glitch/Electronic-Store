@@ -164,7 +164,7 @@ function renderRecommendations() {
 
   thankYouRecsGrid.innerHTML = recs.map((prod) => `
     <article class="amz-rec-card">
-      <img class="amz-rec-img" src="${prod.image}" alt="${prod.title}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackCatalogImage}';" />
+      <img class="amz-rec-img" src="${prod.image || fallbackCatalogImage}" alt="${prod.title}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackCatalogImage}';" />
       <a class="amz-rec-title" href="product-detail.html?id=${encodeURIComponent(prod.id)}">${prod.title}</a>
       <div class="amz-rec-price">${money(prod.price)}</div>
       <a class="amz-rec-btn" href="product-detail.html?id=${encodeURIComponent(prod.id)}">View Details</a>

@@ -40,6 +40,9 @@ if (!files.includes('test-amazon-phase63.js')) {
 if (!files.includes('test-amazon-phase64.js')) {
   throw new Error('Phase 64 performance and visual-baseline hardening contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase65.js')) {
+  throw new Error('Phase 65 commerce E2E audit and non-image CLS stability contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

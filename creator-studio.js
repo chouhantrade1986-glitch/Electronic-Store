@@ -22,7 +22,7 @@ const creatorStudioFallbackProducts = [
     "rating": 4.8,
     "stock": 12,
     "moq": 0,
-    "image": "https://images.unsplash.com/photo-1517336714739-489689fd1ca8?auto=format&fit=crop&w=900&q=80",
+    "image": "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=80",
     "description": "16-inch creator laptop with a color-accurate display, fast SSD storage, and export-ready performance for video, design, and streaming workflows.",
     "keywords": ["creator studio", "laptop", "video editing", "design"],
     "sku": "ASTRA-CREATOR-16",

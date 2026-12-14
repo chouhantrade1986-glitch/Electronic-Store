@@ -62,7 +62,7 @@
       moq: 5,
       segment: "b2b",
       gstRate: 0.18,
-      image: "https://images.unsplash.com/photo-1517336714739-489689fd1ca8?auto=format&fit=crop&w=600&q=80"
+      image: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=600&q=80"
     },
     {
       id: "b2b-102",

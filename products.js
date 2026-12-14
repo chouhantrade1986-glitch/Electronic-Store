@@ -82,7 +82,7 @@ const fallbackProducts = [
   { id: "2", name: "Nimbus Phone X", brand: "Nimbus", category: "mobile", segment: "b2c", price: 749, rating: 4.5, image: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=900&q=80" },
   { id: "3", name: "Pulse ANC Headphones", brand: "PulseWave", category: "audio", segment: "b2c", price: 179, rating: 4.4, image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=80" },
   { id: "7", name: "Vector Gaming Laptop", brand: "Vector", category: "laptop", segment: "b2c", price: 1299, rating: 4.8, image: "https://images.unsplash.com/photo-1603302576837-37561b2e2302?auto=format&fit=crop&w=900&q=80" },
-  { id: "9", name: "Office Laptop Bundle (10 Units)", brand: "AstraTech", category: "laptop", segment: "b2b", price: 8690, rating: 4.7, moq: 10, image: "https://images.unsplash.com/photo-1517336714739-489689fd1ca8?auto=format&fit=crop&w=900&q=80" },
+  { id: "9", name: "Office Laptop Bundle (10 Units)", brand: "AstraTech", category: "laptop", segment: "b2b", price: 8690, rating: 4.7, moq: 10, image: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=80" },
   { id: "10", name: "Retail Smartphone Pack (25 Units)", brand: "Nimbus", category: "mobile", segment: "b2b", price: 15499, rating: 4.5, moq: 25, image: "https://images.unsplash.com/photo-1598327105666-5b89351aff97?auto=format&fit=crop&w=900&q=80" },
   {
     id: "product_1772722039220",
@@ -111,7 +111,7 @@ const fallbackProducts = [
     rating: 4.8,
     stock: 12,
     moq: 0,
-    image: "https://images.unsplash.com/photo-1517336714739-489689fd1ca8?auto=format&fit=crop&w=900&q=80",
+    image: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=80",
     description: "16-inch creator laptop with a color-accurate display, fast SSD storage, and export-ready performance for video, design, and streaming workflows.",
     keywords: ["creator studio", "laptop", "video editing", "design"],
     sku: "ASTRA-CREATOR-16",
@@ -1268,9 +1268,12 @@ function normalizeImageUrl(value) {
   if (rawValue.startsWith("data:image/") || rawValue.startsWith("data:video/")) {
     return rawValue;
   }
-  const raw = rawValue.includes(";") || rawValue.includes("|")
+  let raw = rawValue.includes(";") || rawValue.includes("|")
     ? (rawValue.split(/[;|]/).map((item) => item.trim()).find(Boolean) || "")
     : rawValue;
+  // Phase 65: legacy seed rows still point at this retired Unsplash photo, which
+  // now returns HTTP 404. Rewrite it before it ever reaches the image element.
+  raw = raw.replace("photo-1517336714739-489689fd1ca8", "photo-1496181133206-80ce9b88a853");
   if (!raw) {
     return "";
   }

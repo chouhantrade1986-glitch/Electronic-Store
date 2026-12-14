@@ -50,7 +50,7 @@ const canonicalScripts = ['translations.js', 'products-data.js', 'universal-i18n
   });
   const scripts = [...html.matchAll(/<script\b(?![^>]*application\/ld\+json)[^>]*>[\s\S]*?<\/script>|<script\b(?![^>]*application\/ld\+json)[^>]*\/>/gi)];
   const bodyEnd = html.toLowerCase().lastIndexOf('</body>');
-  scripts.forEach((match) => assert(match.index < bodyEnd && match.index > html.toLowerCase().indexOf('<body'), 'scripts must be inside body'));
+  scripts.forEach((match) => assert(match.index < bodyEnd, 'scripts must not appear after </body> (the Phase 65 direction bootstrap intentionally runs in <head>)'));
 });
 
 const translationsContext = vm.createContext({ window: {}, console, Intl, Date });

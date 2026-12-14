@@ -279,9 +279,11 @@ node scratch/test-brand-safety-and-legal-compliance.js
 - [ ] Brand safety test passes: 100% pure ElectroMart, zero third-party marketplace references
 - [ ] Health check endpoint returns `200 OK`
 - [ ] Node.js runtime is 22.13+ (or 24 LTS) so `node:sqlite` loads; Dockerfile uses `node:24-alpine`
-- [ ] All 98 frontend suites and 175 backend unit tests pass
+- [ ] All 99 frontend suites and 175 backend unit tests pass
 - [ ] Phase 62 accessibility assets are live: skip-to-content link, `#007185` / `#e77600` focus rings, `aria-modal` drawers
 - [ ] Urdu (`ur`) switches `html[dir="rtl"]`, and the department drawer/cart flyout mirror correctly
+- [ ] Release candidate `v1.0.0-rc1`: the Phase 65 contract test and the Phase 65 end-to-end commerce audit are green
+- [ ] `i18n-direction-bootstrap.js` ships in the `<head>` of all nine core pages (pre-paint language direction)
 
 ---
 

@@ -21,7 +21,11 @@ for (const file of ['coupons.css', 'buy-again.css', 'gift-cards.css', 'corporate
 
 const productsHtml = read('products.html');
 assert.match(productsHtml, /shared-search\.css/);
-const productScripts = [...productsHtml.matchAll(/<script\s+src="([^"]+)"/g)].map((match) => match[1].split('?')[0]);
+const productScripts = [...productsHtml.matchAll(/<script\s+src="([^"]+)"/g)]
+  .map((match) => match[1].split('?')[0])
+  // Phase 65: the pre-paint direction bootstrap intentionally runs in <head>
+  // and is not part of the end-of-body canonical sequence.
+  .filter((src) => src !== 'i18n-direction-bootstrap.js');
 assert.deepEqual(productScripts.slice(0, 7), [
   'translations.js', 'products-data.js', 'universal-i18n-bus.js', 'header.js',
   'menu-manager.js', 'auth-state.js', 'shared-search.js'

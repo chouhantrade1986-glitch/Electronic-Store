@@ -1,9 +1,9 @@
 # ElectroMart — Production Go-Live Checklist
 # इलेक्ट्रोमार्ट — प्रोडक्शन गो-लाइव चेकलिस्ट
 
-> **Scope / दायरा:** This checklist takes ElectroMart from the verified Phase 63 release to a live production deployment on Render, Railway, DigitalOcean or a Docker VPS, with `electromart.in` DNS, secure secrets, `/api/health` monitoring and the Phase 62 accessibility/RTL assets intact.
+> **Scope / दायरा:** This checklist takes ElectroMart from the verified **v1.0.0-rc1** release candidate (Phase 65 end-to-end commerce audit) to a live production deployment on Render, Railway, DigitalOcean or a Docker VPS, with `electromart.in` DNS, secure secrets, `/api/health` monitoring and the Phase 62 accessibility/RTL assets intact.
 >
-> यह चेकलिस्ट ElectroMart को सत्यापित Phase 63 रिलीज़ से Render, Railway, DigitalOcean या Docker VPS पर लाइव प्रोडक्शन तक ले जाती है — `electromart.in` DNS, सुरक्षित secrets, `/api/health` मॉनिटरिंग और Phase 62 accessibility/RTL assets सहित।
+> यह चेकलिस्ट ElectroMart को सत्यापित **v1.0.0-rc1** रिलीज़ कैंडिडेट (Phase 65 एंड-टू-एंड कॉमर्स ऑडिट) से Render, Railway, DigitalOcean या Docker VPS पर लाइव प्रोडक्शन तक ले जाती है — `electromart.in` DNS, सुरक्षित secrets, `/api/health` मॉनिटरिंग और Phase 62 accessibility/RTL assets सहित।
 
 ---
 
@@ -22,18 +22,21 @@
 Run from the repository root. सभी गेट हरे होने चाहिए।
 
 ```bash
-node scratch/run_all_tests.js                     # expect 98 / 98
+node scratch/run_all_tests.js                     # expect 99 / 99
 npm --prefix backend run test:unit                # expect 175 / 175
 npm run smoke:baseline:verify                     # expect 13 / 13
 node scratch/test-brand-safety-and-legal-compliance.js
 ```
 
-- [ ] Frontend suites: **98 / 98 PASS**
+- [ ] Frontend suites: **99 / 99 PASS**
 - [ ] Backend unit tests: **175 / 175 PASS**
 - [ ] Visual baselines: **13 / 13 PASS**
 - [ ] Brand safety & legal compliance: **PASS (100% ElectroMart)**
 - [ ] Phase 62 focused contract green: `node scratch/test-amazon-phase62.js`
 - [ ] Phase 63 focused contract green: `node scratch/test-amazon-phase63.js`
+- [ ] Phase 64 performance contract green: `node scratch/test-amazon-phase64.js`
+- [ ] Phase 65 non-image CLS + commerce contract green: `node scratch/test-amazon-phase65.js`
+- [ ] Phase 65 end-to-end commerce audit green: `node scratch/phase65-e2e-audit.js` (Homepage → hub → PDP → cart → checkout → orders → invoice)
 - [ ] `git status` shows only intended safe files; protected files are **not** staged.
 
 ---
@@ -206,6 +209,17 @@ curl -s https://api.electromart.in/api/metrics
 | Frontend / i18n verification | | | |
 | Security / secrets | | | |
 | Brand & legal compliance | | | |
+
+---
+
+## 11. Release Candidate Sign-Off / रिलीज़ कैंडिडेट साइन-ऑफ
+
+- [x] **Release candidate:** `v1.0.0-rc1` — Phase 65 end-to-end commerce audit completed.
+- [x] **Non-image CLS:** homepage language switching (`en → hi → ur`) and hero carousel rotation measured at **≤0.0073** (budget 0.02) in headless Chrome at 1440×900 and 390×844.
+- [x] **Direction stability:** `i18n-direction-bootstrap.js` restores the persisted language before first paint; a live LTR↔RTL change restarts the document instead of mirroring it in place (0.76 → 0.0007).
+- [x] **Commerce journey:** Homepage → `laptops.html` → `product-detail.html` → Add to Cart → `cart.html` (SAVE10) → `checkout.html` (gift-card claim field + Express Delivery ₹99 + COD) → `orders.html` → `invoice.html` passed 29/29 checks with 0 console errors, 0 page errors and 0 failed requests.
+- [x] **Urdu RTL:** `dir="rtl"` verified on desktop and mobile; no extra horizontal overflow beyond the English baseline.
+- [x] **Brand safety:** 100% pure ElectroMart customer-facing text across all 11 languages; the retired Unsplash photo was replaced everywhere it was still referenced.
 
 ---
 

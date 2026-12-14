@@ -149,7 +149,9 @@
   }
 
   function imgSrc(p) {
-    return (p && (p.image || p.img || p.imageUrl || p.thumbnail)) || "product-placeholder.svg";
+    var src = (p && (p.image || p.img || p.imageUrl || p.thumbnail)) || "product-placeholder.svg";
+    // Phase 65: legacy seed rows still point at this retired Unsplash photo (HTTP 404).
+    return String(src).replace("photo-1517336714739-489689fd1ca8", "photo-1496181133206-80ce9b88a853");
   }
 
   function ratingVal(p) {

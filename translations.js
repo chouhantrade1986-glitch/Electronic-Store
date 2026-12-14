@@ -5,6 +5,30 @@
  * en, hi, ta, te, kn, ml, bn, mr, ur, pa, gu
  */
 
+/**
+ * Phase 65: apply the persisted language direction before the page paints.
+ * translations.js is the first canonical script on every page, so setting
+ * `dir` here stops the whole layout from mirroring after first paint.
+ */
+(function applyEarlyLanguageDirection() {
+  try {
+    var stored =
+      (window.localStorage &&
+        (window.localStorage.getItem("electromart_lang_v1") ||
+          window.localStorage.getItem("electromart_lang"))) ||
+      "en";
+    var lang = String(stored || "en").toLowerCase();
+    var supported = ["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "ur", "pa", "gu"];
+    if (supported.indexOf(lang) === -1) lang = "en";
+    var root = document.documentElement;
+    if (!root) return;
+    root.setAttribute("lang", lang);
+    root.setAttribute("dir", lang === "ur" ? "rtl" : "ltr");
+  } catch (e) {
+    /* localStorage can be blocked; the runtime toggle still applies later. */
+  }
+})();
+
 (function () {
   const translations = {
     en: {
@@ -2074,8 +2098,79 @@
   };
 
   function applyFullPageTranslation(lang) {
-    const selectedLang = (lang && translations[lang]) ? lang : "en";
+    // Phase 65: fall back to the persisted language (not hard-coded English) so a
+    // stray call cannot flip an Urdu document back to LTR after paint.
+    let resolvedLang = lang;
+    if (!resolvedLang || !translations[resolvedLang]) {
+      try {
+        const stored = String(
+          localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || ""
+        )
+          .trim()
+          .toLowerCase();
+        if (stored && translations[stored]) resolvedLang = stored;
+      } catch (error) {
+        /* ignore blocked storage */
+      }
+    }
+    const selectedLang = (resolvedLang && translations[resolvedLang]) ? resolvedLang : "en";
     const dict = translations[selectedLang] || translations.en;
+
+    // Phase 65: a live LTR <-> RTL flip mirrors the entire document and is the
+    // largest remaining non-image layout shift on the storefront. When the
+    // direction really changes for a persisted language choice we restart the
+    // document instead, so the pre-paint direction bootstrap lays the page out
+    // correctly from the very first frame. Preview-only calls (language
+    // settings) never persist the choice and therefore never reload.
+    if (
+      typeof document !== "undefined" &&
+      document.documentElement &&
+      typeof document.documentElement.getAttribute === "function"
+    ) {
+      const targetDir = selectedLang === "ur" ? "rtl" : "ltr";
+      const currentDir = String(document.documentElement.getAttribute("dir") || "").toLowerCase();
+      let persistedLang = "";
+      try {
+        persistedLang = String(
+          localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || ""
+        )
+          .trim()
+          .toLowerCase();
+      } catch (error) {
+        /* ignore blocked storage */
+      }
+      const canReload =
+        typeof window !== "undefined" &&
+        window.location &&
+        typeof window.location.reload === "function" &&
+        /^https?:$/i.test(String(window.location.protocol || ""));
+      if (canReload && persistedLang === selectedLang && currentDir && currentDir !== targetDir) {
+        const reloadMarkerKey = "electromart_direction_reload_v1";
+        const reloadMarker = `${selectedLang}|${targetDir}`;
+        let previousMarker = "";
+        try {
+          previousMarker = String(sessionStorage.getItem(reloadMarkerKey) || "");
+        } catch (error) {
+          /* ignore blocked storage */
+        }
+        if (previousMarker === reloadMarker) {
+          // The document already reloaded once for this direction; never loop.
+          try {
+            sessionStorage.removeItem(reloadMarkerKey);
+          } catch (error) {
+            /* ignore blocked storage */
+          }
+        } else {
+          try {
+            sessionStorage.setItem(reloadMarkerKey, reloadMarker);
+          } catch (error) {
+            /* ignore blocked storage */
+          }
+          window.location.reload();
+          return;
+        }
+      }
+    }
 
     // 1. Text elements with data-i18n
     document.querySelectorAll("[data-i18n]").forEach((el) => {

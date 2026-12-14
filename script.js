@@ -7,7 +7,7 @@ const products = [
   { id: 6, name: "ZenPad Tablet 11", brand: "ZenPad", segment: "b2c", category: "mobile", price: 529, rating: 4.2, image: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=900&q=80" },
   { id: 7, name: "Vector Gaming Laptop", brand: "Vector", segment: "b2c", category: "laptop", price: 1299, rating: 4.8, image: "https://images.unsplash.com/photo-1603302576837-37561b2e2302?auto=format&fit=crop&w=900&q=80" },
   { id: 8, name: "Echo Smart Speaker", brand: "EchoSphere", segment: "b2c", category: "audio", price: 89, rating: 4.1, image: "https://images.unsplash.com/photo-1589003077984-894e133dabab?auto=format&fit=crop&w=900&q=80" },
-  { id: 9, name: "Office Laptop Bundle (10 Units)", brand: "AstraTech", segment: "b2b", category: "laptop", price: 8690, rating: 4.7, moq: 10, image: "https://images.unsplash.com/photo-1517336714739-489689fd1ca8?auto=format&fit=crop&w=900&q=80" },
+  { id: 9, name: "Office Laptop Bundle (10 Units)", brand: "AstraTech", segment: "b2b", category: "laptop", price: 8690, rating: 4.7, moq: 10, image: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=80" },
   { id: 10, name: "Retail Smartphone Pack (25 Units)", brand: "Nimbus", segment: "b2b", category: "mobile", price: 15499, rating: 4.5, moq: 25, image: "https://images.unsplash.com/photo-1598327105666-5b89351aff97?auto=format&fit=crop&w=900&q=80" },
   { id: 11, name: "Corporate Headset Case (50 Units)", brand: "PulseWave", segment: "b2b", category: "audio", price: 5399, rating: 4.4, moq: 50, image: "https://images.unsplash.com/photo-1583394838336-acd977736f90?auto=format&fit=crop&w=900&q=80" },
   { id: 12, name: "Accessory Mix Carton (100 Units)", brand: "OrbitX", segment: "b2b", category: "accessory", price: 4299, rating: 4.3, moq: 100, image: "https://images.unsplash.com/photo-1585386959984-a4155224a1ad?auto=format&fit=crop&w=900&q=80" },
@@ -39,7 +39,7 @@ const products = [
     rating: 4.8,
     stock: 12,
     moq: 0,
-    image: "https://images.unsplash.com/photo-1517336714739-489689fd1ca8?auto=format&fit=crop&w=900&q=80",
+    image: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=80",
     description: "16-inch creator laptop with a color-accurate display, fast SSD storage, and export-ready performance for video, design, and streaming workflows.",
     keywords: ["creator studio", "laptop", "video editing", "design"],
     sku: "ASTRA-CREATOR-16",
@@ -231,7 +231,20 @@ const HOME_CURATED_LIST_LIMIT = 4;
 const FALLBACK_IMAGE_URL = "./product-placeholder.svg";
 
 let cart = 0;
-let currentLang = "en";
+// Phase 65: start from the persisted language so an early applyTranslations()
+// call can never force `dir="ltr"` on an Urdu session (non-image CLS = 0).
+let currentLang = (() => {
+  try {
+    const stored = String(
+      localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || ""
+    ).trim().toLowerCase();
+    return ["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "ur", "pa", "gu"].indexOf(stored) !== -1
+      ? stored
+      : "en";
+  } catch (error) {
+    return "en";
+  }
+})();
 let heroSlides = [];
 let currentHeroIndex = 0;
 let heroAutoplayTimer = 0;
@@ -655,7 +668,9 @@ function loadLanguagePreference() {
     if (!value) {
       return "en";
     }
-    if (translations[value] || languageFallbackMap[value]) {
+    // Phase 65: accept all 11 shipped languages (ur/pa/gu previously fell back to
+    // English, which flipped an Urdu document back to dir="ltr" after paint).
+    if (["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "ur", "pa", "gu"].indexOf(value) !== -1) {
       return value;
     }
     return "en";

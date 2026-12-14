@@ -1103,6 +1103,15 @@ h1, h2, h3, h4, h5, h6,
 .hero-carousel {
   border-radius: 0 !important;
   box-shadow: none !important;
+  /* Phase 65: reserve the final carousel height so slide swaps and late fonts
+     cannot shift the page (non-image CLS = 0). */
+  min-height: 520px;
+}
+
+@media (max-width: 900px) {
+  .hero-carousel {
+    min-height: 900px;
+  }
 }
 
 .hero-slider-container::after,
@@ -1240,6 +1249,18 @@ h1, h2, h3, h4, h5, h6,
   width: 100% !important;
   /* Do not clip header dropdowns / fixed drawer; keep horizontal scroll off via max-width. */
   overflow: visible !important;
+}
+
+/* Phase 65: the header is injected by header.js after first paint. Reserving its
+   final height keeps the document below it from jumping (non-image CLS = 0). */
+#headerContainer {
+  min-height: 117px !important;
+}
+
+@media (max-width: 900px) {
+  #headerContainer {
+    min-height: 92px !important;
+  }
 }
 
 /* ===== SEARCH BAR AMBER FOCUS & FULL-WIDTH LAYOUT ===== */
@@ -1847,6 +1868,9 @@ form[data-shared-search="1"] input[type="search"]:focus {
   gap: 2px !important;
   flex: 0 0 auto !important;
   min-width: 0 !important;
+  /* Phase 65: reserve the 36px quick-link rail so header.js injection and
+     language switches never reflow the sub-navigation. */
+  min-height: 36px !important;
   white-space: nowrap !important;
   overflow: visible !important;
 }
