@@ -765,9 +765,13 @@
       const nextLang = String(e.target.value || 'en').toLowerCase();
       localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLang);
       localStorage.setItem('electromart_lang', nextLang);
+      document.documentElement.lang = nextLang;
       applySavedLanguage();
+      // Phase 66: pass the new language explicitly. Calling applyTranslations()
+      // without it re-applied script.js's stale currentLang and reverted every
+      // LTR Indian language back to the previous one.
       if (typeof window.applyTranslations === 'function') {
-        window.applyTranslations();
+        window.applyTranslations(nextLang);
       }
       return;
     }
@@ -775,9 +779,10 @@
       const nextLang = String(e.target.value || 'en').toLowerCase();
       localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLang);
       localStorage.setItem('electromart_lang', nextLang);
+      document.documentElement.lang = nextLang;
       applySavedLanguage();
       if (typeof window.applyTranslations === 'function') {
-        window.applyTranslations();
+        window.applyTranslations(nextLang);
       }
     }
   });

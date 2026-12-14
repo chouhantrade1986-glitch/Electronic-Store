@@ -535,8 +535,15 @@
       document.querySelectorAll('input[name="languagePref"]').forEach((radio) => {
         radio.addEventListener("change", (e) => {
           const previewLang = e.target.value.toLowerCase();
+          // Phase 66: always refresh lang/dir and the full page immediately so
+          // every one of the 11 languages previews live (not just ur, which
+          // used to be the only visible change because it forced a RTL reload).
+          document.documentElement.lang = previewLang;
           if (typeof window.applyFullPageTranslation === "function") {
             window.applyFullPageTranslation(previewLang);
+          }
+          if (typeof window.applyTranslations === "function") {
+            window.applyTranslations(previewLang);
           }
         });
       });
@@ -568,9 +575,17 @@
             const newLang = selected.value.toLowerCase();
             localStorage.setItem(LANGUAGE_STORAGE_KEY, newLang);
             localStorage.setItem("electromart_lang", newLang);
+            document.documentElement.lang = newLang;
 
-            if (typeof window.applyFullPageTranslation === "function") {
+            // Phase 66: EMSetLanguage keeps script.js in sync when present;
+            // otherwise the translation engine handles the whole page.
+            if (typeof window.EMSetLanguage === "function") {
+              window.EMSetLanguage(newLang);
+            } else if (typeof window.applyFullPageTranslation === "function") {
               window.applyFullPageTranslation(newLang);
+            }
+            if (typeof window.applyTranslations === "function") {
+              window.applyTranslations(newLang);
             }
 
             // Show Amazon-style save confirmation toast

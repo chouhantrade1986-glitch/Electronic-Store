@@ -214,6 +214,8 @@ const CART_STORAGE_KEY = "electromart_cart_v1";
 const CATALOG_STORAGE_KEY = "electromart_catalog_v1";
 const LOCATION_STORAGE_KEY = "electromart_location_v1";
 const LANGUAGE_STORAGE_KEY = "electromart_lang_v1";
+// Phase 66: the single source of truth for the 11 shipped storefront languages.
+const EM_SUPPORTED_LANGUAGES = ["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "ur", "pa", "gu"];
 const WISHLIST_STORAGE_KEY = "electromart_wishlist_v1";
 const RECENTLY_VIEWED_STORAGE_KEY = "electromart_recently_viewed_v1";
 const SEARCH_HISTORY_STORAGE_KEY = "electromart_search_history_v1";
@@ -238,10 +240,9 @@ let currentLang = (() => {
     const stored = String(
       localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || ""
     ).trim().toLowerCase();
-    return ["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "ur", "pa", "gu"].indexOf(stored) !== -1
+    return EM_SUPPORTED_LANGUAGES.indexOf(stored) !== -1
       ? stored
-      : "en";
-  } catch (error) {
+      : "en";  } catch (error) {
     return "en";
   }
 })();
@@ -670,7 +671,7 @@ function loadLanguagePreference() {
     }
     // Phase 65: accept all 11 shipped languages (ur/pa/gu previously fell back to
     // English, which flipped an Urdu document back to dir="ltr" after paint).
-    if (["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "ur", "pa", "gu"].indexOf(value) !== -1) {
+    if (EM_SUPPORTED_LANGUAGES.indexOf(value) !== -1) {
       return value;
     }
     return "en";
@@ -2678,7 +2679,15 @@ function handleSuggestionListKeydown(event) {
   }
 }
 
-function applyTranslations() {
+function applyTranslations(lang) {
+  // Phase 66: always resolve the language that is actually being applied.
+  // header.js calls applyTranslations() from the language flyout; using the
+  // module-scoped `currentLang` without refreshing it re-applied the previous
+  // language and made every LTR Indian language look like a no-op.
+  const requestedLang = String(lang == null ? "" : lang).trim().toLowerCase();
+  currentLang = EM_SUPPORTED_LANGUAGES.indexOf(requestedLang) !== -1
+    ? requestedLang
+    : loadLanguagePreference();
   document.documentElement.setAttribute("lang", currentLang);
 
   const LANGUAGE_NAMES_MAP = {
@@ -2739,9 +2748,31 @@ function applyTranslations() {
   if (typeof window.renderProducts === "function") {
     window.renderProducts(currentLang);
   }
+  // Phase 66: language switches must also refresh the generated rails that do
+  // not carry data-i18n (shop-by-brand pills, department hub cards). Each hook is
+  // guarded so pages that do not use it are unaffected.
+  if (typeof window.EMRenderShopByBrand === "function") {
+    try { window.EMRenderShopByBrand(); } catch (error) { /* non-fatal */ }
+  }
+  if (typeof window.EMRefreshDepartmentHub === "function") {
+    try { window.EMRefreshDepartmentHub(); } catch (error) { /* non-fatal */ }
+  }
 
   renderStores();
 }
+
+// Phase 66: one public entry point for the header flyout, footer selector and
+// language-settings page. It persists both storage keys, then applies the new
+// language immediately (no manual refresh) with all 11 LTR languages live.
+function setElectroMartLanguage(lang) {
+  const nextLang = String(lang == null ? "" : lang).trim().toLowerCase();
+  if (EM_SUPPORTED_LANGUAGES.indexOf(nextLang) === -1) return false;
+  saveLanguagePreference(nextLang);
+  applyTranslations(nextLang);
+  return true;
+}
+window.EMSetLanguage = setElectroMartLanguage;
+window.applyTranslations = applyTranslations;
 
 function renderHomeSurface() {
   const sourceProducts = getHomeProducts();

@@ -156,6 +156,85 @@ assert.doesNotMatch(
   'keep-shopping tiles must not stay pinned at 160px'
 );
 
+// --- 5. Live language switching for all 11 languages ----------------------
+// Bug: picking hi/ta/te/kn/ml/bn/mr/pa/gu in the header flyout only updated the
+// radio. header.js called applyTranslations() with no argument, so script.js
+// re-applied its stale module-scoped `currentLang` and the page stayed in the
+// previous language (only ur, which reloads for RTL, and en appeared to work).
+const scriptJs = read('script.js');
+const bus = read('universal-i18n-bus.js');
+const langSettings = read('language-settings.html');
+
+assert.match(
+  scriptJs,
+  /const EM_SUPPORTED_LANGUAGES = \["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "ur", "pa", "gu"\];/,
+  'script.js must declare the 11 shipped languages once'
+);
+assert.match(
+  scriptJs,
+  /function applyTranslations\(lang\)\s*\{[\s\S]*?currentLang = EM_SUPPORTED_LANGUAGES\.indexOf\(requestedLang\) !== -1\s*\?\s*requestedLang\s*:\s*loadLanguagePreference\(\);/,
+  'applyTranslations(lang) must adopt the language being applied instead of the stale currentLang'
+);
+assert.match(
+  scriptJs,
+  /function setElectroMartLanguage\(lang\)\s*\{[\s\S]*?saveLanguagePreference\(nextLang\);[\s\S]*?applyTranslations\(nextLang\);/,
+  'EMSetLanguage must persist both keys and apply the requested language'
+);
+assert.ok(
+  scriptJs.includes('window.EMSetLanguage = setElectroMartLanguage;'),
+  'script.js must expose window.EMSetLanguage'
+);
+assert.ok(
+  scriptJs.includes('window.applyTranslations = applyTranslations;'),
+  'script.js must expose window.applyTranslations so the flyout shares one pipeline'
+);
+const saveLangPref = scriptJs.match(/function saveLanguagePreference\(lang\)\s*\{[\s\S]*?\n\}/);
+assert.ok(saveLangPref, 'script.js must keep saveLanguagePreference()');
+assert.match(
+  saveLangPref[0],
+  /localStorage\.setItem\(LANGUAGE_STORAGE_KEY, val\);[\s\S]*?localStorage\.setItem\("electromart_lang", val\);/,
+  'saveLanguagePreference must write both electromart_lang_v1 and electromart_lang'
+);
+for (const hook of ['window.EMRenderShopByBrand', 'window.EMRefreshDepartmentHub']) {
+  assert.ok(scriptJs.includes(hook), `language switches must re-render generated rails via ${hook}`);
+}
+
+assert.match(
+  header,
+  /if \(e\.target && e\.target\.name === 'headerLangRadio'\)[\s\S]*?window\.applyTranslations\(nextLang\);/,
+  'header.js flyout must pass the selected language to applyTranslations'
+);
+assert.match(
+  header,
+  /e\.target\.id === 'footerLanguageSelect'[\s\S]*?window\.applyTranslations\(nextLang\);/,
+  'header.js footer selector must pass the selected language to applyTranslations'
+);
+assert.ok(
+  header.includes("document.documentElement.lang = nextLang;"),
+  'header.js must update <html lang> before translating'
+);
+
+assert.match(
+  bus,
+  /if \(typeof window\.applyTranslations === "function"\) \{\s*window\.applyTranslations\(lang\);/,
+  'universal-i18n-bus.js must route through applyTranslations(lang) so currentLang stays in sync'
+);
+assert.ok(
+  !bus.includes('localStorage.getItem("electromart_lang") || "hi"'),
+  'universal-i18n-bus.js must not default to Hindi when no language is stored'
+);
+
+assert.match(
+  langSettings,
+  /input\[name="languagePref"\][\s\S]*?window\.applyFullPageTranslation\(previewLang\);[\s\S]*?window\.applyTranslations\(previewLang\);/,
+  'language-settings.html must preview every language live'
+);
+assert.match(
+  langSettings,
+  /if \(typeof window\.EMSetLanguage === "function"\) \{\s*window\.EMSetLanguage\(newLang\);/,
+  'language-settings.html save path must use EMSetLanguage'
+);
+
 // --- Brand safety on the touched customer-facing pages ---------------------
 const visibleText = (html) =>
   html

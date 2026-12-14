@@ -831,6 +831,9 @@
 
   function init(dept) {
     dept = String(dept || "computers").toLowerCase();
+    // Phase 66: remember the active department so a live language switch can
+    // re-render every generated hub label/card without a page reload.
+    window.EM_DEPARTMENT_SLUG = dept;
     var root = document.querySelector(".dept-hub") || document.querySelector("main") || document.body;
     var localCatalog = Array.isArray(window.EM_CATALOG) ? window.EM_CATALOG.slice() : [];
     if (dept === "printers" && !localCatalog.some(function (p) { return deptMatch(p, "printers"); })) {
@@ -874,6 +877,10 @@
   }
 
   window.EMInitDepartmentHub = init;
+  window.EMRefreshDepartmentHub = function () {
+    var slug = window.EM_DEPARTMENT_SLUG;
+    if (slug) init(slug);
+  };
   window.ElectroMartDepartmentHub = {
     init: init,
     deptMatch: deptMatch,

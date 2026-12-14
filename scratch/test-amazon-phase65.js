@@ -132,12 +132,18 @@ assert.ok(busApply !== -1, 'the language flyout must route through applyFullPage
 assert.ok(busFallbackDir > busApply, 'the bus must only set dir itself in the no-translator fallback');
 
 const script = read('script.js');
+const supportedLanguages = script.match(/const EM_SUPPORTED_LANGUAGES = \[[^\]]*\];/);
+assert.ok(supportedLanguages, 'script.js must declare EM_SUPPORTED_LANGUAGES');
 const languagePreference = script.slice(
   script.indexOf('function loadLanguagePreference'),
   script.indexOf('function loadLanguagePreference') + 2600
 );
+assert.ok(
+  languagePreference.includes('EM_SUPPORTED_LANGUAGES'),
+  'loadLanguagePreference must validate against EM_SUPPORTED_LANGUAGES'
+);
 for (const code of ['"en"', '"hi"', '"ta"', '"te"', '"kn"', '"ml"', '"bn"', '"mr"', '"ur"', '"pa"', '"gu"']) {
-  assert.ok(languagePreference.includes(code), `loadLanguagePreference must accept ${code}`);
+  assert.ok(supportedLanguages[0].includes(code), `EM_SUPPORTED_LANGUAGES must accept ${code}`);
 }
 assert.ok(
   /let currentLang\s*=/.test(script) && /let currentLang[\s\S]{0,420}?electromart_lang_v1/.test(script),

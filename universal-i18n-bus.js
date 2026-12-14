@@ -5,7 +5,7 @@
 
 (function () {
   function applyGlobalThemeTranslation() {
-    const lang = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi";
+    const lang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
     const dict = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[lang]) ? window.EM_TRANSLATIONS[lang] : (window.EM_TRANSLATIONS ? window.EM_TRANSLATIONS.en : {});
 
     // 1. All elements with data-i18n
@@ -54,6 +54,12 @@
       }
       if (typeof window.renderCart === "function") {
         window.renderCart();
+      }
+      if (typeof window.EMRenderShopByBrand === "function") {
+        try { window.EMRenderShopByBrand(); } catch (err) {}
+      }
+      if (typeof window.EMRefreshDepartmentHub === "function") {
+        try { window.EMRefreshDepartmentHub(); } catch (err) {}
       }
     };
     if (typeof window.requestAnimationFrame === "function") {
@@ -129,14 +135,15 @@
               localStorage.setItem("electromart_lang", lang);
             } catch (err) {}
             document.documentElement.lang = lang;
-            // Phase 65: hand direction + copy to the translation engine first.
-            // It restarts the document when LTR/RTL actually changes so the page
-            // is never mirrored in place (that live mirror was ~0.76 CLS).
-            if (typeof window.applyFullPageTranslation === "function") {
+            // Phase 66: prefer the page's applyTranslations(lang) so script.js's
+            // currentLang stays in sync; it delegates to applyFullPageTranslation.
+            // Pages without script.js go straight to the translation engine.
+            if (typeof window.applyTranslations === "function") {
+              window.applyTranslations(lang);
+            } else if (typeof window.applyFullPageTranslation === "function") {
               window.applyFullPageTranslation(lang);
             } else {
               document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
-              if (typeof window.applyTranslations === "function") window.applyTranslations();
             }
             window.dispatchEvent(new CustomEvent("languageChanged", { detail: { lang } }));
           }
