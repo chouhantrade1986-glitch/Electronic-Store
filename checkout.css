@@ -587,3 +587,35 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Phase 62 — Keyboard focus rings + Urdu RTL mirroring for checkout
+   ========================================================================== */
+.checkout-main :focus-visible {
+  outline: 2px solid #007185 !important;
+  outline-offset: 2px !important;
+}
+.checkout-main .amz-btn-primary:focus-visible,
+#placeOrderBtn:focus-visible {
+  outline: 2px solid #e77600 !important;
+  outline-offset: 2px !important;
+}
+
+html[dir="rtl"] .checkout-main {
+  direction: rtl;
+  text-align: right;
+}
+html[dir="rtl"] .checkout-main .amz-delivery-speed-card,
+html[dir="rtl"] .checkout-main .amz-instrument-chip {
+  text-align: right;
+  flex-direction: row-reverse;
+}
+html[dir="rtl"] .checkout-main .amz-instrument-chips {
+  flex-direction: row-reverse;
+}
+html[dir="rtl"] .checkout-main .order-summary {
+  text-align: right;
+}
+html[dir="rtl"] .checkout-main .order-summary .summary-row {
+  flex-direction: row-reverse;
+}

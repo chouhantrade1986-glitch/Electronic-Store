@@ -129,6 +129,7 @@
               localStorage.setItem("electromart_lang", lang);
             } catch (err) {}
             document.documentElement.lang = lang;
+            document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
             if (typeof window.applyFullPageTranslation === "function") window.applyFullPageTranslation(lang);
             else if (typeof window.applyTranslations === "function") window.applyTranslations();
             window.dispatchEvent(new CustomEvent("languageChanged", { detail: { lang } }));

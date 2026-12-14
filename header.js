@@ -68,6 +68,76 @@
     }
   }
 
+  // --- Phase 62 accessibility helpers -------------------------------------
+  const FOCUSABLE_SELECTOR = [
+    'a[href]',
+    'button:not([disabled])',
+    'input:not([disabled])',
+    'select:not([disabled])',
+    'textarea:not([disabled])',
+    '[tabindex]:not([tabindex="-1"])'
+  ].join(',');
+
+  function getFocusable(container) {
+    if (!container) return [];
+    return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter((el) => {
+      if (el.hasAttribute('hidden')) return false;
+      if (el.getAttribute('aria-hidden') === 'true') return false;
+      return el.offsetParent !== null || el === document.activeElement;
+    });
+  }
+
+  // Keep Tab / Shift+Tab cycling inside the active drawer/dialog.
+  function trapFocus(container, event) {
+    if (!container || !event || event.key !== 'Tab') return;
+    const nodes = getFocusable(container);
+    if (!nodes.length) return;
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  let lastFocusedBeforeDrawer = null;
+  let lastFocusedBeforeFlyout = null;
+
+  // Inject a keyboard-only skip link that jumps straight to <main>.
+  function injectSkipLink() {
+    if (document.querySelector('.amz-skip-link')) return;
+    const main = document.querySelector('main');
+    if (main && !main.id) main.id = 'main-content';
+    const hash = main ? '#' + main.id : '#main-content';
+    const link = document.createElement('a');
+    link.className = 'amz-skip-link';
+    link.href = hash;
+    link.setAttribute('data-i18n', 'p62_skip_to_content');
+    link.textContent = getLocalizedNavText('p62_skip_to_content', 'Skip to main content');
+    if (document.body && document.body.firstChild) {
+      document.body.insertBefore(link, document.body.firstChild);
+    } else if (document.body) {
+      document.body.appendChild(link);
+    }
+  }
+
+  // Mark the nav link for the current page so screen readers announce it.
+  function syncActiveNavCurrent() {
+    if (typeof location === 'undefined') return;
+    const current = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    document.querySelectorAll('.category-quick-link[href]').forEach((link) => {
+      const target = (link.getAttribute('href') || '').split('?')[0].split('#')[0].toLowerCase();
+      if (target && target === current) {
+        link.setAttribute('aria-current', 'page');
+      } else {
+        link.removeAttribute('aria-current');
+      }
+    });
+  }
+
   function injectHeader() {
     const container = document.getElementById('headerContainer');
     if (!container) return;
@@ -231,7 +301,7 @@
 
       <!-- Amazon-style All Departments Sidebar -->
       <div id="deptOverlay" class="dept-overlay" hidden></div>
-      <aside id="deptSidebar" class="dept-sidebar" aria-label="All departments" hidden>
+      <aside id="deptSidebar" class="dept-sidebar" role="dialog" aria-modal="true" aria-label="All departments" hidden>
         <div class="dept-header-signin">
           <div class="dept-header-user">
             <span class="dept-header-avatar" id="sidebarAvatar" aria-hidden="true">👤</span>
@@ -319,7 +389,7 @@
 
       <!-- Amazon-style Cart Flyout Drawer -->
       <div id="cartFlyoutOverlay" class="cart-flyout-overlay" style="display: none; pointer-events: none;" hidden></div>
-      <aside id="cartFlyout" class="cart-flyout-drawer" aria-label="Shopping Cart Flyout" style="display: none; pointer-events: none;" hidden>
+      <aside id="cartFlyout" class="cart-flyout-drawer" role="dialog" aria-modal="true" aria-label="Shopping Cart Flyout" style="display: none; pointer-events: none;" hidden>
         <div class="cart-flyout-header">
           <div class="cart-flyout-title-wrap">
             <span class="cart-flyout-check" aria-hidden="true">✓</span>
@@ -443,6 +513,12 @@
       }, 10);
       if (deptTrigger) deptTrigger.setAttribute('aria-expanded', 'true');
       document.body.classList.add('dept-drawer-open');
+      deptSidebar.setAttribute('aria-hidden', 'false');
+      lastFocusedBeforeDrawer = document.activeElement;
+      setTimeout(() => {
+        const nodes = getFocusable(deptSidebar);
+        if (nodes.length) nodes[0].focus();
+      }, 60);
     }
 
     function closeSidebar() {
@@ -462,12 +538,19 @@
       if (deptTrigger) deptTrigger.setAttribute('aria-expanded', 'false');
       document.body.classList.remove('dept-drawer-open');
       if (deptCloseTimer) clearTimeout(deptCloseTimer);
+      deptSidebar.setAttribute('aria-hidden', 'true');
       deptCloseTimer = setTimeout(() => {
         deptSidebar.setAttribute('hidden', '');
         deptOverlay.setAttribute('hidden', '');
         if (deptClose) deptClose.setAttribute('hidden', '');
         deptCloseTimer = null;
       }, 280);
+      // Return keyboard focus to the control that opened the drawer.
+      const restoreTo = lastFocusedBeforeDrawer || deptTrigger;
+      lastFocusedBeforeDrawer = null;
+      if (restoreTo && typeof restoreTo.focus === 'function') {
+        setTimeout(() => restoreTo.focus(), 0);
+      }
     }
 
     if (deptTrigger) deptTrigger.addEventListener('click', openSidebar);
@@ -610,6 +693,10 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && deptSidebar && deptSidebar.classList.contains('open')) {
         closeSidebar();
+        return;
+      }
+      if (deptSidebar && deptSidebar.classList.contains('open')) {
+        trapFocus(deptSidebar, e);
       }
     });
   }
@@ -1175,6 +1262,8 @@
       flyout = document.createElement("aside");
       flyout.id = "cartFlyout";
       flyout.className = "cart-flyout-drawer";
+      flyout.setAttribute("role", "dialog");
+      flyout.setAttribute("aria-modal", "true");
       flyout.setAttribute("aria-label", "Shopping Cart Flyout");
       flyout.style.display = "none";
       flyout.style.pointerEvents = "none";
@@ -1366,6 +1455,13 @@
     void flyout.offsetWidth;
     overlay.classList.add("open");
     flyout.classList.add("open");
+    flyout.setAttribute("aria-hidden", "false");
+    lastFocusedBeforeFlyout = document.activeElement;
+    setTimeout(() => {
+      const nodes = getFocusable(flyout);
+      if (nodes.length) nodes[0].focus();
+      else if (document.getElementById("cartFlyoutClose")) document.getElementById("cartFlyoutClose").focus();
+    }, 60);
 
     const closeBtn = document.getElementById("cartFlyoutClose");
     if (closeBtn && !closeBtn._bound) {
@@ -1387,6 +1483,7 @@
     if (overlay) overlay.classList.remove("open");
     flyout.style.pointerEvents = "none";
     if (overlay) overlay.style.pointerEvents = "none";
+    flyout.setAttribute("aria-hidden", "true");
     document.body.classList.remove("cart-flyout-open");
 
     setTimeout(() => {
@@ -1399,6 +1496,12 @@
         }
       }
     }, 300);
+
+    const restoreTo = lastFocusedBeforeFlyout;
+    lastFocusedBeforeFlyout = null;
+    if (restoreTo && typeof restoreTo.focus === "function") {
+      setTimeout(() => restoreTo.focus(), 0);
+    }
   }
 
   window.openCartFlyout = openCartFlyout;
@@ -1419,12 +1522,13 @@
     }
 
     document.addEventListener("keydown", (e) => {
+      const flyout = document.getElementById("cartFlyout");
+      if (!flyout || !flyout.classList.contains("open")) return;
       if (e.key === "Escape") {
-        const flyout = document.getElementById("cartFlyout");
-        if (flyout && flyout.classList.contains("open")) {
-          closeCartFlyout();
-        }
+        closeCartFlyout();
+        return;
       }
+      trapFocus(flyout, e);
     });
 
     window.addEventListener("electromart:itemAddedToCart", (e) => {
@@ -1436,6 +1540,8 @@
 
   if (document.getElementById('headerContainer')) {
     injectHeader();
+    injectSkipLink();
+    syncActiveNavCurrent();
     initThemeToggle();
     initCartObserver();
     initDeliveryLocationManager();
@@ -1443,6 +1549,8 @@
   } else if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       injectHeader();
+      injectSkipLink();
+      syncActiveNavCurrent();
       initThemeToggle();
       initCartObserver();
       initDeliveryLocationManager();
@@ -1450,6 +1558,8 @@
     });
   } else {
     injectHeader();
+    injectSkipLink();
+    syncActiveNavCurrent();
     initThemeToggle();
     initCartObserver();
     initDeliveryLocationManager();

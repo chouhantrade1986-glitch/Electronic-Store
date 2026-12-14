@@ -31,6 +31,9 @@ if (!files.includes('test-amazon-phase60.js')) {
 if (!files.includes('test-amazon-phase61.js')) {
   throw new Error('Phase 61 cart, checkout, orders end-to-end parity contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase62.js')) {
+  throw new Error('Phase 62 accessibility, keyboard navigation and Urdu RTL contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

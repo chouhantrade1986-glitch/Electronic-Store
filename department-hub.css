@@ -788,3 +788,42 @@ aside.dept-sidebar-rail h4 {
     font-size: 1.35rem;
   }
 }
+
+/* ==========================================================================
+   Phase 62 — Urdu RTL mirroring for the department hub
+   ========================================================================== */
+html[dir="rtl"] .dept-hub {
+  direction: rtl;
+  text-align: right;
+}
+html[dir="rtl"] .dept-hub .dept-breadcrumb,
+html[dir="rtl"] .dept-hub .dept-hero-copy {
+  text-align: right;
+}
+html[dir="rtl"] .dept-hub aside.dept-sidebar-rail {
+  border-right: 0;
+  border-left: 1px solid #d5d9d9;
+  text-align: right;
+}
+html[dir="rtl"] .dept-hub .dept-facet-list,
+html[dir="rtl"] .dept-hub .dept-facet-item {
+  padding-left: 0;
+  padding-right: 0;
+  text-align: right;
+}
+html[dir="rtl"] .dept-hub .dept-results-bar {
+  flex-direction: row-reverse;
+}
+html[dir="rtl"] .dept-hub .dept-pagination {
+  flex-direction: row-reverse;
+}
+html[dir="rtl"] .dept-hub .dept-product-card {
+  text-align: right;
+}
+html[dir="rtl"] .dept-hub .dept-product-card .dept-card-actions {
+  flex-direction: row-reverse;
+}
+html[dir="rtl"] .dept-hub :focus-visible {
+  outline: 2px solid #007185;
+  outline-offset: 2px;
+}

@@ -10336,3 +10336,137 @@ body.cart-flyout-open {
   max-height: none !important;
   overflow-y: visible !important;
 }
+
+/* ==========================================================================
+   Phase 62 — Accessibility, keyboard navigation and Urdu RTL mirroring
+   ========================================================================== */
+
+/* 1. Skip-to-content link: hidden until it receives keyboard focus. */
+.amz-skip-link {
+  position: fixed !important;
+  top: -60px !important;
+  left: 8px !important;
+  z-index: 20000 !important;
+  display: inline-block !important;
+  padding: 10px 18px !important;
+  background: #232f3e !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  font-size: 14px !important;
+  text-decoration: none !important;
+  border-radius: 0 0 6px 6px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+  transition: top 0.15s ease !important;
+}
+.amz-skip-link:focus,
+.amz-skip-link:focus-visible {
+  top: 8px !important;
+  outline: 2px solid #e77600 !important;
+  outline-offset: 2px !important;
+  color: #ffffff !important;
+}
+
+/* 2. Visible focus rings for every interactive control. */
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #007185 !important;
+  outline-offset: 2px !important;
+}
+.product-card:focus-within,
+.amz-card:focus-within,
+.product-card:focus-visible {
+  outline: 2px solid #e77600 !important;
+  outline-offset: 2px !important;
+}
+.amz-btn-primary:focus-visible,
+#checkoutBtn:focus-visible,
+#placeOrderBtn:focus-visible {
+  outline: 2px solid #e77600 !important;
+  outline-offset: 2px !important;
+}
+
+/* 3. RTL document flow for Urdu. */
+html[dir="rtl"] body {
+  direction: rtl;
+  text-align: right;
+}
+html[dir="rtl"] .amz-skip-link {
+  left: auto !important;
+  right: 8px !important;
+}
+html[dir="rtl"] .category-quick-link,
+html[dir="rtl"] .nav-arrow,
+html[dir="rtl"] .dept-toggle-arrow {
+  transform: scaleX(-1);
+}
+
+/* Department drawer slides in from the right, close button mirrors. */
+html[dir="rtl"] .dept-sidebar {
+  left: auto !important;
+  right: 0 !important;
+  transform: translateX(100%) !important;
+  box-shadow: -4px 0 20px rgba(0, 0, 0, 0.35) !important;
+}
+html[dir="rtl"] .dept-sidebar.open {
+  transform: translateX(0) !important;
+}
+html[dir="rtl"] .dept-close-btn {
+  left: auto !important;
+  right: 380px !important;
+}
+html[dir="rtl"] .dept-close-inside {
+  margin-left: 0 !important;
+  margin-right: auto !important;
+}
+html[dir="rtl"] .dept-main-panel,
+html[dir="rtl"] #deptMainPanel {
+  text-align: right !important;
+}
+html[dir="rtl"] .dept-section-title,
+html[dir="rtl"] .dept-menu-item {
+  text-align: right !important;
+}
+html[dir="rtl"] .dept-section-title {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+html[dir="rtl"] .dept-back-arrow {
+  transform: scaleX(-1);
+}
+
+/* Cart flyout mirrors to the left edge in RTL. */
+html[dir="rtl"] .cart-flyout-drawer,
+html[dir="rtl"] #cartFlyout {
+  right: auto !important;
+  left: 0 !important;
+  transform: translateX(-100%) !important;
+  box-shadow: 4px 0 25px rgba(0, 0, 0, 0.25) !important;
+}
+html[dir="rtl"] .cart-flyout-drawer.open,
+html[dir="rtl"] #cartFlyout.open,
+html[dir="rtl"] #cartFlyout.active {
+  transform: translateX(0) !important;
+}
+html[dir="rtl"] .cart-flyout-item-info,
+html[dir="rtl"] .cart-flyout-subtotal-row {
+  text-align: right !important;
+}
+
+/* Breadcrumbs and header rails flow right-to-left. */
+html[dir="rtl"] .amz-breadcrumb,
+html[dir="rtl"] .breadcrumb,
+html[dir="rtl"] nav.breadcrumb {
+  direction: rtl !important;
+  text-align: right !important;
+}
+html[dir="rtl"] .amz-header,
+html[dir="rtl"] #headerContainer,
+html[dir="rtl"] .amz-nav-row {
+  direction: rtl !important;
+}
+
+/* Language flyout anchors to the mirrored edge. */
+html[dir="rtl"] .lang-flyout-menu {
+  right: auto !important;
+  left: 0 !important;
+  text-align: right !important;
+}

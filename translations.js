@@ -31959,3 +31959,26 @@ if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
     if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE61_CART_CHECKOUT_ORDERS_I18N[lang]);
   });
 }
+
+/* ==========================================================================
+   Phase 62 — Accessibility copy (skip link) in 11 Indian languages
+   ========================================================================== */
+var PHASE62_ACCESSIBILITY_I18N = {
+  en: { p62_skip_to_content: "Skip to main content" },
+  hi: { p62_skip_to_content: "मुख्य सामग्री पर जाएँ" },
+  ta: { p62_skip_to_content: "முதன்மை உள்ளடக்கத்திற்குச் செல்" },
+  te: { p62_skip_to_content: "ప్రధాన కంటెంట్‌కు వెళ్లండి" },
+  kn: { p62_skip_to_content: "ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ" },
+  ml: { p62_skip_to_content: "പ്രധാന ഉള്ളടക്കത്തിലേക്ക് പോകുക" },
+  bn: { p62_skip_to_content: "মূল বিষয়বস্তুতে যান" },
+  mr: { p62_skip_to_content: "मुख्य सामग्रीवर जा" },
+  ur: { p62_skip_to_content: "مرکزی مواد پر جائیں" },
+  pa: { p62_skip_to_content: "ਮੁੱਖ ਸਮੱਗਰੀ 'ਤੇ ਜਾਓ" },
+  gu: { p62_skip_to_content: "મુખ્ય સામગ્રી પર જાઓ" }
+};
+
+if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
+  Object.keys(PHASE62_ACCESSIBILITY_I18N).forEach((lang) => {
+    if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE62_ACCESSIBILITY_I18N[lang]);
+  });
+}
