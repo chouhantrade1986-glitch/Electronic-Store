@@ -30,7 +30,7 @@ for (const token of [
   'DNS',
   'Rollback',
   'Go-Live',
-  '100 / 100',
+  '101 / 101',
   '175 / 175',
   '13 / 13'
 ]) {
@@ -137,7 +137,7 @@ for (const pkg of ['package.json', 'backend/package.json']) {
 // 8. Deployment guide reflects the Phase 62 assets and Phase 63 metrics.
 // ---------------------------------------------------------------------------
 const guide = read('DEPLOYMENT_GUIDE.md');
-assert.ok(guide.includes('100 frontend suites'), 'DEPLOYMENT_GUIDE.md must reference 100 frontend suites');
+assert.ok(guide.includes('101 frontend suites'), 'DEPLOYMENT_GUIDE.md must reference 101 frontend suites');
 assert.ok(guide.includes('175 backend unit tests'), 'DEPLOYMENT_GUIDE.md must reference 175 backend unit tests');
 assert.ok(guide.includes('Phase 62'), 'DEPLOYMENT_GUIDE.md must reference Phase 62 accessibility assets');
 assert.ok(guide.includes('skip-to-content'), 'DEPLOYMENT_GUIDE.md must document the skip-to-content asset');

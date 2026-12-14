@@ -256,8 +256,8 @@ for (const file of ['index.html', 'cart.html']) {
 const status = read('PROJECT_STATUS.md');
 assert.ok(status.includes('Phase 66'), 'PROJECT_STATUS.md must record the Phase 66 video audit polish');
 assert.ok(
-  status.includes('100 / 100') || status.includes('100/100'),
-  'PROJECT_STATUS.md must record the 100/100 frontend suite score'
+  status.includes('101 / 101') || status.includes('101/101'),
+  'PROJECT_STATUS.md must record the 101/101 frontend suite score'
 );
 
 console.log('Phase 66 video audit polish: all checks passed.');
