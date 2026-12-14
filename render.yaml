@@ -11,6 +11,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "24"
       - key: PORT
         value: 4000
       - key: PII_ENCRYPTION_KEY

@@ -1,5 +1,6 @@
 # ElectroMart Production Dockerfile — Railway / DigitalOcean / VPS
-FROM node:20-alpine
+# Node 22.13+ (or 24 LTS) is required for the stable node:sqlite module.
+FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4000

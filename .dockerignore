@@ -1,8 +1,12 @@
 # ElectroMart .dockerignore — Exclude sensitive and dev-only files from Docker build context
 
 # Environment and secrets
+.env
+.env.*
 backend/.env
 backend/.env.*
+opencode.json
+openconfig.json
 
 # Local encrypted database snapshots — never shipped in image
 backend/src/data/db.json

@@ -155,6 +155,59 @@ const MANAGED_TABLES = {
       ];
     }
   },
+  giftCards: {
+    table: "gift_cards",
+    key: "giftCards",
+    kind: "collection",
+    columns: ["order_id", "buyer_user_id", "status", "amount", "balance", "issued_at", "redeemed_at"],
+    values(item) {
+      return [
+        String(item && item.orderId ? item.orderId : ""),
+        String(item && item.buyerUserId ? item.buyerUserId : ""),
+        String(item && item.status ? item.status : "").toLowerCase(),
+        Number(item && item.amount || 0),
+        Number(item && item.balance || 0),
+        String(item && item.issuedAt ? item.issuedAt : ""),
+        String(item && item.redeemedAt ? item.redeemedAt : "")
+      ];
+    }
+  },
+  giftCardRedemptions: {
+    table: "gift_card_redemptions",
+    key: "giftCardRedemptions",
+    kind: "collection",
+    columns: ["reservation_id", "gift_card_id", "order_id", "user_id", "status", "amount", "redeemed_at"],
+    values(item) {
+      return [
+        String(item && item.reservationId ? item.reservationId : ""),
+        String(item && item.giftCardId ? item.giftCardId : ""),
+        String(item && item.orderId ? item.orderId : ""),
+        String(item && item.userId ? item.userId : ""),
+        String(item && item.status ? item.status : "").toLowerCase(),
+        Number(item && item.amount || 0),
+        String(item && item.redeemedAt ? item.redeemedAt : "")
+      ];
+    }
+  },
+  paymentSourceReservations: {
+    table: "payment_source_reservations",
+    key: "paymentSourceReservations",
+    kind: "collection",
+    columns: ["order_id", "user_id", "gift_card_id", "status", "amount_due", "created_at", "expires_at", "settled_at", "released_at"],
+    values(item) {
+      return [
+        String(item && item.orderId ? item.orderId : ""),
+        String(item && item.userId ? item.userId : ""),
+        String(item && item.giftCardId ? item.giftCardId : ""),
+        String(item && item.status ? item.status : "").toLowerCase(),
+        Number(item && item.amountDue || 0),
+        String(item && item.createdAt ? item.createdAt : ""),
+        String(item && item.expiresAt ? item.expiresAt : ""),
+        String(item && item.settledAt ? item.settledAt : ""),
+        String(item && item.releasedAt ? item.releasedAt : "")
+      ];
+    }
+  },
   adminAuditTrail: {
     table: "admin_audit_trail",
     key: "adminAuditTrail",
@@ -612,6 +665,55 @@ function ensureSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_corporate_registries_created_by ON corporate_registries(created_by);
     CREATE INDEX IF NOT EXISTS idx_corporate_registries_organization_id ON corporate_registries(organization_id);
+
+    CREATE TABLE IF NOT EXISTS gift_cards (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      order_id TEXT,
+      buyer_user_id TEXT,
+      status TEXT,
+      amount REAL,
+      balance REAL,
+      issued_at TEXT,
+      redeemed_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_gift_cards_order_id ON gift_cards(order_id);
+    CREATE INDEX IF NOT EXISTS idx_gift_cards_buyer_user_id ON gift_cards(buyer_user_id);
+    CREATE INDEX IF NOT EXISTS idx_gift_cards_status ON gift_cards(status);
+
+    CREATE TABLE IF NOT EXISTS gift_card_redemptions (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      reservation_id TEXT,
+      gift_card_id TEXT,
+      order_id TEXT,
+      user_id TEXT,
+      status TEXT,
+      amount REAL,
+      redeemed_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_gift_card_redemptions_reservation_id ON gift_card_redemptions(reservation_id);
+    CREATE INDEX IF NOT EXISTS idx_gift_card_redemptions_gift_card_id ON gift_card_redemptions(gift_card_id);
+    CREATE INDEX IF NOT EXISTS idx_gift_card_redemptions_order_id ON gift_card_redemptions(order_id);
+
+    CREATE TABLE IF NOT EXISTS payment_source_reservations (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      order_id TEXT,
+      user_id TEXT,
+      gift_card_id TEXT,
+      status TEXT,
+      amount_due REAL,
+      created_at TEXT,
+      expires_at TEXT,
+      settled_at TEXT,
+      released_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_payment_source_reservations_order_id ON payment_source_reservations(order_id);
+    CREATE INDEX IF NOT EXISTS idx_payment_source_reservations_status ON payment_source_reservations(status);
 
     CREATE TABLE IF NOT EXISTS admin_audit_trail (
       id TEXT PRIMARY KEY,

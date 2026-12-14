@@ -16,14 +16,14 @@ This guide covers deploying ElectroMart to production on Render, Railway, Digita
 - A Render, Railway, or DigitalOcean account
 - A custom domain: `electromart.in`
 - OpenSSL (to generate the 32-byte PII_ENCRYPTION_KEY)
-- Node.js 22+ installed locally (for verification)
+- Node.js 22.13+ (Node 24 LTS recommended) installed locally (for verification and `node:sqlite`)
 
 ### हिंदी
 - ElectroMart रिपॉजिटरी पुश के साथ एक GitHub खाता
 - Render, Railway, या DigitalOcean खाता
 - एक कस्टम डोमेन: `electromart.in`
 - 32-बाइट PII_ENCRYPTION_KEY जनरेट करने के लिए OpenSSL
-- सत्यापन के लिए Node.js 22+ स्थानीय रूप से स्थापित
+- सत्यापन और `node:sqlite` के लिए Node.js 22.13+ (Node 24 LTS अनुशंसित) स्थानीय रूप से स्थापित
 
 ---
 
@@ -278,7 +278,10 @@ node scratch/test-brand-safety-and-legal-compliance.js
 - [ ] `stash@{0}` is preserved (not dropped)
 - [ ] Brand safety test passes: 100% pure ElectroMart, zero third-party marketplace references
 - [ ] Health check endpoint returns `200 OK`
-- [ ] All 87 frontend suites and 175 backend unit tests pass
+- [ ] Node.js runtime is 22.13+ (or 24 LTS) so `node:sqlite` loads; Dockerfile uses `node:24-alpine`
+- [ ] All 97 frontend suites and 175 backend unit tests pass
+- [ ] Phase 62 accessibility assets are live: skip-to-content link, `#007185` / `#e77600` focus rings, `aria-modal` drawers
+- [ ] Urdu (`ur`) switches `html[dir="rtl"]`, and the department drawer/cart flyout mirror correctly
 
 ---
 

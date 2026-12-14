@@ -34,6 +34,9 @@ if (!files.includes('test-amazon-phase61.js')) {
 if (!files.includes('test-amazon-phase62.js')) {
   throw new Error('Phase 62 accessibility, keyboard navigation and Urdu RTL contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase63.js')) {
+  throw new Error('Phase 63 production go-live and release readiness contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "description": "Root tooling for ElectroMart smoke and browser QA flows.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "start": "node launch-electromart.js",
     "dev": "node launch-electromart.js",

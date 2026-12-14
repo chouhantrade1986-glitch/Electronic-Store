@@ -42,7 +42,8 @@ assert(existsSync(dockerfilePath), 'Dockerfile exists at repository root');
 
 if (existsSync(dockerfilePath)) {
   const dockerContent = readFileSync(dockerfilePath, 'utf8');
-  assert(dockerContent.includes('FROM node:20-alpine'), 'Dockerfile uses Node.js 20 alpine base');
+  assert(/FROM node:(22|24)-alpine/.test(dockerContent), 'Dockerfile uses a Node.js 22+ alpine base (node:sqlite)');
+  assert(!/FROM node:20-alpine/.test(dockerContent), 'Dockerfile must not use Node.js 20, which lacks node:sqlite');
   assert(dockerContent.includes('backend/src/server.js'), 'Dockerfile has CMD entrypoint');
   assert(dockerContent.includes('EXPOSE 4000'), 'Dockerfile exposes port 4000');
   assert(dockerContent.includes('/api/health'), 'Dockerfile has healthcheck for /api/health');

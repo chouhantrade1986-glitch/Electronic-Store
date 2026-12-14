@@ -1,0 +1,212 @@
+# ElectroMart — Production Go-Live Checklist
+# इलेक्ट्रोमार्ट — प्रोडक्शन गो-लाइव चेकलिस्ट
+
+> **Scope / दायरा:** This checklist takes ElectroMart from the verified Phase 63 release to a live production deployment on Render, Railway, DigitalOcean or a Docker VPS, with `electromart.in` DNS, secure secrets, `/api/health` monitoring and the Phase 62 accessibility/RTL assets intact.
+>
+> यह चेकलिस्ट ElectroMart को सत्यापित Phase 63 रिलीज़ से Render, Railway, DigitalOcean या Docker VPS पर लाइव प्रोडक्शन तक ले जाती है — `electromart.in` DNS, सुरक्षित secrets, `/api/health` मॉनिटरिंग और Phase 62 accessibility/RTL assets सहित।
+
+---
+
+## 0. Release Guardrails / रिलीज़ गार्डरेल
+
+- [ ] **Brand safety:** customer-facing text केवल **ElectroMart / electromart.in / इलेक्ट्रोमार्ट**; किसी third-party marketplace का नाम नहीं।
+- [ ] **Protected files untouched:** `backend/src/data/db.json`, `backend/src/data/db.json.bak`, `backend/.env`, `opencode.json`, `openconfig.json` — इन्हें modify/restore/stage/commit/push नहीं करना है।
+- [ ] **Stash preserved:** `stash@{0}` को drop नहीं करना है।
+- [ ] **Git identity:** `Arif Mohmmad <chouhantrade1986@gmail.com>` (`--local`).
+- [ ] **11 languages intact:** `en, hi, ta, te, kn, ml, bn, mr, ur, pa, gu`.
+
+---
+
+## 1. Local Pre-Flight Gates / लोकल प्री-फ्लाइट गेट्स
+
+Run from the repository root. सभी गेट हरे होने चाहिए।
+
+```bash
+node scratch/run_all_tests.js                     # expect 97 / 97
+npm --prefix backend run test:unit                # expect 175 / 175
+npm run smoke:baseline:verify                     # expect 13 / 13
+node scratch/test-brand-safety-and-legal-compliance.js
+```
+
+- [ ] Frontend suites: **97 / 97 PASS**
+- [ ] Backend unit tests: **175 / 175 PASS**
+- [ ] Visual baselines: **13 / 13 PASS**
+- [ ] Brand safety & legal compliance: **PASS (100% ElectroMart)**
+- [ ] Phase 62 focused contract green: `node scratch/test-amazon-phase62.js`
+- [ ] Phase 63 focused contract green: `node scratch/test-amazon-phase63.js`
+- [ ] `git status` shows only intended safe files; protected files are **not** staged.
+
+---
+
+## 2. Runtime & Secrets / रनटाइम और सीक्रेट्स
+
+### 2.1 Node runtime
+- [ ] Node.js **22.13+** (Node **24 LTS** recommended) — `node:sqlite` stable होने के लिए आवश्यक।
+- [ ] `Dockerfile` base image `node:24-alpine` (Phase 63 में अपडेट किया गया)।
+- [ ] `render.yaml` में `NODE_VERSION=24` सेट है।
+- [ ] `package.json` / `backend/package.json` में `engines.node = ">=22.13.0"`।
+
+### 2.2 Generate secrets / सीक्रेट्स जनरेट करें
+
+```bash
+# 32-byte PII encryption key (64 hex chars)
+openssl rand -hex 32
+
+# JWT signing secret (64 hex chars)
+openssl rand -hex 32
+```
+
+- [ ] `PII_ENCRYPTION_KEY` generated (64 hex chars) and stored in the platform secret manager — **never** committed.
+- [ ] `JWT_SECRET` generated (64 hex chars) and stored in the platform secret manager — **never** committed.
+- [ ] Keys saved in a password manager / team vault for rotation.
+- [ ] `PII_ENCRYPTION_KEY` and `JWT_SECRET` are different values.
+
+> ⚠️ **Never change `PII_ENCRYPTION_KEY` after go-live** without running the rotation job (`npm --prefix backend run job:rotate-pii`), otherwise encrypted PII becomes unreadable.
+> **गो-लाइव के बाद `PII_ENCRYPTION_KEY` बदलने से पहले** rotation job चलाएँ, वरना एन्क्रिप्टेड PII पढ़ा नहीं जा सकेगा।
+
+---
+
+## 3. Environment Variables / एनवायरनमेंट वेरिएबल्स
+
+Set these in the deployment platform for the **backend** service:
+
+| Variable | Required | Value / मान |
+|---|---|---|
+| `NODE_ENV` | Yes | `production` |
+| `NODE_VERSION` | Yes (Render) | `24` |
+| `PORT` | Yes | `4000` |
+| `PII_ENCRYPTION_KEY` | Yes | `<64-hex-char secret>` |
+| `JWT_SECRET` | Yes | `<64-hex-char secret>` |
+| `PUBLIC_API_BASE_URL` | Yes | `https://api.electromart.in` |
+| `CORS_ORIGIN` | Yes | `https://electromart.in` |
+| `DB_PROVIDER` | Optional | `json` (default) or `sqlite` |
+| `SQLITE_NORMALIZATION_MODE` | Optional | `compat` (default) or `strict` |
+| `LOG_LEVEL` | Optional | `info` |
+
+- [ ] `NODE_ENV=production` confirmed.
+- [ ] `CORS_ORIGIN` exactly matches the frontend origin (no trailing slash).
+- [ ] `PUBLIC_API_BASE_URL` is the public HTTPS API origin.
+- [ ] If `DB_PROVIDER=sqlite`, confirm the persistent volume is mounted and `SQLITE_DB_PATH` points inside it.
+
+---
+
+## 4. Deploy Backend on Render / Render पर बैकएंड डिप्लॉय करें
+
+- [ ] Connect the GitHub repository to Render.
+- [ ] Create a **Web Service** from the root `render.yaml` blueprint.
+  - Build command: `npm --prefix backend install`
+  - Start command: `node backend/src/server.js`
+  - Health check path: `/api/health`
+- [ ] Confirm `render.yaml` env vars: `NODE_ENV=production`, `NODE_VERSION=24`, `PORT=4000`, `PII_ENCRYPTION_KEY`, `JWT_SECRET`, `PUBLIC_API_BASE_URL`, `CORS_ORIGIN`.
+- [ ] Deploy and wait for the first successful health check.
+- [ ] For `sqlite`, attach a persistent disk and set `SQLITE_DB_PATH` to the mounted path.
+- [ ] Note the service URL: `https://<service>.onrender.com`.
+
+---
+
+## 5. Deploy Backend on Railway / Docker VPS
+
+### Railway
+- [ ] Connect the GitHub repository to Railway.
+- [ ] Railway auto-detects the root `Dockerfile` (`node:24-alpine`).
+- [ ] Add all environment variables from Section 3.
+- [ ] Deploy and confirm the container is healthy.
+
+### Docker VPS
+```bash
+docker build -t electromart-backend .
+docker run -d --name electromart-backend \
+  -p 4000:4000 \
+  --env-file backend/.env.production \
+  -v /srv/electromart-data:/app/backend/src/data \
+  --restart unless-stopped \
+  electromart-backend
+```
+- [ ] Reverse proxy (nginx / Caddy / Cloudflare Tunnel) serves `https://api.electromart.in`.
+- [ ] TLS certificate active and auto-renewing.
+- [ ] Container restarts on reboot (`--restart unless-stopped`).
+
+---
+
+## 6. Frontend & Phase 62 Assets / फ्रंटेंड और Phase 62 एसेट्स
+
+ElectroMart's frontend is a static bundle served separately from the API. Deploy the repository's static files (`index.html`, `products.html`, `product-detail.html`, hub pages, `cart.html`, `checkout.html`, `orders.html`, `account.html`, JS/CSS including `translations.js`, `header.js`, `universal-i18n-bus.js`, `amazon-theme.css`).
+
+- [ ] All HTML pages load the correct `/api/config.js` bootstrap (no hardcoded loopback hosts).
+- [ ] `translations.js` contains the latest `p6*` keys for all 11 languages.
+- [ ] **Skip-to-content link** appears on first `Tab` press and jumps to `<main>`.
+- [ ] Focus rings are visible (`#007185`, with `#e77600` on primary CTAs).
+- [ ] Department drawer and cart flyout expose `role="dialog"` + `aria-modal="true"` and trap focus.
+- [ ] `Escape` closes the drawer, cart flyout, location modal and language menu.
+- [ ] Switching to Urdu sets `html[dir="rtl"]`; drawer mirrors from the right and the cart flyout from the left.
+- [ ] No horizontal overflow/clipping at 390px, 768px and 1440px widths.
+- [ ] Cache headers are set for static assets; `translations.js` and `header.js` are cache-busted on release.
+
+---
+
+## 7. DNS for electromart.in / DNS सेटअप
+
+| Type | Name | Value | TTL |
+|---|---|---|---|
+| A | `@` | `<frontend host IP / static host target>` | 300 |
+| CNAME | `www` | `electromart.in` | 300 |
+| CNAME | `api` | `<render / railway api hostname>` | 300 |
+
+- [ ] DNS records added at the registrar.
+- [ ] `https://electromart.in` resolves and serves the storefront.
+- [ ] `https://www.electromart.in` redirects to the apex domain (or vice versa).
+- [ ] `https://api.electromart.in` resolves to the backend.
+- [ ] TLS certificates issued for apex, `www` and `api`.
+- [ ] HSTS enabled after HTTPS is confirmed.
+
+---
+
+## 8. Post-Deploy Verification / डिप्लॉयमेंट के बाद सत्यापन
+
+```bash
+# Health endpoint must return HTTP 200 and {"ok":true,"status":"ok",...}
+curl -s -o /dev/null -w "%{http_code}\n" https://api.electromart.in/api/health
+
+# Frontend bootstrap must expose the public API base URL
+curl -s https://api.electromart.in/api/config.js
+
+# Metrics endpoint
+curl -s https://api.electromart.in/api/metrics
+```
+
+- [ ] `/api/health` → **200**, `ok: true`, `status: "ok"`, `service: "electromart-backend"`.
+- [ ] `/api/config.js` → returns the production API base URL.
+- [ ] Auth, catalog, cart, checkout, orders and gift-card flows smoke-tested against production.
+- [ ] Payment gateway is either live or explicitly in simulated mode (documented).
+- [ ] PII encryption active: new signups store encrypted PII.
+- [ ] Logs show `backend_server_started` with the correct `storageProvider`.
+- [ ] Error rate and latency dashboards/alerts configured.
+- [ ] Backup/restore drill scheduled (`npm --prefix backend run job:backup:restore-drill`).
+- [ ] Brand safety re-check on the live site: zero third-party marketplace references.
+- [ ] Urdu RTL and keyboard navigation re-checked on the live site.
+
+---
+
+## 9. Rollback Plan / रोलबैक योजना
+
+- [ ] Previous release commit hash recorded: `________________`.
+- [ ] Render/Railway rollback tested or documented (redeploy previous commit / image tag).
+- [ ] Database backup taken immediately before go-live.
+- [ ] `PII_ENCRYPTION_KEY` and `JWT_SECRET` backed up — rollback without the same keys breaks sessions and encrypted PII.
+- [ ] Rollback runbook shared with the on-call owner.
+
+---
+
+## 10. Sign-Off / साइन-ऑफ
+
+| Role / भूमिका | Name | Date | Signature |
+|---|---|---|---|
+| Release owner | | | |
+| Backend verification | | | |
+| Frontend / i18n verification | | | |
+| Security / secrets | | | |
+| Brand & legal compliance | | | |
+
+---
+
+**ElectroMart — GO LIVE ✅ / इलेक्ट्रोमार्ट — गो लाइव ✅**
