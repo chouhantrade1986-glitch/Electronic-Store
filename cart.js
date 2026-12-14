@@ -524,7 +524,7 @@ function cartItemCard(row, currentLang) {
         <input type="checkbox" class="cart-item-checkbox" data-action="toggle-select" data-id="${row.id}" ${isSelected ? 'checked' : ''} aria-label="${safeTitle ? `${translations.select_cart_item || "Select item"}: ${safeTitle}` : translations.select_cart_item || "Select item"}" />
       </div>
       <a class="item-thumb" href="product-detail.html?id=${encodeURIComponent(row.id)}">
-        <img src="${row.image}" alt="${row.name}" loading="lazy" />
+        <img src="${row.image}" alt="${row.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
       </a>
       <div class="cart-item-details">
         <h3 class="item-title">
@@ -614,7 +614,7 @@ function renderSavedForLater() {
       <div class="amz-saved-card" data-id="${id}">
         <div class="amz-saved-thumb">
           <a href="product-detail.html?id=${encodeURIComponent(id)}">
-            <img src="${image}" alt="${name}" loading="lazy" />
+            <img src="${image}" alt="${name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
           </a>
         </div>
         <a class="amz-saved-title" href="product-detail.html?id=${encodeURIComponent(id)}">${title}</a>

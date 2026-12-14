@@ -1228,7 +1228,7 @@ function renderCheckoutItems(rows) {
 
     return `
       <article class="checkout-item">
-        <img src="${row.image}" alt="${row.name}" loading="lazy" />
+        <img src="${row.image}" alt="${row.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
         <div>
           <h3>${row.name}</h3>
           <p>Qty: ${row.quantity}</p>

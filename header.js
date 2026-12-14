@@ -1690,7 +1690,7 @@
       
       // If it's unsplash, try to provide a generic gadget back/side angle
       if (src.includes("unsplash.com")) {
-        return "https://images.unsplash.com/photo-1588508065123-287b28e018ea?auto=format&fit=crop&w=900&q=80"; 
+        return "https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=900&q=80"; 
       }
       return src;
     }

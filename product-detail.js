@@ -748,7 +748,7 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
 
       customerGalleryTrack.innerHTML = productMedia.map((m, idx) => `
         <div class="customer-gallery-thumb-wrapper" data-media-id="${m.id}" data-media-index="${idx}" role="button" tabindex="0" aria-label="${m.type === 'video' ? 'Customer video' : 'Customer photo'}">
-          <img class="customer-gallery-thumb" src="${m.thumbnailUrl || m.mediaUrl}" alt="${m.headline || 'Customer review media'}" onerror="this.src='product-placeholder.svg'" />
+          <img class="customer-gallery-thumb" src="${m.thumbnailUrl || m.mediaUrl}" alt="${m.headline || 'Customer review media'}" onerror="this.src='product-placeholder.svg'" loading="lazy" decoding="async" />
           ${m.type === 'video' ? `<span class="customer-gallery-video-tag">▶ ${m.duration || 'Video'}</span>` : ''}
         </div>
       `).join("");
@@ -777,7 +777,7 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
         seeAllMediaLink.href = `customer-media.html?productId=${encodeURIComponent(product.id)}`;
       }
       customerGalleryTrack.innerHTML = allImages.map(img => `
-        <img class="customer-gallery-thumb" src="${img}" alt="Customer review photo" />
+        <img class="customer-gallery-thumb" src="${img}" alt="Customer review photo" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
       `).join("");
     } else {
       customerGallery.hidden = true;
@@ -826,7 +826,7 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
         <p class="review-body-text">${escapeHtml(rev.body)}</p>
         ${Array.isArray(rev.images) && rev.images.length > 0 ? `
           <div class="customer-review-images" style="display:flex;gap:8px;margin-bottom:10px;">
-            ${rev.images.map(img => `<img src="${img}" style="width:60px;height:60px;object-fit:cover;border-radius:4px;border:1px solid #d5d9d9;" />`).join("")}
+            ${rev.images.map(img => `<img src="${img}" style="width:60px;height:60px;object-fit:cover;border-radius:4px;border:1px solid #d5d9d9;" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />`).join("")}
           </div>
         ` : ""}
         <div class="review-helpful-action">
@@ -1277,7 +1277,7 @@ function renderRecentlyViewedDetailSection() {
     .map((item) => `
       <article class="related-card">
         <a href="product-detail.html?id=${encodeURIComponent(item.id)}" class="related-media">
-          <img src="${item.image || ''}" alt="${item.name}" loading="lazy" />
+          <img src="${item.image || ''}" alt="${item.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
         </a>
         <div class="related-copy">
           <a href="product-detail.html?id=${encodeURIComponent(item.id)}" class="related-title">${item.name}</a>
@@ -2048,7 +2048,7 @@ function renderMediaThumbs(mediaItems) {
     const type = inferMediaType(item);
     const preview = type === "video"
       ? `<video src="${item}" muted playsinline preload="metadata"></video>`
-      : `<img class="thumb-media" src="${item}" alt="Media ${index + 1}" loading="lazy" />`;
+      : `<img class="thumb-media" src="${item}" alt="Media ${index + 1}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />`;
     return `<button type="button" class="thumb${index === 0 ? " active" : ""}" data-media-index="${index}" aria-label="Media ${index + 1}">${preview}</button>`;
   }).join("");
 
@@ -2248,7 +2248,7 @@ function renderFullscreenThumbs() {
     const { item, index, type } = entry;
     const preview = type === "video"
       ? `<video src="${item}" muted playsinline preload="metadata"></video>`
-      : `<img class="fullscreen-thumb-media" src="${item}" alt="Fullscreen media ${index + 1}" loading="lazy" />`;
+      : `<img class="fullscreen-thumb-media" src="${item}" alt="Fullscreen media ${index + 1}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />`;
     return `<button type="button" class="fullscreen-thumb${index === currentMediaIndex ? " active" : ""}" data-fs-index="${index}">${preview}</button>`;
   }).join("");
 
@@ -2445,7 +2445,7 @@ function renderRelatedProducts(items) {
     const locTitle = (window.getLocalizedTitle ? window.getLocalizedTitle(item, currentLang) : (item.title || item.name || "")).trim();
     return `
       <a href="product-detail.html?id=${encodeURIComponent(item.id)}" class="related-item">
-        <img src="${normalizeImageUrl(item.image) || FALLBACK_IMAGE_URL}" alt="${escapeHtml(locTitle)}" loading="lazy" />
+        <img src="${normalizeImageUrl(item.image) || FALLBACK_IMAGE_URL}" alt="${escapeHtml(locTitle)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
         <p>${escapeHtml(locTitle)}</p>
       </a>
     `;
@@ -2605,9 +2605,9 @@ function renderFrequentlyBoughtTogether(product, t) {
     <h2>${t.frequently_bought_together || "Frequently bought together"}</h2>
     <div class="bundle-flex" style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-top: 12px;">
       <div class="bundle-images" style="display: flex; align-items: center; gap: 12px;">
-        <img src="${product.image}" alt="${escapeHtml(mainTitle)}" style="width: 90px; height: 90px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd;" />
+        <img src="${product.image}" alt="${escapeHtml(mainTitle)}" style="width: 90px; height: 90px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd;" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
         <span style="font-size: 1.5rem; font-weight: bold; color: #555;">+</span>
-        <img src="${bundleItem.image}" alt="${escapeHtml(bundleItemTitle)}" style="width: 90px; height: 90px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd;" />
+        <img src="${bundleItem.image}" alt="${escapeHtml(bundleItemTitle)}" style="width: 90px; height: 90px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd;" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
       </div>
       <div class="bundle-details" style="flex: 1; min-width: 250px;">
         <p style="font-size: 1.05rem; margin-bottom: 8px;">

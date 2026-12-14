@@ -861,7 +861,7 @@ function renderSuggestionCard(item, query) {
     item.type === "product" && item.image
       ? `
         <span class="suggestion-media suggestion-thumb" aria-hidden="true">
-          <img src="${escapeSuggestionHtml(item.image)}" alt="" loading="lazy" />
+          <img src="${escapeSuggestionHtml(item.image)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
         </span>
       `
       : `<span class="suggestion-media suggestion-icon suggestion-icon--${escapeSuggestionHtml(item.type)}" aria-hidden="true"></span>`;
@@ -1985,7 +1985,7 @@ function productCard(product) {
     <article class="product-card">
       ${ribbonHtml}
       <a class="product-card-media" href="product-detail.html?id=${encodeURIComponent(product.id)}">
-        <img src="${image}" alt="${product.name}" loading="lazy" onerror="${onImageError}" />
+        <img src="${image}" alt="${product.name}" loading="lazy" onerror="${onImageError}" decoding="async" />
       </a>
       <div class="content">
         ${brandHtml}
@@ -2087,14 +2087,14 @@ function renderFBTSection(product) {
 
   /* --- Top: Images row (thumbnails + plus signs) --- */
   let imgHtml = `<div class="fbt-img-wrap is-main">
-    <img src="${normalizeImageUrl(product.image) || fallbackImage()}" alt="${product.name}" />
+    <img src="${normalizeImageUrl(product.image) || fallbackImage()}" alt="${product.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
     <span class="fbt-img-label">This item</span>
   </div>`;
 
   qvFbtProducts.forEach((p) => {
     imgHtml += `<span class="fbt-plus">+</span>`;
     imgHtml += `<div class="fbt-img-wrap">
-      <img src="${normalizeImageUrl(p.image) || fallbackImage()}" alt="${p.name}" />
+      <img src="${normalizeImageUrl(p.image) || fallbackImage()}" alt="${p.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
     </div>`;
   });
 
@@ -2299,6 +2299,17 @@ function openQuickViewDrawer(productId) {
 function openQuickViewModal(productId) { openQuickViewDrawer(productId); }
 function closeQuickViewModal() { closeQuickViewDrawer(); }
 
+/**
+ * Phase 64: quick-view cards rely on delegated listeners, so a grid re-render
+ * never needs to rebind targets. If the drawer is already open, refresh its
+ * localized content so language switches do not leave stale English copy.
+ */
+function syncQuickViewDrawerTargets() {
+  if (!currentQuickViewProductId) return;
+  if (!qvDrawer || qvDrawer.style.display === "none" || qvDrawer.hidden) return;
+  openQuickViewDrawer(currentQuickViewProductId);
+}
+
 let currentPage = 1;
 let itemsPerPage = 20;
 
@@ -2353,6 +2364,15 @@ function renderPagination(totalItems, currentPg, perPage) {
 }
 
 function renderProducts(list) {
+  // Phase 64: translations.js / universal-i18n-bus.js call window.renderProducts(lang)
+  // on language switches. Accept that legacy signature without breaking the grid.
+  if (!Array.isArray(list)) {
+    if (list && typeof list === "object" && Array.isArray(list.products)) {
+      list = list.products;
+    } else {
+      list = Array.isArray(fullResultSet) ? fullResultSet : [];
+    }
+  }
   lastRenderedProducts = list.slice();
   fullResultSet = list.slice();
   window.allLoadedProducts = fullResultSet;

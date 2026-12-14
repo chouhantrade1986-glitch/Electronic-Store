@@ -139,7 +139,7 @@
     link.className = 'phase49-recommendation-card__link';
     link.href = `product-detail.html?id=${encodeURIComponent(String(product.id))}`;
     const image = document.createElement('img');
-    image.src = product.image || (Array.isArray(product.images) ? product.images[0] : '') || 'images/placeholder-product.png';
+    image.src = product.image || (Array.isArray(product.images) ? product.images[0] : '') || 'product-placeholder.svg';
     image.alt = localizedName(product, lang);
     image.loading = 'lazy';
     const title = document.createElement('span');

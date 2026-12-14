@@ -1550,7 +1550,7 @@ function openOrderDetailsModal(orderId) {
 
     return `
       <div class="amz-modal-item-row">
-        <img src="${escapeHtml(pImg)}" alt="${escapeHtml(pTitle)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=900&q=80';" />
+        <img src="${escapeHtml(pImg)}" alt="${escapeHtml(pTitle)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=900&q=80';" loading="lazy" decoding="async" />
         <div class="amz-modal-item-info">
           <h5><a href="product-detail.html?id=${encodeURIComponent(pId)}">${escapeHtml(pTitle)}</a></h5>
           <p>Quantity: ${pQty} | Price: ${money(pPrice)}</p>
@@ -1757,7 +1757,7 @@ function orderCard(order) {
       </div>
       <div class="order-body">
         <a href="product-detail.html?id=${encodeURIComponent(firstProductId)}" aria-label="${escapeHtml(order.product)}">
-          <img src="${order.image}" alt="${order.product}" loading="lazy" />
+          <img src="${order.image}" alt="${order.product}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
         </a>
         <div class="order-product-info">
           ${deliveryHeadline}

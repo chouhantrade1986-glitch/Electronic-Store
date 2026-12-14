@@ -110,7 +110,7 @@
           .hero-content p { font-size: 1.15rem; margin-bottom: 1.5rem; font-weight: 500; font-family: "var(--em-market-font)", Arial, sans-serif; color: #ffffff !important; text-shadow: 0 2px 5px rgba(0, 0, 0, 0.75) !important; line-height: 1.4; }
           .hero-content a { display: inline-flex; align-items: center; justify-content: center; background: #ffd814; background: linear-gradient(to bottom, #ffd814, #f7ca00); color: #0f1111; font-weight: 700; padding: 0.6rem 2rem; border: 1px solid #fcd200; border-radius: 20px; text-decoration: none; font-size: 1rem; box-shadow: 0 2px 5px rgba(213,217,217,0.5); margin-top: 0.5rem; transition: all 0.2s ease; cursor: pointer; }
           .hero-content a:hover { background: #f7ca00; border-color: #f2c200; box-shadow: 0 2px 5px rgba(15,17,17,0.2); transform: translateY(-1px); }
-          .hero-slide img { flex: 1 1 400px; min-width: 260px; max-width: 440px; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); background: transparent; min-height: 220px; object-fit: cover; margin-left: 2rem; }
+          .hero-slide img { flex: 1 1 400px; min-width: 260px; max-width: 440px; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); background: transparent; min-height: 220px; aspect-ratio: 4 / 3; object-fit: cover; margin-left: 2rem; }
           .hero-prev, .hero-next { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(30,41,59,0.85); color: #fff; border: 2px solid rgba(255,255,255,0.2); border-radius: 50%; width: 3.5rem; height: 3.5rem; font-size: 1.8rem; cursor: pointer; z-index: 2; transition: all 0.2s; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
           .hero-prev { left: 1rem; }
           .hero-next { right: 1rem; }

@@ -2101,6 +2101,9 @@ function storeCard(store) {
 }
 
 function renderStores() {
+  // Phase 64: most storefront pages do not mount #storeGrid — never crash the
+  // translation pass when the stores block is absent.
+  if (!storeGrid) return;
   storeGrid.innerHTML = stores.map(storeCard).join("");
 }
 

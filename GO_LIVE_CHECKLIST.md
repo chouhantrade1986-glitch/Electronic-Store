@@ -22,13 +22,13 @@
 Run from the repository root. सभी गेट हरे होने चाहिए।
 
 ```bash
-node scratch/run_all_tests.js                     # expect 97 / 97
+node scratch/run_all_tests.js                     # expect 98 / 98
 npm --prefix backend run test:unit                # expect 175 / 175
 npm run smoke:baseline:verify                     # expect 13 / 13
 node scratch/test-brand-safety-and-legal-compliance.js
 ```
 
-- [ ] Frontend suites: **97 / 97 PASS**
+- [ ] Frontend suites: **98 / 98 PASS**
 - [ ] Backend unit tests: **175 / 175 PASS**
 - [ ] Visual baselines: **13 / 13 PASS**
 - [ ] Brand safety & legal compliance: **PASS (100% ElectroMart)**

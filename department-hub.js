@@ -751,7 +751,7 @@
       card.className = "dept-product-card";
       card.innerHTML =
         '<a class="dept-img-box" href="' + href + '">' +
-          '<img alt="' + escapeHtml(title) + '" src="' + escapeHtml(imgSrc(p)) + '" loading="lazy" onerror="this.onerror=null;this.src=\'product-placeholder.svg\';" />' +
+          '<img alt="' + escapeHtml(title) + '" src="' + escapeHtml(imgSrc(p)) + '" loading="lazy" onerror="this.onerror=null;this.src=\'product-placeholder.svg\';" decoding="async" />' +
         "</a>" +
         '<span class="dept-brand-badge">' + escapeHtml(normBrand(p)) + "</span>" +
         '<a class="dept-title-link" href="' + href + '" title="' + escapeHtml(title) + '">' + escapeHtml(title) + "</a>" +
@@ -784,6 +784,49 @@
     { id: "204", name: "HP 12A Compatible Black Laser Toner Cartridge", brand: "HP", category: "all-cartridge", price: 1049, listPrice: 1399, rating: 4.3, stock: 25, image: "https://images.unsplash.com/photo-1612810806695-30f7a8258391?auto=format&fit=crop&w=900&q=80" }
   ];
 
+  // Phase 64: department hubs share one short-lived catalog snapshot through
+  // sessionStorage, so hopping computers -> laptops -> printers paints the whole
+  // 751-product catalog instantly without a second network round-trip.
+  var CATALOG_CACHE_KEY = "electromart_hub_catalog_v1";
+  var CATALOG_CACHE_TTL_MS = 30 * 60 * 1000;
+  var memoryCatalogCache = null;
+
+  function readCatalogCache() {
+    if (Array.isArray(memoryCatalogCache) && memoryCatalogCache.length) {
+      return memoryCatalogCache;
+    }
+    if (typeof sessionStorage === "undefined") return null;
+    try {
+      var raw = sessionStorage.getItem(CATALOG_CACHE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      var items = parsed && Array.isArray(parsed.items) ? parsed.items : null;
+      if (!items || !items.length) return null;
+      if (parsed.savedAt && (Date.now() - Number(parsed.savedAt)) > CATALOG_CACHE_TTL_MS) {
+        sessionStorage.removeItem(CATALOG_CACHE_KEY);
+        return null;
+      }
+      memoryCatalogCache = items;
+      return items;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeCatalogCache(items) {
+    if (!Array.isArray(items) || !items.length) return;
+    memoryCatalogCache = items;
+    if (typeof sessionStorage === "undefined") return;
+    try {
+      sessionStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify({
+        savedAt: Date.now(),
+        items: items
+      }));
+    } catch (e) {
+      // Quota or private-mode failures must never break the hub.
+    }
+  }
+
   function init(dept) {
     dept = String(dept || "computers").toLowerCase();
     var root = document.querySelector(".dept-hub") || document.querySelector("main") || document.body;
@@ -797,6 +840,13 @@
       render(root, dept, localCatalog);
     }
 
+    // A warm session cache is authoritative for the next 30 minutes: paint and stop.
+    var cachedCatalog = readCatalogCache();
+    if (cachedCatalog && cachedCatalog.length) {
+      render(root, dept, cachedCatalog, root._emState);
+      return;
+    }
+
     if (typeof fetch !== "function") return;
     var controller = typeof AbortController === "function" ? new AbortController() : null;
     var timer = controller ? setTimeout(function () { controller.abort(); }, 6000) : null;
@@ -807,6 +857,7 @@
         if (timer) clearTimeout(timer);
         var items = Array.isArray(d) ? d : (d && (d.products || d.items)) || [];
         if (items.length) {
+          writeCatalogCache(items);
           render(root, dept, items, root._emState);
         } else if (!root.querySelector("#emProductsGrid")) {
           render(root, dept, localCatalog);
@@ -827,6 +878,9 @@
     partMatch: partMatch,
     addCart: addCart,
     PAGE_SIZE: PAGE_SIZE,
+    readCatalogCache: readCatalogCache,
+    writeCatalogCache: writeCatalogCache,
+    CATALOG_CACHE_KEY: CATALOG_CACHE_KEY,
     filterItems: filterItems,
     sortItems: sortItems,
     paginate: paginate,
