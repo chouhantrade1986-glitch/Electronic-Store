@@ -43,6 +43,9 @@ if (!files.includes('test-amazon-phase64.js')) {
 if (!files.includes('test-amazon-phase65.js')) {
   throw new Error('Phase 65 commerce E2E audit and non-image CLS stability contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase66.js')) {
+  throw new Error('Phase 66 video audit visual polish contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

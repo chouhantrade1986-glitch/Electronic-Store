@@ -177,12 +177,12 @@ const goLive = read('GO_LIVE_CHECKLIST.md');
 const deployment = read('DEPLOYMENT_GUIDE.md');
 const status = read('PROJECT_STATUS.md');
 assert.ok(goLive.includes('v1.0.0-rc1'), 'GO_LIVE_CHECKLIST.md must name the v1.0.0-rc1 release candidate');
-assert.ok(goLive.includes('99 / 99'), 'GO_LIVE_CHECKLIST.md must expect 99 frontend suites');
+assert.ok(goLive.includes('100 / 100'), 'GO_LIVE_CHECKLIST.md must expect 100 frontend suites');
 assert.ok(goLive.includes('node scratch/test-amazon-phase65.js'), 'GO_LIVE_CHECKLIST.md must list the Phase 65 contract');
 assert.ok(goLive.includes('node scratch/phase65-e2e-audit.js'), 'GO_LIVE_CHECKLIST.md must list the Phase 65 E2E audit');
-assert.ok(deployment.includes('99 frontend suites'), 'DEPLOYMENT_GUIDE.md must reference 99 frontend suites');
+assert.ok(deployment.includes('100 frontend suites'), 'DEPLOYMENT_GUIDE.md must reference 100 frontend suites');
 assert.ok(status.includes('v1.0.0-rc1'), 'PROJECT_STATUS.md must record the v1.0.0-rc1 sign-off');
-assert.ok(status.includes('99 / 99'), 'PROJECT_STATUS.md must record 99/99 frontend suites');
+assert.ok(status.includes('100 / 100'), 'PROJECT_STATUS.md must record 100/100 frontend suites');
 
 // ---------------------------------------------------------------------------
 // 6. The Phase 65 contract stays registered in the regression runner.

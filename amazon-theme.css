@@ -1969,8 +1969,8 @@ form[data-shared-search="1"] input[type="search"]:focus {
 /* Outside floating close button on dark overlay */
 .dept-close-btn {
   position: fixed !important;
-  top: 15px !important;
-  left: 380px !important;
+  top: 14px !important;
+  left: 376px !important;
   width: 36px !important;
   height: 36px !important;
   background: rgba(15, 17, 17, 0.65) !important;
@@ -3064,12 +3064,14 @@ body:has(.cart-main) {
   width: min(1500px, 96vw) !important;
   margin: 20px auto 40px !important;
   display: grid !important;
-  grid-template-columns: minmax(0, 1fr) 340px !important;
+  grid-template-columns: minmax(0, 1fr) 320px !important;
   gap: 20px !important;
   align-items: start !important;
 }
 
-@media (max-width: 992px) {
+/* Phase 66: keep the Amazon-style 2-column cart rail (listing | 320px summary)
+   on every desktop width >= 960px. Only phones/tablets stack. */
+@media (max-width: 959px) {
   .cart-main {
     grid-template-columns: 1fr !important;
     gap: 16px !important;
@@ -10435,7 +10437,8 @@ html[dir="rtl"] .dept-sidebar.open {
 }
 html[dir="rtl"] .dept-close-btn {
   left: auto !important;
-  right: 380px !important;
+  right: 376px !important;
+  top: 14px !important;
 }
 html[dir="rtl"] .dept-close-inside {
   margin-left: 0 !important;

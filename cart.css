@@ -380,7 +380,6 @@ a {
   gap: 18px;
   align-items: start;
 }
-
 .cart-listing,
 .cart-summary {
   background: var(--white);
@@ -669,7 +668,10 @@ a {
   .top-nav {
     grid-template-columns: 1fr;
   }
+}
 
+/* Phase 66: desktop 2-column cart rail holds from 960px up. */
+@media (max-width: 959px) {
   .cart-main {
     grid-template-columns: 1fr;
   }
