@@ -272,6 +272,67 @@ const MANAGED_TABLES = {
       ];
     }
   },
+  socialAuthStates: {
+    table: "social_auth_states",
+    key: "socialAuthStates",
+    kind: "collection",
+    columns: ["provider", "status", "user_id", "created_at", "expires_at"],
+    values(item) {
+      return [
+        String(item && item.provider ? item.provider : "").toLowerCase(),
+        String(item && item.status ? item.status : "").toLowerCase(),
+        String(item && item.userId ? item.userId : ""),
+        String(item && item.createdAt ? item.createdAt : ""),
+        String(item && item.expiresAt ? item.expiresAt : "")
+      ];
+    }
+  },
+  orderOtpChallenges: {
+    table: "order_otp_challenges",
+    key: "orderOtpChallenges",
+    kind: "collection",
+    columns: ["purpose", "channel", "order_id", "user_id", "status", "created_at", "expires_at"],
+    values(item) {
+      return [
+        String(item && item.purpose ? item.purpose : "").toLowerCase(),
+        String(item && item.channel ? item.channel : "").toLowerCase(),
+        String(item && item.orderId ? item.orderId : ""),
+        String(item && item.userId ? item.userId : ""),
+        String(item && item.status ? item.status : "").toLowerCase(),
+        String(item && item.createdAt ? item.createdAt : ""),
+        String(item && item.expiresAt ? item.expiresAt : "")
+      ];
+    }
+  },
+  orderCancellationLog: {
+    table: "order_cancellation_log",
+    key: "orderCancellationLog",
+    kind: "collection",
+    columns: ["order_id", "user_id", "channel", "created_at"],
+    values(item) {
+      return [
+        String(item && item.orderId ? item.orderId : ""),
+        String(item && item.userId ? item.userId : ""),
+        String(item && (item.channel || item.cancelledBy) ? (item.channel || item.cancelledBy) : "").toLowerCase(),
+        String(item && (item.createdAt || item.cancelledAt) ? (item.createdAt || item.cancelledAt) : "")
+      ];
+    }
+  },
+  securityAuditLog: {
+    table: "security_audit_log",
+    key: "securityAuditLog",
+    kind: "collection",
+    columns: ["event_key", "outcome", "actor_email", "ip", "created_at"],
+    values(item) {
+      return [
+        String(item && item.eventKey ? item.eventKey : "").toLowerCase(),
+        String(item && item.outcome ? item.outcome : "").toLowerCase(),
+        String(item && item.actorEmail ? item.actorEmail : "").toLowerCase(),
+        String(item && item.ip ? item.ip : ""),
+        String(item && item.createdAt ? item.createdAt : "")
+      ];
+    }
+  },
   backInStockRequests: {
     table: "back_in_stock_requests",
     key: "backInStockRequests",
@@ -770,6 +831,56 @@ function ensureSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_auth_otp_identifier ON auth_otp_challenges(identifier);
     CREATE INDEX IF NOT EXISTS idx_auth_otp_status ON auth_otp_challenges(status);
+
+    CREATE TABLE IF NOT EXISTS social_auth_states (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      provider TEXT,
+      status TEXT,
+      user_id TEXT,
+      created_at TEXT,
+      expires_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_social_auth_states_provider ON social_auth_states(provider, status);
+
+    CREATE TABLE IF NOT EXISTS order_otp_challenges (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      purpose TEXT,
+      channel TEXT,
+      order_id TEXT,
+      user_id TEXT,
+      status TEXT,
+      created_at TEXT,
+      expires_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_order_otp_order ON order_otp_challenges(order_id, purpose);
+    CREATE INDEX IF NOT EXISTS idx_order_otp_status ON order_otp_challenges(status);
+
+    CREATE TABLE IF NOT EXISTS order_cancellation_log (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      order_id TEXT,
+      user_id TEXT,
+      channel TEXT,
+      created_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_order_cancellation_log_order ON order_cancellation_log(order_id);
+
+    CREATE TABLE IF NOT EXISTS security_audit_log (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      event_key TEXT,
+      outcome TEXT,
+      actor_email TEXT,
+      ip TEXT,
+      created_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_security_audit_log_event ON security_audit_log(event_key, created_at);
     CREATE INDEX IF NOT EXISTS idx_auth_otp_created_at ON auth_otp_challenges(created_at);
 
     CREATE TABLE IF NOT EXISTS back_in_stock_requests (
