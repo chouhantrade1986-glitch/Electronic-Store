@@ -1,19 +1,33 @@
 # ElectroMart robots.txt
-# Allow all crawlers to access the site
+# Public storefront and product pages are crawlable; account and admin surfaces are not.
+
 User-agent: *
 Allow: /
-
-# Block admin/backend/internal-only paths from being indexed
-Disallow: /backend/
+Disallow: /admin
 Disallow: /admin.html
-Disallow: /admin-dashboard.html
+Disallow: /seller
+Disallow: /checkout
+Disallow: /account
+Disallow: /cart
+Disallow: /auth.html
+Disallow: /login.html
+Disallow: /register.html
+Disallow: /forgot-password.html
+Disallow: /orders.html
+Disallow: /tracking.html
+Disallow: /thank-you.html
+Disallow: /invoice.html
+Disallow: /wishlist.html
+Disallow: /registry.html
+Disallow: /language-settings.html
+Disallow: /api/
+Disallow: /backend/
 Disallow: /qa-
+Disallow: /qa-reports/
+Disallow: /qa-baselines/
+Disallow: /release-evidence/
 Disallow: /tools/
 Disallow: /scripts/
 Disallow: /imports/
-Disallow: /release-evidence/
-Disallow: /qa-reports/
-Disallow: /qa-baselines/
 
-# Sitemap location
 Sitemap: https://electromart.in/sitemap.xml

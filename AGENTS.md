@@ -57,11 +57,11 @@
 किसी भी फाइल में बदलाव करने से **पहले और बाद में** दोनों कमांड चलाएं:
 
 ```bash
-node scratch/run_all_tests.js          # फ्रंटएंड व i18n: सभी 107 टेस्ट सूट्स PASS होने चाहिए
-cd backend && npm run test:unit        # बैकएंड यूनिट: सभी 212 टेस्ट PASS होने चाहिए
+node scratch/run_all_tests.js          # फ्रंटएंड व i18n: सभी 108 टेस्ट सूट्स PASS होने चाहिए
+cd backend && npm run test:unit        # बैकएंड यूनिट: सभी 219 टेस्ट PASS होने चाहिए
 ```
 
-- वर्तमान लक्ष्य: **107 frontend suites + 212 backend unit tests = 319 / 319 (100%)**।
+- वर्तमान लक्ष्य: **108 frontend suites + 219 backend unit tests = 327 / 327 (100%)**।
 - **TDD अपनाएँ:** हर नए फीचर के लिए पहले एक focused failing टेस्ट लिखें, फिर implement करें, फिर focused टेस्ट और दोनों regression suites हरे करें।
 - काम तब तक पूरा नहीं माना जाएगा जब तक focused suite और दोनों regression suites PASS न हों (या blocker स्पष्ट रूप से दर्ज न हो)।
 

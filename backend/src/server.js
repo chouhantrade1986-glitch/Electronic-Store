@@ -36,6 +36,7 @@ const adminRoutes = require("./routes/adminRoutes");
 const exchangeRoutes = require("./routes/exchangeRoutes");
 const giftCardRoutes = require("./routes/giftCardRoutes");
 const corporateRoutes = require("./routes/corporateRoutes");
+const seoRoutes = require("./routes/seoRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -80,6 +81,10 @@ app.get("/api/config.js", (_req, res) => {
 app.get("/api/metrics", (req, res) => {
   return res.json(getMetricsSnapshot());
 });
+
+// Phase 75: crawl contract (sitemap + robots) is generated from the live
+// catalogue and must answer before the API routers and the 404 fallback.
+app.use(seoRoutes);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);

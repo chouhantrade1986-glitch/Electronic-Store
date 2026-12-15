@@ -4008,6 +4008,178 @@ function renderProductHeader(product) {
   if (productImage) productImage.alt = localizedTitle;
 }
 window.renderProductHeader = renderProductHeader;
+
+/* ==========================================================================
+   Phase 75 — dynamic SEO for the product detail page
+   --------------------------------------------------------------------------
+   Canonical URL, meta description, OpenGraph/Twitter cards and the
+   Product + BreadcrumbList JSON-LD blocks are rewritten whenever a product is
+   rendered, so crawlers and social shares always see the real product.
+   ========================================================================== */
+const SEO_SITE_ORIGIN = "https://electromart.in";
+const SEO_DEFAULT_IMAGE = "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&fit=crop&w=1200&h=630&q=80";
+
+function seoAbsoluteUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return SEO_DEFAULT_IMAGE;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith("//")) return `https:${raw}`;
+  return `${SEO_SITE_ORIGIN}/${raw.replace(/^\.?\//, "")}`;
+}
+
+function seoHead() {
+  if (typeof document === "undefined") return null;
+  if (document.head) return document.head;
+  if (typeof document.getElementsByTagName === "function") {
+    const heads = document.getElementsByTagName("head");
+    if (heads && heads[0]) return heads[0];
+  }
+  return null;
+}
+
+function upsertSeoMeta(attribute, key, content) {
+  const value = String(content == null ? "" : content).replace(/\s+/g, " ").trim();
+  if (!value) return;
+  const head = seoHead();
+  if (!head || typeof head.querySelector !== "function") return;
+  let tag = head.querySelector(`meta[${attribute}="${key}"]`);
+  if (!tag) {
+    if (typeof document.createElement !== "function") return;
+    tag = document.createElement("meta");
+    tag.setAttribute(attribute, key);
+    head.appendChild(tag);
+  }
+  tag.setAttribute("content", value);
+}
+
+function upsertCanonicalLink(url) {
+  const head = seoHead();
+  if (!head || typeof head.querySelector !== "function") return;
+  let link = head.querySelector('link[rel="canonical"]');
+  if (!link) {
+    if (typeof document.createElement !== "function") return;
+    link = document.createElement("link");
+    link.setAttribute("rel", "canonical");
+    head.appendChild(link);
+  }
+  link.setAttribute("href", url);
+}
+
+function upsertJsonLdScript(id, payload) {
+  if (typeof document === "undefined" || typeof document.createElement !== "function") return;
+  const head = seoHead();
+  if (!head || typeof head.appendChild !== "function") return;
+  let script = document.getElementById ? document.getElementById(id) : null;
+  if (!script) {
+    script = document.createElement("script");
+    script.type = "application/ld+json";
+    script.id = id;
+    head.appendChild(script);
+  }
+  // Escape `<` so a product description can never close the script element.
+  script.textContent = JSON.stringify(payload).replace(/</g, "\\u003c");
+}
+
+function buildProductSeoPayload(product, localizedTitle, localizedDesc) {
+  const title = String(localizedTitle || product.name || product.title || "Product").replace(/\s+/g, " ").trim();
+  const productId = String(product.id == null ? "" : product.id).trim();
+  const canonical = `${SEO_SITE_ORIGIN}/product-detail.html?id=${encodeURIComponent(productId)}${product.isRenewed ? "&renewed=true" : ""}`;
+  const price = Number(product.price);
+  const stock = Number(product.stock);
+  const inStock = !Number.isFinite(stock) || stock > 0;
+  const description = String(
+    localizedDesc
+    || product.description
+    || `Buy ${title} online at ElectroMart with genuine warranty, transparent INR pricing and fast delivery across India.`
+  ).replace(/\s+/g, " ").trim();
+
+  const images = [];
+  const pushImage = (value) => {
+    if (!value) return;
+    const resolved = seoAbsoluteUrl(value);
+    if (resolved && !images.includes(resolved)) images.push(resolved);
+  };
+  pushImage(product.image);
+  if (Array.isArray(product.gallery)) product.gallery.forEach(pushImage);
+  if (Array.isArray(product.images)) product.images.forEach(pushImage);
+  if (!images.length) images.push(SEO_DEFAULT_IMAGE);
+
+  const productLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: title,
+    image: images,
+    description,
+    sku: String(product.sku || productId || title),
+    category: String(product.category || "Electronics"),
+    brand: { "@type": "Brand", name: String(product.brand || "ElectroMart") },
+    offers: {
+      "@type": "Offer",
+      url: canonical,
+      priceCurrency: "INR",
+      price: Number.isFinite(price) ? price : 0,
+      availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      itemCondition: product.isRenewed ? "https://schema.org/UsedCondition" : "https://schema.org/NewCondition",
+      seller: { "@type": "Organization", name: "ElectroMart" }
+    }
+  };
+
+  const rating = Number(product.rating);
+  const reviewCount = Number(product.reviewCount);
+  if (Number.isFinite(rating) && rating > 0 && Number.isFinite(reviewCount) && reviewCount > 0) {
+    productLd.aggregateRating = {
+      "@type": "AggregateRating",
+      ratingValue: Number(rating.toFixed(1)),
+      reviewCount,
+      bestRating: 5,
+      worstRating: 1
+    };
+  }
+
+  const breadcrumbLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SEO_SITE_ORIGIN}/` },
+      { "@type": "ListItem", position: 2, name: "Products", item: `${SEO_SITE_ORIGIN}/products.html` },
+      { "@type": "ListItem", position: 3, name: title, item: canonical }
+    ]
+  };
+
+  return { title, canonical, description, images, productLd, breadcrumbLd };
+}
+
+function applyProductSeo(product, options = {}) {
+  if (!product) return null;
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const localizedTitle = options.localizedTitle
+    || (window.getLocalizedTitle ? window.getLocalizedTitle(product, currentLang) : (product.title || product.name || ""));
+  const localizedDesc = options.localizedDesc
+    || (window.getLocalizedDescription ? window.getLocalizedDescription(product, currentLang) : "");
+  const seo = buildProductSeoPayload(product, localizedTitle, localizedDesc);
+
+  document.title = `${seo.title} - ElectroMart`;
+  upsertCanonicalLink(seo.canonical);
+  upsertSeoMeta("name", "description", seo.description);
+  upsertSeoMeta("property", "og:type", "product");
+  upsertSeoMeta("property", "og:site_name", "ElectroMart");
+  upsertSeoMeta("property", "og:title", seo.title);
+  upsertSeoMeta("property", "og:description", seo.description);
+  upsertSeoMeta("property", "og:url", seo.canonical);
+  upsertSeoMeta("property", "og:image", seo.images[0]);
+  upsertSeoMeta("name", "twitter:card", "summary_large_image");
+  upsertSeoMeta("name", "twitter:title", seo.title);
+  upsertSeoMeta("name", "twitter:description", seo.description);
+  upsertSeoMeta("name", "twitter:url", seo.canonical);
+  upsertSeoMeta("name", "twitter:image", seo.images[0]);
+  upsertJsonLdScript("pdpProductJsonLd", seo.productLd);
+  upsertJsonLdScript("pdpBreadcrumbJsonLd", seo.breadcrumbLd);
+  window.ELECTROMART_PDP_SEO = seo;
+  return seo;
+}
+window.applyProductSeo = applyProductSeo;
+window.buildProductSeoPayload = buildProductSeoPayload;
+
 function renderProduct(product) {
   activeRenderedProduct = product;
   const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
@@ -4042,6 +4214,7 @@ function renderProduct(product) {
     breadcrumbEl.innerHTML = `<a href="products.html" data-i18n="breadcrumb_products">${t.breadcrumb_products || "Products"}</a> &gt; <span id="crumbName">${escapeHtml(localizedTitle)}</span>`;
   }
   renderProductHeader(product);
+  applyProductSeo(product);
 
   // 2. Localized Brand & Store Link
   productBrand.textContent = `${t.brand_label || "Brand:"} ${product.brand}`;

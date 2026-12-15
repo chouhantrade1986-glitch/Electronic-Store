@@ -319,4 +319,41 @@ curl -s https://api.electromart.in/api/metrics
 
 ---
 
+## 14. SEO & Search Console Verification / एसईओ एवं Search Console सत्यापन (Phase 75)
+
+### 14.1 Sitemap and robots
+
+- [ ] `GET https://electromart.in/sitemap.xml` returns `application/xml` with every core page, category/department hub and **all active products** (`product-detail.html?id=<id>`), each carrying `<lastmod>`, `<changefreq>` and `<priority>`; draft/inactive/deleted rows never appear.
+- [ ] `GET https://electromart.in/robots.txt` allows the public store while disallowing `/admin`, `/seller`, `/checkout`, `/account` and `/api/`, and ends with `Sitemap: https://electromart.in/sitemap.xml`.
+- [ ] The committed static fallbacks (`sitemap.xml`, `robots.txt`) are served by the frontend host/CDN and stay in sync — regenerate with `node scratch/generate-seo-files.js` after a catalogue import.
+- [ ] Backend endpoints verified by `backend/tests/phase75-seo.test.js` (`GET /sitemap.xml`, `GET /robots.txt`, escaping, status filtering).
+
+### 14.2 Canonical, meta and social cards
+
+- [ ] Every public HTML page declares one `<link rel="canonical">` on `https://electromart.in`, a unique descriptive `<meta name="description">`, `og:type`/`og:title`/`og:description`/`og:url`/`og:image` and a `twitter:card` (`summary_large_image`) with matching title/description/image.
+- [ ] Private surfaces (`admin*`, `qa-*`, checkout, account, cart, auth, orders, wishlist, invoice) carry `noindex, nofollow`.
+- [ ] `product-detail.html` rewrites canonical (`?id=<product>`), title, description and OG/Twitter tags when a product loads (verified by `scratch/test-amazon-phase75.js`).
+
+### 14.3 Structured data (JSON-LD)
+
+- [ ] `index.html` ships valid `Organization` (name, url, logo `https://electromart.in/logo.svg`, 11 support languages) and `WebSite` schema with a `SearchAction` targeting `https://electromart.in/products.html?search={search_term_string}`.
+- [ ] `product-detail.html` emits `Product` JSON-LD with `name`, `image`, `description`, `sku`, `brand`, `offers` (`priceCurrency: "INR"`, `price`, `availability`) and `aggregateRating` only when reviews exist, plus a 3-level `BreadcrumbList`.
+- [ ] Validate with the [Rich Results Test](https://search.google.com/test/rich-results) and Schema.org validator; zero errors on home and a sample product page.
+
+### 14.4 Search Console and analytics
+
+- [ ] Verify `electromart.in` in Google Search Console (DNS TXT record) and Bing Webmaster Tools; submit `https://electromart.in/sitemap.xml`.
+- [ ] Confirm *Sitemaps → Success* with the expected URL count (core pages + active products) and no "Couldn't fetch" errors.
+- [ ] Check *Pages → Not indexed*: only intentionally private/noindex URLs are excluded; resolve any soft-404 or duplicate-canonical warnings.
+- [ ] Monitor Core Web Vitals (LCP < 2.5s, INP < 200ms, CLS < 0.1) from the Search Console report after 28 days of field data.
+- [ ] Confirm canonical/OG previews in the Facebook Sharing Debugger, LinkedIn Post Inspector and X/Twitter Card Validator.
+
+### 14.5 Final SEO gates
+
+- [ ] `node scratch/test-amazon-phase75.js` → PASS.
+- [ ] `backend/tests/phase75-seo.test.js` → PASS (7 tests).
+- [ ] `node scratch/run_all_tests.js` → **108/108**, `npm --prefix backend run test:unit` → **219/219**, `npm run smoke:baseline:verify` → **13/13**, brand safety → **PASS**.
+
+---
+
 **ElectroMart — GO LIVE ✅ / इलेक्ट्रोमार्ट — गो लाइव ✅**

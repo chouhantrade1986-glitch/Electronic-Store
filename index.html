@@ -10,10 +10,12 @@
   
   <!-- Primary Meta Tags -->
   <title>ElectroMart - India's Best Electronics Store | Desktops, Laptops, Components</title>
+  <!-- Phase 75: canonical, description and social card metadata -->
+  <meta property="og:locale" content="en_IN" />
   <meta name="description" content="Shop the latest desktops, laptops, PC components, and electronics at ElectroMart. Best prices, fast delivery, and expert support for all your tech needs." />
   <meta name="keywords" content="electronics, computers, desktops, laptops, PC components, CPU, GPU, motherboard, RAM, online shopping, India" />
   <meta name="author" content="ElectroMart" />
-  <meta name="robots" content="index, follow" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="language" content="English" />
   
   <!-- Open Graph / Facebook -->
@@ -21,7 +23,7 @@
   <meta property="og:url" content="https://electromart.in/" />
   <meta property="og:title" content="ElectroMart - India's Best Electronics Store" />
   <meta property="og:description" content="Shop desktops, laptops, PC components & electronics. Best prices & fast delivery." />
-  <meta property="og:image" content="https://electromart.in/og-image.jpg" />
+  <meta property="og:image" content="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
   <meta property="og:site_name" content="ElectroMart" />
   
   <!-- Twitter -->
@@ -29,7 +31,7 @@
   <meta property="twitter:url" content="https://electromart.in/" />
   <meta property="twitter:title" content="ElectroMart - India's Best Electronics Store" />
   <meta property="twitter:description" content="Shop desktops, laptops, PC components & electronics. Best prices & fast delivery." />
-  <meta property="twitter:image" content="https://electromart.in/twitter-image.jpg" />
+  <meta property="twitter:image" content="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
   
   <!-- Canonical URL -->
   <link rel="canonical" href="https://electromart.in/" />
@@ -46,34 +48,56 @@
   {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": "https://electromart.in/#organization",
     "name": "ElectroMart",
-    "url": "https://electromart.in",
-    "logo": "https://electromart.in/logo.png",
-    "description": "India's premier electronics store offering desktops, laptops, and PC components",
+    "alternateName": "इलेक्ट्रोमार्ट",
+    "url": "https://electromart.in/",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://electromart.in/logo.svg",
+      "width": 512,
+      "height": 512
+    },
+    "description": "ElectroMart is India's online electronics store for laptops, desktops, smartphones, audio, smart home and PC components, with transparent INR pricing, GST invoicing and fast delivery.",
+    "email": "support@electromart.in",
+    "areaServed": {
+      "@type": "Country",
+      "name": "India"
+    },
+    "contactPoint": {
+      "@type": "ContactPoint",
+      "contactType": "customer support",
+      "email": "support@electromart.in",
+      "areaServed": "IN",
+      "availableLanguage": ["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "ur", "pa", "gu"]
+    },
     "sameAs": [
       "https://facebook.com/electromart",
       "https://twitter.com/electromart",
       "https://instagram.com/electromart"
-    ],
-    "contactPoint": {
-      "@type": "ContactPoint",
-      "telephone": "+91-XXX-XXX-XXXX",
-      "contactType": "customer service",
-      "availableLanguage": ["English", "Hindi"]
-    }
+    ]
   }
   </script>
   
-  <!-- Structured Data - WebSite -->
+  <!-- Structured Data - WebSite (with SearchAction) -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    "@id": "https://electromart.in/#website",
     "name": "ElectroMart",
-    "url": "https://electromart.in",
+    "alternateName": "इलेक्ट्रोमार्ट",
+    "url": "https://electromart.in/",
+    "inLanguage": "en-IN",
+    "publisher": {
+      "@id": "https://electromart.in/#organization"
+    },
     "potentialAction": {
       "@type": "SearchAction",
-      "target": "https://electromart.in/products.html?q={search_term_string}",
+      "target": {
+        "@type": "EntryPoint",
+        "urlTemplate": "https://electromart.in/products.html?search={search_term_string}"
+      },
       "query-input": "required name=search_term_string"
     }
   }
