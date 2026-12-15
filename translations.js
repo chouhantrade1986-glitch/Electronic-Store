@@ -32243,3 +32243,125 @@ if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
     if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE68_LANG_CART_I18N[lang]);
   });
 }
+
+/* ==========================================================================
+   Phase 69 — Universal storefront footer copy in 11 Indian languages
+   ========================================================================== */
+var PHASE69_UNIVERSAL_FOOTER_I18N = {
+  en: {
+    p69_footer_facebook: "Facebook",
+    p69_footer_twitter: "Twitter",
+    p69_footer_instagram: "Instagram",
+    p69_footer_youtube: "YouTube",
+    p69_footer_select_language: "Select preferred language",
+    p69_footer_currency_inr: "INR - Indian Rupee",
+    p69_footer_country_india: "IN India",
+    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. or its affiliates"
+  },
+  hi: {
+    p69_footer_facebook: "Facebook",
+    p69_footer_twitter: "Twitter",
+    p69_footer_instagram: "Instagram",
+    p69_footer_youtube: "YouTube",
+    p69_footer_select_language: "पसंदीदा भाषा चुनें",
+    p69_footer_currency_inr: "INR - भारतीय रुपया",
+    p69_footer_country_india: "IN भारत",
+    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. या इसके सहयोगी"
+  },
+  ta: {
+    p69_footer_facebook: "Facebook",
+    p69_footer_twitter: "Twitter",
+    p69_footer_instagram: "Instagram",
+    p69_footer_youtube: "YouTube",
+    p69_footer_select_language: "விருப்பமான மொழியைத் தேர்ந்தெடுக்கவும்",
+    p69_footer_currency_inr: "INR - இந்திய ரூபாய்",
+    p69_footer_country_india: "IN இந்தியா",
+    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. அல்லது அதன் இணை நிறுவனங்கள்"
+  },
+  te: {
+    p69_footer_facebook: "Facebook",
+    p69_footer_twitter: "Twitter",
+    p69_footer_instagram: "Instagram",
+    p69_footer_youtube: "YouTube",
+    p69_footer_select_language: "ఇష్టమైన భాషను ఎంచుకోండి",
+    p69_footer_currency_inr: "INR - భారతీయ రూపాయి",
+    p69_footer_country_india: "IN భారతదేశం",
+    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. లేదా దాని అనుబంధ సంస్థలు"
+  },
+  kn: {
+    p69_footer_facebook: "Facebook",
+    p69_footer_twitter: "Twitter",
+    p69_footer_instagram: "Instagram",
+    p69_footer_youtube: "YouTube",
+    p69_footer_select_language: "ನಿಮ್ಮ ಇಷ್ಟದ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    p69_footer_currency_inr: "INR - ಭಾರತೀಯ ರೂಪಾಯಿ",
+    p69_footer_country_india: "IN ಭಾರತ",
+    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. ಅಥವಾ ಅದರ ಸಹಯೋಗಿ ಸಂಸ್ಥೆಗಳು"
+  },
+  ml: {
+    p69_footer_facebook: "Facebook",
+    p69_footer_twitter: "Twitter",
+    p69_footer_instagram: "Instagram",
+    p69_footer_youtube: "YouTube",
+    p69_footer_select_language: "ഇഷ്ടപ്പെട്ട ഭാഷ തിരഞ്ഞെടുക്കുക",
+    p69_footer_currency_inr: "INR - ഇന്ത്യൻ രൂപ",
+    p69_footer_country_india: "IN ഇന്ത്യ",
+    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. അല്ലെങ്കിൽ അതിന്റെ അനുബന്ധ കമ്പനികൾ"
+  },
+  bn: {
+    p69_footer_facebook: "Facebook",
+    p69_footer_twitter: "Twitter",
+    p69_footer_instagram: "Instagram",
+    p69_footer_youtube: "YouTube",
+    p69_footer_select_language: "পছন্দের ভাষা নির্বাচন করুন",
+    p69_footer_currency_inr: "INR - ভারতীয় রুপি",
+    p69_footer_country_india: "IN ভারত",
+    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. বা এর সহযোগী প্রতিষ্ঠানসমূহ"
+  },
+  mr: {
+    p69_footer_facebook: "Facebook",
+    p69_footer_twitter: "Twitter",
+    p69_footer_instagram: "Instagram",
+    p69_footer_youtube: "YouTube",
+    p69_footer_select_language: "पसंतीची भाषा निवडा",
+    p69_footer_currency_inr: "INR - भारतीय रुपया",
+    p69_footer_country_india: "IN भारत",
+    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. किंवा त्याच्या संलग्न कंपन्या"
+  },
+  ur: {
+    p69_footer_facebook: "Facebook",
+    p69_footer_twitter: "Twitter",
+    p69_footer_instagram: "Instagram",
+    p69_footer_youtube: "YouTube",
+    p69_footer_select_language: "اپنی پسندیدہ زبان منتخب کریں",
+    p69_footer_currency_inr: "INR - بھارتی روپیہ",
+    p69_footer_country_india: "IN بھارت",
+    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. یا اس کے ملحقہ ادارے"
+  },
+  pa: {
+    p69_footer_facebook: "Facebook",
+    p69_footer_twitter: "Twitter",
+    p69_footer_instagram: "Instagram",
+    p69_footer_youtube: "YouTube",
+    p69_footer_select_language: "ਆਪਣੀ ਪਸੰਦੀਦਾ ਭਾਸ਼ਾ ਚੁਣੋ",
+    p69_footer_currency_inr: "INR - ਭਾਰਤੀ ਰੁਪਇਆ",
+    p69_footer_country_india: "IN ਭਾਰਤ",
+    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. ਜਾਂ ਇਸ ਦੀਆਂ ਸਹਿਯੋਗੀ ਕੰਪਨੀਆਂ"
+  },
+  gu: {
+    p69_footer_facebook: "Facebook",
+    p69_footer_twitter: "Twitter",
+    p69_footer_instagram: "Instagram",
+    p69_footer_youtube: "YouTube",
+    p69_footer_select_language: "તમારી પસંદગીની ભાષા પસંદ કરો",
+    p69_footer_currency_inr: "INR - ભારતીય રૂપિયો",
+    p69_footer_country_india: "IN ભારત",
+    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. અથવા તેની સહયોગી કંપનીઓ"
+  }
+};
+
+if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
+  Object.keys(PHASE69_UNIVERSAL_FOOTER_I18N).forEach((lang) => {
+    if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE69_UNIVERSAL_FOOTER_I18N[lang]);
+  });
+}

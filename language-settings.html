@@ -651,7 +651,14 @@
         });
 
         row.innerHTML = picked.slice(0, 10).map((product) => {
-          const titleText = product.name || product.title || "Product";
+          const localizedTitle = typeof window.getLocalizedTitle === "function"
+            ? window.getLocalizedTitle(product, activeLang)
+            : "";
+          const titleText = (typeof localizedTitle === "string" && localizedTitle)
+            ? localizedTitle
+            : (typeof product.name === "string" && product.name) ||
+              (typeof product.title === "string" && product.title) ||
+              "Product";
           const safeTitle = escapeText(titleText);
           const image = (Array.isArray(product.images) && product.images[0]) || product.image || "product-placeholder.svg";
           const price = Number(product.price || 0);
@@ -798,5 +805,6 @@
       }
     });
   </script>
+  <script src="footer.js"></script>
 </body>
 </html>

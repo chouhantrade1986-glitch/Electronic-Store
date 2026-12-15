@@ -2790,6 +2790,225 @@ select:focus-visible {
   }
 }
 
+/* ==========================================================================
+   Phase 69 — Universal storefront footer (injected by footer.js)
+   ========================================================================== */
+.em-universal-footer {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 100% !important;
+  align-self: stretch !important;
+  flex: 0 0 auto !important;
+  margin: 32px 0 0 0 !important;
+  padding: 0 !important;
+  background: #232f3e !important;
+  color: #ffffff !important;
+  box-sizing: border-box !important;
+  clear: both !important;
+}
+
+.em-universal-footer .em-footer-top {
+  display: block !important;
+  background: #37475a !important;
+  text-align: center !important;
+  padding: 15px 0 !important;
+  cursor: pointer !important;
+  transition: background 0.2s ease !important;
+  width: 100% !important;
+}
+
+.em-universal-footer .em-footer-top:hover,
+.em-universal-footer .em-footer-top:focus-visible {
+  background: #485769 !important;
+  outline: none !important;
+}
+
+.em-universal-footer .em-footer-back-to-top {
+  display: block !important;
+  width: 100% !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  line-height: 1.2 !important;
+  text-decoration: none !important;
+  font-weight: 400 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.em-universal-footer .em-footer-columns {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 28px !important;
+  max-width: 1000px !important;
+  margin: 0 auto !important;
+  padding: 40px 18px 28px 18px !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+}
+
+.em-universal-footer .footer-col {
+  min-width: 0 !important;
+}
+
+.em-universal-footer .footer-col h4 {
+  color: #ffffff !important;
+  font-size: 16px !important;
+  line-height: 1.35 !important;
+  font-weight: 700 !important;
+  margin: 0 0 14px 0 !important;
+  font-family: inherit !important;
+}
+
+.em-universal-footer .footer-col ul {
+  list-style: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.em-universal-footer .footer-col li {
+  margin: 0 0 10px 0 !important;
+  padding: 0 !important;
+}
+
+.em-universal-footer .footer-col a {
+  display: block !important;
+  color: #dddddd !important;
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+  text-decoration: none !important;
+  margin: 0 !important;
+}
+
+.em-universal-footer .footer-col a:hover,
+.em-universal-footer .footer-col a:focus-visible {
+  color: #ffffff !important;
+  text-decoration: underline !important;
+}
+
+.em-universal-footer .em-footer-bottom {
+  border-top: 1px solid #3a4553 !important;
+  padding: 22px 18px !important;
+}
+
+.em-universal-footer .footer-bottom-content {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 26px !important;
+  flex-wrap: wrap !important;
+  max-width: 1000px !important;
+  margin: 0 auto !important;
+}
+
+.em-universal-footer .em-footer-logo {
+  color: #ffffff !important;
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em !important;
+  line-height: 1.2 !important;
+}
+
+.em-universal-footer .em-footer-logo-accent {
+  color: #ff9900 !important;
+}
+
+.em-universal-footer .em-footer-selectors {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  flex-wrap: wrap !important;
+}
+
+.em-universal-footer .em-footer-language-select {
+  background: transparent !important;
+  color: #dddddd !important;
+  border: 1px solid #848688 !important;
+  border-radius: 3px !important;
+  padding: 6px 12px !important;
+  font-size: 13px !important;
+  font-family: inherit !important;
+  cursor: pointer !important;
+}
+
+.em-universal-footer .em-footer-language-select option {
+  background: #ffffff !important;
+  color: #111111 !important;
+}
+
+.em-universal-footer .em-footer-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  border: 1px solid #848688 !important;
+  border-radius: 3px !important;
+  padding: 6px 12px !important;
+  color: #dddddd !important;
+  font-size: 13px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+}
+
+.em-universal-footer .em-footer-copyright {
+  margin: 0 !important;
+  padding: 0 18px 24px 18px !important;
+  border: 0 !important;
+  text-align: center !important;
+  color: #dddddd !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  background: transparent !important;
+}
+
+html[dir="rtl"] .em-universal-footer,
+html[dir="rtl"] .em-universal-footer .footer-col,
+html[dir="rtl"] .em-universal-footer .em-footer-copyright {
+  direction: rtl !important;
+  text-align: right !important;
+}
+
+html[dir="rtl"] .em-universal-footer .em-footer-top,
+html[dir="rtl"] .em-universal-footer .em-footer-copyright {
+  text-align: center !important;
+}
+
+@media (max-width: 768px) {
+  .em-universal-footer .em-footer-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 22px !important;
+    padding: 28px 16px 20px 16px !important;
+  }
+
+  .em-universal-footer .footer-bottom-content {
+    gap: 16px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .em-universal-footer .em-footer-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 18px !important;
+    padding: 24px 14px 18px 14px !important;
+  }
+
+  .em-universal-footer .footer-col h4 {
+    font-size: 14px !important;
+  }
+
+  .em-universal-footer .em-footer-selectors {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  .em-universal-footer .em-footer-language-select,
+  .em-universal-footer .em-footer-pill {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    justify-content: center !important;
+  }
+}
+
 
 
 /* ===== AMAZON LANGUAGE HOVER FLYOUT ===== */
