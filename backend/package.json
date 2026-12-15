@@ -21,6 +21,8 @@
     "job:backup": "node src/jobs/runDatastoreBackup.js",
     "backup:db": "node scripts/backup-db.js",
     "backup:db:dry": "node scripts/backup-db.js --dry-run",
+    "preflight:prod": "node scripts/preflight-check.js",
+    "preflight:prod:audit": "node scripts/preflight-check.js --audit",
     "job:backup:restore-drill": "node src/jobs/runBackupRestoreDrill.js",
     "job:restore:drill": "node src/jobs/runDatastoreRestoreDrill.js",
     "job:load-test": "node src/jobs/runLoadTest.js",

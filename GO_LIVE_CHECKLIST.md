@@ -399,4 +399,38 @@ curl -s https://api.electromart.in/api/metrics
 
 ---
 
+## 16. Final Launch Day Execution & Rollback Runbook / अंतिम लॉन्च-दिवस निष्पादन एवं रोलबैक रनबुक (Phase 77)
+
+### 16.1 Release gate (run before every production deploy)
+
+- [ ] `npm --prefix backend run preflight:prod` → **PASS** with zero failures on the production host. Run `preflight:prod:audit` first against a dev `.env` to inspect findings without changing the exit code.
+- [ ] Preflight confirms `NODE_ENV=production`, strong `JWT_SECRET` / `PII_ENCRYPTION_KEY` / `OTP_HASH_PEPPER`, public HTTPS `PUBLIC_STORE_BASE_URL` + `PUBLIC_API_BASE_URL` (the API URL must end in `/api`), a non-empty HTTPS `CORS_ALLOWED_ORIGINS`, `PAYMENT_PROVIDER=razorpay` with live `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET`, real delivery channels (or an explicitly accepted warning), `ALLOW_PASSWORD_AUTH_FALLBACK=false`, and a readable `db.json` (the check is read-only and never calls `writeDb`).
+- [ ] `node scratch/run_all_tests.js` → **108/108**, `npm --prefix backend run test:unit` → **236/236**, `npm run smoke:baseline:verify` → **13/13**, `node scratch/test-brand-safety-and-legal-compliance.js` → **PASS**.
+- [ ] `backend/tests/phase77-launch-smoke.test.js` passes: health/readiness, security headers, strict CORS, sitemap/robots, cached catalogue, price-tamper rejection, valid order persistence/lookup, admin lockout + 2FA.
+
+### 16.2 Launch-day execution order (T-0)
+
+- [ ] **T-60 min:** freeze merges to `main`; confirm the release commit SHA and tag. Record the SHA in the incident channel.
+- [ ] **T-45 min:** `npm --prefix backend run backup:db` — verify the manifest checksum and copy the snapshot off-site.
+- [ ] **T-30 min:** deploy the backend, then wait for `GET /api/health` → `200` and `GET /api/health/ready` → `200` (`status: "ready"`).
+- [ ] **T-20 min:** deploy the frontend/CDN; confirm `GET /sitemap.xml`, `GET /robots.txt` and `GET /api/products` return `200` with the expected cache headers.
+- [ ] **T-10 min:** real-device smoke: home → product → add to cart → checkout (COD and one prepaid sandbox order) → order confirmation → order lookup. Confirm `X-Request-Id` is present on every response.
+- [ ] **T-0:** announce go-live; watch error rate, p95 latency, health/readiness and backup age on the dashboard for 30 minutes.
+
+### 16.3 Rollback triggers and procedure
+
+- [ ] **Trigger:** `/api/health/ready` returns `503` for 2 consecutive minutes, error rate > 2% for 5 minutes, price-tamper false positives, payment capture failures, or any confirmed data corruption.
+- [ ] **Step 1:** stop new traffic (CDN maintenance page or load-balancer drain); do not delete logs.
+- [ ] **Step 2:** redeploy the previous known-good commit/tag; never edit code directly on the production host.
+- [ ] **Step 3:** if the datastore is affected, restore the newest verified backup into a scratch path, validate JSON/SQLite integrity, then swap it in — never restore over the live file in place.
+- [ ] **Step 4:** re-run `preflight:prod` and the health/readiness probes; confirm green before re-enabling traffic.
+- [ ] **Step 5:** capture the incident timeline (commit SHA, symptoms, rollback time, data impact) and open a follow-up with a regression test.
+
+### 16.4 Sign-off
+
+- [ ] Release manager, backend owner and frontend owner sign the launch record with the commit SHA, preflight result, test totals (**344/344**) and backup snapshot id.
+- [ ] Post-launch: keep the previous release deployed-ready for 72 hours and keep the daily backup cron plus the readiness monitor active.
+
+---
+
 **ElectroMart — GO LIVE ✅ / इलेक्ट्रोमार्ट — गो लाइव ✅**

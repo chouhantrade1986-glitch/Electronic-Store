@@ -58,10 +58,11 @@
 
 ```bash
 node scratch/run_all_tests.js          # फ्रंटएंड व i18n: सभी 108 टेस्ट सूट्स PASS होने चाहिए
-cd backend && npm run test:unit        # बैकएंड यूनिट: सभी 229 टेस्ट PASS होने चाहिए
+cd backend && npm run test:unit        # बैकएंड यूनिट: सभी 236 टेस्ट PASS होने चाहिए
 ```
 
-- वर्तमान लक्ष्य: **108 frontend suites + 229 backend unit tests = 337 / 337 (100%)**।
+- वर्तमान लक्ष्य: **108 frontend suites + 236 backend unit tests = 344 / 344 (100%)** — **ElectroMart v1.0.0 Production-Ready**।
+- रिलीज़ से पहले `npm --prefix backend run preflight:prod` चलाएँ (dev `.env` पर निरीक्षण के लिए `preflight:prod:audit`); Phase 77 का isolated launch smoke `backend/tests/phase77-launch-smoke.test.js` है।
 - **TDD अपनाएँ:** हर नए फीचर के लिए पहले एक focused failing टेस्ट लिखें, फिर implement करें, फिर focused टेस्ट और दोनों regression suites हरे करें।
 - काम तब तक पूरा नहीं माना जाएगा जब तक focused suite और दोनों regression suites PASS न हों (या blocker स्पष्ट रूप से दर्ज न हो)।
 

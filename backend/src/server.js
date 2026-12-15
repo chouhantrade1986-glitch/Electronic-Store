@@ -38,91 +38,113 @@ const giftCardRoutes = require("./routes/giftCardRoutes");
 const corporateRoutes = require("./routes/corporateRoutes");
 const seoRoutes = require("./routes/seoRoutes");
 
-const app = express();
 const PORT = process.env.PORT || 4000;
 
-assertRuntimeEnvPolicyConfigured(process.env);
-const frontendConfigScript = buildFrontendConfigScript(process.env);
-ensureSeedData();
+/**
+ * Phase 77: build the full Express application without binding a port. The
+ * production entrypoint and the isolated launch smoke suite share exactly the
+ * same middleware order, so the test cannot drift from what ships.
+ */
+function createApp(options = {}) {
+  const env = options.env && typeof options.env === "object" ? options.env : process.env;
+  assertRuntimeEnvPolicyConfigured(env);
+  const frontendConfigScript = buildFrontendConfigScript(env);
 
-app.set("trust proxy", 1);
-app.use(securityHeadersMiddleware(process.env));
-app.use(enforceOriginAllowlist(process.env));
-app.use(cors(buildCorsOptions(process.env)));
-// Phase 74: negotiate br/gzip before routes write their payload, and stamp a
-// cache policy early so downstream handlers can still override it deliberately.
-app.use(compressionMiddleware({ threshold: 1024 }));
-app.use(cacheHeadersMiddleware());
-app.use(attachRequestContext);
-app.use(requestLogger);
-app.use(express.json({
-  limit: "128mb",
-  verify: (req, res, buffer) => {
-    req.rawBody = buffer && buffer.length ? buffer.toString("utf8") : "";
-  }
-}));
-app.use(express.urlencoded({ extended: true, limit: "128mb" }));
-app.use(sanitizeRequestBody);
-app.use(piiEncryption);
-app.use(serializeDbMutations);
-
-// Phase 76: liveness/diagnostics probe (uptime, memory, build, cache, deps).
-app.get("/api/health", (req, res) => {
-  const snapshot = buildRuntimeHealthSnapshot();
-  return res.status(snapshot.ok ? 200 : 503).json(snapshot);
-});
-
-// Phase 76: load-balancer readiness probe backed by a non-mutating DB read.
-app.get("/api/health/ready", (req, res) => {
-  const snapshot = buildReadinessSnapshot();
-  return res.status(snapshot.ok ? 200 : 503).json(snapshot);
-});
-
-app.get("/api/config.js", (_req, res) => {
-  return res
-    .type("application/javascript")
-    .set("Cache-Control", "no-store")
-    .send(frontendConfigScript);
-});
-
-app.get("/api/metrics", (req, res) => {
-  return res.json(getMetricsSnapshot());
-});
-
-// Phase 75: crawl contract (sitemap + robots) is generated from the live
-// catalogue and must answer before the API routers and the 404 fallback.
-app.use(seoRoutes);
-
-app.use("/api/auth", authRoutes);
-app.use("/api/products", productRoutes);
-app.use("/api/products", productReviewRoutes);
-app.use("/api/products", productQuestionRoutes);
-app.use("/api/orders", orderRoutes);
-app.use("/api/exchange", exchangeRoutes);
-app.use("/api/gift-cards", giftCardRoutes);
-app.use("/api/corporate", corporateRoutes);
-app.use("/api/payments", paymentRoutes);
-app.use("/api/admin", adminRoutes);
-
-app.use((req, res) => {
-  return res.status(404).json({ message: "Route not found" });
-});
-app.use(errorHandler);
-
-app.listen(PORT, () => {
-  logInfo("backend_server_started", {
-    port: Number(PORT),
-    storageProvider: getDbProvider()
-  }, {
-    requestId: "startup"
-  });
-  registerIncidentHooks({
-    service: "electromart-backend",
-    env: process.env,
-    onIncident: (payload) => {
-      logInfo("backend_process_incident", payload, { requestId: "startup" });
+  const app = express();
+  app.set("trust proxy", 1);
+  app.use(securityHeadersMiddleware(process.env));
+  app.use(enforceOriginAllowlist(process.env));
+  app.use(cors(buildCorsOptions(env)));
+  // Phase 74: negotiate br/gzip before routes write their payload, and stamp a
+  // cache policy early so downstream handlers can still override it deliberately.
+  app.use(compressionMiddleware({ threshold: 1024 }));
+  app.use(cacheHeadersMiddleware());
+  app.use(attachRequestContext);
+  app.use(requestLogger);
+  app.use(express.json({
+    limit: "128mb",
+    verify: (req, res, buffer) => {
+      req.rawBody = buffer && buffer.length ? buffer.toString("utf8") : "";
     }
+  }));
+  app.use(express.urlencoded({ extended: true, limit: "128mb" }));
+  app.use(sanitizeRequestBody);
+  app.use(piiEncryption);
+  app.use(serializeDbMutations);
+
+  // Phase 76: liveness/diagnostics probe (uptime, memory, build, cache, deps).
+  app.get("/api/health", (req, res) => {
+    const snapshot = buildRuntimeHealthSnapshot();
+    return res.status(snapshot.ok ? 200 : 503).json(snapshot);
   });
-  startOrderReservationExpiryScheduler();
-  startPhoneVerificationAutomationScheduler();
-});
+
+  // Phase 76: load-balancer readiness probe backed by a non-mutating DB read.
+  app.get("/api/health/ready", (req, res) => {
+    const snapshot = buildReadinessSnapshot();
+    return res.status(snapshot.ok ? 200 : 503).json(snapshot);
+  });
+
+  app.get("/api/config.js", (_req, res) => {
+    return res
+      .type("application/javascript")
+      .set("Cache-Control", "no-store")
+      .send(frontendConfigScript);
+  });
+
+  app.get("/api/metrics", (req, res) => {
+    return res.json(getMetricsSnapshot());
+  });
+
+  // Phase 75: crawl contract (sitemap + robots) is generated from the live
+  // catalogue and must answer before the API routers and the 404 fallback.
+  app.use(seoRoutes);
+
+  app.use("/api/auth", authRoutes);
+  app.use("/api/products", productRoutes);
+  app.use("/api/products", productReviewRoutes);
+  app.use("/api/products", productQuestionRoutes);
+  app.use("/api/orders", orderRoutes);
+  app.use("/api/exchange", exchangeRoutes);
+  app.use("/api/gift-cards", giftCardRoutes);
+  app.use("/api/corporate", corporateRoutes);
+  app.use("/api/payments", paymentRoutes);
+  app.use("/api/admin", adminRoutes);
+
+  app.use((req, res) => {
+    return res.status(404).json({ message: "Route not found" });
+  });
+  app.use(errorHandler);
+
+  return app;
+}
+
+function startServer(options = {}) {
+  const app = createApp(options);
+  ensureSeedData();
+  return app.listen(PORT, () => {
+    logInfo("backend_server_started", {
+      port: Number(PORT),
+      storageProvider: getDbProvider()
+    }, {
+      requestId: "startup"
+    });
+    registerIncidentHooks({
+      service: "electromart-backend",
+      env: process.env,
+      onIncident: (payload) => {
+        logInfo("backend_process_incident", payload, { requestId: "startup" });
+      }
+    });
+    startOrderReservationExpiryScheduler();
+    startPhoneVerificationAutomationScheduler();
+  });
+}
+
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = {
+  createApp,
+  startServer
+};
