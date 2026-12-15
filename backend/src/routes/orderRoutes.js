@@ -69,6 +69,11 @@ const {
   normalizeAfterSalesCase
 } = require("../lib/afterSalesCases");
 const { logError, logInfo } = require("../lib/logger");
+const {
+  assertServerPricedOrder,
+  resolveDeliverySpeed,
+  resolveExpressDeliveryFee
+} = require("../lib/priceIntegrity");
 
 const piiEncryption = require("../middleware/piiEncryption");
 const { encryptPiiValue } = piiEncryption;
@@ -104,7 +109,8 @@ function buildOrderRequestFingerprint({
   useWalletBalance,
   corporateDetails,
   fulfillment = "delivery",
-  pickupStoreCode = ""
+  pickupStoreCode = "",
+  deliverySpeed = "standard"
 }) {
   const payload = {
     items: items.map((item) => ({
@@ -133,6 +139,7 @@ function buildOrderRequestFingerprint({
     corporateDetails: corporateDetails || null,
     fulfillment: String(fulfillment || "delivery"),
     pickupStoreCode: String(pickupStoreCode || ""),
+    deliverySpeed: String(deliverySpeed || "standard"),
     exchangeDiscount: 0,
     exchangeDetails: [],
     ...(exchangeQuoteIds.length ? { exchangeQuoteIds: [...exchangeQuoteIds].sort() } : {})
@@ -318,6 +325,8 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     otpChannel = ""
   } = req.body || {};
   const fulfillment = normalizeFulfillment(rawFulfillment);
+  const deliverySpeed = resolveDeliverySpeed(req.body || {});
+  const expressFee = resolveExpressDeliveryFee(req.body || {});
   const pickupStore = fulfillment === "pickup" ? normalizePickupStore(pickupStoreCode) : null;
   const effectiveShippingAddress = fulfillment === "pickup"
     ? (String(shippingAddress || "").trim() || `Showroom pickup at ${pickupStore.name} (${pickupStore.code})`)
@@ -375,7 +384,8 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     useWalletBalance: shouldUseWalletBalance,
     corporateDetails: corporateOrder.details,
     fulfillment,
-    pickupStoreCode: pickupStore ? pickupStore.code : ""
+    pickupStoreCode: pickupStore ? pickupStore.code : "",
+    deliverySpeed
   });
   if (idempotencyKey) {
     const existingOrder = (Array.isArray(db.orders) ? db.orders : []).find((item) =>
@@ -393,9 +403,23 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     }
   }
 
-  const pricing = buildOrderPricing(orderItems, [...db.products, ...giftCardPurchase.products], { couponCode });
+  const pricing = buildOrderPricing(orderItems, [...db.products, ...giftCardPurchase.products], { couponCode, expressFee });
   if (!pricing.ok) {
     return res.status(pricing.status || 400).json({ message: pricing.message || "Unable to create order." });
+  }
+  const priceIntegrity = assertServerPricedOrder({ body: req.body || {}, pricing });
+  if (!priceIntegrity.ok) {
+    logInfo("order_price_tamper_rejected", {
+      userId: req.user.id,
+      mismatches: priceIntegrity.mismatches
+    }, {
+      requestId: req.requestId
+    });
+    return res.status(400).json({
+      code: priceIntegrity.code,
+      message: priceIntegrity.message,
+      mismatches: priceIntegrity.mismatches
+    });
   }
   pricing.items.forEach((pricedItem, index) => {
     if (String(orderItems[index] && orderItems[index].productId || "").startsWith("EM-GC-")) {
@@ -580,6 +604,8 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     },
     ...(idempotencyKey ? { idempotencyKey, idempotencyFingerprint: requestFingerprint } : {}),
     fulfillment,
+    deliverySpeed,
+    expressDeliveryFee: expressFee,
     ...(pickupStore ? {
       pickup: {
         ...buildPickupQuote({ total: finalOrderTotal }, { storeCode: pickupStore.code, orderTotal: finalOrderTotal }),

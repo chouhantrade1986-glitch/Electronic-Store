@@ -60,6 +60,12 @@ const adminAccessTitle = document.getElementById("adminAccessTitle");
 const adminAccessCopy = document.getElementById("adminAccessCopy");
 const adminAccessPrimaryLink = document.getElementById("adminAccessPrimaryLink");
 const adminAccessSecondaryLink = document.getElementById("adminAccessSecondaryLink");
+const admin2faPanel = document.getElementById("admin2faPanel");
+const admin2faCopy = document.getElementById("admin2faCopy");
+const admin2faChannel = document.getElementById("admin2faChannel");
+const admin2faCode = document.getElementById("admin2faCode");
+const admin2faStatus = document.getElementById("admin2faStatus");
+const admin2faResend = document.getElementById("admin2faResend");
 
 const pageParams = new URLSearchParams(window.location.search);
 const authMode = String(pageParams.get("mode") || "").trim().toLowerCase();
@@ -86,6 +92,7 @@ let resetActiveOtp = "";
 let resetActiveOtpTarget = "";
 let resetActiveOtpMethod = "";
 let resetActiveOtpChallengeId = "";
+let admin2faChallengeId = "";
 let resolvedApiBaseUrl = "";
 let apiResolvePromise = null;
 let apiAvailable = false;
@@ -294,12 +301,26 @@ function applyAuthModeUi() {
   if (!isAdminMode) {
     authHeading.textContent = t.auth_heading || "Sign in or create account";
     authSubheading.textContent = t.auth_subheading || "Access your orders, saved profile, and account settings.";
+    if (generateOtpBtn) generateOtpBtn.hidden = false;
+    if (signinOtp) {
+      signinOtp.required = true;
+      const signinOtpLabel = signinOtp.closest("label");
+      if (signinOtpLabel) signinOtpLabel.hidden = false;
+    }
     return;
   }
 
   authHeading.textContent = t.admin_signin_title || "Admin sign in";
   authSubheading.textContent = t.admin_signin_copy || "Use an admin account to open Seller Central and manage store operations.";
   signupTab.hidden = true;
+  // Seller Central never uses the customer OTP widget: every admin sign-in is
+  // password + step-up 2FA handled by /api/auth/admin/login.
+  if (generateOtpBtn) generateOtpBtn.hidden = true;
+  if (signinOtp) {
+    signinOtp.required = false;
+    const signinOtpLabel = signinOtp.closest("label");
+    if (signinOtpLabel) signinOtpLabel.hidden = true;
+  }
   if (signupForm.classList.contains("active")) {
     setActiveView("signin");
   }
@@ -1152,6 +1173,102 @@ generateSignupOtpBtn.addEventListener("click", async () => {
   setMessage(`OTP sent to your ${method}. Demo OTP: ${signupActiveOtp}`);
 });
 
+function setAdmin2faStatus(message, isError = false) {
+  if (!admin2faStatus) return;
+  const normalized = String(message || "").trim();
+  admin2faStatus.hidden = !normalized;
+  admin2faStatus.textContent = normalized;
+  admin2faStatus.classList.toggle("error", Boolean(isError));
+}
+
+function showAdmin2faPanel(payload = {}) {
+  if (!admin2faPanel) return;
+  admin2faPanel.hidden = false;
+  if (admin2faCopy && payload.destinationMasked) {
+    admin2faCopy.textContent = `Enter the 6-digit code sent to ${payload.destinationMasked} to finish Seller Central sign-in.`;
+  }
+  if (payload.channel && admin2faChannel) {
+    admin2faChannel.value = payload.channel === "mobile" ? "sms" : payload.channel;
+  }
+  const preview = payload.otpPreview ? ` Demo code: ${payload.otpPreview}.` : "";
+  setAdmin2faStatus(`${payload.message || "Verification code sent."}${preview}`, false);
+  if (admin2faCode) {
+    admin2faCode.focus();
+  }
+}
+
+async function submitAdminLogin({ identifier, password }) {
+  const body = {
+    emailOrMobile: identifier,
+    password,
+    otpChannel: admin2faChannel ? admin2faChannel.value : "email"
+  };
+  const code = admin2faCode ? admin2faCode.value.trim() : "";
+  if (admin2faChallengeId && code) {
+    body.otpChallengeId = admin2faChallengeId;
+    body.otpCode = code;
+  }
+
+  try {
+    const data = await postJson("/auth/admin/login", body);
+    saveSession({
+      token: data.token,
+      id: data.user.id,
+      name: data.user.name,
+      email: data.user.email,
+      mobile: data.user.mobile,
+      role: data.user.role
+    });
+    saveProfile(mapUserToProfile(data.user));
+    admin2faChallengeId = "";
+    setAdmin2faStatus("", false);
+    setMessage("Seller Central sign-in verified.");
+    navigateAfterAuth(data.user);
+  } catch (error) {
+    const payload = error.payload || {};
+    if (error.status === 428 && payload.code === "ADMIN_2FA_REQUIRED") {
+      admin2faChallengeId = payload.challengeId || "";
+      showAdmin2faPanel(payload);
+      setMessage(payload.message || "Enter the 6-digit verification code to continue.");
+      return;
+    }
+    if (payload.code === "ADMIN_2FA_INVALID") {
+      if (admin2faCode) admin2faCode.value = "";
+      setAdmin2faStatus(payload.message || "Invalid verification code.", true);
+      setMessage(payload.message || "Invalid verification code.", true);
+      return;
+    }
+    if (payload.code === "ADMIN_LOGIN_LOCKED") {
+      admin2faChallengeId = "";
+      setAdmin2faStatus(payload.message || "This account is temporarily locked.", true);
+      setMessage(payload.message || "Too many failed attempts. This account is locked for 30 minutes.", true);
+      return;
+    }
+    if (payload.code === "ADMIN_2FA_UNAVAILABLE") {
+      setAdmin2faStatus(payload.message || "Two-factor verification is unavailable.", true);
+      setMessage(payload.message || "Two-factor verification is unavailable for this admin account.", true);
+      return;
+    }
+    setMessage(error.message || "Seller Central sign-in failed.", true);
+  }
+}
+
+if (admin2faResend) {
+  admin2faResend.addEventListener("click", async () => {
+    const password = signinPassword.value.trim();
+    if (!password) {
+      setMessage("Enter your password first, then request a new verification code.", true);
+      return;
+    }
+    admin2faChallengeId = "";
+    if (admin2faCode) admin2faCode.value = "";
+    await submitAdminLogin({
+      identifier: normalizeIdentifier(signinIdentifier.value, signinMethod.value, signinCountryCode),
+      password
+    });
+  });
+}
+
 signinForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -1167,6 +1284,15 @@ signinForm.addEventListener("submit", async (event) => {
 
   if (!password) {
     setMessage("Enter your password.", true);
+    return;
+  }
+
+  if (authMode === "admin") {
+    if (!apiAvailable) {
+      setMessage("Seller Central sign-in needs the ElectroMart API. Check your connection and try again.", true);
+      return;
+    }
+    await submitAdminLogin({ identifier, password });
     return;
   }
 

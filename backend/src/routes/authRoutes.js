@@ -45,6 +45,18 @@ const {
   sendPhoneVerificationCode,
   verifyPhoneCode
 } = require("../lib/phoneVerification");
+const {
+  ADMIN_LOCKOUT_MS,
+  ADMIN_MAX_FAILED_ATTEMPTS,
+  clearAdminLoginFailures,
+  getAdminLockStatus,
+  isAdminRole,
+  normalizeAdminIdentifier,
+  recordSecurityAuditEvent,
+  registerAdminLoginFailure,
+  requestAdminTwoFactorOtp,
+  verifyAdminTwoFactorOtp
+} = require("../lib/adminSecurity");
 const { logInfo } = require("../lib/logger");
 
 const piiEncryption = require("../middleware/piiEncryption");
@@ -129,6 +141,14 @@ const passwordLoginLimiter = createMemoryRateLimiter({
   max: 10,
   keyGenerator: passwordLoginIdentifier,
   message: "Too many sign-in attempts. Please wait before trying again."
+});
+
+const adminLoginLimiter = createMemoryRateLimiter({
+  namespace: "auth-admin-login",
+  windowMs: AUTH_IP_WINDOW_MS,
+  max: 12,
+  keyGenerator: passwordLoginIdentifier,
+  message: "Too many Seller Central sign-in attempts. Please wait before trying again."
 });
 
 const passwordRegisterLimiter = createMemoryRateLimiter({
@@ -761,6 +781,190 @@ router.post("/login", piiEncryption, passwordLoginLimiter, async (req, res) => {
     });
   } catch (error) {
     console.error("Error during login:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+function adminAuditContext(req) {
+  return {
+    ip: resolveClientIp(req),
+    userAgent: String(req && req.headers && req.headers["user-agent"] ? req.headers["user-agent"] : "").trim(),
+    requestId: String(req && req.requestId ? req.requestId : "")
+  };
+}
+
+router.post("/admin/login", piiEncryption, adminLoginLimiter, async (req, res) => {
+  const body = req.body || {};
+  const rawIdentifier = String(body.emailOrMobile || "").trim();
+  const password = String(body.password || "");
+  const otpChannel = normalizeAuthOtpChannel(body.otpChannel || body.channel || "email");
+  const otpChallengeId = String(body.otpChallengeId || body.challengeId || "").trim();
+  const otpCode = String(body.otpCode || body.code || "").trim();
+
+  if (!rawIdentifier || !password) {
+    return res.status(400).json({ message: "Admin email or mobile and password are required." });
+  }
+
+  const identifier = normalizeAdminIdentifier(rawIdentifier);
+  const lock = getAdminLockStatus(identifier);
+  if (lock.locked) {
+    const db = await readDb();
+    recordSecurityAuditEvent(db, {
+      eventKey: "admin_login_locked",
+      outcome: "blocked",
+      identifier,
+      detail: `Locked for ${lock.retryAfterSeconds}s after ${lock.failures} failed attempts.`,
+      ...adminAuditContext(req)
+    });
+    await writeDb(db);
+    return res.status(423).json({
+      code: "ADMIN_LOGIN_LOCKED",
+      message: `Too many failed Seller Central sign-in attempts. This account is locked for ${Math.ceil(lock.retryAfterSeconds / 60)} minute(s).`,
+      lockedUntil: lock.lockedUntil,
+      retryAfterSeconds: lock.retryAfterSeconds
+    });
+  }
+
+  try {
+    const db = await readDb();
+    const user = findUserByIdentifier(db, rawIdentifier);
+    const passwordValid = Boolean(
+      user
+      && user.passwordHash
+      && bcrypt.compareSync(password, user.passwordHash)
+      && isAdminRole(user.role)
+    );
+
+    if (!passwordValid) {
+      const failure = registerAdminLoginFailure(identifier);
+      recordSecurityAuditEvent(db, {
+        eventKey: "admin_login_failed",
+        outcome: failure.locked ? "locked" : "failure",
+        identifier,
+        actorId: user ? String(user.id || "") : "",
+        actorEmail: user ? String(user.email || "") : "",
+        detail: `Attempt ${failure.failures} of ${ADMIN_MAX_FAILED_ATTEMPTS}.`,
+        ...adminAuditContext(req)
+      });
+      await writeDb(db);
+      return res.status(failure.locked ? 423 : 401).json({
+        code: failure.locked ? "ADMIN_LOGIN_LOCKED" : "ADMIN_LOGIN_FAILED",
+        message: failure.locked
+          ? "Too many failed Seller Central sign-in attempts. This account is locked for 30 minutes."
+          : "Invalid Seller Central credentials.",
+        attemptsRemaining: failure.attemptsRemaining,
+        lockedUntil: failure.lockedUntil,
+        retryAfterSeconds: failure.retryAfterSeconds
+      });
+    }
+
+    // Password step passed — a session is only issued after the step-up 2FA.
+    if (!otpChallengeId || !otpCode) {
+      const challenge = await requestAdminTwoFactorOtp(db, { user, channel: otpChannel });
+      if (!challenge.ok) {
+        recordSecurityAuditEvent(db, {
+          eventKey: "admin_2fa_unavailable",
+          outcome: "failure",
+          identifier,
+          actorId: String(user.id || ""),
+          actorEmail: String(user.email || ""),
+          detail: String(challenge.message || "").slice(0, 200),
+          ...adminAuditContext(req)
+        });
+        await writeDb(db);
+        return res.status(challenge.status || 503).json({
+          code: "ADMIN_2FA_UNAVAILABLE",
+          message: challenge.message || "Two-factor verification is unavailable for this admin account.",
+          retryAfterSeconds: challenge.retryAfterSeconds || null
+        });
+      }
+      recordSecurityAuditEvent(db, {
+        eventKey: "admin_2fa_challenged",
+        outcome: "pending",
+        identifier,
+        actorId: String(user.id || ""),
+        actorEmail: String(user.email || ""),
+        detail: `Channel ${otpChannel}.`,
+        ...adminAuditContext(req)
+      });
+      await writeDb(db);
+      return res.status(428).json({
+        code: "ADMIN_2FA_REQUIRED",
+        message: `Enter the 6-digit code sent to ${challenge.challenge ? challenge.challenge.destinationMasked : "your registered contact"} to finish Seller Central sign-in.`,
+        challengeId: challenge.challenge ? challenge.challenge.id : "",
+        channel: otpChannel,
+        destinationMasked: challenge.challenge ? challenge.challenge.destinationMasked : "",
+        expiresAt: challenge.challenge ? challenge.challenge.expiresAt : "",
+        resendAvailableAt: challenge.resendAvailableAt || null,
+        otpPreview: challenge.otpPreview
+      });
+    }
+
+    const verification = verifyAdminTwoFactorOtp(db, { challengeId: otpChallengeId, code: otpCode });
+    if (!verification.ok) {
+      recordSecurityAuditEvent(db, {
+        eventKey: "admin_2fa_failed",
+        outcome: "failure",
+        identifier,
+        actorId: String(user.id || ""),
+        actorEmail: String(user.email || ""),
+        detail: String(verification.message || "").slice(0, 200),
+        ...adminAuditContext(req)
+      });
+      await writeDb(db);
+      return res.status(verification.status || 400).json({
+        code: "ADMIN_2FA_INVALID",
+        message: verification.message || "Invalid two-factor code.",
+        attemptsRemaining: verification.attemptsRemaining
+      });
+    }
+    if (String(verification.challenge && verification.challenge.userId || "") !== String(user.id || "")) {
+      recordSecurityAuditEvent(db, {
+        eventKey: "admin_2fa_mismatch",
+        outcome: "blocked",
+        identifier,
+        actorId: String(user.id || ""),
+        actorEmail: String(user.email || ""),
+        detail: "Two-factor challenge belonged to a different account.",
+        ...adminAuditContext(req)
+      });
+      await writeDb(db);
+      return res.status(403).json({
+        code: "ADMIN_2FA_MISMATCH",
+        message: "This two-factor code belongs to a different ElectroMart account."
+      });
+    }
+
+    clearAdminLoginFailures(identifier);
+    recordAuthEvent(req, user, "admin_login", "Seller Central sign-in", "Password and two-factor OTP verified.", "admin");
+    recordSecurityAuditEvent(db, {
+      eventKey: "admin_login_success",
+      outcome: "success",
+      identifier,
+      actorId: String(user.id || ""),
+      actorEmail: String(user.email || ""),
+      detail: `Two-factor channel ${otpChannel}.`,
+      ...adminAuditContext(req)
+    });
+    await writeDb(db);
+
+    logInfo("admin_login_success", {
+      userId: user.id,
+      channel: otpChannel
+    }, { requestId: req.requestId });
+
+    return res.json({
+      token: signToken(user),
+      user: authUserPayload(user),
+      twoFactorVerified: true,
+      channel: otpChannel,
+      lockoutPolicy: {
+        maxFailedAttempts: ADMIN_MAX_FAILED_ATTEMPTS,
+        lockoutMinutes: Math.round(ADMIN_LOCKOUT_MS / 60000)
+      }
+    });
+  } catch (error) {
+    console.error("Error during admin login:", error);
     return res.status(500).json({ message: "Internal server error" });
   }
 });

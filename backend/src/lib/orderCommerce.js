@@ -285,7 +285,8 @@ function buildOrderPricing(items, products, options = {}) {
   }
 
   const subtotal = roundCurrency(enrichedItems.reduce((sum, item) => sum + item.lineTotal, 0));
-  const shipping = roundCurrency(enrichedItems.length ? BASE_SHIPPING_CHARGE : 0);
+  const expressFee = roundCurrency(Math.max(0, Number(options.expressFee || 0)));
+  const shipping = roundCurrency(enrichedItems.length ? BASE_SHIPPING_CHARGE + expressFee : 0);
   const couponResult = evaluateCoupon(options.couponCode, subtotal, shipping);
 
   if (normalizeCouponCode(options.couponCode) && !couponResult.valid) {
@@ -324,6 +325,7 @@ function buildOrderPricing(items, products, options = {}) {
     items: enrichedItems,
     subtotal,
     shipping,
+    expressFee,
     tax,
     total,
     discount,

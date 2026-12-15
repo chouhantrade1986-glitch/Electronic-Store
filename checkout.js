@@ -58,6 +58,7 @@ function buildCartFingerprint(cartState = {}) {
       id: String(cartState.deliverySlot.id || ""),
       eta: String(cartState.deliverySlot.eta || "")
     } : null,
+    deliverySpeed: String(cartState.deliverySpeed || "standard"),
     orderSource: String(cartState.orderSource || "")
   };
 
@@ -104,6 +105,7 @@ function getCurrentCartFingerprint() {
     couponCode: pricing.coupon.code || "",
     exchangeQuotes: exchangeSummary.quotes || [],
     deliverySlot: deliverySlot || null,
+    deliverySpeed: getDeliverySpeed(),
     orderSource: "checkout"
   });
 }
@@ -2226,6 +2228,7 @@ async function handlePlaceOrder() {
     useWalletBalance: Boolean((checkoutUseWalletBalance && checkoutUseWalletBalance.checked) || paymentMethod === "wallet"),
     couponCode: pricing.coupon.code || undefined,
     deliverySlot,
+    deliverySpeed: getDeliverySpeed(),
     reservationUntil: reservation.hasLowStock ? reservation.reservationUntil.toISOString() : "",
     exchangeQuoteIds: exchangeSummary.quotes.map((quote) => quote.quoteId),
     exchangeImeiByQuote,

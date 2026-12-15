@@ -28,7 +28,7 @@ const OTP_HISTORY_LIMIT = Math.max(100, Math.min(1000, Number(process.env.OTP_HI
 const OTP_HASH_PEPPER = String(process.env.OTP_HASH_PEPPER || "electromart-otp-pepper-v1");
 
 const OTP_CHANNELS = ["email", "sms", "whatsapp"];
-const OTP_PURPOSES = ["login", "register", "reset-password", "order", "cancel", "return", "pickup"];
+const OTP_PURPOSES = ["login", "register", "reset-password", "order", "cancel", "return", "pickup", "admin"];
 
 function normalizeOtpChannel(value) {
   const channel = String(value || "email").trim().toLowerCase();
@@ -150,13 +150,13 @@ function challengeScopeMatches(item, scope) {
   return true;
 }
 
-function getActiveChallenge(db, collection, scope) {
+function getActiveChallenge(db, collection, scope, now = Date.now()) {
   const name = otpCollectionName(collection);
   ensureOtpCollection(db, name);
   return db[name].find((item) => (
     item.status === "pending"
     && challengeScopeMatches(item, scope)
-    && Date.parse(item.expiresAt || 0) > Date.now()
+    && Date.parse(item.expiresAt || 0) > now
   )) || null;
 }
 
@@ -213,7 +213,8 @@ const CONTEXT_PURPOSE_LABELS = {
   order: "confirm your order",
   cancel: "cancel your order",
   return: "verify your return or replacement",
-  pickup: "release your showroom pickup"
+  pickup: "release your showroom pickup",
+  admin: "complete Seller Central two-factor verification"
 };
 
 async function deliverOtp(challenge, context = {}) {
@@ -261,7 +262,7 @@ async function createSecureOtpChallenge(db, params = {}) {
     };
   }
 
-  const active = getActiveChallenge(db, collection, scope);
+  const active = getActiveChallenge(db, collection, scope, now);
   if (active) {
     const resendAt = Date.parse(active.lastRequestedAt || active.createdAt || 0) + OTP_RESEND_COOLDOWN_MS;
     if (resendAt > now) {

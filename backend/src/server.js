@@ -17,6 +17,11 @@ const {
   requestLogger
 } = require("./middleware/requestContextMiddleware");
 const { serializeDbMutations } = require("./middleware/writeLockMiddleware");
+const {
+  enforceOriginAllowlist,
+  securityHeadersMiddleware
+} = require("./middleware/securityHeaders");
+const { sanitizeRequestBody } = require("./middleware/sanitize");
 const piiEncryption = require("./middleware/piiEncryption");
 
 const authRoutes = require("./routes/authRoutes");
@@ -38,6 +43,8 @@ const frontendConfigScript = buildFrontendConfigScript(process.env);
 ensureSeedData();
 
 app.set("trust proxy", 1);
+app.use(securityHeadersMiddleware(process.env));
+app.use(enforceOriginAllowlist(process.env));
 app.use(cors(buildCorsOptions(process.env)));
 app.use(attachRequestContext);
 app.use(requestLogger);
@@ -48,6 +55,7 @@ app.use(express.json({
   }
 }));
 app.use(express.urlencoded({ extended: true, limit: "128mb" }));
+app.use(sanitizeRequestBody);
 app.use(piiEncryption);
 app.use(serializeDbMutations);
 

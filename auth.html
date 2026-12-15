@@ -24,7 +24,7 @@
       </a>
     </div>
 
-    <!-- Centered Amazon India Auth Card (#authCard) -->
+    <!-- Centered ElectroMart Auth Card (#authCard) -->
     <section id="authCard" class="auth-panel amz-auth-card">
       <h1 id="authHeading" data-i18n="auth_heading">Sign in or create account</h1>
       <p id="authSubheading" data-i18n="auth_subheading">Access your orders, saved profile, and account settings.</p>
@@ -113,6 +113,25 @@
           <span data-i18n="enter_otp">Enter OTP</span>
           <input id="signinOtp" type="text" inputmode="numeric" maxlength="6" required placeholder="6-digit OTP" />
         </label>
+
+        <section id="admin2faPanel" class="admin-2fa-panel" hidden aria-live="polite">
+          <h2 data-i18n="p73_admin_2fa_title">Seller Central two-factor verification</h2>
+          <p id="admin2faCopy" data-i18n="p73_admin_2fa_copy">A 6-digit code protects every Seller Central sign-in. Send it to your registered email, WhatsApp or SMS number.</p>
+          <label>
+            <span data-i18n="p73_admin_2fa_channel">Send the verification code on</span>
+            <select id="admin2faChannel">
+              <option value="email" data-i18n="p71_otp_channel_email">Email</option>
+              <option value="whatsapp" data-i18n="p71_otp_channel_whatsapp">WhatsApp</option>
+              <option value="sms" data-i18n="p71_otp_channel_sms">SMS</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="p73_admin_2fa_code_label">6-digit verification code</span>
+            <input id="admin2faCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" />
+          </label>
+          <p id="admin2faStatus" class="auth-status" hidden></p>
+          <button id="admin2faResend" type="button" data-i18n="p73_admin_2fa_resend">Send a new code</button>
+        </section>
 
         <button type="submit" class="amz-btn-auth-primary" data-i18n="login_with_otp">Login with OTP</button>
 
@@ -267,7 +286,7 @@
       <p id="authMessage" class="auth-message" role="alert" aria-live="polite"></p>
     </section>
 
-    <!-- Amazon-Style Minimal Auth Footer -->
+    <!-- ElectroMart minimal auth footer -->
     <footer class="amz-auth-footer">
       <div class="amz-auth-footer-links">
         <a href="terms.html" data-i18n="auth_conditions_of_use">Conditions of Use</a>

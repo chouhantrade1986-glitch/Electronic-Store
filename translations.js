@@ -33146,3 +33146,90 @@ if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
     if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE71_TRUST_PICKUP_I18N[lang]);
   });
 }
+
+/* Phase 73 — Seller Central two-factor verification (11 Indian languages) */
+var PHASE73_ADMIN_SECURITY_I18N = {
+  en: {
+    p73_admin_2fa_title: "Seller Central two-factor verification",
+    p73_admin_2fa_copy: "A 6-digit code protects every Seller Central sign-in. Send it to your registered email, WhatsApp or SMS number.",
+    p73_admin_2fa_channel: "Send the verification code on",
+    p73_admin_2fa_code_label: "6-digit verification code",
+    p73_admin_2fa_resend: "Send a new code"
+  },
+  hi: {
+    p73_admin_2fa_title: "सेलर सेंट्रल दो-चरणीय सत्यापन",
+    p73_admin_2fa_copy: "हर सेलर सेंट्रल साइन-इन को 6 अंकों का कोड सुरक्षित करता है। इसे अपने पंजीकृत ईमेल, WhatsApp या SMS नंबर पर भेजें।",
+    p73_admin_2fa_channel: "सत्यापन कोड भेजें",
+    p73_admin_2fa_code_label: "6 अंकों का सत्यापन कोड",
+    p73_admin_2fa_resend: "नया कोड भेजें"
+  },
+  ta: {
+    p73_admin_2fa_title: "Seller Central இரு-படி சரிபார்ப்பு",
+    p73_admin_2fa_copy: "ஒவ்வொரு Seller Central உள்நுழைவையும் 6 இலக்க குறியீடு பாதுகாக்கிறது. அதை உங்கள் பதிவு செய்த மின்னஞ்சல், WhatsApp அல்லது SMS எண்ணுக்கு அனுப்பவும்.",
+    p73_admin_2fa_channel: "சரிபார்ப்புக் குறியீட்டை அனுப்பு",
+    p73_admin_2fa_code_label: "6 இலக்க சரிபார்ப்புக் குறியீடு",
+    p73_admin_2fa_resend: "புதிய குறியீட்டை அனுப்பு"
+  },
+  te: {
+    p73_admin_2fa_title: "Seller Central ద్వి-దశ నిర్ధారణ",
+    p73_admin_2fa_copy: "ప్రతి Seller Central సైన్-ఇన్ను 6 అంకెల కోడ్ రక్షిస్తుంది. దాన్ని మీ నమోదిత ఇమెయిల్, WhatsApp లేదా SMS నంబర్‌కు పంపండి.",
+    p73_admin_2fa_channel: "నిర్ధారణ కోడ్‌ను పంపండి",
+    p73_admin_2fa_code_label: "6 అంకెల నిర్ధారణ కోడ్",
+    p73_admin_2fa_resend: "కొత్త కోడ్‌ను పంపండి"
+  },
+  kn: {
+    p73_admin_2fa_title: "Seller Central ಎರಡು-ಹಂತದ ಪರಿಶೀಲನೆ",
+    p73_admin_2fa_copy: "ಪ್ರತಿ Seller Central ಸೈನ್-ಇನ್ ಅನ್ನು 6 ಅಂಕಿಯ ಕೋಡ್ ರಕ್ಷಿಸುತ್ತದೆ. ಅದನ್ನು ನಿಮ್ಮ ನೋಂದಾಯಿತ ಇಮೇಲ್, WhatsApp ಅಥವಾ SMS ಸಂಖ್ಯೆಗೆ ಕಳುಹಿಸಿ.",
+    p73_admin_2fa_channel: "ಪರಿಶೀಲನಾ ಕೋಡ್ ಕಳುಹಿಸಿ",
+    p73_admin_2fa_code_label: "6 ಅಂಕಿಯ ಪರಿಶೀಲನಾ ಕೋಡ್",
+    p73_admin_2fa_resend: "ಹೊಸ ಕೋಡ್ ಕಳುಹಿಸಿ"
+  },
+  ml: {
+    p73_admin_2fa_title: "Seller Central രണ്ട്-ഘട്ട പരിശോധന",
+    p73_admin_2fa_copy: "ഓരോ Seller Central സൈൻ-ഇന്നും 6 അക്ക കോഡ് സംരക്ഷിക്കുന്നു. അത് നിങ്ങളുടെ രജിസ്റ്റർ ചെയ്ത ഇമെയിൽ, WhatsApp അല്ലെങ്കിൽ SMS നമ്പറിലേക്ക് അയയ്ക്കുക.",
+    p73_admin_2fa_channel: "പരിശോധന കോഡ് അയയ്ക്കുക",
+    p73_admin_2fa_code_label: "6 അക്ക പരിശോധന കോഡ്",
+    p73_admin_2fa_resend: "പുതിയ കോഡ് അയയ്ക്കുക"
+  },
+  bn: {
+    p73_admin_2fa_title: "Seller Central দুই-ধাপ যাচাই",
+    p73_admin_2fa_copy: "প্রতিটি Seller Central সাইন-ইন 6 সংখ্যার কোড দিয়ে সুরক্ষিত। এটি আপনার নিবন্ধিত ইমেইল, WhatsApp বা SMS নম্বরে পাঠান।",
+    p73_admin_2fa_channel: "যাচাই কোড পাঠান",
+    p73_admin_2fa_code_label: "6 সংখ্যার যাচাই কোড",
+    p73_admin_2fa_resend: "নতুন কোড পাঠান"
+  },
+  mr: {
+    p73_admin_2fa_title: "Seller Central दोन-स्तरीय पडताळणी",
+    p73_admin_2fa_copy: "प्रत्येक Seller Central साइन-इन 6 अंकी कोडने सुरक्षित होते. तो तुमच्या नोंदणीकृत ईमेल, WhatsApp किंवा SMS क्रमांकावर पाठवा.",
+    p73_admin_2fa_channel: "पडताळणी कोड पाठवा",
+    p73_admin_2fa_code_label: "6 अंकी पडताळणी कोड",
+    p73_admin_2fa_resend: "नवीन कोड पाठवा"
+  },
+  ur: {
+    p73_admin_2fa_title: "Seller Central دو مرحلہ تصدیق",
+    p73_admin_2fa_copy: "ہر Seller Central سائن اِن کو 6 ہندسوں کا کوڈ محفوظ کرتا ہے۔ اسے اپنے رجسٹرڈ ای میل، WhatsApp یا SMS نمبر پر بھیجیں۔",
+    p73_admin_2fa_channel: "تصدیقی کوڈ بھیجیں",
+    p73_admin_2fa_code_label: "6 ہندسوں کا تصدیقی کوڈ",
+    p73_admin_2fa_resend: "نیا کوڈ بھیجیں"
+  },
+  pa: {
+    p73_admin_2fa_title: "Seller Central ਦੋ-ਪੜਾਅ ਪੁਸ਼ਟੀ",
+    p73_admin_2fa_copy: "ਹਰ Seller Central ਸਾਈਨ-ਇਨ ਨੂੰ 6 ਅੰਕਾਂ ਦਾ ਕੋਡ ਸੁਰੱਖਿਅਤ ਕਰਦਾ ਹੈ। ਇਸਨੂੰ ਆਪਣੇ ਰਜਿਸਟਰਡ ਈਮੇਲ, WhatsApp ਜਾਂ SMS ਨੰਬਰ 'ਤੇ ਭੇਜੋ।",
+    p73_admin_2fa_channel: "ਪੁਸ਼ਟੀ ਕੋਡ ਭੇਜੋ",
+    p73_admin_2fa_code_label: "6 ਅੰਕਾਂ ਦਾ ਪੁਸ਼ਟੀ ਕੋਡ",
+    p73_admin_2fa_resend: "ਨਵਾਂ ਕੋਡ ਭੇਜੋ"
+  },
+  gu: {
+    p73_admin_2fa_title: "Seller Central બે-પગલાં ચકાસણી",
+    p73_admin_2fa_copy: "દરેક Seller Central સાઇન-ઇનને 6 અંકનો કોડ સુરક્ષિત કરે છે. તેને તમારા નોંધાયેલા ઇમેઇલ, WhatsApp અથવા SMS નંબર પર મોકલો.",
+    p73_admin_2fa_channel: "ચકાસણી કોડ મોકલો",
+    p73_admin_2fa_code_label: "6 અંકનો ચકાસણી કોડ",
+    p73_admin_2fa_resend: "નવો કોડ મોકલો"
+  }
+};
+
+if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
+  Object.keys(PHASE73_ADMIN_SECURITY_I18N).forEach((lang) => {
+    if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE73_ADMIN_SECURITY_I18N[lang]);
+  });
+}

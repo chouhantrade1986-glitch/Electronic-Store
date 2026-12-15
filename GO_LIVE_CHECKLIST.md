@@ -227,4 +227,59 @@ curl -s https://api.electromart.in/api/metrics
 
 ---
 
+## 12. Pre-Launch & Cloudflare WAF Security Checklist / लॉन्च-पूर्व एवं Cloudflare WAF सुरक्षा चेकलिस्ट
+
+### 12.1 Application security headers (Phase 73 — verified by `backend/tests/phase73-security-hardening.test.js`)
+
+- [ ] `X-Frame-Options: DENY` — the store and Seller Central can never be framed (anti-clickjacking).
+- [ ] `X-Content-Type-Options: nosniff` — no MIME-sniffing escapes.
+- [ ] `Referrer-Policy: strict-origin-when-cross-origin` — full URLs never leak to third parties.
+- [ ] `Permissions-Policy` — `camera`, `microphone`, `geolocation`, `usb` disabled; `payment=(self)` only.
+- [ ] `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload` — production (staging/production profile) **only**; never on localhost.
+- [ ] `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-site`.
+- [ ] Origin allowlist: only `https://electromart.in`, `https://www.electromart.in`, `PUBLIC_STORE_BASE_URL`, `PUBLIC_API_BASE_URL` and `CORS_ALLOWED_ORIGINS` entries may call `/api`; anything else returns `403 CORS_ORIGIN_DENIED`.
+
+### 12.2 Seller Central sign-in hardening
+
+- [ ] Admin sign-in uses `POST /api/auth/admin/login` — never the customer OTP widget.
+- [ ] Brute-force lockout: **5** failed passwords lock the identifier for **30 minutes** (`423 ADMIN_LOGIN_LOCKED`).
+- [ ] Step-up 2FA: a correct password alone returns `428 ADMIN_2FA_REQUIRED` with a 6-digit Email / WhatsApp / SMS code (SHA-256 hash at rest, 5-minute TTL, 30-second resend, 3 attempts → 15-minute lock).
+- [ ] `securityAuditLog` records `admin_login_failed`, `admin_login_locked`, `admin_2fa_challenged`, `admin_2fa_failed`, `admin_2fa_mismatch` and `admin_login_success` with IP, user agent and request id.
+- [ ] `JWT_SECRET` and `PII_ENCRYPTION_KEY` rotated at least once before public launch; no admin password exists in any client bundle.
+
+### 12.3 Server-side price integrity
+
+- [ ] `POST /api/orders` recomputes unit price, GST, coupon discount, gift-card / wallet deduction and the flat **₹99** Express delivery fee on the server.
+- [ ] Client-supplied amounts (`price`, `unitPrice`, `lineTotal`, `subtotal`, `tax`, `shipping`, `discount`, `total`, `giftCardAmount`, `walletAmount`) that disagree are rejected with `400 PRICE_TAMPER_DETECTED` and the mismatch list is logged.
+- [ ] A stale cart still returns `409 CART_CHANGED` from `expectedSubtotal`; the two paths are distinct.
+
+### 12.4 Input sanitisation
+
+- [ ] Reviews, product Q&A, addresses, cancellation / return reasons and gift messages are sanitised recursively (script/style/iframe blocks removed, every tag stripped, `javascript:`/`vbscript:`/`data:text/html` defused).
+- [ ] Passwords, OTP codes, tokens, signatures, keys and card fields are preserved byte-exact (never stripped).
+
+### 12.5 Cloudflare (edge) configuration
+
+- [ ] **SSL/TLS mode: Full (strict)**; *Always Use HTTPS* on; *Automatic HTTPS Rewrites* on; minimum TLS **1.2**; HSTS enabled at the edge as well as in the app.
+- [ ] **WAF managed rules:** Cloudflare OWASP Core Ruleset enabled (paranoia level 1, anomaly threshold default); Cloudflare Managed Ruleset enabled; any false positives on `product-detail.html` / API JSON bodies logged and tuned.
+- [ ] **Bot Fight Mode** or Super Bot Fight Mode enabled; *Definitely automated* → Block.
+- [ ] **Rate limiting rules:** `/api/auth/admin/login` and `/api/auth/login` — 10 requests / minute per IP → block 10 minutes; `/api/auth/otp/*` — 5 requests / 10 minutes per IP; `/api/orders` — 30 requests / minute per IP; `/api/payments/webhooks/*` skipped (signed by Razorpay).
+- [ ] **Under Attack Mode** runbook documented (enable, verify Redis/DB headroom, disable after mitigation).
+- [ ] **Firewall rules:** block non-India traffic on Seller Central (`/admin*`, `auth.html?mode=admin`) unless an allowlisted VPN/office range; block known bad ASNs / Tor for `/api/auth/admin/*`.
+- [ ] **Turnstile:** optional on signup and review submission forms; server-side `siteverify` validation before accepting the request.
+- [ ] **Caching:** `/api/*` bypassed; HTML revalidate; static assets `cache-control: public, max-age=31536000, immutable` via `_headers`/Cloudflare rules.
+- [ ] **Transform/Response headers:** verify all Phase 73 headers survive the Cloudflare proxy (curl `-I` against `https://electromart.in` and `https://api.electromart.in`).
+- [ ] **Origin protection:** firewall the Render/Railway origin to Cloudflare IP ranges only; enable Authenticated Origin Pulls.
+- [ ] **Logs & alerts:** Cloudflare Security Events forwarded to the ops channel; alert on `CORS_ORIGIN_DENIED`, `PRICE_TAMPER_DETECTED`, `ADMIN_LOGIN_LOCKED` spikes.
+
+### 12.6 Final pre-launch gates
+
+- [ ] `node scratch/run_all_tests.js` → **106/106** suites PASS.
+- [ ] `npm --prefix backend run test:unit` → all backend tests PASS.
+- [ ] `npm run smoke:baseline:verify` → **13/13** visual baselines PASS.
+- [ ] `node scratch/test-brand-safety-and-legal-compliance.js` → **PASS** (zero third-party marketplace references).
+- [ ] Penetration-test report or self-assessment attached; no critical/high findings open.
+
+---
+
 **ElectroMart — GO LIVE ✅ / इलेक्ट्रोमार्ट — गो लाइव ✅**

@@ -275,7 +275,6 @@ describe("POST /api/orders edge cases", () => {
       items: [{
         productId: "EM-GC-500",
         quantity: 1,
-        price: 1,
         giftCard: {
           recipientName: "Riya",
           recipientEmail: "riya@example.test",
@@ -287,6 +286,15 @@ describe("POST /api/orders edge cases", () => {
       shippingAddress: "Test address",
       paymentMethod: "upi"
     };
+
+    // Phase 73: a client-supplied price is rejected outright instead of being
+    // silently overridden, so a tampered cart can never reach payment.
+    const tampered = await postOrder("customer-1", {
+      ...body,
+      items: [{ ...body.items[0], price: 1 }]
+    }, "gift-card-order-tampered");
+    assert.equal(tampered.status, 400);
+    assert.equal((await tampered.json()).code, "PRICE_TAMPER_DETECTED");
 
     const response = await postOrder("customer-1", body, "gift-card-order-1");
     const payload = await response.json();
