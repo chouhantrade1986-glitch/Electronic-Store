@@ -51,6 +51,7 @@
   <url><loc>https://electromart.in/review.html</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://electromart.in/faq.html</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://electromart.in/terms-and-conditions.html</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://electromart.in/terms.html</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
   <url><loc>https://electromart.in/shipping-policy.html</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
   <url><loc>https://electromart.in/refund-policy.html</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
   <url><loc>https://electromart.in/accessibility-statement.html</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>

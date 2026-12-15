@@ -138,7 +138,18 @@
     });
   }
 
+  function isDistractionFreePage() {
+    if (document.body && (document.body.hasAttribute('data-em-distraction-free') || document.body.hasAttribute('data-em-no-header'))) {
+      return true;
+    }
+    const meta = document.querySelector('meta[name="em-header"][content="off"]');
+    if (meta) return true;
+    const file = String((window.location && window.location.pathname) || '').split('/').pop() || '';
+    return /^(auth\.html$|login\.html$|register\.html$|admin-login\.html$)/i.test(file);
+  }
+
   function injectHeader() {
+    if (isDistractionFreePage()) return;
     const container = document.getElementById('headerContainer');
     if (!container) return;
     

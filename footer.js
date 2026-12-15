@@ -53,6 +53,7 @@
     footer_shipping: "Shipping Rates & Policies",
     footer_returns: "Returns & Replacements",
     footer_help: "Help",
+    p70_footer_conditions: "Conditions of Use",
     p69_footer_select_language: "Select preferred language",
     p69_footer_currency_inr: "INR - Indian Rupee",
     p69_footer_country_india: "IN India",
@@ -148,6 +149,7 @@
             '<li><a href="shipping-policy.html" ' + i18n("footer_shipping") + '>' + label("footer_shipping") + "</a></li>" +
             '<li><a href="refund-policy.html" ' + i18n("footer_returns") + '>' + label("footer_returns") + "</a></li>" +
             '<li><a href="faq.html" ' + i18n("footer_help") + '>' + label("footer_help") + "</a></li>" +
+            '<li><a href="terms.html" ' + i18n("p70_footer_conditions") + '>' + label("p70_footer_conditions") + "</a></li>" +
           "</ul>" +
         "</div>" +
       "</div>" +
@@ -171,11 +173,12 @@
 
   function isExcludedPage() {
     if (document.body && document.body.hasAttribute("data-em-no-footer")) return true;
+    if (document.body && document.body.hasAttribute("data-em-distraction-free")) return true;
     var meta = document.querySelector('meta[name="em-footer"][content="off"]');
     if (meta) return true;
     var path = (window.location && window.location.pathname) || "";
     var file = path.split("/").pop() || "";
-    return /^(admin-|admin\.html$|qa-|header\.html$)/i.test(file);
+    return /^(admin-|admin\.html$|qa-|header\.html$|auth\.html$|login\.html$|register\.html$|admin-login\.html$)/i.test(file);
   }
 
   function scrollToTop(event) {

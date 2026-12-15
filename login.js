@@ -9,6 +9,7 @@
   const loginStep1 = document.getElementById("loginStep1");
   const loginStep2 = document.getElementById("loginStep2");
   const loginIdentifier = document.getElementById("loginIdentifier");
+  const loginCountryCode = document.getElementById("loginCountryCode");
   const loginContinueBtn = document.getElementById("loginContinueBtn");
   const loginPreviewText = document.getElementById("loginPreviewText");
   const loginChangeIdentifierBtn = document.getElementById("loginChangeIdentifierBtn");
@@ -42,6 +43,13 @@
     if (!authMessage) return;
     authMessage.textContent = msg;
     authMessage.className = `auth-message ${isError ? "error" : "success"}`;
+  }
+
+  function resolvedLoginIdentifier(raw) {
+    const value = String(raw || "").trim();
+    if (!value || value.includes("@")) return value;
+    if (!window.EMAuthSocial) return value;
+    return window.EMAuthSocial.composePhone(value, loginCountryCode) || value;
   }
 
   function clearMessage() {
@@ -167,17 +175,18 @@
         setMessage("Please enter the 6-digit OTP", true);
         return;
       }
+      const resolvedIdentifier = resolvedLoginIdentifier(loginIdentifier.value);
       if (backendLoginChallengeId) {
         loginOtpSubmitBtn.disabled = true;
         try {
           const response = await fetch("/api/auth/otp/verify", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ purpose: "login", challengeId: backendLoginChallengeId, code: enteredOtp,
-              emailOrMobile: loginIdentifier.value.trim(), password: pendingLoginPassword })
+              emailOrMobile: resolvedIdentifier, password: pendingLoginPassword })
           });
           const payload = await response.json();
           if (!response.ok) throw new Error(payload.message || "The verification code could not be confirmed.");
-          completeSignIn(loginIdentifier.value.trim(), payload.user && payload.user.name, payload.user && payload.user.role, payload);
+          completeSignIn(resolvedIdentifier, payload.user && payload.user.name, payload.user && payload.user.role, payload);
         } catch (error) {
           setMessage(error.message || "The verification code could not be confirmed.", true);
           loginOtpSubmitBtn.disabled = false;
@@ -188,7 +197,7 @@
         setMessage("Invalid OTP code. Please try again.", true);
         return;
       }
-      completeSignIn(loginIdentifier.value, "Customer");
+      completeSignIn(resolvedIdentifier, "Customer");
     });
   }
 
@@ -198,7 +207,7 @@
       e.preventDefault();
       clearMessage();
 
-      const identifier = String(loginIdentifier.value || "").trim();
+      const identifier = resolvedLoginIdentifier(loginIdentifier.value);
       const password = String(loginPassword.value || "");
 
       if (!identifier) {

@@ -8169,7 +8169,7 @@
       "auth_show_password": "Show password",
       "auth_hide_password": "Hide password",
       "auth_help_link": "Help",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. or its affiliates"
+      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. or its affiliates"
     },
     "hi": {
       "auth_card_title_signin": "साइन इन करें",
@@ -8186,7 +8186,7 @@
       "auth_show_password": "पासवर्ड दिखाएं",
       "auth_hide_password": "पासवर्ड छिपाएं",
       "auth_help_link": "सहायता",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. या इसके सहयोगी"
+      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. या इसके सहयोगी"
     },
     "ta": {
       "auth_card_title_signin": "உள்நுழைய",
@@ -8203,7 +8203,7 @@
       "auth_show_password": "கடவுச்சொல்லைக் காட்டு",
       "auth_hide_password": "கடவுச்சொல்லை மறைக்கவும்",
       "auth_help_link": "உதவி",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. அல்லது அதன் துணை நிறுவனங்கள்"
+      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. அல்லது அதன் துணை நிறுவனங்கள்"
     },
     "te": {
       "auth_card_title_signin": "సైన్ ఇన్ చేయండి",
@@ -8220,7 +8220,7 @@
       "auth_show_password": "పాస్‌వర్డ్ చూపించు",
       "auth_hide_password": "పాస్‌వర్డ్ దాచు",
       "auth_help_link": "సహాయం",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. లేదా దాని అనుబంధ సంస్థలు"
+      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. లేదా దాని అనుబంధ సంస్థలు"
     },
     "kn": {
       "auth_card_title_signin": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -8237,7 +8237,7 @@
       "auth_show_password": "ಪಾಸ್ವರ್ಡ್ ತೋರಿಸಿ",
       "auth_hide_password": "ಪಾಸ್ವರ್ಡ್ ಮರೆಮಾಡಿ",
       "auth_help_link": "ಸಹಾಯ",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. ಅಥವಾ ಅದರ ಅಂಗಸಂಸ್ಥೆಗಳು"
+      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. ಅಥವಾ ಅದರ ಅಂಗಸಂಸ್ಥೆಗಳು"
     },
     "ml": {
       "auth_card_title_signin": "സൈൻ ഇൻ ചെയ്യുക",
@@ -8254,7 +8254,7 @@
       "auth_show_password": "പാസ്‌വേഡ് കാണിക്കുക",
       "auth_hide_password": "പാസ്‌വേഡ് മറയ്ക്കുക",
       "auth_help_link": "സഹായം",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. അല്ലെങ്കിൽ അതിന്റെ അനുബന്ധ സ്ഥാപനങ്ങൾ"
+      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. അല്ലെങ്കിൽ അതിന്റെ അനുബന്ധ സ്ഥാപനങ്ങൾ"
     },
     "bn": {
       "auth_card_title_signin": "সাইন ইন করুন",
@@ -8271,7 +8271,7 @@
       "auth_show_password": "পাসওয়ার্ড দেখান",
       "auth_hide_password": "পাসওয়ার্ড লুকান",
       "auth_help_link": "সহায়তা",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. বা এর সহযোগীরা"
+      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. বা এর সহযোগীরা"
     },
     "mr": {
       "auth_card_title_signin": "साइन इन करा",
@@ -8288,7 +8288,7 @@
       "auth_show_password": "पासवर्ड दाखवा",
       "auth_hide_password": "पासवर्ड लपवा",
       "auth_help_link": "मदत",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. किंवा त्याचे सहयोगी"
+      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. किंवा त्याचे सहयोगी"
     },
     "ur": {
       "auth_card_title_signin": "سائن ان کریں",
@@ -8305,7 +8305,7 @@
       "auth_show_password": "پاس ورڈ دکھائیں",
       "auth_hide_password": "پاس ورڈ چھپائیں",
       "auth_help_link": "مدد",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. یا اس کے ملحقہ ادارے"
+      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. یا اس کے ملحقہ ادارے"
     },
     "pa": {
       "auth_card_title_signin": "ਸਾਈਨ ਇਨ ਕਰੋ",
@@ -8322,7 +8322,7 @@
       "auth_show_password": "ਪਾਸਵਰਡ ਦਿਖਾਓ",
       "auth_hide_password": "ਪਾਸਵਰਡ ਲੁਕਾਓ",
       "auth_help_link": "ਮਦਦ",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. ਜਾਂ ਇਸਦੇ ਸਹਿਯੋਗੀ"
+      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. ਜਾਂ ਇਸਦੇ ਸਹਿਯੋਗੀ"
     },
     "gu": {
       "auth_card_title_signin": "સાઇન ઇન કરો",
@@ -8339,7 +8339,7 @@
       "auth_show_password": "પાસવર્ડ બતાવો",
       "auth_hide_password": "પાસવર્ડ છુપાવો",
       "auth_help_link": "મદદ",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. અથવા તેની સંલગ્ન કંપનીઓ"
+      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. અથવા તેની સંલગ્ન કંપનીઓ"
     }
   };
 
@@ -32363,5 +32363,357 @@ var PHASE69_UNIVERSAL_FOOTER_I18N = {
 if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
   Object.keys(PHASE69_UNIVERSAL_FOOTER_I18N).forEach((lang) => {
     if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE69_UNIVERSAL_FOOTER_I18N[lang]);
+  });
+}
+
+/* ==========================================================================
+   Phase 70 — Global auth: social sign-in, international country codes,
+   distraction-free auth chrome and the Conditions of Use page.
+   ========================================================================== */
+var PHASE70_GLOBAL_AUTH_I18N = {
+  en: {
+    p70_auth_continue_google: "Continue with Google",
+    p70_auth_continue_facebook: "Continue with Facebook",
+    p70_auth_continue_apple: "Continue with Apple",
+    p70_auth_social_or: "or continue with",
+    p70_auth_social_note: "We never post to your social account without permission.",
+    p70_auth_social_connecting: "Signing you in with {provider}…",
+    p70_auth_social_success: "Signed in with {provider}. Redirecting…",
+    p70_auth_social_failed: "Social sign-in could not be completed. Please try again.",
+    p70_country_code_label: "Country code",
+    p70_phone_invalid: "Enter a valid mobile number with 7 to 15 digits for the selected country.",
+    p70_footer_conditions: "Conditions of Use",
+    p70_terms_title: "Conditions of Use",
+    p70_terms_updated: "Last updated: December 15, 2026",
+    p70_terms_intro: "These Conditions of Use govern your access to and use of ElectroMart.",
+    p70_terms_accept_title: "1. Acceptance of these Conditions",
+    p70_terms_accept_body: "By creating an account, signing in or shopping on ElectroMart you accept these Conditions of Use, our Privacy Notice and our store policies.",
+    p70_terms_account_title: "2. Your account and security",
+    p70_terms_account_body: "Keep your password confidential and use a valid email address or mobile number that belongs to you. You are responsible for activity on your account.",
+    p70_terms_orders_title: "3. Orders, pricing and payments",
+    p70_terms_orders_body: "Orders are confirmed after payment authorisation. Prices are shown in Indian rupees and include applicable taxes unless stated otherwise. We may cancel orders affected by pricing, stock or fraud checks.",
+    p70_terms_shipping_title: "4. Delivery and returns",
+    p70_terms_shipping_body: "Delivery timelines are estimates. Eligible products can be returned within the stated return window, subject to product condition and policy checks.",
+    p70_terms_use_title: "5. Acceptable use",
+    p70_terms_use_body: "Do not misuse the storefront, attempt unauthorised access, scrape content or place fraudulent orders.",
+    p70_terms_contact_title: "6. Contact",
+    p70_terms_contact_body: "For questions about these Conditions, contact our support team from your account or write to legal@electromart.in.",
+    p70_terms_note: "This page is maintained by ElectroMart and is subject to legal review before production publication."
+  },
+  hi: {
+    p70_auth_continue_google: "Google से जारी रखें",
+    p70_auth_continue_facebook: "Facebook से जारी रखें",
+    p70_auth_continue_apple: "Apple से जारी रखें",
+    p70_auth_social_or: "या इसके साथ जारी रखें",
+    p70_auth_social_note: "हम आपकी अनुमति के बिना आपके सोशल खाते पर कुछ भी पोस्ट नहीं करते।",
+    p70_auth_social_connecting: "{provider} के साथ साइन इन किया जा रहा है…",
+    p70_auth_social_success: "{provider} के साथ साइन इन हो गया। रीडायरेक्ट किया जा रहा है…",
+    p70_auth_social_failed: "सोशल साइन-इन पूरा नहीं हो सका। कृपया पुनः प्रयास करें।",
+    p70_country_code_label: "देश कोड",
+    p70_phone_invalid: "चुने गए देश के लिए 7 से 15 अंकों का मान्य मोबाइल नंबर दर्ज करें।",
+    p70_footer_conditions: "उपयोग की शर्तें",
+    p70_terms_title: "उपयोग की शर्तें",
+    p70_terms_updated: "अंतिम अद्यतन: 15 दिसंबर 2026",
+    p70_terms_intro: "ये उपयोग की शर्तें ElectroMart तक आपकी पहुँच और उपयोग को नियंत्रित करती हैं।",
+    p70_terms_accept_title: "1. इन शर्तों की स्वीकृति",
+    p70_terms_accept_body: "ElectroMart पर खाता बनाकर, साइन इन करके या खरीदारी करके आप इन उपयोग की शर्तों, हमारी गोपनीयता सूचना और स्टोर नीतियों को स्वीकार करते हैं।",
+    p70_terms_account_title: "2. आपका खाता और सुरक्षा",
+    p70_terms_account_body: "अपना पासवर्ड गोपनीय रखें और अपना वैध ईमेल पता या मोबाइल नंबर उपयोग करें। आपके खाते की गतिविधि की जिम्मेदारी आपकी है।",
+    p70_terms_orders_title: "3. ऑर्डर, कीमतें और भुगतान",
+    p70_terms_orders_body: "भुगतान स्वीकृति के बाद ऑर्डर की पुष्टि होती है। कीमतें भारतीय रुपयों में दिखाई जाती हैं और लागू कर सहित हैं। कीमत, स्टॉक या धोखाधड़ी जाँच से प्रभावित ऑर्डर रद्द किए जा सकते हैं।",
+    p70_terms_shipping_title: "4. डिलीवरी और वापसी",
+    p70_terms_shipping_body: "डिलीवरी समय अनुमानित हैं। पात्र उत्पाद निर्धारित अवधि में वापस किए जा सकते हैं, उत्पाद की स्थिति और नीति जाँच के अधीन।",
+    p70_terms_use_title: "5. स्वीकार्य उपयोग",
+    p70_terms_use_body: "स्टोरफ्रंट का दुरुपयोग न करें, अनधिकृत पहुँच का प्रयास न करें, सामग्री स्क्रैप न करें या धोखाधड़ी वाले ऑर्डर न दें।",
+    p70_terms_contact_title: "6. संपर्क",
+    p70_terms_contact_body: "इन शर्तों के बारे में प्रश्नों के लिए अपने खाते से सहायता टीम से संपर्क करें या legal@electromart.in पर लिखें।",
+    p70_terms_note: "यह पृष्ठ ElectroMart द्वारा अनुरक्षित है और प्रकाशन से पहले कानूनी समीक्षा के अधीन है।"
+  },
+  ta: {
+    p70_auth_continue_google: "Google மூலம் தொடரவும்",
+    p70_auth_continue_facebook: "Facebook மூலம் தொடரவும்",
+    p70_auth_continue_apple: "Apple மூலம் தொடரவும்",
+    p70_auth_social_or: "அல்லது இதன் மூலம் தொடரவும்",
+    p70_auth_social_note: "உங்கள் அனுமதியின்றி உங்கள் சமூகக் கணக்கில் நாங்கள் எதையும் பதிவிடுவதில்லை.",
+    p70_auth_social_connecting: "{provider} மூலம் உள்நுழைகிறது…",
+    p70_auth_social_success: "{provider} மூலம் உள்நுழைந்தது. திருப்பிவிடப்படுகிறது…",
+    p70_auth_social_failed: "சமூக உள்நுழைவை முடிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    p70_country_code_label: "நாட்டுக் குறியீடு",
+    p70_phone_invalid: "தேர்ந்தெடுத்த நாட்டிற்கு 7 முதல் 15 இலக்கங்கள் கொண்ட சரியான கைபேசி எண்ணை உள்ளிடவும்.",
+    p70_footer_conditions: "பயன்பாட்டு விதிமுறைகள்",
+    p70_terms_title: "பயன்பாட்டு விதிமுறைகள்",
+    p70_terms_updated: "கடைசியாக புதுப்பிக்கப்பட்டது: 15 டிசம்பர் 2026",
+    p70_terms_intro: "இந்த பயன்பாட்டு விதிமுறைகள் ElectroMart அணுகல் மற்றும் பயன்பாட்டை நிர்வகிக்கின்றன.",
+    p70_terms_accept_title: "1. இந்த விதிமுறைகளை ஏற்றுக்கொள்வது",
+    p70_terms_accept_body: "ElectroMart இல் கணக்கை உருவாக்கி, உள்நுழைந்து அல்லது வாங்குவதன் மூலம் இந்த பயன்பாட்டு விதிமுறைகள், எங்கள் தனியுரிமை அறிவிப்பு மற்றும் கடைக் கொள்கைகளை ஏற்கிறீர்கள்.",
+    p70_terms_account_title: "2. உங்கள் கணக்கு மற்றும் பாதுகாப்பு",
+    p70_terms_account_body: "உங்கள் கடவுச்சொல்லை ரகசியமாக வைத்திருங்கள், உங்களுக்கு சொந்தமான சரியான மின்னஞ்சல் அல்லது கைபேசி எண்ணைப் பயன்படுத்துங்கள். உங்கள் கணக்கின் செயல்பாடுகளுக்கு நீங்களே பொறுப்பு.",
+    p70_terms_orders_title: "3. ஆர்டர்கள், விலைகள் மற்றும் பணம்",
+    p70_terms_orders_body: "பணம் அங்கீகரிக்கப்பட்ட பிறகு ஆர்டர்கள் உறுதிசெய்யப்படும். விலைகள் இந்திய ரூபாயில் காட்டப்படும், பொருந்தும் வரிகள் உட்பட. விலை, சரக்கு அல்லது மோசடி சோதனை பாதித்த ஆர்டர்களை ரத்து செய்யலாம்.",
+    p70_terms_shipping_title: "4. டெலிவரி மற்றும் திரும்பப் பெறுதல்",
+    p70_terms_shipping_body: "டெலிவரி நேரங்கள் மதிப்பீடுகள். தகுதியான பொருட்களை குறிப்பிட்ட காலத்தில் திருப்பி அளிக்கலாம், பொருள் நிலை மற்றும் கொள்கை சோதனைகளுக்கு உட்பட்டது.",
+    p70_terms_use_title: "5. ஏற்ற பயன்பாடு",
+    p70_terms_use_body: "ஸ்டோர்ஃபிரண்ட்டை தவறாகப் பயன்படுத்தவோ, அனுமதியற்ற அணுகலை முயலவோ, உள்ளடக்கத்தை ஸ்கிராப் செய்யவோ அல்லது மோசடி ஆர்டர்களை இடவோ வேண்டாம்.",
+    p70_terms_contact_title: "6. தொடர்பு",
+    p70_terms_contact_body: "இந்த விதிமுறைகள் குறித்த கேள்விகளுக்கு உங்கள் கணக்கிலிருந்து ஆதரவுக் குழுவைத் தொடர்பு கொள்ளுங்கள் அல்லது legal@electromart.in க்கு எழுதுங்கள்.",
+    p70_terms_note: "இந்தப் பக்கம் ElectroMart ஆல் பராமரிக்கப்படுகிறது, வெளியீட்டுக்கு முன் சட்ட ஆய்வுக்கு உட்பட்டது."
+  },
+  te: {
+    p70_auth_continue_google: "Google తో కొనసాగండి",
+    p70_auth_continue_facebook: "Facebook తో కొనసాగండి",
+    p70_auth_continue_apple: "Apple తో కొనసాగండి",
+    p70_auth_social_or: "లేదా దీనితో కొనసాగండి",
+    p70_auth_social_note: "మీ అనుమతి లేకుండా మేము మీ సోషల్ ఖాతాలో ఏదీ పోస్ట్ చేయము.",
+    p70_auth_social_connecting: "{provider} తో సైన్ ఇన్ చేస్తోంది…",
+    p70_auth_social_success: "{provider} తో సైన్ ఇన్ అయింది. దారి మళ్లిస్తోంది…",
+    p70_auth_social_failed: "సోషల్ సైన్-ఇన్ పూర్తి కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.",
+    p70_country_code_label: "దేశ కోడ్",
+    p70_phone_invalid: "ఎంచుకున్న దేశానికి 7 నుండి 15 అంకెల చెల్లుబాటు అయ్యే మొబైల్ నంబర్ నమోదు చేయండి.",
+    p70_footer_conditions: "వినియోగ నిబంధనలు",
+    p70_terms_title: "వినియోగ నిబంధనలు",
+    p70_terms_updated: "చివరిగా నవీకరించబడింది: 15 డిసెంబర్ 2026",
+    p70_terms_intro: "ఈ వినియోగ నిబంధనలు ElectroMart యాక్సెస్ మరియు వినియోగాన్ని నియంత్రిస్తాయి.",
+    p70_terms_accept_title: "1. ఈ నిబంధనల అంగీకారం",
+    p70_terms_accept_body: "ElectroMart లో ఖాతా సృష్టించి, సైన్ ఇన్ చేయడం లేదా కొనుగోలు చేయడం ద్వారా మీరు ఈ వినియోగ నిబంధనలు, మా గోప్యతా నోటీసు మరియు స్టోర్ విధానాలను అంగీకరిస్తారు.",
+    p70_terms_account_title: "2. మీ ఖాతా మరియు భద్రత",
+    p70_terms_account_body: "మీ పాస్‌వర్డ్‌ను గోప్యంగా ఉంచండి, మీకు చెందిన సరైన ఇమెయిల్ లేదా మొబైల్ నంబర్ వాడండి. మీ ఖాతా కార్యకలాపాల బాధ్యత మీదే.",
+    p70_terms_orders_title: "3. ఆర్డర్లు, ధరలు మరియు చెల్లింపులు",
+    p70_terms_orders_body: "చెల్లింపు ఆమోదం తర్వాత ఆర్డర్లు నిర్ధారిస్తాయి. ధరలు భారతీయ రూపాయలలో చూపబడతాయి, వర్తించే పన్నులతో సహా. ధర, స్టాక్ లేదా మోసం తనిఖీ ప్రభావిత ఆర్డర్లను రద్దు చేయవచ్చు.",
+    p70_terms_shipping_title: "4. డెలివరీ మరియు రిటర్న్లు",
+    p70_terms_shipping_body: "డెలివరీ సమయాలు అంచనాలు. అర్హత ఉన్న ఉత్పత్తులు నిర్దిష్ట వ్యవధిలో తిరిగి ఇవ్వవచ్చు, ఉత్పత్తి పరిస్థితి మరియు విధాన తనిఖీలకు లోబడి.",
+    p70_terms_use_title: "5. ఆమోదయోగ్యమైన వినియోగం",
+    p70_terms_use_body: "స్టోర్‌ఫ్రంట్‌ను దుర్వినియోగం చేయవద్దు, అనధికార ప్రాప్యత ప్రయత్నించవద్దు, కంటెంట్‌ను స్క్రాప్ చేయవద్దు లేదా మోసపూరిత ఆర్డర్లు పెట్టవద్దు.",
+    p70_terms_contact_title: "6. సంప్రదించండి",
+    p70_terms_contact_body: "ఈ నిబంధనల గురించి ప్రశ్నలకు మీ ఖాతా నుండి సహాయ బృందాన్ని సంప్రదించండి లేదా legal@electromart.in కు రాయండి.",
+    p70_terms_note: "ఈ పేజీ ElectroMart నిర్వహిస్తుంది మరియు ప్రచురణకు ముందు చట్టపరమైన సమీక్షకు లోబడి ఉంటుంది."
+  },
+  kn: {
+    p70_auth_continue_google: "Google ನೊಂದಿಗೆ ಮುಂದುವರಿಸಿ",
+    p70_auth_continue_facebook: "Facebook ನೊಂದಿಗೆ ಮುಂದುವರಿಸಿ",
+    p70_auth_continue_apple: "Apple ನೊಂದಿಗೆ ಮುಂದುವರಿಸಿ",
+    p70_auth_social_or: "ಅಥವಾ ಇದರೊಂದಿಗೆ ಮುಂದುವರಿಸಿ",
+    p70_auth_social_note: "ನಿಮ್ಮ ಅನುಮತಿ ಇಲ್ಲದೆ ನಾವು ನಿಮ್ಮ ಸಾಮಾಜಿಕ ಖಾತೆಯಲ್ಲಿ ಏನನ್ನೂ ಪೋಸ್ಟ್ ಮಾಡುವುದಿಲ್ಲ.",
+    p70_auth_social_connecting: "{provider} ನೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಆಗುತ್ತಿದೆ…",
+    p70_auth_social_success: "{provider} ನೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಆಯಿತು. ಮರುನಿರ್ದೇಶಿಸಲಾಗುತ್ತಿದೆ…",
+    p70_auth_social_failed: "ಸಾಮಾಜಿಕ ಸೈನ್-ಇನ್ ಪೂರ್ಣಗೊಳ್ಳಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    p70_country_code_label: "ದೇಶ ಕೋಡ್",
+    p70_phone_invalid: "ಆಯ್ದ ದೇಶಕ್ಕೆ 7 ರಿಂದ 15 ಅಂಕಿಗಳ ಮಾನ್ಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.",
+    p70_footer_conditions: "ಬಳಕೆಯ ನಿಯಮಗಳು",
+    p70_terms_title: "ಬಳಕೆಯ ನಿಯಮಗಳು",
+    p70_terms_updated: "ಕೊನೆಯ ನವೀಕರಣ: 15 ಡಿಸೆಂಬರ್ 2026",
+    p70_terms_intro: "ಈ ಬಳಕೆಯ ನಿಯಮಗಳು ElectroMart ಪ್ರವೇಶ ಮತ್ತು ಬಳಕೆಯನ್ನು ನಿಯಂತ್ರಿಸುತ್ತವೆ.",
+    p70_terms_accept_title: "1. ಈ ನಿಯಮಗಳ ಸ್ವೀಕಾರ",
+    p70_terms_accept_body: "ElectroMart ನಲ್ಲಿ ಖಾತೆ ರಚಿಸುವ, ಸೈನ್ ಇನ್ ಮಾಡುವ ಅಥವಾ ಖರೀದಿಸುವ ಮೂಲಕ ನೀವು ಈ ಬಳಕೆಯ ನಿಯಮಗಳು, ನಮ್ಮ ಗೌಪ್ಯತಾ ಸೂಚನೆ ಮತ್ತು ಅಂಗಡಿ ನೀತಿಗಳನ್ನು ಒಪ್ಪುತ್ತೀರಿ.",
+    p70_terms_account_title: "2. ನಿಮ್ಮ ಖಾತೆ ಮತ್ತು ಭದ್ರತೆ",
+    p70_terms_account_body: "ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಗೋಪ್ಯವಾಗಿಡಿ ಮತ್ತು ನಿಮ್ಮದೇ ಆದ ಮಾನ್ಯ ಇಮೇಲ್ ಅಥವಾ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಬಳಸಿ. ನಿಮ್ಮ ಖಾತೆಯ ಚಟುವಟಿಕೆಗೆ ನೀವೇ ಜವಾಬ್ದಾರರು.",
+    p70_terms_orders_title: "3. ಆರ್ಡರ್‌ಗಳು, ಬೆಲೆಗಳು ಮತ್ತು ಪಾವತಿಗಳು",
+    p70_terms_orders_body: "ಪಾವತಿ ಅನುಮೋದನೆಯ ನಂತರ ಆರ್ಡರ್‌ಗಳು ದೃಢೀಕರಿಸಲಾಗುತ್ತದೆ. ಬೆಲೆಗಳು ಭಾರತೀಯ ರೂಪಾಯಿಗಳಲ್ಲಿ ತೋರಿಸಲಾಗುತ್ತದೆ, ಅನ್ವಯವಾಗುವ ತೆರಿಗೆಗಳೊಂದಿಗೆ. ಬೆಲೆ, ಸ್ಟಾಕ್ ಅಥವಾ ವಂಚನೆ ಪರಿಶೀಲನೆ ಬಾಧಿತ ಆರ್ಡರ್‌ಗಳನ್ನು ರದ್ದು ಮಾಡಬಹುದು.",
+    p70_terms_shipping_title: "4. ವಿತರಣೆ ಮತ್ತು ಮರಳಿಸುವಿಕೆ",
+    p70_terms_shipping_body: "ವಿತರಣಾ ಸಮಯಗಳು ಅಂದಾಜು. ಅರ್ಹ ಉತ್ಪನ್ನಗಳನ್ನು ನಿಗದಿತ ಅವಧಿಯಲ್ಲಿ ಮರಳಿಸಬಹುದು, ಉತ್ಪನ್ನ ಸ್ಥಿತಿ ಮತ್ತು ನೀತಿ ಪರಿಶೀಲನೆಗಳಿಗೆ ಒಳಪಟ್ಟಿದೆ.",
+    p70_terms_use_title: "5. ಸ್ವೀಕಾರಾರ್ಹ ಬಳಕೆ",
+    p70_terms_use_body: "ಸ್ಟೋರ್‌ಫ್ರಂಟ್ ಅನ್ನು ದುರುಪಯೋಗಪಡಿಸಬೇಡಿ, ಅನಧಿಕೃತ ಪ್ರವೇಶ ಪ್ರಯತ್ನಿಸಬೇಡಿ, ವಿಷಯವನ್ನು ಸ್ಕ್ರ್ಯಾಪ್ ಮಾಡಬೇಡಿ ಅಥವಾ ವಂಚನೆಯ ಆರ್ಡರ್‌ಗಳನ್ನು ಇಡಬೇಡಿ.",
+    p70_terms_contact_title: "6. ಸಂಪರ್ಕ",
+    p70_terms_contact_body: "ಈ ನಿಯಮಗಳ ಬಗ್ಗೆ ಪ್ರಶ್ನೆಗಳಿಗೆ ನಿಮ್ಮ ಖಾತೆಯಿಂದ ಬೆಂಬಲ ತಂಡವನ್ನು ಸಂಪರ್ಕಿಸಿ ಅಥವಾ legal@electromart.in ಗೆ ಬರೆಯಿರಿ.",
+    p70_terms_note: "ಈ ಪುಟವನ್ನು ElectroMart ನಿರ್ವಹಿಸುತ್ತದೆ ಮತ್ತು ಪ್ರಕಟಣೆಗೆ ಮೊದಲು ಕಾನೂನು ಪರಿಶೀಲನೆಗೆ ಒಳಪಟ್ಟಿದೆ."
+  },
+  ml: {
+    p70_auth_continue_google: "Google ഉപയോഗിച്ച് തുടരുക",
+    p70_auth_continue_facebook: "Facebook ഉപയോഗിച്ച് തുടരുക",
+    p70_auth_continue_apple: "Apple ഉപയോഗിച്ച് തുടരുക",
+    p70_auth_social_or: "അല്ലെങ്കിൽ ഇതിലൂടെ തുടരുക",
+    p70_auth_social_note: "നിങ്ങളുടെ അനുമതിയില്ലാതെ നിങ്ങളുടെ സോഷ്യൽ അക്കൗണ്ടിൽ ഞങ്ങൾ ഒന്നും പോസ്റ്റ് ചെയ്യുന്നില്ല.",
+    p70_auth_social_connecting: "{provider} ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുന്നു…",
+    p70_auth_social_success: "{provider} ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്തു. റീഡയറക്ട് ചെയ്യുന്നു…",
+    p70_auth_social_failed: "സോഷ്യൽ സൈൻ-ഇൻ പൂർത്തിയാക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.",
+    p70_country_code_label: "രാജ്യ കോഡ്",
+    p70_phone_invalid: "തിരഞ്ഞെടുത്ത രാജ്യത്തിന് 7 മുതൽ 15 അക്കങ്ങളുള്ള സാധുവായ മൊബൈൽ നമ്പർ നൽകുക.",
+    p70_footer_conditions: "ഉപയോഗ നിബന്ധനകൾ",
+    p70_terms_title: "ഉപയോഗ നിബന്ധനകൾ",
+    p70_terms_updated: "അവസാനം അപ്ഡേറ്റ് ചെയ്തത്: 2026 ഡിസംബർ 15",
+    p70_terms_intro: "ഈ ഉപയോഗ നിബന്ധനകൾ ElectroMart-ലേക്കുള്ള പ്രവേശനവും ഉപയോഗവും നിയന്ത്രിക്കുന്നു.",
+    p70_terms_accept_title: "1. ഈ നിബന്ധനകൾ അംഗീകരിക്കൽ",
+    p70_terms_accept_body: "ElectroMart-ൽ അക്കൗണ്ട് സൃഷ്ടിച്ചോ സൈൻ ഇൻ ചെയ്തോ വാങ്ങലുകൾ നടത്തിയോ നിങ്ങൾ ഈ ഉപയോഗ നിബന്ധനകളും ഞങ്ങളുടെ സ്വകാര്യതാ അറിയിപ്പും സ്റ്റോർ നയങ്ങളും അംഗീകരിക്കുന്നു.",
+    p70_terms_account_title: "2. നിങ്ങളുടെ അക്കൗണ്ടും സുരക്ഷയും",
+    p70_terms_account_body: "നിങ്ങളുടെ പാസ്‌വേഡ് രഹസ്യമായി സൂക്ഷിക്കുക, നിങ്ങൾക്ക് സ്വന്തമായ സാധുവായ ഇമെയിൽ അല്ലെങ്കിൽ മൊബൈൽ നമ്പർ ഉപയോഗിക്കുക. അക്കൗണ്ടിലെ പ്രവർത്തനങ്ങൾക്ക് നിങ്ങളാണ് ഉത്തരവാദി.",
+    p70_terms_orders_title: "3. ഓർഡറുകൾ, വിലകൾ, പേയ്‌മെന്റുകൾ",
+    p70_terms_orders_body: "പേയ്‌മെന്റ് അംഗീകരിച്ചതിന് ശേഷം ഓർഡറുകൾ സ്ഥിരീകരിക്കും. വിലകൾ ഇന്ത്യൻ രൂപയിൽ കാണിക്കുന്നു, ബാധകമായ നികുതികൾ ഉൾപ്പെടെ. വില, സ്റ്റോക്ക് അല്ലെങ്കിൽ തട്ടിപ്പ് പരിശോധന ബാധിച്ച ഓർഡറുകൾ റദ്ദാക്കാം.",
+    p70_terms_shipping_title: "4. ഡെലിവറിയും തിരികെ നൽകലും",
+    p70_terms_shipping_body: "ഡെലിവറി സമയങ്ങൾ കണക്കുകൾ മാത്രമാണ്. യോഗ്യമായ ഉൽപ്പന്നങ്ങൾ നിശ്ചിത കാലയളവിൽ തിരികെ നൽകാം, ഉൽപ്പന്ന അവസ്ഥയും നയ പരിശോധനകളും അനുസരിച്ച്.",
+    p70_terms_use_title: "5. അനുവദനീയമായ ഉപയോഗം",
+    p70_terms_use_body: "സ്റ്റോർഫ്രണ്ട് ദുരുപയോഗം ചെയ്യരുത്, അനധികൃത പ്രവേശനം ശ്രമിക്കരുത്, ഉള്ളടക്കം സ്ക്രാപ്പ് ചെയ്യരുത്, വഞ്ചനാപരമായ ഓർഡറുകൾ നൽകരുത്.",
+    p70_terms_contact_title: "6. ബന്ധപ്പെടുക",
+    p70_terms_contact_body: "ഈ നിബന്ധനകളെക്കുറിച്ചുള്ള ചോദ്യങ്ങൾക്ക് നിങ്ങളുടെ അക്കൗണ്ടിൽ നിന്ന് പിന്തുണാ സംഘത്തെ ബന്ധപ്പെടുക അല്ലെങ്കിൽ legal@electromart.in-ലേക്ക് എഴുതുക.",
+    p70_terms_note: "ഈ പേജ് ElectroMart പരിപാലിക്കുന്നു, പ്രസിദ്ധീകരണത്തിന് മുമ്പ് നിയമപരമായ പരിശോധനയ്ക്ക് വിധേയമാണ്."
+  },
+  bn: {
+    p70_auth_continue_google: "Google দিয়ে চালিয়ে যান",
+    p70_auth_continue_facebook: "Facebook দিয়ে চালিয়ে যান",
+    p70_auth_continue_apple: "Apple দিয়ে চালিয়ে যান",
+    p70_auth_social_or: "অথবা এর মাধ্যমে চালিয়ে যান",
+    p70_auth_social_note: "আপনার অনুমতি ছাড়া আমরা আপনার সোশ্যাল অ্যাকাউন্টে কিছু পোস্ট করি না।",
+    p70_auth_social_connecting: "{provider} দিয়ে সাইন ইন হচ্ছে…",
+    p70_auth_social_success: "{provider} দিয়ে সাইন ইন হয়েছে। রিডাইরেক্ট করা হচ্ছে…",
+    p70_auth_social_failed: "সোশ্যাল সাইন-ইন সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।",
+    p70_country_code_label: "দেশ কোড",
+    p70_phone_invalid: "নির্বাচিত দেশের জন্য ৭ থেকে ১৫ অঙ্কের বৈধ মোবাইল নম্বর লিখুন।",
+    p70_footer_conditions: "ব্যবহারের শর্তাবলি",
+    p70_terms_title: "ব্যবহারের শর্তাবলি",
+    p70_terms_updated: "সর্বশেষ হালনাগাদ: ১৫ ডিসেম্বর ২০২৬",
+    p70_terms_intro: "এই ব্যবহারের শর্তাবলি ElectroMart-এ আপনার প্রবেশাধিকার ও ব্যবহার নিয়ন্ত্রণ করে।",
+    p70_terms_accept_title: "১. এই শর্তাবলি গ্রহণ",
+    p70_terms_accept_body: "ElectroMart-এ অ্যাকাউন্ট তৈরি, সাইন ইন বা কেনাকাটা করে আপনি এই ব্যবহারের শর্তাবলি, আমাদের গোপনীয়তা বিজ্ঞপ্তি ও স্টোর নীতিমালা গ্রহণ করেন।",
+    p70_terms_account_title: "২. আপনার অ্যাকাউন্ট ও নিরাপত্তা",
+    p70_terms_account_body: "আপনার পাসওয়ার্ড গোপন রাখুন এবং আপনার নিজের বৈধ ইমেল বা মোবাইল নম্বর ব্যবহার করুন। আপনার অ্যাকাউন্টের কার্যকলাপের দায়িত্ব আপনার।",
+    p70_terms_orders_title: "৩. অর্ডার, মূল্য ও পেমেন্ট",
+    p70_terms_orders_body: "পেমেন্ট অনুমোদনের পরে অর্ডার নিশ্চিত হয়। মূল্য ভারতীয় টাকায় দেখানো হয় এবং প্রযোজ্য কর সহ। মূল্য, স্টক বা প্রতারণা যাচাই দ্বারা প্রভাবিত অর্ডার বাতিল করা হতে পারে।",
+    p70_terms_shipping_title: "৪. ডেলিভারি ও ফেরত",
+    p70_terms_shipping_body: "ডেলিভারির সময় আনুমানিক। যোগ্য পণ্য নির্ধারিত সময়ের মধ্যে ফেরত দেওয়া যায়, পণ্যের অবস্থা ও নীতি যাচাই সাপেক্ষে।",
+    p70_terms_use_title: "৫. গ্রহণযোগ্য ব্যবহার",
+    p70_terms_use_body: "স্টোরফ্রন্টের অপব্যবহার করবেন না, অননুমোদিত প্রবেশের চেষ্টা করবেন না, কনটেন্ট স্ক্র্যাপ করবেন না বা প্রতারণামূলক অর্ডার দেবেন না।",
+    p70_terms_contact_title: "৬. যোগাযোগ",
+    p70_terms_contact_body: "এই শর্তাবলি সম্পর্কে প্রশ্নের জন্য আপনার অ্যাকাউন্ট থেকে সহায়তা দলের সাথে যোগাযোগ করুন বা legal@electromart.in-এ লিখুন।",
+    p70_terms_note: "এই পৃষ্ঠাটি ElectroMart পরিচালনা করে এবং প্রকাশের আগে আইনি পর্যালোচনার সাপেক্ষ।"
+  },
+  mr: {
+    p70_auth_continue_google: "Google सह सुरू ठेवा",
+    p70_auth_continue_facebook: "Facebook सह सुरू ठेवा",
+    p70_auth_continue_apple: "Apple सह सुरू ठेवा",
+    p70_auth_social_or: "किंवा यासह सुरू ठेवा",
+    p70_auth_social_note: "तुमच्या परवानगीशिवाय आम्ही तुमच्या सोशल खात्यावर काहीही पोस्ट करत नाही.",
+    p70_auth_social_connecting: "{provider} सह साइन इन होत आहे…",
+    p70_auth_social_success: "{provider} सह साइन इन झाले. पुनर्निर्देशित करत आहे…",
+    p70_auth_social_failed: "सोशल साइन-इन पूर्ण होऊ शकले नाही. कृपया पुन्हा प्रयत्न करा.",
+    p70_country_code_label: "देश कोड",
+    p70_phone_invalid: "निवडलेल्या देशासाठी 7 ते 15 अंकांचा वैध मोबाइल क्रमांक टाका.",
+    p70_footer_conditions: "वापरण्याच्या अटी",
+    p70_terms_title: "वापरण्याच्या अटी",
+    p70_terms_updated: "शेवटचे अद्यतन: 15 डिसेंबर 2026",
+    p70_terms_intro: "या वापरण्याच्या अटी ElectroMart मधील तुमचा प्रवेश आणि वापर नियंत्रित करतात.",
+    p70_terms_accept_title: "1. या अटींची स्वीकृती",
+    p70_terms_accept_body: "ElectroMart वर खाते तयार करून, साइन इन करून किंवा खरेदी करून तुम्ही या वापरण्याच्या अटी, आमची गोपनीयता सूचना आणि स्टोअर धोरणे स्वीकारता.",
+    p70_terms_account_title: "2. तुमचे खाते आणि सुरक्षा",
+    p70_terms_account_body: "तुमचा पासवर्ड गुप्त ठेवा आणि तुमचा स्वतःचा वैध ईमेल किंवा मोबाइल क्रमांक वापरा. तुमच्या खात्यातील क्रियाकलापांची जबाबदारी तुमची आहे.",
+    p70_terms_orders_title: "3. ऑर्डर, किमती आणि पेमेंट",
+    p70_terms_orders_body: "पेमेंट मंजुरीनंतर ऑर्डर निश्चित होतात. किमती भारतीय रुपयांमध्ये दाखवल्या जातात आणि लागू करांसह आहेत. किंमत, साठा किंवा फसवणूक तपासणीमुळे प्रभावित ऑर्डर रद्द केल्या जाऊ शकतात.",
+    p70_terms_shipping_title: "4. डिलिव्हरी आणि परतावा",
+    p70_terms_shipping_body: "डिलिव्हरी वेळा अंदाजित आहेत. पात्र उत्पादने निर्धारित कालावधीत परत केली जाऊ शकतात, उत्पादनाची स्थिती आणि धोरण तपासणीच्या अधीन.",
+    p70_terms_use_title: "5. स्वीकार्य वापर",
+    p70_terms_use_body: "स्टोअरफ्रंटचा गैरवापर करू नका, अनधिकृत प्रवेशाचा प्रयत्न करू नका, सामग्री स्क्रॅप करू नका किंवा फसव्या ऑर्डर देऊ नका.",
+    p70_terms_contact_title: "6. संपर्क",
+    p70_terms_contact_body: "या अटींबद्दल प्रश्नांसाठी तुमच्या खात्यातून सहाय्य संघाशी संपर्क साधा किंवा legal@electromart.in वर लिहा.",
+    p70_terms_note: "हे पृष्ठ ElectroMart द्वारे व्यवस्थापित आहे आणि प्रकाशनापूर्वी कायदेशीर पुनरावलोकनाच्या अधीन आहे."
+  },
+  ur: {
+    p70_auth_continue_google: "Google کے ساتھ جاری رکھیں",
+    p70_auth_continue_facebook: "Facebook کے ساتھ جاری رکھیں",
+    p70_auth_continue_apple: "Apple کے ساتھ جاری رکھیں",
+    p70_auth_social_or: "یا اس کے ساتھ جاری رکھیں",
+    p70_auth_social_note: "ہم آپ کی اجازت کے بغیر آپ کے سوشل اکاؤنٹ پر کچھ پوسٹ نہیں کرتے۔",
+    p70_auth_social_connecting: "{provider} کے ساتھ سائن اِن ہو رہا ہے…",
+    p70_auth_social_success: "{provider} کے ساتھ سائن اِن ہو گیا۔ ری ڈائریکٹ کیا جا رہا ہے…",
+    p70_auth_social_failed: "سوشل سائن اِن مکمل نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+    p70_country_code_label: "ملکی کوڈ",
+    p70_phone_invalid: "منتخب ملک کے لیے 7 سے 15 ہندسوں کا درست موبائل نمبر درج کریں۔",
+    p70_footer_conditions: "شرائطِ استعمال",
+    p70_terms_title: "شرائطِ استعمال",
+    p70_terms_updated: "آخری تازہ کاری: 15 دسمبر 2026",
+    p70_terms_intro: "یہ شرائطِ استعمال ElectroMart تک آپ کی رسائی اور استعمال کو کنٹرول کرتی ہیں۔",
+    p70_terms_accept_title: "1. ان شرائط کی قبولیت",
+    p70_terms_accept_body: "ElectroMart پر اکاؤنٹ بنا کر، سائن اِن کر کے یا خریداری کر کے آپ ان شرائطِ استعمال، ہماری رازداری کی اطلاع اور اسٹور کی پالیسیوں کو قبول کرتے ہیں۔",
+    p70_terms_account_title: "2. آپ کا اکاؤنٹ اور سیکیورٹی",
+    p70_terms_account_body: "اپنا پاس ورڈ خفیہ رکھیں اور اپنا درست ای میل یا موبائل نمبر استعمال کریں۔ آپ کے اکاؤنٹ کی سرگرمی کی ذمہ داری آپ کی ہے۔",
+    p70_terms_orders_title: "3. آرڈرز، قیمتیں اور ادائیگیاں",
+    p70_terms_orders_body: "ادائیگی کی منظوری کے بعد آرڈرز کی تصدیق ہوتی ہے۔ قیمتیں بھارتی روپے میں دکھائی جاتی ہیں اور قابلِ اطلاق ٹیکس شامل ہیں۔ قیمت، اسٹاک یا دھوکہ دہی کی جانچ سے متاثر آرڈرز منسوخ کیے جا سکتے ہیں۔",
+    p70_terms_shipping_title: "4. ڈیلیوری اور واپسی",
+    p70_terms_shipping_body: "ڈیلیوری کے اوقات اندازے ہیں۔ اہل مصنوعات مقررہ مدت میں واپس کی جا سکتی ہیں، مصنوعات کی حالت اور پالیسی جانچ کے تابع۔",
+    p70_terms_use_title: "5. قابلِ قبول استعمال",
+    p70_terms_use_body: "اسٹور فرنٹ کا غلط استعمال نہ کریں، غیر مجاز رسائی کی کوشش نہ کریں، مواد اسکریپ نہ کریں اور دھوکہ دہی والے آرڈرز نہ دیں۔",
+    p70_terms_contact_title: "6. رابطہ",
+    p70_terms_contact_body: "ان شرائط کے بارے میں سوالات کے لیے اپنے اکاؤنٹ سے معاون ٹیم سے رابطہ کریں یا legal@electromart.in پر لکھیں۔",
+    p70_terms_note: "یہ صفحہ ElectroMart کے زیرِ انتظام ہے اور اشاعت سے پہلے قانونی جائزے کے تابع ہے۔"
+  },
+  pa: {
+    p70_auth_continue_google: "Google ਨਾਲ ਜਾਰੀ ਰੱਖੋ",
+    p70_auth_continue_facebook: "Facebook ਨਾਲ ਜਾਰੀ ਰੱਖੋ",
+    p70_auth_continue_apple: "Apple ਨਾਲ ਜਾਰੀ ਰੱਖੋ",
+    p70_auth_social_or: "ਜਾਂ ਇਸ ਨਾਲ ਜਾਰੀ ਰੱਖੋ",
+    p70_auth_social_note: "ਅਸੀਂ ਤੁਹਾਡੀ ਇਜਾਜ਼ਤ ਤੋਂ ਬਿਨਾਂ ਤੁਹਾਡੇ ਸੋਸ਼ਲ ਖਾਤੇ 'ਤੇ ਕੁਝ ਵੀ ਪੋਸਟ ਨਹੀਂ ਕਰਦੇ।",
+    p70_auth_social_connecting: "{provider} ਨਾਲ ਸਾਈਨ ਇਨ ਹੋ ਰਿਹਾ ਹੈ…",
+    p70_auth_social_success: "{provider} ਨਾਲ ਸਾਈਨ ਇਨ ਹੋ ਗਿਆ। ਰੀਡਾਇਰੈਕਟ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ…",
+    p70_auth_social_failed: "ਸੋਸ਼ਲ ਸਾਈਨ ਇਨ ਪੂਰਾ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    p70_country_code_label: "ਦੇਸ਼ ਕੋਡ",
+    p70_phone_invalid: "ਚੁਣੇ ਗਏ ਦੇਸ਼ ਲਈ 7 ਤੋਂ 15 ਅੰਕਾਂ ਦਾ ਸਹੀ ਮੋਬਾਈਲ ਨੰਬਰ ਦਰਜ ਕਰੋ।",
+    p70_footer_conditions: "ਵਰਤੋਂ ਦੀਆਂ ਸ਼ਰਤਾਂ",
+    p70_terms_title: "ਵਰਤੋਂ ਦੀਆਂ ਸ਼ਰਤਾਂ",
+    p70_terms_updated: "ਆਖਰੀ ਅਪਡੇਟ: 15 ਦਸੰਬਰ 2026",
+    p70_terms_intro: "ਇਹ ਵਰਤੋਂ ਦੀਆਂ ਸ਼ਰਤਾਂ ElectroMart ਤੱਕ ਤੁਹਾਡੀ ਪਹੁੰਚ ਅਤੇ ਵਰਤੋਂ ਨੂੰ ਨਿਯੰਤਰਿਤ ਕਰਦੀਆਂ ਹਨ।",
+    p70_terms_accept_title: "1. ਇਹਨਾਂ ਸ਼ਰਤਾਂ ਦੀ ਸਵੀਕ੍ਰਿਤੀ",
+    p70_terms_accept_body: "ElectroMart 'ਤੇ ਖਾਤਾ ਬਣਾ ਕੇ, ਸਾਈਨ ਇਨ ਕਰਕੇ ਜਾਂ ਖਰੀਦਦਾਰੀ ਕਰਕੇ ਤੁਸੀਂ ਇਹਨਾਂ ਵਰਤੋਂ ਦੀਆਂ ਸ਼ਰਤਾਂ, ਸਾਡੀ ਪਰਦੇਦਾਰੀ ਸੂਚਨਾ ਅਤੇ ਸਟੋਰ ਨੀਤੀਆਂ ਨੂੰ ਸਵੀਕਾਰ ਕਰਦੇ ਹੋ।",
+    p70_terms_account_title: "2. ਤੁਹਾਡਾ ਖਾਤਾ ਅਤੇ ਸੁਰੱਖਿਆ",
+    p70_terms_account_body: "ਆਪਣਾ ਪਾਸਵਰਡ ਗੁਪਤ ਰੱਖੋ ਅਤੇ ਆਪਣਾ ਸਹੀ ਈਮੇਲ ਜਾਂ ਮੋਬਾਈਲ ਨੰਬਰ ਵਰਤੋ। ਤੁਹਾਡੇ ਖਾਤੇ ਦੀ ਗਤੀਵਿਧੀ ਦੀ ਜ਼ਿੰਮੇਵਾਰੀ ਤੁਹਾਡੀ ਹੈ।",
+    p70_terms_orders_title: "3. ਆਰਡਰ, ਕੀਮਤਾਂ ਅਤੇ ਭੁਗਤਾਨ",
+    p70_terms_orders_body: "ਭੁਗਤਾਨ ਦੀ ਮਨਜ਼ੂਰੀ ਤੋਂ ਬਾਅਦ ਆਰਡਰ ਪੱਕੇ ਹੁੰਦੇ ਹਨ। ਕੀਮਤਾਂ ਭਾਰਤੀ ਰੁਪਏ ਵਿੱਚ ਦਿਖਾਈਆਂ ਜਾਂਦੀਆਂ ਹਨ ਅਤੇ ਲਾਗੂ ਟੈਕਸ ਸ਼ਾਮਲ ਹਨ। ਕੀਮਤ, ਸਟਾਕ ਜਾਂ ਧੋਖਾਧੜੀ ਜਾਂਚ ਨਾਲ ਪ੍ਰਭਾਵਿਤ ਆਰਡਰ ਰੱਦ ਕੀਤੇ ਜਾ ਸਕਦੇ ਹਨ।",
+    p70_terms_shipping_title: "4. ਡਿਲਿਵਰੀ ਅਤੇ ਵਾਪਸੀ",
+    p70_terms_shipping_body: "ਡਿਲਿਵਰੀ ਸਮੇਂ ਅੰਦਾਜ਼ੇ ਹਨ। ਯੋਗ ਉਤਪਾਦ ਨਿਰਧਾਰਤ ਸਮੇਂ ਵਿੱਚ ਵਾਪਸ ਕੀਤੇ ਜਾ ਸਕਦੇ ਹਨ, ਉਤਪਾਦ ਦੀ ਹਾਲਤ ਅਤੇ ਨੀਤੀ ਜਾਂਚ ਦੇ ਅਧੀਨ।",
+    p70_terms_use_title: "5. ਮਨਜ਼ੂਰ ਵਰਤੋਂ",
+    p70_terms_use_body: "ਸਟੋਰਫ੍ਰੰਟ ਦੀ ਦੁਰਵਰਤੋਂ ਨਾ ਕਰੋ, ਬਿਨਾਂ ਇਜਾਜ਼ਤ ਪਹੁੰਚ ਦੀ ਕੋਸ਼ਿਸ਼ ਨਾ ਕਰੋ, ਸਮੱਗਰੀ ਸਕ੍ਰੈਪ ਨਾ ਕਰੋ ਜਾਂ ਧੋਖੇ ਵਾਲੇ ਆਰਡਰ ਨਾ ਦਿਓ।",
+    p70_terms_contact_title: "6. ਸੰਪਰਕ",
+    p70_terms_contact_body: "ਇਹਨਾਂ ਸ਼ਰਤਾਂ ਬਾਰੇ ਸਵਾਲਾਂ ਲਈ ਆਪਣੇ ਖਾਤੇ ਤੋਂ ਸਹਾਇਤਾ ਟੀਮ ਨਾਲ ਸੰਪਰਕ ਕਰੋ ਜਾਂ legal@electromart.in 'ਤੇ ਲਿਖੋ।",
+    p70_terms_note: "ਇਹ ਪੰਨਾ ElectroMart ਵੱਲੋਂ ਸੰਭਾਲਿਆ ਜਾਂਦਾ ਹੈ ਅਤੇ ਪ੍ਰਕਾਸ਼ਨ ਤੋਂ ਪਹਿਲਾਂ ਕਾਨੂੰਨੀ ਸਮੀਖਿਆ ਦੇ ਅਧੀਨ ਹੈ।"
+  },
+  gu: {
+    p70_auth_continue_google: "Google સાથે ચાલુ રાખો",
+    p70_auth_continue_facebook: "Facebook સાથે ચાલુ રાખો",
+    p70_auth_continue_apple: "Apple સાથે ચાલુ રાખો",
+    p70_auth_social_or: "અથવા આની સાથે ચાલુ રાખો",
+    p70_auth_social_note: "તમારી પરવાનગી વિના અમે તમારા સોશિયલ એકાઉન્ટ પર કંઈ પોસ્ટ કરતા નથી.",
+    p70_auth_social_connecting: "{provider} સાથે સાઇન ઇન થઈ રહ્યું છે…",
+    p70_auth_social_success: "{provider} સાથે સાઇન ઇન થયું. રીડાયરેક્ટ કરી રહ્યા છીએ…",
+    p70_auth_social_failed: "સોશિયલ સાઇન-ઇન પૂર્ણ થઈ શક્યું નથી. ફરી પ્રયાસ કરો.",
+    p70_country_code_label: "દેશ કોડ",
+    p70_phone_invalid: "પસંદ કરેલા દેશ માટે 7 થી 15 અંકનો માન્ય મોબાઇલ નંબર દાખલ કરો.",
+    p70_footer_conditions: "ઉપયોગની શરતો",
+    p70_terms_title: "ઉપયોગની શરતો",
+    p70_terms_updated: "છેલ્લે અપડેટ: 15 ડિસેમ્બર 2026",
+    p70_terms_intro: "આ ઉપયોગની શરતો ElectroMart સુધીની તમારી પહોંચ અને ઉપયોગને નિયંત્રિત કરે છે.",
+    p70_terms_accept_title: "1. આ શરતોની સ્વીકૃતિ",
+    p70_terms_accept_body: "ElectroMart પર એકાઉન્ટ બનાવીને, સાઇન ઇન કરીને અથવા ખરીદી કરીને તમે આ ઉપયોગની શરતો, અમારી ગોપનીયતા સૂચના અને સ્ટોર નીતિઓ સ્વીકારો છો.",
+    p70_terms_account_title: "2. તમારું એકાઉન્ટ અને સુરક્ષા",
+    p70_terms_account_body: "તમારો પાસવર્ડ ગુપ્ત રાખો અને તમારું પોતાનું માન્ય ઈમેલ અથવા મોબાઇલ નંબર વાપરો. તમારા એકાઉન્ટની પ્રવૃત્તિની જવાબદારી તમારી છે.",
+    p70_terms_orders_title: "3. ઓર્ડર, કિંમતો અને ચુકવણી",
+    p70_terms_orders_body: "ચુકવણી મંજૂરી પછી ઓર્ડરની પુષ્ટિ થાય છે. કિંમતો ભારતીય રૂપિયામાં દર્શાવવામાં આવે છે અને લાગુ કર સહિત છે. કિંમત, સ્ટોક અથવા છેતરપિંડી તપાસથી પ્રભાવિત ઓર્ડર રદ કરી શકાય છે.",
+    p70_terms_shipping_title: "4. ડિલિવરી અને પરત",
+    p70_terms_shipping_body: "ડિલિવરી સમય અંદાજો છે. પાત્ર ઉત્પાદનો નિર્ધારિત સમયગાળામાં પરત કરી શકાય છે, ઉત્પાદનની સ્થિતિ અને નીતિ તપાસને આધીન.",
+    p70_terms_use_title: "5. સ્વીકાર્ય ઉપયોગ",
+    p70_terms_use_body: "સ્ટોરફ્રન્ટનો દુરુપયોગ ન કરો, અનધિકૃત પ્રવેશનો પ્રયાસ ન કરો, સામગ્રી સ્ક્રેપ ન કરો અથવા છેતરપિંડીભર્યા ઓર્ડર ન આપો.",
+    p70_terms_contact_title: "6. સંપર્ક",
+    p70_terms_contact_body: "આ શરતો વિશે પ્રશ્નો માટે તમારા એકાઉન્ટથી સહાય ટીમનો સંપર્ક કરો અથવા legal@electromart.in પર લખો.",
+    p70_terms_note: "આ પૃષ્ઠ ElectroMart દ્વારા સંચાલિત છે અને પ્રકાશન પહેલાં કાનૂની સમીક્ષાને આધીન છે."
+  }
+};
+
+var PHASE70_TERMS_EYEBROW_I18N = {
+  en: { p70_terms_eyebrow: "ElectroMart Legal" },
+  hi: { p70_terms_eyebrow: "ElectroMart कानूनी" },
+  ta: { p70_terms_eyebrow: "ElectroMart சட்டம்" },
+  te: { p70_terms_eyebrow: "ElectroMart చట్టపరం" },
+  kn: { p70_terms_eyebrow: "ElectroMart ಕಾನೂನು" },
+  ml: { p70_terms_eyebrow: "ElectroMart നിയമപരം" },
+  bn: { p70_terms_eyebrow: "ElectroMart আইনি" },
+  mr: { p70_terms_eyebrow: "ElectroMart कायदेशीर" },
+  ur: { p70_terms_eyebrow: "ElectroMart قانونی" },
+  pa: { p70_terms_eyebrow: "ElectroMart ਕਾਨੂੰਨੀ" },
+  gu: { p70_terms_eyebrow: "ElectroMart કાનૂની" }
+};
+
+if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
+  Object.keys(PHASE70_GLOBAL_AUTH_I18N).forEach((lang) => {
+    if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE70_GLOBAL_AUTH_I18N[lang]);
+  });
+}
+
+if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
+  Object.keys(PHASE70_TERMS_EYEBROW_I18N).forEach((lang) => {
+    if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE70_TERMS_EYEBROW_I18N[lang]);
   });
 }

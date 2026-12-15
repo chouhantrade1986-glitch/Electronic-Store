@@ -18,9 +18,10 @@ assert(authHtml.includes('id="signinForm"'), 'Must have #signinForm');
 assert(authHtml.includes('id="signupForm"'), 'Must have #signupForm');
 assert(authHtml.includes('id="resetForm"'), 'Must have #resetForm');
 
-// Check IN +91 country code prefix
-const prefixMatches = authHtml.match(/class="amz-country-prefix"[^>]*>IN \+91<\/span>/g);
-assert(prefixMatches && prefixMatches.length >= 2, 'Must have at least 2 IN +91 country code prefixes (signin & signup)');
+// Phase 70: the hardcoded IN +91 prefix was replaced by the international
+// country calling-code selector shared by all three auth surfaces.
+const countrySelects = authHtml.match(/class="amz-country-code-select" data-em-country-select/g);
+assert(countrySelects && countrySelects.length >= 3, 'Must have international country-code selectors (signin, signup, reset)');
 
 // Check Password toggle buttons
 const pwdToggleMatches = authHtml.match(/class="amz-toggle-pwd-btn"/g);
@@ -44,7 +45,7 @@ console.log('PASS: All required DOM elements and attributes exist in auth.html.'
 // 2. CSS Styling Tokens and Card Layout in auth.css
 console.log('\n2. Checking auth.css styles and Amazon India styling...');
 assert(authCss.includes('.amz-auth-card') || authCss.includes('#authCard'), 'auth.css must style the auth card');
-assert(authCss.includes('.amz-country-prefix'), 'auth.css must style IN +91 country prefix');
+assert(authCss.includes('.amz-country-code-select'), 'auth.css must style the international country-code selector');
 assert(authCss.includes('.amz-toggle-pwd-btn'), 'auth.css must style password toggle button');
 assert(authCss.includes('.amz-auth-divider'), 'auth.css must style the new-to-electromart divider');
 assert(authCss.includes('.amz-btn-auth-primary'), 'auth.css must style primary auth button');

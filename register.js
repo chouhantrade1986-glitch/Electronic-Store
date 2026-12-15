@@ -7,7 +7,7 @@
   const registerName = document.getElementById("registerName");
   const registerMobile = document.getElementById("registerMobile");
   const registerEmail = document.getElementById("registerEmail");
-  const registerAddress = document.getElementById("registerAddress");
+  const registerCountryCode = document.getElementById("registerCountryCode");
   const registerPassword = document.getElementById("registerPassword");
   const registerOtpSection = document.getElementById("registerOtpSection");
   const registerOtp = document.getElementById("registerOtp");
@@ -65,10 +65,12 @@
       clearMessage();
 
       const name = String(registerName.value || "").trim();
-      const mobile = String(registerMobile.value || "").replace(/\D/g, "");
+      const localMobile = String(registerMobile.value || "").replace(/\D/g, "");
       const email = String(registerEmail.value || "").trim();
-      const address = String(registerAddress && registerAddress.value || "").trim();
       const password = String(registerPassword.value || "");
+      const social = window.EMAuthSocial || null;
+      const country = social ? social.selectedCountry(registerCountryCode) : { dial: "+91", iso: "IN" };
+      const mobile = localMobile ? country.dial + localMobile : "";
 
       if (!name) {
         setMessage("Enter your name", true);
@@ -76,8 +78,8 @@
         return;
       }
 
-      if (!mobile || !/^[6-9]\d{9}$/.test(mobile)) {
-        setMessage("Please enter a valid 10-digit Indian mobile number", true);
+      if (!localMobile || localMobile.length < 7 || localMobile.length > 15) {
+        setMessage("Enter a valid mobile number with 7 to 15 digits for the selected country", true);
         registerMobile.focus();
         return;
       }
@@ -94,12 +96,6 @@
         return;
       }
 
-      if (!address) {
-        setMessage("Enter your delivery address", true);
-        if (registerAddress) registerAddress.focus();
-        return;
-      }
-
       if (!password || password.length < 6) {
         setMessage("Passwords must be at least 6 characters", true);
         registerPassword.focus();
@@ -111,7 +107,7 @@
         try {
           const response = await fetch("/api/auth/otp/request", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ purpose: "register", channel: "email", name, email, mobile, password, address })
+            body: JSON.stringify({ purpose: "register", channel: email ? "email" : "sms", name, email, mobile, countryCode: country.dial, password })
           });
           const payload = await response.json();
           if (response.ok && payload.challengeId) {
@@ -139,9 +135,9 @@
         otpRequested = true;
         simulatedOtp = String(Math.floor(100000 + Math.random() * 900000));
         registerOtpSection.style.display = "block";
-        registerOtpAssist.textContent = `Demo verification code sent to +91 ${mobile}: ${simulatedOtp}`;
+        registerOtpAssist.textContent = `Demo verification code sent to ${country.dial} ${localMobile}: ${simulatedOtp}`;
         registerSubmitBtn.textContent = "Create your ElectroMart account";
-        setMessage(`We sent a 6-digit verification code to +91 ${mobile}`);
+        setMessage(`We sent a 6-digit verification code to ${country.dial} ${localMobile}`);
         setTimeout(() => {
           registerOtp.focus();
         }, 100);
@@ -175,7 +171,7 @@
           if (!response.ok) throw new Error(payload.message || "The verification code could not be confirmed.");
           const session = window.ElectroMartAuth.createSession(payload, email || mobile, false);
           window.ElectroMartAuth.persistSession(session);
-          const profile = { name: payload.user.name, email: payload.user.email, phone: payload.user.mobile, address };
+          const profile = { name: payload.user.name, email: payload.user.email, phone: payload.user.mobile };
           localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
           setMessage("Account created successfully! Redirecting...", false);
           setTimeout(() => { window.location.href = redirectTarget; }, 400);
@@ -224,8 +220,7 @@
         const profile = {
           name: newUser.name,
           email: newUser.email,
-          phone: newUser.mobile,
-          address
+          phone: newUser.mobile
         };
         localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
 

@@ -118,7 +118,7 @@ assert.match(
 // 3. Every storefront page loads the renderer exactly once
 // ===========================================================================
 const pages = fs.readdirSync(root).filter((file) => file.endsWith('.html'));
-const excluded = /^(admin-|admin\.html$|qa-|header\.html$)/i;
+const excluded = /^(admin-|admin\.html$|qa-|header\.html$|auth\.html$|login\.html$|register\.html$|admin-login\.html$)/i;
 const storefrontPages = pages.filter((file) => !excluded.test(file));
 for (const page of storefrontPages) {
   const html = read(page);

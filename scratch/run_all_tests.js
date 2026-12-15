@@ -55,6 +55,9 @@ if (!files.includes('test-amazon-phase68.js')) {
 if (!files.includes('test-amazon-phase69.js')) {
   throw new Error('Phase 69 universal storefront footer contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase70.js')) {
+  throw new Error('Phase 70 global auth, social sign-in and Conditions of Use contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

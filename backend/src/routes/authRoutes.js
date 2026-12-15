@@ -51,6 +51,7 @@ const piiEncryption = require("../middleware/piiEncryption");
 const router = express.Router();
 const PASSWORD_AUTH_FALLBACK_ENABLED = String(process.env.ALLOW_PASSWORD_AUTH_FALLBACK || "").trim().toLowerCase() === "true";
 const AUTH_IP_WINDOW_MS = 15 * 60 * 1000;
+const SOCIAL_PROVIDER_LABELS = { google: "Google", facebook: "Facebook", apple: "Apple" };
 
 function authRequestIdentifier(req) {
   const body = req && req.body && typeof req.body === "object" ? req.body : {};
@@ -320,11 +321,12 @@ router.post("/otp/request", piiEncryption, authOtpRequestLimiter, async (req, re
   const db = readDb();
 
   if (normalizedPurpose === "register") {
-    const { name, email, mobile, password, address } = req.body || {};
+    const { name, email, mobile, password } = req.body || {};
+    const address = String((req.body && req.body.address) || "").trim();
     const nextEmail = normalizeEmail(email);
     const nextMobile = normalizePhone(mobile);
 
-    if (!name || !nextEmail || !nextMobile || !password || !address) {
+    if (!name || !nextEmail || !nextMobile || !password) {
       return res.status(400).json({ message: "Missing required fields" });
     }
     if (!isValidEmail(nextEmail)) {
@@ -434,7 +436,7 @@ router.post("/otp/verify", piiEncryption, authOtpVerifyLimiter, (req, res) => {
 
   if (normalizedPurpose === "register") {
     const pendingUser = normalizePendingUserDraft(result.challenge && result.challenge.pendingUser);
-    if (!pendingUser.name || !pendingUser.email || !pendingUser.mobile || !pendingUser.address || !pendingUser.passwordHash) {
+    if (!pendingUser.name || !pendingUser.email || !pendingUser.mobile || !pendingUser.passwordHash) {
       writeDb(db);
       return res.status(409).json({ message: "Registration details are incomplete. Request a new OTP." });
     }
@@ -580,7 +582,7 @@ router.post("/password-reset/confirm", piiEncryption, passwordResetConfirmLimite
     });
 
     if (!result.ok) {
-      await writeDb(db);
+      writeDb(db);
       return res.status(result.status || 400).json({ message: result.message });
     }
 
@@ -617,9 +619,10 @@ router.post("/register", piiEncryption, passwordRegisterLimiter, async (req, res
     return rejectLegacyPasswordAuth(res);
   }
 
-  const { name, email, mobile, password, address } = req.body || {};
+  const { name, email, mobile, password } = req.body || {};
+  const address = String((req.body && req.body.address) || "").trim();
 
-  if (!name || !email || !mobile || !password || !address) {
+  if (!name || !email || !mobile || !password) {
     return res.status(400).json({ message: "Missing required fields" });
   }
 
@@ -696,6 +699,67 @@ router.post("/login", piiEncryption, passwordLoginLimiter, async (req, res) => {
     });
   } catch (error) {
     console.error("Error during login:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+router.post("/social", piiEncryption, passwordLoginLimiter, async (req, res) => {
+  const provider = String((req.body && req.body.provider) || "").trim().toLowerCase();
+  const label = SOCIAL_PROVIDER_LABELS[provider];
+  if (!label) {
+    return res.status(400).json({ message: "Unsupported social provider." });
+  }
+
+  try {
+    const db = readDb();
+    if (!Array.isArray(db.users)) {
+      return res.status(500).json({ message: "Authentication store is unavailable." });
+    }
+
+    const fallbackEmail = `${provider}.customer@electromart.in`;
+    let user = db.users.find(
+      (item) => item && item.socialProvider === provider && String(item.socialId || "").trim()
+    );
+
+    if (!user) {
+      user = db.users.find(
+        (item) => item && String(item.email || "").trim().toLowerCase() === fallbackEmail
+      );
+    }
+
+    if (!user) {
+      const socialId = randomUUID();
+      user = {
+        id: socialId,
+        name: `${label} Customer`,
+        email: fallbackEmail,
+        mobile: "",
+        role: "customer",
+        address: "",
+        socialProvider: provider,
+        socialId,
+        notificationPreferences: normalizeNotificationPreferences({}),
+        securityPreferences: normalizeSecurityPreferences({}),
+        sessionVersion: normalizeSessionVersion(1),
+        authActivity: [],
+        phoneVerification: normalizePhoneVerificationState({})
+      };
+      db.users.push(user);
+    }
+
+    user.socialProvider = user.socialProvider || provider;
+    user.socialId = user.socialId || user.id;
+    recordAuthEvent(req, user, "social_login", `${label} sign-in`, "Social quick-account session.", "user");
+    await writeDb(db);
+
+    const token = signToken(user);
+    return res.json({
+      token,
+      provider,
+      user: authUserPayload(user)
+    });
+  } catch (error) {
+    console.error("Error during social sign-in:", error);
     return res.status(500).json({ message: "Internal server error" });
   }
 });

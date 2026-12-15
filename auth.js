@@ -19,6 +19,7 @@ const signupForm = document.getElementById("signupForm");
 const authMessage = document.getElementById("authMessage");
 
 const signinMethod = document.getElementById("signinMethod");
+const signinCountryCode = document.getElementById("signinCountryCode");
 const signinIdentifier = document.getElementById("signinIdentifier");
 const signinPassword = document.getElementById("signinPassword");
 const forgotPasswordBtn = document.getElementById("forgotPasswordBtn");
@@ -30,6 +31,7 @@ const signinOtpTimer = document.getElementById("signinOtpTimer");
 
 const resetForm = document.getElementById("resetForm");
 const resetMethod = document.getElementById("resetMethod");
+const resetCountryCode = document.getElementById("resetCountryCode");
 const resetIdentifier = document.getElementById("resetIdentifier");
 const resetPassword = document.getElementById("resetPassword");
 const backToSigninBtn = document.getElementById("backToSigninBtn");
@@ -42,8 +44,8 @@ const resetOtpTimer = document.getElementById("resetOtpTimer");
 const signupName = document.getElementById("signupName");
 const signupEmail = document.getElementById("signupEmail");
 const signupMobile = document.getElementById("signupMobile");
+const signupCountryCode = document.getElementById("signupCountryCode");
 const signupPassword = document.getElementById("signupPassword");
-const signupAddress = document.getElementById("signupAddress");
 const signupOtpMethod = document.getElementById("signupOtpMethod");
 const generateSignupOtpBtn = document.getElementById("generateSignupOtpBtn");
 const signupOtp = document.getElementById("signupOtp");
@@ -558,17 +560,23 @@ function bindOtpFieldReset(formKey, elements) {
   });
 }
 
-function normalizeIdentifier(value, method) {
+function normalizeIdentifier(value, method, countrySelect) {
   const raw = String(value || "").trim();
   if (method === "mobile") {
-    return raw.replace(/\s+/g, "");
+    const digits = raw.replace(/\D/g, "").replace(/^0+/, "");
+    if (!digits) return "";
+    if (raw.charAt(0) === "+") return "+" + digits;
+    const country = window.EMAuthSocial
+      ? window.EMAuthSocial.selectedCountry(countrySelect)
+      : { dial: "+91" };
+    return country.dial + digits;
   }
   return raw.toLowerCase();
 }
 
 function isValidIdentifier(identifier, method) {
   if (method === "mobile") {
-    return /^(\+?\d{10,15})$/.test(identifier);
+    return /^\+?\d{7,15}$/.test(identifier);
   }
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier);
 }
@@ -915,7 +923,7 @@ generateOtpBtn.addEventListener("click", async () => {
   }
 
   const method = signinMethod.value;
-  const identifier = normalizeIdentifier(signinIdentifier.value, method);
+  const identifier = normalizeIdentifier(signinIdentifier.value, method, signinCountryCode);
 
   if (!isValidIdentifier(identifier, method)) {
     setMessage("Enter a valid email or mobile number to generate OTP.", true);
@@ -989,7 +997,7 @@ generateResetOtpBtn.addEventListener("click", async () => {
   }
 
   const method = resetMethod.value;
-  const identifier = normalizeIdentifier(resetIdentifier.value, method);
+  const identifier = normalizeIdentifier(resetIdentifier.value, method, resetCountryCode);
   const nextPassword = resetPassword.value.trim();
 
   if (!isValidIdentifier(identifier, method)) {
@@ -1069,7 +1077,9 @@ generateSignupOtpBtn.addEventListener("click", async () => {
 
   const method = signupOtpMethod.value;
   const email = signupEmail.value.trim().toLowerCase();
-  const mobile = signupMobile.value.trim().replace(/\s+/g, "");
+  const mobile = window.EMAuthSocial
+    ? window.EMAuthSocial.composePhone(signupMobile.value, signupCountryCode)
+    : signupMobile.value.trim().replace(/\s+/g, "");
   const target = method === "email" ? email : mobile;
 
   if (!isValidIdentifier(target, method)) {
@@ -1088,8 +1098,7 @@ generateSignupOtpBtn.addEventListener("click", async () => {
   if (apiAvailable) {
     const name = signupName.value.trim();
     const password = signupPassword.value.trim();
-    const address = signupAddress.value.trim();
-    if (!name || !email || !mobile || !password || !address) {
+    if (!name || !email || !mobile || !password) {
       setMessage("Please fill all account fields before requesting OTP.", true);
       signupActiveOtp = "";
       signupActiveOtpTarget = "";
@@ -1104,8 +1113,7 @@ generateSignupOtpBtn.addEventListener("click", async () => {
         name,
         email,
         mobile,
-        password,
-        address
+        password
       });
       signupActiveOtp = "";
       signupActiveOtpChallengeId = String(data.challengeId || "").trim();
@@ -1148,7 +1156,7 @@ signinForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   const method = signinMethod.value;
-  const identifier = normalizeIdentifier(signinIdentifier.value, method);
+  const identifier = normalizeIdentifier(signinIdentifier.value, method, signinCountryCode);
   const password = signinPassword.value.trim();
   const otp = signinOtp.value.trim();
 
@@ -1247,7 +1255,7 @@ resetForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   const method = resetMethod.value;
-  const identifier = normalizeIdentifier(resetIdentifier.value, method);
+  const identifier = normalizeIdentifier(resetIdentifier.value, method, resetCountryCode);
   const nextPassword = resetPassword.value.trim();
   const otp = resetOtp.value.trim();
 
@@ -1336,14 +1344,15 @@ signupForm.addEventListener("submit", async (event) => {
 
   const name = signupName.value.trim();
   const email = signupEmail.value.trim().toLowerCase();
-  const mobile = signupMobile.value.trim().replace(/\s+/g, "");
+  const mobile = window.EMAuthSocial
+    ? window.EMAuthSocial.composePhone(signupMobile.value, signupCountryCode)
+    : signupMobile.value.trim().replace(/\s+/g, "");
   const password = signupPassword.value.trim();
-  const address = signupAddress.value.trim();
   const method = signupOtpMethod.value;
   const otp = signupOtp.value.trim();
   const selectedTarget = method === "email" ? email : mobile;
 
-  if (!name || !email || !mobile || !password || !address) {
+  if (!name || !email || !mobile || !password) {
     setMessage("Please fill all account fields.", true);
     return;
   }
@@ -1353,7 +1362,7 @@ signupForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  if (!/^(\+?\d{10,15})$/.test(mobile)) {
+  if (!/^(\+?\d{7,15})$/.test(mobile)) {
     setMessage("Enter a valid mobile number.", true);
     return;
   }
@@ -1415,8 +1424,7 @@ signupForm.addEventListener("submit", async (event) => {
       name,
       email,
       mobile,
-      password,
-      address
+      password
     });
 
     saveSession({
@@ -1452,7 +1460,7 @@ if (languageSelect) {
 }
 
 bindOtpFieldReset("signin", [signinMethod, signinIdentifier, signinPassword]);
-bindOtpFieldReset("signup", [signupOtpMethod, signupName, signupEmail, signupMobile, signupPassword, signupAddress]);
+bindOtpFieldReset("signup", [signupOtpMethod, signupName, signupEmail, signupMobile, signupPassword, signupCountryCode]);
 bindOtpFieldReset("reset", [resetMethod, resetIdentifier, resetPassword]);
 ensureOtpTicker();
 renderOtpUi("signin");
@@ -1462,6 +1470,13 @@ renderOtpUi("reset");
 setupPasswordToggles();
 applyAuthModeUi();
 setActiveView("signin");
+
+// Phase 70: the Google / Facebook / Apple quick-account buttons and the
+// international country-code selectors come from the shared auth-social.js
+// module; initialise it here so auth.html wires them on first paint.
+if (window.EMAuthSocial && typeof window.EMAuthSocial.init === "function") {
+  window.EMAuthSocial.init();
+}
 
 resolveApiBaseUrl()
   .then(async (baseUrl) => {

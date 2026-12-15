@@ -32,7 +32,7 @@ assert(loginHtml.includes('class="amz-remember-row"'), 'login.html must have .am
 assert(loginHtml.includes('class="amz-remember-label"'), 'login.html must have .amz-remember-label');
 assert(loginHtml.includes('id="keepSignedInDetailsLink"'), 'login.html must have #keepSignedInDetailsLink');
 assert(loginHtml.includes('id="keepSignedInTooltip"'), 'login.html must have #keepSignedInTooltip');
-assert(loginHtml.includes('class="amz-country-prefix"'), 'login.html must have IN +91 country prefix');
+assert(loginHtml.includes('class="amz-country-code-select"'), 'login.html must have an international country-code selector');
 assert(loginHtml.includes('class="amz-toggle-pwd-btn"'), 'login.html must have password visibility toggle');
 assert(loginHtml.includes('href="register.html"'), 'login.html must have link to register.html');
 assert(loginHtml.includes('href="forgot-password.html"'), 'login.html must have link to forgot-password.html');
@@ -53,7 +53,7 @@ assert(registerHtml.includes('id="registerOtpSection"'), 'register.html must hav
 assert(registerHtml.includes('id="registerOtp"'), 'register.html must have #registerOtp');
 assert(registerHtml.includes('id="registerSubmitBtn"'), 'register.html must have #registerSubmitBtn');
 assert(registerHtml.includes('href="login.html"'), 'register.html must have link to login.html');
-assert(registerHtml.includes('class="amz-country-prefix"'), 'register.html must have IN +91 country prefix');
+assert(registerHtml.includes('class="amz-country-code-select"'), 'register.html must have an international country-code selector');
 assert(registerHtml.includes('class="amz-toggle-pwd-btn"'), 'register.html must have password visibility toggle');
 console.log('PASS: register.html DOM structure verified.');
 
@@ -93,7 +93,8 @@ assert(loginJs.includes('goToStep1'), 'login.js must handle change identifier go
 assert(loginJs.includes('loginPassword.focus()'), 'login.js must auto-focus password field on step 2');
 assert(loginJs.includes('keepSignedInCheckbox'), 'login.js must handle keep signed in persistence');
 assert(loginJs.includes('electromart_auth_v1'), 'login.js must sync electromart_auth_v1');
-assert(registerJs.includes('/^[6-9]\\d{9}$/'), 'register.js must validate Indian 10-digit mobile number');
+assert(registerJs.includes('localMobile.length < 7 || localMobile.length > 15'), 'register.js must validate 7 to 15 digit international mobile numbers');
+assert(!registerJs.includes('registerAddress'), 'register.js must not require a shipping address during registration');
 assert(registerJs.includes('electromart_local_users_v1'), 'register.js must persist local users');
 assert(forgotJs.includes('forgotNewPassword'), 'forgot-password.js must handle password reset');
 console.log('PASS: JS logic and state management verified.');

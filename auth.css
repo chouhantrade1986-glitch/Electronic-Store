@@ -763,3 +763,138 @@ input[type="checkbox"] {
   cursor: pointer !important;
 }
 
+/* ==========================================================================
+   Phase 70 — Global distraction-free auth chrome
+   White fields, #888c8c borders and the #e77600 focus ring must win over the
+   shared `input { background-color: var(--amazon-light) }` storefront rule on
+   login.html, register.html and auth.html.
+   ========================================================================== */
+.amz-auth-card input[type="text"],
+.amz-auth-card input[type="password"],
+.amz-auth-card input[type="email"],
+.amz-auth-card input[type="tel"],
+.amz-auth-card input[type="number"],
+.amz-auth-card input[type="search"],
+#loginForm input[type="text"],
+#loginForm input[type="password"],
+#loginForm input[type="email"],
+#loginForm input[type="tel"],
+#registerForm input[type="text"],
+#registerForm input[type="password"],
+#registerForm input[type="email"],
+#registerForm input[type="tel"] {
+  width: 100%;
+  height: 34px;
+  border: 1px solid #888c8c;
+  border-radius: 4px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: #0f1111;
+  background-color: #ffffff;
+  background-image: none;
+  box-shadow: none;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.amz-auth-card input:focus,
+#loginForm input:focus,
+#registerForm input:focus {
+  border-color: #e77600;
+  box-shadow: 0 0 3px 2px rgba(228, 121, 17, 0.5);
+  outline: none;
+}
+
+/* International Country Calling Code Selector */
+.amz-phone-input-wrap .amz-country-code-select {
+  height: 34px;
+  min-width: 84px;
+  max-width: 124px;
+  border: 0;
+  border-right: 1px solid #888c8c;
+  border-radius: 0;
+  background: #f0f2f2;
+  color: #0f1111;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 0 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  outline: none;
+  appearance: auto;
+}
+
+.amz-phone-input-wrap .amz-country-code-select:focus {
+  box-shadow: inset 0 0 0 1px #e77600;
+}
+
+/* Social sign-in block */
+.amz-social-auth {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+
+.amz-social-label {
+  margin: 0 0 2px;
+  font-size: 12px;
+  color: var(--amazon-muted);
+  text-align: center;
+}
+
+.amz-social-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  border: 1px solid #888c8c;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f1111;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.amz-social-btn:hover:not(:disabled) {
+  background: #f7fafa;
+  border-color: #565959;
+}
+
+.amz-social-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.amz-social-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.amz-social-status {
+  min-height: 18px;
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #007600;
+  text-align: center;
+}
+
+.amz-social-status.is-error {
+  color: #b12704;
+}
+
+.amz-social-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--amazon-muted);
+  text-align: center;
+  line-height: 1.4;
+}
+
