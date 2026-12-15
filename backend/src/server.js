@@ -7,7 +7,7 @@ const { assertRuntimeEnvPolicyConfigured } = require("./lib/envPolicy");
 const { buildFrontendConfigScript } = require("./lib/frontendConfig");
 const { logInfo } = require("./lib/logger");
 const { getMetricsSnapshot } = require("./lib/monitoring");
-const { buildRuntimeHealthSnapshot } = require("./lib/runtimeHealth");
+const { buildReadinessSnapshot, buildRuntimeHealthSnapshot } = require("./lib/runtimeHealth");
 const { registerIncidentHooks } = require("./lib/alertingPolicy");
 const { startOrderReservationExpiryScheduler } = require("./lib/orderReservationExpiryScheduler");
 const { startPhoneVerificationAutomationScheduler } = require("./lib/phoneVerificationAutomationScheduler");
@@ -66,8 +66,15 @@ app.use(sanitizeRequestBody);
 app.use(piiEncryption);
 app.use(serializeDbMutations);
 
+// Phase 76: liveness/diagnostics probe (uptime, memory, build, cache, deps).
 app.get("/api/health", (req, res) => {
   const snapshot = buildRuntimeHealthSnapshot();
+  return res.status(snapshot.ok ? 200 : 503).json(snapshot);
+});
+
+// Phase 76: load-balancer readiness probe backed by a non-mutating DB read.
+app.get("/api/health/ready", (req, res) => {
+  const snapshot = buildReadinessSnapshot();
   return res.status(snapshot.ok ? 200 : 503).json(snapshot);
 });
 

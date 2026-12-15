@@ -3,6 +3,7 @@ backend/node_modules/
 backend/src/data/*.sqlite
 backend/src/data/*.sqlite-*
 backend/backups/
+backups/
 node_modules/
 qa-reports/
 

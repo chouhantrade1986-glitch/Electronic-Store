@@ -1,4 +1,5 @@
 const fs = require("fs");
+const path = require("path");
 const { getDbProvider, getSqliteDbPath, isSqliteProviderEnabled, readDb } = require("./db");
 const { getSqliteNormalizationStatus } = require("./sqliteStore");
 const { resolveJwtSecret } = require("./auth");
@@ -6,6 +7,55 @@ const { getOrderReservationExpirySchedulerStatus } = require("./orderReservation
 const { getPhoneVerificationAutomationSchedulerStatus } = require("./phoneVerificationAutomationScheduler");
 const { isRazorpayEnabled, resolveRazorpayConfig } = require("./razorpayGateway");
 const { isDriveConfigured } = require("./googleDrive");
+const catalogCache = require("./catalogCache");
+const { resolveRuntimeProfile } = require("./runtimeMode");
+
+let cachedPackageVersion = "";
+function resolvePackageVersion() {
+  if (cachedPackageVersion) {
+    return cachedPackageVersion;
+  }
+  try {
+    const packagePath = path.join(__dirname, "..", "..", "package.json");
+    const packageJson = JSON.parse(fs.readFileSync(packagePath, "utf8"));
+    cachedPackageVersion = String(packageJson.version || "unknown");
+  } catch (error) {
+    cachedPackageVersion = "unknown";
+  }
+  return cachedPackageVersion;
+}
+
+/**
+ * Phase 76: build/commit metadata lets an on-call engineer answer "which
+ * artefact is actually serving traffic?" straight from a probe.
+ */
+function buildBuildMetadata(env = process.env) {
+  return {
+    serviceVersion: resolvePackageVersion(),
+    commitSha: String(env.GIT_COMMIT_SHA || env.GITHUB_SHA || env.SOURCE_COMMIT_SHA || "").trim() || "unknown",
+    buildTimestamp: String(env.BUILD_TIMESTAMP || env.BUILD_TIME || "").trim() || "unknown",
+    nodeVersion: process.version,
+    runtimeProfile: resolveRuntimeProfile(env)
+  };
+}
+
+function toMegabytes(bytes) {
+  return Number((Math.max(0, Number(bytes) || 0) / (1024 * 1024)).toFixed(2));
+}
+
+function buildMemorySnapshot(processMemoryUsage = () => process.memoryUsage()) {
+  const usage = processMemoryUsage() || {};
+  return {
+    rssBytes: Math.max(0, Number(usage.rss) || 0),
+    heapTotalBytes: Math.max(0, Number(usage.heapTotal) || 0),
+    heapUsedBytes: Math.max(0, Number(usage.heapUsed) || 0),
+    externalBytes: Math.max(0, Number(usage.external) || 0),
+    arrayBuffersBytes: Math.max(0, Number(usage.arrayBuffers) || 0),
+    rssMb: toMegabytes(usage.rss),
+    heapUsedMb: toMegabytes(usage.heapUsed)
+  };
+}
+
 
 function resolveTwilioChannelHealth(channel, env = process.env) {
   const normalizedChannel = String(channel || "").trim().toLowerCase() === "whatsapp" ? "whatsapp" : "sms";
@@ -52,6 +102,13 @@ function buildRuntimeHealthSnapshot(options = {}) {
     : isDriveConfigured;
   const pathExistsFn = typeof options.pathExists === "function" ? options.pathExists : fs.existsSync;
   const processUptime = typeof options.processUptime === "function" ? options.processUptime : () => process.uptime();
+  const processMemoryUsage = typeof options.processMemoryUsage === "function"
+    ? options.processMemoryUsage
+    : () => process.memoryUsage();
+  const getCatalogCacheStatsFn = typeof options.getCatalogCacheStats === "function"
+    ? options.getCatalogCacheStats
+    : () => catalogCache.stats();
+  const env = options.env && typeof options.env === "object" ? options.env : process.env;
 
   const storageProvider = String(getDbProviderFn() || "json").trim().toLowerCase() || "json";
 
@@ -128,6 +185,9 @@ function buildRuntimeHealthSnapshot(options = {}) {
     timestamp: nowIso,
     uptimeSeconds: Math.max(0, Math.round(Number(processUptime()) || 0)),
     storageProvider,
+    build: buildBuildMetadata(env),
+    memory: buildMemorySnapshot(processMemoryUsage),
+    catalogCache: getCatalogCacheStatsFn(),
     dependencies: {
       datastore,
       auth,
@@ -140,7 +200,75 @@ function buildRuntimeHealthSnapshot(options = {}) {
   };
 }
 
+/**
+ * Phase 76 readiness probe: unlike `/api/health` (a broad diagnostics snapshot)
+ * this answers the single question a load balancer asks — "can this instance
+ * serve reads from its datastore right now?" — using a non-mutating read.
+ */
+function buildReadinessSnapshot(options = {}) {
+  const nowIso = options.now ? new Date(options.now).toISOString() : new Date().toISOString();
+  const readDbFn = typeof options.readDb === "function" ? options.readDb : readDb;
+  const getDbProviderFn = typeof options.getDbProvider === "function" ? options.getDbProvider : getDbProvider;
+  const processUptime = typeof options.processUptime === "function" ? options.processUptime : () => process.uptime();
+  const processMemoryUsage = typeof options.processMemoryUsage === "function"
+    ? options.processMemoryUsage
+    : () => process.memoryUsage();
+  const getCatalogCacheStatsFn = typeof options.getCatalogCacheStats === "function"
+    ? options.getCatalogCacheStats
+    : () => catalogCache.stats();
+  const env = options.env && typeof options.env === "object" ? options.env : process.env;
+
+  const provider = String(getDbProviderFn() || "json").trim().toLowerCase() || "json";
+  const checks = {};
+  let datastoreOk = true;
+
+  try {
+    const db = readDbFn();
+    const users = Array.isArray(db && db.users) ? db.users.length : 0;
+    const products = Array.isArray(db && db.products) ? db.products.length : 0;
+    checks.datastore = {
+      ok: true,
+      provider,
+      readable: true,
+      users,
+      products
+    };
+  } catch (error) {
+    datastoreOk = false;
+    // Never echo the driver message: it can contain a filesystem path or PII.
+    checks.datastore = {
+      ok: false,
+      provider,
+      readable: false,
+      error: "datastore_unreadable"
+    };
+  }
+
+  const cache = getCatalogCacheStatsFn() || {};
+  checks.catalogCache = {
+    ok: true,
+    entries: Math.max(0, Number(cache.entries) || 0),
+    hitRate: Number.isFinite(Number(cache.hitRate)) ? Number(cache.hitRate) : 0,
+    defaultTtlMs: Math.max(0, Number(cache.defaultTtlMs) || 0)
+  };
+
+  const ok = datastoreOk;
+  return {
+    ok,
+    status: ok ? "ready" : "not_ready",
+    service: "electromart-backend",
+    timestamp: nowIso,
+    uptimeSeconds: Math.max(0, Math.round(Number(processUptime()) || 0)),
+    build: buildBuildMetadata(env),
+    memory: buildMemorySnapshot(processMemoryUsage),
+    checks
+  };
+}
+
 module.exports = {
+  buildBuildMetadata,
+  buildMemorySnapshot,
+  buildReadinessSnapshot,
   buildRuntimeHealthSnapshot,
   resolveTwilioChannelHealth
 };

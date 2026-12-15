@@ -43,6 +43,14 @@ const UNSTRUCTURED_SENSITIVE_FIELDS = new Set([
   "description"
 ]);
 
+// Phase 76: credentials, one-time codes and payment secrets must never reach a
+// log sink, even when a route accidentally forwards the raw request body.
+const SECRET_FIELD_PATTERN = /(?:password|passwd|pwd|token|otp|authorization|secret|cardnumber|cardno|creditcard|cvv|cvc|apikey|privatekey)/;
+
+function isSecretField(name) {
+  return SECRET_FIELD_PATTERN.test(normalizeFieldName(name));
+}
+
 function isSensitiveField(name) {
   const key = normalizeFieldName(name);
   return /(?:email(?:address)?|phone(?:number)?|mobile(?:number)?|address(?:line\d*)?|gstin|imei)$/.test(key)
@@ -80,6 +88,9 @@ function maskName(value) {
 
 function sanitizeLogValue(value, fieldName = "") {
   const key = normalizeFieldName(fieldName);
+  if (isSecretField(key)) {
+    return "[REDACTED]";
+  }
   if (isSensitiveField(key)) {
     if (/(?:email|emailaddress)$/.test(key) && typeof value === "string") {
       return maskEmail(value);
@@ -122,6 +133,8 @@ function normalizeFields(fields = {}) {
   const payload = sanitizeLogValue(fields);
   delete payload.event;
   delete payload.requestId;
+  delete payload.timestamp;
+  delete payload.level;
   return payload;
 }
 
@@ -145,13 +158,29 @@ function logInfo(event, fields = {}, context = {}) {
   emitLog("log", buildLogEntry("info", event, fields, context));
 }
 
+function logWarn(event, fields = {}, context = {}) {
+  emitLog("warn", buildLogEntry("warn", event, fields, context));
+}
+
 function logError(event, fields = {}, context = {}) {
   emitLog("error", buildLogEntry("error", event, fields, context));
 }
 
+/**
+ * Audit records are immutable business facts (login, refund, admin action).
+ * They are emitted as JSON at level `audit` so a log shipper can route them to
+ * the append-only audit sink without scraping free-form text.
+ */
+function logAudit(event, fields = {}, context = {}) {
+  emitLog("log", buildLogEntry("audit", event, fields, context));
+}
+
 module.exports = {
   buildLogEntry,
+  isSecretField,
+  logAudit,
   logError,
   logInfo,
+  logWarn,
   sanitizeLogValue
 };

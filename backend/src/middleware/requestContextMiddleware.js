@@ -1,5 +1,5 @@
 const { randomUUID } = require("crypto");
-const { logError, logInfo, sanitizeLogValue } = require("../lib/logger");
+const { logError, logInfo, logWarn, sanitizeLogValue } = require("../lib/logger");
 const { recordHttpRequest } = require("../lib/monitoring");
 
 function normalizeRequestId(value) {
@@ -19,12 +19,14 @@ function attachRequestContext(req, res, next) {
 }
 
 function buildRequestLogPayload(req, res, durationMs) {
+  const statusCode = Number(res.statusCode || 0);
   return sanitizeLogValue({
     event: "http_request",
     requestId: String(req.requestId || ""),
     method: String(req.method || ""),
     path: String(req.originalUrl || req.url || ""),
-    statusCode: Number(res.statusCode || 0),
+    statusCode,
+    status: statusCode,
     durationMs: Number.isFinite(Number(durationMs)) ? Math.max(0, Math.round(Number(durationMs))) : 0,
     ip: String(req.ip || req.headers["x-forwarded-for"] || "").split(",")[0].trim(),
     userId: String(req.user && req.user.id ? req.user.id : ""),
@@ -37,7 +39,18 @@ function requestLogger(req, res, next) {
   res.on("finish", () => {
     const payload = buildRequestLogPayload(req, res, Date.now() - startedAt);
     recordHttpRequest(payload);
-    logInfo(payload.event, payload, { requestId: payload.requestId });
+    // Phase 76: severity follows the outcome so alerting can key off level
+    // instead of parsing status codes out of a free-form line.
+    const context = { requestId: payload.requestId };
+    if (payload.statusCode >= 500) {
+      logError(payload.event, payload, context);
+      return;
+    }
+    if (payload.statusCode >= 400) {
+      logWarn(payload.event, payload, context);
+      return;
+    }
+    logInfo(payload.event, payload, context);
   });
   next();
 }

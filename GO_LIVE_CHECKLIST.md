@@ -356,4 +356,47 @@ curl -s https://api.electromart.in/api/metrics
 
 ---
 
+## 15. Monitoring, Alerting & Automated Backup Cron Setup / मॉनिटरिंग, अलर्टिंग एवं स्वचालित बैकअप (Phase 76)
+
+### 15.1 Structured JSON logging
+
+- [ ] Every backend log line is single-line JSON carrying `timestamp`, `level` (`info` / `warn` / `error` / `audit`), `event` and `requestId`; HTTP request entries additionally carry `method`, `path`, `status`/`statusCode` and `durationMs`.
+- [ ] `X-Request-Id` is echoed on every response (incoming value reused, otherwise a UUID is generated) so a browser error can be joined to the exact server log line.
+- [ ] Credentials never reach a sink: `password`, `passwd`, `token`, `otp`, `authorization`, `secret`, `cardNumber`, `cvv`, `apiKey` and `privateKey` are replaced with `[REDACTED]` recursively; email/phone/name stay masked, address/GSTIN/IMEI redacted, query strings stripped and raw error messages/stacks never logged.
+- [ ] Severity follows the outcome: `5xx` logs at `error`, `4xx` at `warn`, success at `info`; unhandled route errors return `{ "message": "Internal server error", "requestId": "..." }` with no stack trace in any environment.
+- [ ] Audit-worthy events (admin login/2FA, refunds, price-tamper rejections) are emitted with `level: "audit"` so the log shipper can route them to the append-only audit store.
+
+### 15.2 Health and readiness probes
+
+- [ ] `GET /api/health` returns `200` (healthy) or `503` (degraded) with `uptimeSeconds`, `memory` (`rssBytes`, `heapUsedBytes`, `rssMb`, `heapUsedMb`), `build` (`serviceVersion`, `commitSha`, `buildTimestamp`, `nodeVersion`, `runtimeProfile`), `catalogCache` hit/miss stats, datastore summary and integration modes.
+- [ ] `GET /api/health/ready` performs a **non-mutating** read of the active datastore and returns `200` / `status: "ready"` when it succeeds, or `503` / `status: "not_ready"` with the fixed code `datastore_unreadable` (never a driver message or filesystem path).
+- [ ] Both probes send `Cache-Control: no-store, no-cache, must-revalidate` and are excluded from any CDN cache rule.
+- [ ] Point an external uptime monitor (Cloudflare Health Checks, UptimeRobot, Better Stack) at `https://electromart.in/api/health/ready` every 60s; alert after 2 consecutive failures.
+
+### 15.3 Automated database backups
+
+- [ ] `npm --prefix backend run backup:db` writes `backend/backups/runs/<timestamp>-<provider>/` containing `db.json` + `db.json.bak` (JSON provider) or the SQLite database plus `-wal`/`-shm` (SQLite provider), a compatibility snapshot when enabled, SHA-256 checksums and an updated `backup-manifest.json`.
+- [ ] Integrity is verified before success is reported: JSON must parse, SQLite must start with the 16-byte `SQLite format 3\0` header, and every artefact must be non-empty. A failure exits non-zero with `BACKUP_VERIFICATION_FAILED` and the per-file report.
+- [ ] Retention keeps the newest **14** snapshots (`BACKUP_RETENTION_MAX_BACKUPS`, default 14) and prunes runs older than `BACKUP_RETENTION_MAX_AGE_DAYS` (default 14 days); `backend/backups/` and `backups/` are gitignored.
+- [ ] Daily cron on the API host:
+  ```cron
+  15 2 * * * cd /srv/electromart/backend && /usr/bin/npm run backup:db >> /var/log/electromart-backup.log 2>&1
+  ```
+- [ ] Off-site copy: sync `backend/backups/` to encrypted object storage (S3/GCS) with a lifecycle of at least 30 days; the local 14-snapshot window is not a disaster-recovery strategy on its own.
+- [ ] Weekly restore drill: `npm --prefix backend run job:backup:restore-drill` (or `job:restore:drill`) restores into a scratch directory and records RTO/RPO; never restore over the live `db.json`.
+
+### 15.4 Alerting and dashboards
+
+- [ ] Ship JSON logs to the aggregator and alert on: `level:error` rate above 1% over 5 minutes, any `http_error`, any `BACKUP_VERIFICATION_FAILED`, and a `/api/health/ready` 503.
+- [ ] Scrape or poll `GET /api/metrics`; alert when `requests.errorRateLastFiveMinutes` exceeds 2% or `requests.duration.maxMs` exceeds 2000ms.
+- [ ] Run `npm --prefix backend run job:alerts:check` on a 5-minute cron so incident hooks fire even when nobody is watching the dashboard.
+- [ ] Dashboard panels: request rate, p95 latency, 4xx/5xx split, catalog cache `hitRate`, process RSS/heap, and **backup age** (alert if the newest manifest entry is older than 26 hours).
+
+### 15.5 Final Phase 76 gates
+
+- [ ] `backend/tests/phase76-observability.test.js` → PASS (10 tests: redaction, health/readiness, backup integrity, retention, CLI parsing).
+- [ ] `node scratch/run_all_tests.js` → **108/108**, `npm --prefix backend run test:unit` → **229/229**, `npm run smoke:baseline:verify` → **13/13**, brand safety → **PASS**.
+
+---
+
 **ElectroMart — GO LIVE ✅ / इलेक्ट्रोमार्ट — गो लाइव ✅**
