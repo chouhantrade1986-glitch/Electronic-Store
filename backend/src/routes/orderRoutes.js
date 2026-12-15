@@ -77,7 +77,23 @@ const {
 
 const piiEncryption = require("../middleware/piiEncryption");
 const { encryptPiiValue } = piiEncryption;
+const catalogCache = require("../lib/catalogCache");
 const router = express.Router();
+
+// Phase 74: placing an order reserves stock and cancellations release it, so
+// every successful mutation drops the cached catalog snapshots (stock levels
+// are rendered next to prices in the public listing).
+router.use((req, res, next) => {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") {
+    return next();
+  }
+  res.on("finish", () => {
+    if (res.statusCode < 400) {
+      catalogCache.invalidate(`orders:${req.method.toLowerCase()}:${req.originalUrl || req.path}`);
+    }
+  });
+  return next();
+});
 
 function createHttpError(status, message) {
   const error = new Error(message);

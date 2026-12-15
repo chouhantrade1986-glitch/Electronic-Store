@@ -207,7 +207,7 @@
         ? `<span class="buy-again-price-drop">${escapeHtml(translate("buy_again_price_dropped"))}</span>`
         : "";
       return `<article class="buy-again-card" data-product-id="${escapeHtml(purchase.productId)}">
-        <a class="buy-again-card-image" href="product-detail.html?id=${encodeURIComponent(purchase.productId)}"><img src="${escapeHtml(image)}" alt="${escapeHtml(purchase.title)}" loading="lazy" /></a>
+        <a class="buy-again-card-image" href="product-detail.html?id=${encodeURIComponent(purchase.productId)}"><img src="${escapeHtml(image)}" alt="${escapeHtml(purchase.title)}" loading="lazy" decoding="async" width="300" height="300"></a>
         <div class="buy-again-card-body">
           <span class="buy-again-category">${escapeHtml(purchase.categoryLabel)}</span>
           <h2><a href="product-detail.html?id=${encodeURIComponent(purchase.productId)}">${escapeHtml(purchase.title)}</a></h2>

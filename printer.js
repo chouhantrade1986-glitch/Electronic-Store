@@ -297,7 +297,7 @@ function printerCard(item) {
   return `
     <article class="product-card">
       <a href="${detailUrl}" aria-label="Open ${item.name}">
-        <img src="${item.image}" alt="${item.name}" loading="lazy" />
+        <img src="${item.image}" alt="${item.name}" loading="lazy" decoding="async" width="300" height="300">
       </a>
       <div class="content">
         <h3><a href="${detailUrl}">${item.name}</a></h3>

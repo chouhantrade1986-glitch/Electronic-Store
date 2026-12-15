@@ -753,7 +753,7 @@
       card.className = "dept-product-card";
       card.innerHTML =
         '<a class="dept-img-box" href="' + href + '">' +
-          '<img alt="' + escapeHtml(title) + '" src="' + escapeHtml(imgSrc(p)) + '" loading="lazy" onerror="this.onerror=null;this.src=\'product-placeholder.svg\';" decoding="async" />' +
+          '<img alt="' + escapeHtml(title) + '" src="' + escapeHtml(imgSrc(p)) + '" loading="lazy" onerror="this.onerror=null;this.src=\'product-placeholder.svg\';" decoding="async" width="300" height="300">' +
         "</a>" +
         '<span class="dept-brand-badge">' + escapeHtml(normBrand(p)) + "</span>" +
         '<a class="dept-title-link" href="' + href + '" title="' + escapeHtml(title) + '">' + escapeHtml(title) + "</a>" +

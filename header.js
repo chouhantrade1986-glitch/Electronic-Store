@@ -411,7 +411,7 @@
 
         <!-- Active / Added Item Card -->
         <div class="cart-flyout-item-card" id="cartFlyoutItemCard" style="display: none;">
-          <img id="cartFlyoutItemImg" class="cart-flyout-item-img" src="product-placeholder.svg" alt="" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
+          <img id="cartFlyoutItemImg" class="cart-flyout-item-img" src="product-placeholder.svg" alt="" onerror="this.onerror=null;this.src='product-placeholder.svg';" loading="lazy" decoding="async" width="44" height="44">
           <div class="cart-flyout-item-info">
             <h3 id="cartFlyoutItemTitle" class="cart-flyout-item-title">Product Name</h3>
             <div class="cart-flyout-item-meta">
@@ -1295,7 +1295,7 @@
 
         <!-- Active / Added Item Card -->
         <div class="cart-flyout-item-card" id="cartFlyoutItemCard" style="display: none;">
-          <img id="cartFlyoutItemImg" class="cart-flyout-item-img" src="product-placeholder.svg" alt="" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
+          <img id="cartFlyoutItemImg" class="cart-flyout-item-img" src="product-placeholder.svg" alt="" onerror="this.onerror=null;this.src='product-placeholder.svg';" loading="lazy" decoding="async" width="44" height="44">
           <div class="cart-flyout-item-info">
             <h3 id="cartFlyoutItemTitle" class="cart-flyout-item-title">Product Name</h3>
             <div class="cart-flyout-item-meta">
@@ -1438,7 +1438,7 @@
           const title = (window.getLocalizedTitle ? window.getLocalizedTitle(prod, currentLang) : (prod.name || prod.title || "")).trim();
           return `
             <div class="cart-flyout-mini-item">
-              <img src="${prod.image || 'product-placeholder.svg'}" alt="" onerror="this.onerror=null;this.src='product-placeholder.svg';" class="mini-item-img" />
+              <img src="${prod.image || 'product-placeholder.svg'}" alt="" onerror="this.onerror=null;this.src='product-placeholder.svg';" class="mini-item-img" loading="lazy" decoding="async" width="300" height="300">
               <div class="mini-item-details">
                 <a href="product-detail.html?id=${encodeURIComponent(prod.id)}" class="mini-item-title">${title}</a>
                 <div class="mini-item-price-qty">

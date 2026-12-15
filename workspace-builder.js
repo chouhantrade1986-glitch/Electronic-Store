@@ -544,7 +544,7 @@
           return `
             <div class="picker-item-card ${isSelected ? "selected" : ""}" data-id="${item.id}">
               <div class="picker-img-holder">
-                <img src="${item.image}" alt="${item.name}" />
+                <img src="${item.image}" alt="${item.name}" loading="lazy" decoding="async" width="300" height="300">
               </div>
               <h4 class="picker-item-title">${item.title || item.name}</h4>
               <p class="picker-item-desc">${item.desc}</p>

@@ -861,7 +861,7 @@ function renderSuggestionCard(item, query) {
     item.type === "product" && item.image
       ? `
         <span class="suggestion-media suggestion-thumb" aria-hidden="true">
-          <img src="${escapeSuggestionHtml(item.image)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
+          <img src="${escapeSuggestionHtml(item.image)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
         </span>
       `
       : `<span class="suggestion-media suggestion-icon suggestion-icon--${escapeSuggestionHtml(item.type)}" aria-hidden="true"></span>`;
@@ -1988,7 +1988,7 @@ function productCard(product) {
     <article class="product-card">
       ${ribbonHtml}
       <a class="product-card-media" href="product-detail.html?id=${encodeURIComponent(product.id)}">
-        <img src="${image}" alt="${product.name}" loading="lazy" onerror="${onImageError}" decoding="async" />
+        <img src="${image}" alt="${product.name}" loading="lazy" onerror="${onImageError}" decoding="async" width="300" height="300">
       </a>
       <div class="content">
         ${brandHtml}
@@ -2090,14 +2090,14 @@ function renderFBTSection(product) {
 
   /* --- Top: Images row (thumbnails + plus signs) --- */
   let imgHtml = `<div class="fbt-img-wrap is-main">
-    <img src="${normalizeImageUrl(product.image) || fallbackImage()}" alt="${product.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
+    <img src="${normalizeImageUrl(product.image) || fallbackImage()}" alt="${product.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
     <span class="fbt-img-label">This item</span>
   </div>`;
 
   qvFbtProducts.forEach((p) => {
     imgHtml += `<span class="fbt-plus">+</span>`;
     imgHtml += `<div class="fbt-img-wrap">
-      <img src="${normalizeImageUrl(p.image) || fallbackImage()}" alt="${p.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
+      <img src="${normalizeImageUrl(p.image) || fallbackImage()}" alt="${p.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
     </div>`;
   });
 

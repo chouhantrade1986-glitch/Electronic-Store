@@ -64,6 +64,9 @@ if (!files.includes('test-amazon-phase71.js')) {
 if (!files.includes('test-amazon-phase73.js')) {
   throw new Error('Phase 73 pre-launch security hardening (headers, admin 2FA, price integrity, XSS) contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase74.js')) {
+  throw new Error('Phase 74 performance & Core Web Vitals (lazy media, compression, cache headers, catalog cache) contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

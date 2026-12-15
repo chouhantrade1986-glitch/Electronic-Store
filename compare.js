@@ -330,7 +330,7 @@
           </div>
 
           <div class="amz-compare-img-wrap">
-            <img src="${product.image}" alt="${product.name}" onerror="this.src='https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=300'" />
+            <img src="${product.image}" alt="${product.name}" onerror="this.src='https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=300'" loading="lazy" decoding="async" width="300" height="300">
           </div>
 
           <a href="product-detail.html?id=${product.id}" class="amz-compare-title" title="${product.name}">${product.name}</a>
@@ -682,7 +682,7 @@
       const itemEl = document.createElement("div");
       itemEl.className = "modal-product-item";
       itemEl.innerHTML = `
-        <img class="modal-product-thumb" src="${product.image}" alt="${product.name}" onerror="this.src='https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=300'" />
+        <img class="modal-product-thumb" src="${product.image}" alt="${product.name}" onerror="this.src='https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=300'" loading="lazy" decoding="async" width="300" height="300">
         <div class="modal-product-info">
           <div class="modal-product-name" title="${product.name}">${product.name}</div>
           <div class="modal-product-price">${formatPrice(product.price)}</div>

@@ -359,7 +359,7 @@ function renderDirectory() {
     const selected = brand.key === selectedBrandKey ? " is-selected" : "";
     const initial = brand.label.charAt(0).toUpperCase();
     const mediaMarkup = media && media !== "./product-placeholder.svg"
-      ? `<img src="${escapeHtml(media)}" alt="${escapeHtml(brand.label)}" loading="lazy" />`
+      ? `<img src="${escapeHtml(media)}" alt="${escapeHtml(brand.label)}" loading="lazy" decoding="async" width="300" height="300">`
       : `<span class="brand-directory-initials" aria-hidden="true">${escapeHtml(initial)}</span>`;
 
     return `
@@ -546,7 +546,7 @@ function renderStoreGrid(products) {
       <article class="brand-store-card">
         <div class="brand-store-card-media">
           <span class="brand-store-card-tag">${escapeHtml(categoryLabel(product.category))}</span>
-          <img src="${escapeHtml(normalizeImageUrl(product.image))}" alt="${escapeHtml(product.name)}" loading="lazy" />
+          <img src="${escapeHtml(normalizeImageUrl(product.image))}" alt="${escapeHtml(product.name)}" loading="lazy" decoding="async" width="300" height="300">
         </div>
         <div class="brand-store-card-copy">
           <p class="brand-store-card-kicker">${escapeHtml(product.segment === "b2b" ? "Business ready" : "Retail ready")}</p>

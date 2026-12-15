@@ -1315,7 +1315,7 @@ function renderHomeCardMiniTiles(items) {
     const image = normalizeImageUrl(item.image) || FALLBACK_IMAGE_URL;
     return `
       <a href="product-detail.html?id=${encodeURIComponent(item.id)}" class="home-mini-tile" aria-label="Open ${escapeSuggestionHtml(item.name)}">
-        <img src="${image}" alt="${escapeSuggestionHtml(item.name)}" loading="lazy" />
+        <img src="${image}" alt="${escapeSuggestionHtml(item.name)}" loading="lazy" decoding="async" width="300" height="300">
         <span class="home-mini-label">${escapeSuggestionHtml(truncateHomeCardLabel(item.name, 30))}</span>
         <small class="home-mini-price">From ${money(item.price)}</small>
       </a>
@@ -1600,7 +1600,7 @@ function renderDealStrip(sourceProducts) {
     const cardClass = index === 0 ? "deal-tile deal-tile--featured" : "deal-tile";
     return `
       <a href="product-detail.html?id=${encodeURIComponent(item.id)}" class="${cardClass}" aria-label="Open ${item.name} deal">
-        <img src="${image}" alt="${item.name}" loading="lazy" />
+        <img src="${image}" alt="${item.name}" loading="lazy" decoding="async" width="300" height="300">
         <span class="deal-copy">
           <span class="deal-topline">
             <small class="deal-kicker">${kicker}</small>
@@ -2071,7 +2071,7 @@ function productCard(product) {
     <article class="product-card">
       ${ribbon ? `<span class="card-ribbon">${ribbon}</span>` : ""}
       <a href="${detailUrl}" aria-label="Open ${product.name}">
-        <img src="${image}" alt="${product.name}" loading="lazy" />
+        <img src="${image}" alt="${product.name}" loading="lazy" decoding="async" width="300" height="300">
       </a>
       <div class="content">
         <h3><a href="${detailUrl}">${product.name}</a></h3>
@@ -2199,7 +2199,7 @@ function renderSuggestionCard(item, query) {
   if (item.type === "product" && item.image) {
     media = `
       <span class="suggestion-media suggestion-thumb" aria-hidden="true">
-        <img src="${escapeSuggestionHtml(item.image)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
+        <img src="${escapeSuggestionHtml(item.image)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='product-placeholder.svg';" decoding="async" width="300" height="300">
       </span>
     `;
   } else if (item.type === "history") {

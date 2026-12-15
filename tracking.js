@@ -486,7 +486,7 @@
         return `
           <div class="amz-tracking-item-row">
             <a href="product-detail.html?id=${encodeURIComponent(pId)}" aria-label="${escapeHtml(pTitle)}">
-              <img class="amz-tracking-item-thumb" src="${escapeHtml(pImg)}" alt="${escapeHtml(pTitle)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=300&q=80';" />
+              <img class="amz-tracking-item-thumb" src="${escapeHtml(pImg)}" alt="${escapeHtml(pTitle)}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=300&q=80';" loading="lazy" decoding="async" width="300" height="300">
             </a>
             <div class="amz-tracking-item-info">
               <a class="amz-tracking-item-title" href="product-detail.html?id=${encodeURIComponent(pId)}">${escapeHtml(pTitle)}</a>

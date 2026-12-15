@@ -361,7 +361,7 @@
       const priorityLabel = item.priority === "high" ? t("wishlist_priority_high", "High") : item.priority === "low" ? t("wishlist_priority_low", "Low") : t("wishlist_priority_medium", "Medium");
 
       card.innerHTML = `
-        <img src="${product.image || FALLBACK_IMAGE_URL}" alt="${product.name}" class="reg-item-thumb" onerror="this.src='${FALLBACK_IMAGE_URL}'" />
+        <img src="${product.image || FALLBACK_IMAGE_URL}" alt="${product.name}" class="reg-item-thumb" onerror="this.src='${FALLBACK_IMAGE_URL}'" loading="lazy" decoding="async" width="300" height="300">
         <div class="reg-item-details">
           <a href="product-detail.html?id=${product.id}" class="reg-item-title">${product.name}</a>
           <div class="reg-item-price-stack">
@@ -472,7 +472,7 @@
       const card = document.createElement("div");
       card.className = "catalog-picker-card";
       card.innerHTML = `
-        <img src="${product.image || FALLBACK_IMAGE_URL}" alt="${product.name}" class="catalog-picker-thumb" onerror="this.src='${FALLBACK_IMAGE_URL}'" />
+        <img src="${product.image || FALLBACK_IMAGE_URL}" alt="${product.name}" class="catalog-picker-thumb" onerror="this.src='${FALLBACK_IMAGE_URL}'" loading="lazy" decoding="async" width="300" height="300">
         <div class="catalog-picker-info">
           <h4 class="catalog-picker-name" title="${product.name}">${product.name}</h4>
           <p class="catalog-picker-price">${money(product.price)}</p>

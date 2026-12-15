@@ -39,6 +39,29 @@ function computeEtag(stats) {
   return `W/"${stats.size.toString(16)}-${Math.round(stats.mtimeMs).toString(16)}"`;
 }
 
+/**
+ * Phase 74: versioned assets (content-hashed filenames or `?v=` pointers) can
+ * be cached for a year and marked immutable, while HTML shells keep the
+ * revalidate-every-navigation `no-cache` policy.
+ */
+function isVersionedAssetPath(requestPath) {
+  const raw = String(requestPath || "/");
+  const pathname = raw.split("?")[0].split("#")[0].toLowerCase();
+  if (!/\.(?:js|css|mjs|woff2?|ttf|otf|png|jpe?g|webp|avif|gif|svg|ico)$/i.test(pathname)) {
+    return false;
+  }
+  if (/[.-][0-9a-f]{8,}\.(?:js|css|mjs|woff2?|png|jpe?g|webp|avif|svg)$/i.test(pathname)) {
+    return true;
+  }
+  return /(?:^|[?&])(?:v|ver|version|build|hash)=[^&]+/i.test(raw);
+}
+
+function resolveCacheControl(requestPath, noCache) {
+  if (noCache) return "no-store";
+  if (isVersionedAssetPath(requestPath)) return "public, max-age=31536000, immutable";
+  return "no-cache";
+}
+
 function pickEncoding(acceptEncoding) {
   const header = String(acceptEncoding || "").toLowerCase();
   if (/\bbr\b/.test(header)) {
@@ -116,11 +139,12 @@ function createStaticServer(options = {}) {
 
       const extension = path.extname(filePath).toLowerCase();
       const etag = computeEtag(stats);
+      const cacheControl = resolveCacheControl(req.url || "/", noCache);
 
       if (!noCache && req.headers["if-none-match"] === etag) {
         res.writeHead(304, {
           "ETag": etag,
-          "Cache-Control": "no-cache",
+          "Cache-Control": cacheControl,
           "Vary": "Accept-Encoding"
         });
         res.end();
@@ -129,7 +153,7 @@ function createStaticServer(options = {}) {
 
       const baseHeaders = {
         "Content-Type": CONTENT_TYPES[extension] || "application/octet-stream",
-        "Cache-Control": noCache ? "no-store" : "no-cache",
+        "Cache-Control": cacheControl,
         "ETag": etag,
         "Last-Modified": stats.mtime.toUTCString(),
         "Vary": "Accept-Encoding"
@@ -172,4 +196,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createStaticServer, computeEtag, pickEncoding };
+module.exports = { createStaticServer, computeEtag, pickEncoding, isVersionedAssetPath, resolveCacheControl };

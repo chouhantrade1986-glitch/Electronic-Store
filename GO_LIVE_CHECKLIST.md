@@ -274,11 +274,48 @@ curl -s https://api.electromart.in/api/metrics
 
 ### 12.6 Final pre-launch gates
 
-- [ ] `node scratch/run_all_tests.js` → **106/106** suites PASS.
+- [ ] `node scratch/run_all_tests.js` → **107/107** suites PASS (Phase 73 shipped at 106/106).
 - [ ] `npm --prefix backend run test:unit` → all backend tests PASS.
 - [ ] `npm run smoke:baseline:verify` → **13/13** visual baselines PASS.
 - [ ] `node scratch/test-brand-safety-and-legal-compliance.js` → **PASS** (zero third-party marketplace references).
 - [ ] Penetration-test report or self-assessment attached; no critical/high findings open.
+
+---
+
+## 13. Performance & Core Web Vitals Checklist / प्रदर्शन एवं Core Web Vitals चेकलिस्ट (Phase 74)
+
+### 13.1 Images and layout stability
+
+- [ ] Every storefront `<img>` declares `loading` (lazy below the fold, eager for the LCP hero), `decoding="async"`, `alt`, and explicit `width`/`height` (verified by `scratch/test-amazon-phase74.js`).
+- [ ] The first hero banner keeps `fetchpriority="high"`; the product detail LCP image stays eager + high priority; no shelf/category thumbnail is eager.
+- [ ] Reserved image boxes remain in CSS (`.product-card .thumb-link` 1:1, hero 4:3, `.product-media > img` 520px, cart thumbnail 140px) so images cannot shift layout (CLS target **< 0.1**).
+- [ ] LCP target **< 2.5s** on a throttled 4G profile; INP target **< 200ms**; CLS **< 0.1** (measure with Lighthouse or PageSpeed Insights against `https://electromart.in`).
+
+### 13.2 Compression and transfer size
+
+- [ ] Backend API responses negotiate **brotli** first, then gzip (dependency-free `backend/src/middleware/compression.js`, threshold 1 KB, `Vary: Accept-Encoding` always present).
+- [ ] `curl -H "Accept-Encoding: br" -I https://api.electromart.in/api/products` returns `content-encoding: br`; repeat with `gzip` and `identity`.
+- [ ] Frontend static assets continue to be brotli/gzip compressed by `qa-static-server.js` (or Cloudflare Brotli at the edge).
+
+### 13.3 Cache-Control and edge caching
+
+- [ ] Public catalog/product GETs return `Cache-Control: public, max-age=15, stale-while-revalidate=60` and an `X-Catalog-Cache: HIT|MISS|BYPASS` header for observability.
+- [ ] `/api/auth/*`, `/api/orders/*`, `/api/admin/*`, `/api/payments/*`, `/api/exchange/*`, `/api/corporate/*`, `/api/gift-cards/*`, `/api/health`, `/api/metrics` and `/api/config.js` return `no-store` (never cached by browsers or the CDN).
+- [ ] Content-hashed/versioned static assets (`app.<hash>.js`, `site.css?v=42`) return `public, max-age=31536000, immutable`; HTML shells keep `no-cache` revalidation with ETag/304.
+- [ ] Cloudflare *Caching → Cache Rules*: bypass `/api/*` except `/api/products*`; respect origin `Cache-Control`; enable Tiered Cache for static assets.
+
+### 13.4 In-memory catalog cache
+
+- [ ] `backend/src/lib/catalogCache.js` TTL defaults to 15 seconds (`CATALOG_CACHE_TTL_MS` overrides); entries are bounded (250).
+- [ ] Any product admin write (create / update / bulk / clone / delete) and any order placement or cancellation invalidates the cache (verified by `backend/tests/phase74-performance.test.js`).
+- [ ] Multi-instance deployments note: the catalog cache is **per process**; Cloudflare/short TTL keeps cross-instance staleness under 15 seconds. Revisit Redis only if a shared cache becomes necessary.
+- [ ] `GET /api/products?status=all` (back-office) always bypasses the cache so operators see edits immediately.
+
+### 13.5 Final performance gates
+
+- [ ] `node scratch/test-amazon-phase74.js` → PASS (68 static + 68 rendered images sized, policy verified).
+- [ ] `node scratch/test-static-server-perf.js` → PASS (gzip/brotli, ETag/304, immutable versioned assets).
+- [ ] `node scratch/run_all_tests.js` → **107/107**, `npm --prefix backend run test:unit` → **212/212**, `npm run smoke:baseline:verify` → **13/13**.
 
 ---
 

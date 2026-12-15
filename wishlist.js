@@ -418,7 +418,7 @@
       <article class="wishlist-card" data-product-id="${product.id}">
         <div class="wishlist-card-img-wrap">
           <a href="product-detail.html?id=${encodeURIComponent(product.id)}" aria-label="${product.name}">
-            <img src="${product.image}" alt="${product.name}" loading="lazy" />
+            <img src="${product.image}" alt="${product.name}" loading="lazy" decoding="async" width="300" height="300">
           </a>
         </div>
 

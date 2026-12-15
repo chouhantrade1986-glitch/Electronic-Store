@@ -22,6 +22,8 @@ const {
   securityHeadersMiddleware
 } = require("./middleware/securityHeaders");
 const { sanitizeRequestBody } = require("./middleware/sanitize");
+const { compressionMiddleware } = require("./middleware/compression");
+const { cacheHeadersMiddleware } = require("./middleware/cacheHeaders");
 const piiEncryption = require("./middleware/piiEncryption");
 
 const authRoutes = require("./routes/authRoutes");
@@ -46,6 +48,10 @@ app.set("trust proxy", 1);
 app.use(securityHeadersMiddleware(process.env));
 app.use(enforceOriginAllowlist(process.env));
 app.use(cors(buildCorsOptions(process.env)));
+// Phase 74: negotiate br/gzip before routes write their payload, and stamp a
+// cache policy early so downstream handlers can still override it deliberately.
+app.use(compressionMiddleware({ threshold: 1024 }));
+app.use(cacheHeadersMiddleware());
 app.use(attachRequestContext);
 app.use(requestLogger);
 app.use(express.json({

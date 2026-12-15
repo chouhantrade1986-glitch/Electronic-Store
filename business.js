@@ -409,7 +409,7 @@
       card.innerHTML = `
         <span class="b2b-product-moq-badge">MOQ: ${moq} Units</span>
         <div class="b2b-product-img-wrap">
-          <img src="${prod.image}" alt="${prod.name}" class="b2b-product-img" loading="lazy" onerror="this.src='product-placeholder.svg'" />
+          <img src="${prod.image}" alt="${prod.name}" class="b2b-product-img" loading="lazy" onerror="this.src='product-placeholder.svg'" decoding="async" width="300" height="300">
         </div>
         <h3 class="b2b-product-title">${prod.name}</h3>
         <div class="b2b-product-pricing">

@@ -422,7 +422,7 @@
 
       card.innerHTML = `
         <div class="media-card-frame">
-          <img src="${item.thumbnailUrl || FALLBACK_IMAGE_URL}" alt="${item.headline}" loading="lazy" onerror="this.src='${FALLBACK_IMAGE_URL}'" />
+          <img src="${item.thumbnailUrl || FALLBACK_IMAGE_URL}" alt="${item.headline}" loading="lazy" onerror="this.src='${FALLBACK_IMAGE_URL}'" decoding="async" width="300" height="300">
           ${
             isVideo
               ? `<div class="media-video-overlay"><div class="media-play-icon" aria-hidden="true">▶</div></div>`
@@ -434,7 +434,7 @@
         </div>
         <div class="media-card-content">
           <div class="media-product-bar">
-            <img src="${item.thumbnailUrl || FALLBACK_IMAGE_URL}" alt="" class="media-product-thumb" onerror="this.src='${FALLBACK_IMAGE_URL}'" />
+            <img src="${item.thumbnailUrl || FALLBACK_IMAGE_URL}" alt="" class="media-product-thumb" onerror="this.src='${FALLBACK_IMAGE_URL}'" loading="lazy" decoding="async" width="300" height="300">
             <a href="product-detail.html?id=${item.productId}" class="media-product-title" title="${item.productName}" onclick="event.stopPropagation();">
               ${item.productName}
             </a>
@@ -533,7 +533,7 @@
       activeFilteredMedia.forEach((m, idx) => {
         const thumb = document.createElement("div");
         thumb.className = `scrubber-thumb ${idx === activeLightboxIndex ? "active" : ""}`;
-        thumb.innerHTML = `<img src="${m.thumbnailUrl || FALLBACK_IMAGE_URL}" alt="" onerror="this.src='${FALLBACK_IMAGE_URL}'" />`;
+        thumb.innerHTML = `<img src="${m.thumbnailUrl || FALLBACK_IMAGE_URL}" alt="" onerror="this.src='${FALLBACK_IMAGE_URL}'" loading="lazy" decoding="async" width="300" height="300">`;
         thumb.addEventListener("click", () => {
           openLightbox(idx);
         });
@@ -944,7 +944,7 @@
         ${
           file.type === "video"
             ? `<video src="${file.dataUrl}"></video>`
-            : `<img src="${file.dataUrl}" alt="Preview" />`
+            : `<img src="${file.dataUrl}" alt="Preview" loading="lazy" decoding="async" width="300" height="300">`
         }
         <button type="button" class="upload-preview-remove" data-idx="${idx}" onclick="window._removePendingUpload(${idx})">&times;</button>
       </div>

@@ -316,7 +316,7 @@ function laptopCard(item) {
     <article class="product-card">
       ${ribbon ? `<span class="card-ribbon">${ribbon}</span>` : ""}
       <a href="${detailUrl}" aria-label="Open ${item.name}">
-        <img src="${item.image}" alt="${item.name}" loading="lazy" />
+        <img src="${item.image}" alt="${item.name}" loading="lazy" decoding="async" width="300" height="300">
       </a>
       <div class="content">
         <h3><a href="${detailUrl}">${item.name}</a></h3>

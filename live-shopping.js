@@ -67,7 +67,7 @@
     }
     shelf.innerHTML = items.map((item) => `
       <article class="live-product-card">
-        <a href="product-detail.html?id=${encodeURIComponent(item.id)}"><img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" onerror="this.src='product-placeholder.svg'" /></a>
+        <a href="product-detail.html?id=${encodeURIComponent(item.id)}"><img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" onerror="this.src='product-placeholder.svg'" loading="lazy" decoding="async" width="300" height="300"></a>
         <a class="live-product-title" href="product-detail.html?id=${encodeURIComponent(item.id)}">${escapeHtml(item.name)}</a>
         <p class="live-product-price">₹${item.price.toLocaleString("en-IN")}</p>
         <button type="button" data-live-add="${escapeHtml(item.id)}">${escapeHtml(t("live_add_to_cart", "Add to cart"))}</button>

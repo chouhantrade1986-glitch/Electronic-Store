@@ -644,7 +644,7 @@
         return `
           <div class="deal-card product-card" style="flex: 0 0 230px; max-width: 250px; background: #fff; border: 1px solid #e3e6e6; border-radius: 4px; padding: 1rem; display: flex; flex-direction: column; text-align: left;">
             <a href="${prod.link}" style="text-decoration: none; color: inherit;">
-              <img src="${prod.image}" alt="${titleText}" style="width: 100%; height: 160px; object-fit: contain; margin-bottom: 0.5rem;" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';">
+              <img src="${prod.image}" alt="${titleText}" style="width: 100%; height: 160px; object-fit: contain; margin-bottom: 0.5rem;" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
               <h3 style="font-size: 1rem; font-weight: 500; margin: 0 0 0.2rem 0; color: #0f1111; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${titleText}">${titleText}</h3>
               <div style="color: #e77600; font-size: 0.9rem; margin-bottom: 0.2rem;">${prod.rating} <span style="color: #007185; font-size: 0.8rem;">(${prod.reviews})</span></div>
               <div style="display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.5rem;">
@@ -668,7 +668,7 @@
           <div style="flex: 0 0 250px; background: #fff; border: 1px solid #e3e6e6; border-radius: 4px; padding: 1rem; position: relative; display: flex; flex-direction: column;">
             ${d.badgeKey ? `<div style="position: absolute; top: 10px; left: 10px; background: #cc0c39; color: white; padding: 4px 8px; font-size: 0.75rem; font-weight: bold; border-radius: 2px; z-index: 1;">${badgeLabel}</div>` : ""}
             <a href="products.html?search=${encodeURIComponent(d.nameKey)}" style="text-decoration: none; color: inherit; flex-grow: 1; display: flex; flex-direction: column;">
-              <img src="${d.image}" alt="${titleText}" style="width: 100%; height: 150px; object-fit: contain; margin-bottom: 1rem;" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
+              <img src="${d.image}" alt="${titleText}" style="width: 100%; height: 150px; object-fit: contain; margin-bottom: 1rem;" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
               
               <div style="margin: 0.5rem 0; width: 100%; background: #e3e6e6; border-radius: 4px; height: 8px; overflow: hidden;">
                 <div style="width: ${d.claimed}%; background: #cc0c39; height: 100%;"></div>
@@ -701,7 +701,7 @@
         return `
           <div class="amz-shelf-card">
             <a href="${prod.link}" class="amz-shelf-img-wrap">
-              <img src="${prod.image}" alt="${titleText}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';">
+              <img src="${prod.image}" alt="${titleText}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
             </a>
             <a href="${prod.link}" class="amz-shelf-product-title" title="${titleText}">${titleText}</a>
             <div class="amz-shelf-rating">
@@ -730,7 +730,7 @@
         return `
           <div class="amz-shelf-card">
             <a href="${prod.link}" class="amz-shelf-img-wrap">
-              <img src="${prod.image}" alt="${safeTitle}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';">
+              <img src="${prod.image}" alt="${safeTitle}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
             </a>
             <a href="${prod.link}" class="amz-shelf-product-title" title="${safeTitle}">${titleText}</a>
             <div class="amz-shelf-rating">
@@ -761,7 +761,7 @@
           <a href="${prod.link}" class="amz-history-card" style="flex: 0 0 170px; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; min-height: 225px; background: #fff; border: 1px solid #e3e6e6; border-radius: 4px; padding: 0.75rem; text-align: left; box-sizing: border-box;">
             <div style="display: flex; flex-direction: column;">
               <div style="width: 100%; height: 120px; display: flex; align-items: center; justify-content: center; margin-bottom: 0.5rem;">
-                <img src="${prod.image}" style="max-width: 100%; max-height: 100%; object-fit: contain;" alt="${titleText}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';">
+                <img src="${prod.image}" style="max-width: 100%; max-height: 100%; object-fit: contain;" alt="${titleText}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
               </div>
               <span style="color: #007185; font-size: 0.85rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.3em;" title="${titleText}">${titleText}</span>
             </div>

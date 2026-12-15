@@ -228,7 +228,7 @@
     var image = safeImage(product && product.image);
     var hasRealImage = image && image !== 'product-placeholder.svg' && !/placeholder/i.test(image);
     if (hasRealImage) {
-      return '<img class="' + escapeHtml(imageClass || 'product-image') + '" src="' + escapeHtml(image) + '" alt="' + escapeHtml(product.name) + '" loading="lazy">';
+      return '<img class="' + escapeHtml(imageClass || 'product-image') + '" src="' + escapeHtml(image) + '" alt="' + escapeHtml(product.name) + '" loading="lazy" decoding="async" width="300" height="300">';
     }
     return '<div class="product-art product-art--' + escapeHtml(visual) + (extraClass ? ' ' + escapeHtml(extraClass) : '') + '" role="img" aria-label="' + escapeHtml(product.name) + '">' +
       '<span class="art-grid" aria-hidden="true"></span>' +

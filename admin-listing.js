@@ -136,7 +136,7 @@
         <tr>
           <td>
             <div style="display: flex; align-items: center; gap: 12px;">
-              <img src="${img}" alt="${title}" style="width: 44px; height: 44px; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 2px;" onerror="this.src='https://placehold.co/44x44/png?text=Item'" />
+              <img src="${img}" alt="${title}" style="width: 44px; height: 44px; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 2px;" onerror="this.src='https://placehold.co/44x44/png?text=Item'" loading="lazy" decoding="async" width="300" height="300">
               <div>
                 <strong style="display: block; font-size: 0.88rem; max-width: 320px; line-height: 1.3;">${title}</strong>
                 <small style="color: var(--subtle);">${brand}</small>

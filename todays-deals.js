@@ -503,7 +503,7 @@ function dealCard(item) {
       <div class="deal-badge ${rawBadge.class}">${badgeText}</div>
       ${getPrimeTag(item)}
       <a class="deal-card-media" href="${detailUrl}" aria-label="Open ${escapeHtml(item.name)}">
-        <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy" />
+        <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" width="300" height="300">
         ${preview}
       </a>
       <div class="content">
@@ -677,7 +677,7 @@ function renderSpotlightDeal(deal) {
     <div class="amz-spotlight-deal">
       <div class="amz-spotlight-media">
         <a href="${detailUrl}">
-          <img class="amz-spotlight-img" src="${escapeHtml(deal.image)}" alt="${title}" loading="lazy" />
+          <img class="amz-spotlight-img" src="${escapeHtml(deal.image)}" alt="${title}" loading="lazy" decoding="async" width="300" height="300">
         </a>
       </div>
       <div class="amz-spotlight-info">

@@ -331,7 +331,7 @@ function desktopCard(item) {
       ${badge}
       <button class="wishlist-heart" data-wishlist-id="${item.id}" data-product-name="${item.name}" aria-label="Add ${item.name} to wishlist"></button>
       <a href="${detailUrl}" class="thumb-link" aria-label="View ${item.name} details">
-        <img src="${item.image}" alt="${item.name}" loading="lazy" />
+        <img src="${item.image}" alt="${item.name}" loading="lazy" decoding="async" width="300" height="300">
       </a>
       <div class="content">
         <h3><a href="${detailUrl}" class="title-link product-title">${item.name}</a></h3>

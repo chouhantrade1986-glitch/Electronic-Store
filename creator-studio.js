@@ -575,7 +575,7 @@ function productCard(product) {
       <div class="studio-card-media">
         ${badge}
         <span class="studio-card-type">${escapeHtml(studioTypeLabel(type))}</span>
-        <img src="${escapeHtml(normalizeImageUrl(product.image))}" alt="${escapeHtml(product.name)}" loading="lazy" />
+        <img src="${escapeHtml(normalizeImageUrl(product.image))}" alt="${escapeHtml(product.name)}" loading="lazy" decoding="async" width="300" height="300">
       </div>
       <div class="studio-card-body">
         <div class="studio-card-title-row">

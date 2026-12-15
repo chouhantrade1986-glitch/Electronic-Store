@@ -21,8 +21,23 @@ const {
   dispatchBackInStockNotifications,
   unsubscribeBackInStockRequestByToken
 } = require("../lib/backInStock");
+const catalogCache = require("../lib/catalogCache");
 
 const router = express.Router();
+
+// Phase 74: any product mutation (admin create/update/bulk/clone/delete) makes
+// the cached catalog snapshots stale, so drop them as soon as the write lands.
+router.use((req, res, next) => {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") {
+    return next();
+  }
+  res.on("finish", () => {
+    if (res.statusCode < 400) {
+      catalogCache.invalidate(`products:${req.method.toLowerCase()}:${req.originalUrl || req.path}`);
+    }
+  });
+  return next();
+});
 
 const ALLOWED_STATUS = new Set(["active", "draft", "inactive"]);
 const ALLOWED_FULFILLMENT = new Set(["fba", "fbm"]);
@@ -290,6 +305,29 @@ router.get("/", (req, res) => {
     status = "active"
   } = req.query;
 
+  // Phase 74: public listings are served from a short-lived in-memory snapshot.
+  // Admin/back-office requests (`status=all`) always bypass the cache so an
+  // operator sees edits immediately.
+  const cacheable = String(status).toLowerCase() !== "all";
+  const cacheKey = catalogCache.buildKey("products:list", {
+    search: String(search).trim().toLowerCase(),
+    category,
+    segment,
+    brand,
+    minPrice,
+    maxPrice,
+    rating,
+    sort,
+    status
+  });
+  if (cacheable) {
+    const cached = catalogCache.get(cacheKey);
+    if (cached) {
+      res.set("X-Catalog-Cache", "HIT");
+      return res.json(cached);
+    }
+  }
+
   const query = String(search).toLowerCase().trim();
   const normalizedCategoryFilter = normalizeCategoryToken(category);
   const min = Number(minPrice) || 0;
@@ -330,7 +368,14 @@ router.get("/", (req, res) => {
     products = products.sort((a, b) => b.rating - a.rating);
   }
 
-  return res.json({ count: products.length, products });
+  const payload = { count: products.length, products };
+  if (cacheable) {
+    catalogCache.set(cacheKey, payload);
+    res.set("X-Catalog-Cache", "MISS");
+  } else {
+    res.set("X-Catalog-Cache", "BYPASS");
+  }
+  return res.json(payload);
 });
 
 router.post("/bulk", requireAuth, requireAdmin, (req, res) => {
@@ -550,12 +595,20 @@ router.post("/:id/clone", requireAuth, requireAdmin, (req, res) => {
 });
 
 router.get("/:id", (req, res) => {
+  const cacheKey = catalogCache.buildKey("products:detail", { id: req.params.id });
+  const cached = catalogCache.get(cacheKey);
+  if (cached) {
+    res.set("X-Catalog-Cache", "HIT");
+    return res.json(cached);
+  }
   const product = isSqliteProductQueriesEnabled()
     ? getSqliteProductById(req.params.id)
     : readDb().products.find((item) => item.id === req.params.id);
   if (!product) {
     return res.status(404).json({ message: "Product not found" });
   }
+  catalogCache.set(cacheKey, product);
+  res.set("X-Catalog-Cache", "MISS");
   return res.json(product);
 });
 

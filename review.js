@@ -185,7 +185,7 @@ function renderMediaPreviews() {
   reviewMediaPreviewStrip.innerHTML = uploadedImages
     .map((src, index) => `
       <div class="review-preview-item" data-index="${index}">
-        <img src="${src}" alt="Preview ${index + 1}" />
+        <img src="${src}" alt="Preview ${index + 1}" loading="lazy" decoding="async" width="300" height="300">
         <button type="button" class="review-preview-remove" data-remove-index="${index}" aria-label="Remove image">&times;</button>
       </div>
     `)
@@ -290,7 +290,7 @@ function renderReviews() {
 
       const imagesHtml = Array.isArray(item.images) && item.images.length > 0
         ? `<div class="customer-review-images">
-            ${item.images.map((img) => `<img class="customer-review-img-thumb" src="${img}" alt="Customer photo" />`).join("")}
+            ${item.images.map((img) => `<img class="customer-review-img-thumb" src="${img}" alt="Customer photo" loading="lazy" decoding="async" width="300" height="300">`).join("")}
           </div>`
         : "";
 

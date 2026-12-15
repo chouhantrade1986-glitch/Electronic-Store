@@ -164,7 +164,7 @@ function renderRecommendations() {
 
   thankYouRecsGrid.innerHTML = recs.map((prod) => `
     <article class="amz-rec-card">
-      <img class="amz-rec-img" src="${prod.image || fallbackCatalogImage}" alt="${prod.title}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackCatalogImage}';" />
+      <img class="amz-rec-img" src="${prod.image || fallbackCatalogImage}" alt="${prod.title}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackCatalogImage}';" decoding="async" width="300" height="300">
       <a class="amz-rec-title" href="product-detail.html?id=${encodeURIComponent(prod.id)}">${prod.title}</a>
       <div class="amz-rec-price">${money(prod.price)}</div>
       <a class="amz-rec-btn" href="product-detail.html?id=${encodeURIComponent(prod.id)}">View Details</a>
@@ -266,7 +266,7 @@ function renderOrder(order) {
     if (Array.isArray(order.items) && order.items.length > 0) {
       thankYouItemsContainer.innerHTML = order.items.map((item) => `
         <article class="amz-thankyou-item">
-          <img class="amz-thankyou-item-thumb" src="${item.image || fallbackCatalogImage}" alt="${item.name}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackCatalogImage}';" />
+          <img class="amz-thankyou-item-thumb" src="${item.image || fallbackCatalogImage}" alt="${item.name}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackCatalogImage}';" decoding="async" width="300" height="300">
           <div class="amz-thankyou-item-info">
             <a class="amz-thankyou-item-title" href="product-detail.html?id=${encodeURIComponent(item.id)}">${item.name}</a>
             <div class="amz-thankyou-item-meta">

@@ -744,7 +744,7 @@
               const wrap = document.createElement('div');
               wrap.className = 'returns-photo-thumb-wrap';
               wrap.innerHTML = `
-                <img src="${dataUrl}" alt="Issue Photo" />
+                <img src="${dataUrl}" alt="Issue Photo" loading="lazy" decoding="async" width="300" height="300">
                 <button type="button" class="returns-photo-remove" title="Remove photo">&times;</button>
               `;
               wrap.querySelector('.returns-photo-remove').addEventListener('click', (ev) => {

@@ -344,7 +344,7 @@
         html += '<div class="cg-product-card">' +
           '<div class="cg-product-image">' +
             '<span class="cg-product-badge">' + p.badge + '</span>' +
-            '<img src="' + p.image + '" alt="' + p.name + '" loading="lazy" />' +
+            '<img src="' + p.image + '" alt="' + p.name + '" loading="lazy" decoding="async" width="300" height="300">' +
           '</div>' +
           '<div class="cg-product-body">' +
             '<h4 class="cg-product-title">' + p.name + '</h4>' +

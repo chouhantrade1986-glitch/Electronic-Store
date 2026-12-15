@@ -240,7 +240,7 @@ function card(item) {
   return `
     <article class="product-card">
       <a class="product-card-media" href="${detailUrl}" aria-label="Open ${escapeHtml(item.name)}">
-        <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy" />
+        <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" width="300" height="300">
       </a>
       <div class="content">
         <p class="card-kicker">${rankBadgeHtml}<span class="badge" data-i18n="badge_best_seller">${escapeHtml(bestSellerBadge)}</span></p>

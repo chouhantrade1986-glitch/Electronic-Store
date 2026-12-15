@@ -228,7 +228,7 @@
     if (item.type === "product" && item.image) {
       media = `
         <span class="suggestion-media suggestion-thumb" aria-hidden="true">
-          <img src="${escapeHtml(item.image)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='product-placeholder.svg';" />
+          <img src="${escapeHtml(item.image)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='product-placeholder.svg';" decoding="async" width="300" height="300">
         </span>
       `;
     } else if (item.type === "history") {

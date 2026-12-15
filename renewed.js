@@ -529,7 +529,7 @@
           </div>
 
           <div class="renewed-img-wrap">
-            <img src="${item.image}" alt="${item.name}" loading="lazy" />
+            <img src="${item.image}" alt="${item.name}" loading="lazy" decoding="async" width="300" height="300">
           </div>
 
           <h3 class="renewed-product-title" title="${item.name}">[Certified Renewed] ${item.name}</h3>
