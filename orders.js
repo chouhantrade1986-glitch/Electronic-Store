@@ -816,6 +816,39 @@ function setCancelOrderButtonState(orderId, pending, label = "Cancel Order") {
   button.textContent = pending ? "Cancelling..." : label;
 }
 
+async function requestCancellationOtp(orderId, session) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(orderId)}/cancel/otp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.token}`
+      },
+      body: JSON.stringify({ channel: "whatsapp" })
+    });
+  } catch (error) {
+    throw new Error("Unable to connect to the order service.");
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.message || "Unable to send the cancellation OTP.");
+  }
+  const preview = payload.otpPreview ? ` Demo code: ${payload.otpPreview}.` : "";
+  const code = window.prompt(
+    `Enter the 6-digit cancellation OTP sent on WhatsApp to ${payload.destinationMasked || "your registered mobile"}.${preview}`,
+    ""
+  );
+  if (!code || !String(code).trim()) {
+    return null;
+  }
+  return {
+    cancelOtpChallengeId: String(payload.challengeId || ""),
+    cancelOtpCode: String(code).trim(),
+    otpChannel: "whatsapp"
+  };
+}
+
 async function cancelOrder(orderId) {
   const session = getSessionOrRedirect();
   if (!session) {
@@ -831,13 +864,22 @@ async function cancelOrder(orderId) {
     await fetchOrders();
     return;
   }
-  if (!window.confirm("Cancel this order now? If payment is captured, refund will be processed automatically.")) {
+  const cancellationReason = window.prompt(
+    "Tell us why you are cancelling this order (required):",
+    "changed-mind"
+  );
+  if (!cancellationReason || !String(cancellationReason).trim()) {
+    showOrderToast({
+      title: "Reason required",
+      message: "Select or enter a cancellation reason before cancelling this order.",
+      tone: "warning"
+    });
     return;
   }
 
   setCancelOrderButtonState(orderId, true);
 
-  try {
+  const sendCancelRequest = async (extra = {}) => {
     let response;
     try {
       response = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(orderId)}/cancel`, {
@@ -847,14 +889,34 @@ async function cancelOrder(orderId) {
           Authorization: `Bearer ${session.token}`
         },
         body: JSON.stringify({
-          reason: "customer-cancel-action"
+          reason: String(cancellationReason).trim(),
+          cancellationReason: String(cancellationReason).trim(),
+          ...extra
         })
       });
     } catch (error) {
       throw new Error("Unable to connect to the order service.");
     }
-
     const payload = await response.json().catch(() => ({}));
+    return { response, payload };
+  };
+
+  try {
+    let { response, payload } = await sendCancelRequest();
+
+    if (response.status === 428 && payload && payload.code === "CANCEL_OTP_REQUIRED") {
+      const otpPayload = await requestCancellationOtp(orderId, session);
+      if (!otpPayload) {
+        showOrderToast({
+          title: "OTP required",
+          message: "Cancellation was not completed because no OTP was entered.",
+          tone: "warning"
+        });
+        return;
+      }
+      ({ response, payload } = await sendCancelRequest(otpPayload));
+    }
+
     if (!response.ok) {
       throw new Error(payload.message || "Unable to cancel order.");
     }
@@ -1000,8 +1062,37 @@ async function submitAfterSalesRequest(orderId, form) {
       type: String(formData.get("type") || "return").trim().toLowerCase(),
       reason: String(formData.get("reason") || "other").trim().toLowerCase(),
       note: String(formData.get("note") || "").trim(),
-      refundAmount: Number(formData.get("refundAmount") || order.total || 0)
+      refundAmount: Number(formData.get("refundAmount") || order.total || 0),
+      serialNumber: String(formData.get("serialNumber") || "").trim(),
+      tamperSealAccepted: String(formData.get("tamperSealAccepted") || "") === "true",
+      sealIntact: String(formData.get("sealIntact") || "") === "true"
     };
+
+    // Phase 71: every return, refund or replacement needs a verified 6-digit
+    // OTP plus the Open-Box serial / IMEI and the tamper-evident seal
+    // declaration before the warehouse will accept it.
+    const otpResult = await postAuthed(
+      `/orders/${encodeURIComponent(orderId)}/return/otp`,
+      { channel: "whatsapp" },
+      session.token
+    );
+    const preview = otpResult.otpPreview ? ` Demo code: ${otpResult.otpPreview}.` : "";
+    const returnOtp = window.prompt(
+      `Enter the 6-digit return OTP sent on WhatsApp to ${otpResult.destinationMasked || "your registered mobile"}.${preview}`,
+      ""
+    );
+    if (!returnOtp || !String(returnOtp).trim()) {
+      showOrderToast({
+        title: "OTP required",
+        message: "Return verification was not completed because no OTP was entered.",
+        tone: "warning"
+      });
+      return;
+    }
+    payload.returnOtpChallengeId = String(otpResult.challengeId || "");
+    payload.returnOtpCode = String(returnOtp).trim();
+    payload.otpChannel = "whatsapp";
+
     const result = await postAuthed(`/orders/${encodeURIComponent(orderId)}/after-sales`, payload, session.token);
     await fetchOrders();
     showOrderToast({
@@ -1468,12 +1559,24 @@ function afterSalesPanel(order) {
             <span>Requested refund</span>
             <input name="refundAmount" type="number" min="0" step="0.01" max="${escapeHtml(String(Number(order.total || 0).toFixed(2)))}" value="${escapeHtml(String(Number(order.total || 0).toFixed(2)))}" />
           </label>
+          <label>
+            <span>Open-Box serial number / IMEI</span>
+            <input name="serialNumber" type="text" required placeholder="Printed on the product and invoice" />
+          </label>
         </div>
+        <label class="after-sales-checkbox">
+          <input name="sealIntact" type="checkbox" value="true" checked />
+          <span>The tamper-evident seal on the box was intact when I opened it.</span>
+        </label>
+        <label class="after-sales-checkbox">
+          <input name="tamperSealAccepted" type="checkbox" value="true" required />
+          <span>I declare that the serial / IMEI and seal details above are accurate. Opened, non-defective returns attract a 5–10% restocking fee, and refunds go only to the original payment source — never as counter cash.</span>
+        </label>
         <label class="after-sales-textarea">
           <span>Tell us what happened</span>
           <textarea name="note" rows="3" placeholder="Describe the issue, missing item, or exchange preference."></textarea>
         </label>
-        <p class="after-sales-help">Your request will appear in the admin panel immediately, and status updates will show here on the order page.</p>
+        <p class="after-sales-help">A 6-digit return OTP is sent on WhatsApp after you submit. Warehouse QC and a serial match are required before any refund.</p>
         <button type="submit" class="primary">Submit Request</button>
       </form>
     `

@@ -37,6 +37,28 @@ const {
 } = require("../lib/razorpayGateway");
 const { buildReservationUntil } = require("../lib/orderReservationMaintenance");
 const {
+  evaluateOrderGuardrails,
+  getTrustProfile,
+  recordOrderOutcome,
+  recordTrustEvent
+} = require("../lib/trustScore");
+const {
+  ensureOrderOtpCollection,
+  recordTransactionOtpAttempt,
+  requestTransactionOtp,
+  verifyTransactionOtp
+} = require("../lib/orderOtp");
+const {
+  buildHoldUntil,
+  buildPickupQuote,
+  evaluateReturnRequest,
+  isPickupExpired,
+  listPickupStores,
+  lockOrderSerialNumbers,
+  normalizeFulfillment,
+  normalizePickupStore
+} = require("../lib/pickupRules");
+const {
   AFTER_SALES_REASON_LABELS,
   AFTER_SALES_STATUS_LABELS,
   canCustomerRequestAfterSalesForOrder,
@@ -80,7 +102,9 @@ function buildOrderRequestFingerprint({
   exchangeQuoteIds,
   giftCardClaimCode,
   useWalletBalance,
-  corporateDetails
+  corporateDetails,
+  fulfillment = "delivery",
+  pickupStoreCode = ""
 }) {
   const payload = {
     items: items.map((item) => ({
@@ -107,6 +131,8 @@ function buildOrderRequestFingerprint({
       : "",
     useWalletBalance: useWalletBalance === true,
     corporateDetails: corporateDetails || null,
+    fulfillment: String(fulfillment || "delivery"),
+    pickupStoreCode: String(pickupStoreCode || ""),
     exchangeDiscount: 0,
     exchangeDetails: [],
     ...(exchangeQuoteIds.length ? { exchangeQuoteIds: [...exchangeQuoteIds].sort() } : {})
@@ -284,10 +310,23 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     giftCardClaimCode = "",
     useWalletBalance = false,
     corporateDetails: rawCorporateDetails,
-    idempotencyKey: bodyIdempotencyKey = ""
+    idempotencyKey: bodyIdempotencyKey = "",
+    fulfillment: rawFulfillment = "delivery",
+    pickupStoreCode = "",
+    orderOtpChallengeId = "",
+    orderOtpCode = "",
+    otpChannel = ""
   } = req.body || {};
-  if (!Array.isArray(items) || items.length === 0 || !shippingAddress) {
+  const fulfillment = normalizeFulfillment(rawFulfillment);
+  const pickupStore = fulfillment === "pickup" ? normalizePickupStore(pickupStoreCode) : null;
+  const effectiveShippingAddress = fulfillment === "pickup"
+    ? (String(shippingAddress || "").trim() || `Showroom pickup at ${pickupStore.name} (${pickupStore.code})`)
+    : String(shippingAddress || "").trim();
+  if (!Array.isArray(items) || items.length === 0 || !effectiveShippingAddress) {
     return res.status(400).json({ message: "Invalid order payload" });
+  }
+  if (fulfillment === "pickup" && pickupStoreCode && normalizePickupStore(pickupStoreCode).code !== String(pickupStoreCode).trim().toUpperCase()) {
+    return res.status(400).json({ message: "The selected showroom or warehouse is not available for pickup." });
   }
 
   const idempotencyKey = String(req.get("Idempotency-Key") || bodyIdempotencyKey || "").trim();
@@ -326,7 +365,7 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
   const orderItems = giftCardPurchase.items;
   const requestFingerprint = buildOrderRequestFingerprint({
     items: orderItems,
-    shippingAddress,
+    shippingAddress: effectiveShippingAddress,
     paymentMethod,
     couponCode,
     deliverySlot,
@@ -334,7 +373,9 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     exchangeQuoteIds,
     giftCardClaimCode: normalizedGiftCardClaimCode,
     useWalletBalance: shouldUseWalletBalance,
-    corporateDetails: corporateOrder.details
+    corporateDetails: corporateOrder.details,
+    fulfillment,
+    pickupStoreCode: pickupStore ? pickupStore.code : ""
   });
   if (idempotencyKey) {
     const existingOrder = (Array.isArray(db.orders) ? db.orders : []).find((item) =>
@@ -372,6 +413,62 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
         code: "CART_CHANGED",
         message: "Your cart prices have changed. Review the updated subtotal before placing your order."
       });
+    }
+  }
+
+  const guardrails = evaluateOrderGuardrails(db, req.user.id, {
+    orderTotal: pricing.total,
+    paymentMethod
+  });
+  if (guardrails.codBlocked) {
+    return res.status(403).json({
+      code: "COD_NOT_AVAILABLE",
+      message: guardrails.codBlockedReason,
+      trustScore: guardrails.profile.score,
+      codDisabled: true,
+      reasons: guardrails.reasons
+    });
+  }
+
+  let orderOtpVerification = null;
+  if (guardrails.requiresOrderOtp) {
+    const challengeId = String(orderOtpChallengeId || "").trim();
+    const code = String(orderOtpCode || "").trim();
+    if (!challengeId || !code) {
+      return res.status(428).json({
+        code: "ORDER_OTP_REQUIRED",
+        message: "A 6-digit order confirmation OTP is required for Cash on Delivery, high-value or new/low-trust orders.",
+        requiresOrderOtp: true,
+        reasons: guardrails.reasons,
+        trustScore: guardrails.profile.score,
+        orderTotal: pricing.total
+      });
+    }
+    orderOtpVerification = verifyTransactionOtp(db, {
+      purpose: "order",
+      challengeId,
+      code,
+      orderId: ""
+    });
+    recordTransactionOtpAttempt(db, {
+      purpose: "order",
+      userId: req.user.id,
+      challengeId,
+      channel: otpChannel || "whatsapp",
+      outcome: orderOtpVerification.ok ? "verified" : "rejected",
+      message: orderOtpVerification.ok ? "" : orderOtpVerification.message
+    });
+    if (!orderOtpVerification.ok) {
+      writeDb(db);
+      return res.status(orderOtpVerification.status || 400).json({
+        code: "ORDER_OTP_INVALID",
+        message: orderOtpVerification.message,
+        attemptsRemaining: orderOtpVerification.attemptsRemaining
+      });
+    }
+    if (orderOtpVerification.challenge && String(orderOtpVerification.challenge.userId || "") !== String(req.user.id)) {
+      writeDb(db);
+      return res.status(403).json({ code: "ORDER_OTP_MISMATCH", message: "This order OTP belongs to a different account." });
     }
   }
 
@@ -442,7 +539,7 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
   const issuedGiftCards = [];
   let encryptedShippingAddress;
   try {
-    encryptedShippingAddress = encryptPiiValue(shippingAddress);
+    encryptedShippingAddress = encryptPiiValue(effectiveShippingAddress);
   } catch (error) {
     logError("order_shipping_address_encryption_failed", {
       message: error && error.message ? error.message : String(error)
@@ -482,8 +579,25 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
       settlementStatus: "none"
     },
     ...(idempotencyKey ? { idempotencyKey, idempotencyFingerprint: requestFingerprint } : {}),
+    fulfillment,
+    ...(pickupStore ? {
+      pickup: {
+        ...buildPickupQuote({ total: finalOrderTotal }, { storeCode: pickupStore.code, orderTotal: finalOrderTotal }),
+        holdUntil: buildHoldUntil(createdAt)
+      },
+      pickupStoreCode: pickupStore.code,
+      pickupStoreName: pickupStore.name,
+      pickupHoldUntil: buildHoldUntil(createdAt),
+      pickupGovtIdRequired: finalOrderTotal >= 10000
+    } : {}),
+    ...(orderOtpVerification ? {
+      orderOtpVerifiedAt: orderOtpVerification.verifiedAt,
+      orderOtpChannel: String(orderOtpVerification.challenge && orderOtpVerification.challenge.channel || otpChannel || "")
+    } : {}),
+    trustScoreAtOrder: guardrails.profile.score,
     createdAt
   };
+  lockOrderSerialNumbers(order, { at: createdAt });
   order.statusHistory = appendOrderStatusEvent(order, "processing", createdAt);
 
   const inventory = reserveInventoryForOrder(db, order, { at: createdAt });
@@ -567,6 +681,25 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     });
   }
   db.orders.push(order);
+  let pickupOtpDelivery = null;
+  if (pickupStore) {
+    const dbUser = (db.users || []).find((item) => item && item.id === req.user.id) || req.user;
+    const preferredChannel = String(otpChannel || "").trim().toLowerCase() || "whatsapp";
+    const pickupChannel = preferredChannel === "email"
+      ? "email"
+      : (dbUser && dbUser.mobile ? preferredChannel : "email");
+    pickupOtpDelivery = await requestTransactionOtp(db, {
+      purpose: "pickup",
+      order,
+      user: dbUser,
+      channel: pickupChannel
+    });
+    if (pickupOtpDelivery && pickupOtpDelivery.ok) {
+      order.pickupOtpChallengeId = pickupOtpDelivery.challengeId;
+      order.pickupOtpChannel = pickupChannel;
+      order.pickupOtpSentAt = new Date().toISOString();
+    }
+  }
   const notification = order.paymentStatus !== "paid" && isOnlinePaymentMethod(paymentMethod)
     ? { skipped: true, reason: "awaiting-payment-confirmation" }
     : await dispatchOrderStatusNotification(db, order, {
@@ -580,6 +713,7 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     "products",
     "orderNotifications",
     ...(exchangeQuotes.length ? ["exchangeQuotes"] : []),
+    ...(pickupOtpDelivery ? ["orderOtpChallenges"] : []),
     ...(paymentSources.reservationId ? ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations"] : [])
   ]);
   logInfo("order_created", {
@@ -594,6 +728,20 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
   return res.status(201).json({
     ...withOrderAfterSales(db, order),
     ...(issuedGiftCards.length ? { giftCards: issuedGiftCards } : {}),
+    ...(pickupStore ? {
+      pickup: {
+        ...order.pickup,
+        otpChallengeId: order.pickupOtpChallengeId || "",
+        otpChannel: order.pickupOtpChannel || "",
+        otpDestinationMasked: pickupOtpDelivery && pickupOtpDelivery.challenge
+          ? pickupOtpDelivery.challenge.destinationMasked
+          : "",
+        otpPreview: pickupOtpDelivery ? pickupOtpDelivery.otpPreview : undefined,
+        otpSent: Boolean(pickupOtpDelivery && pickupOtpDelivery.ok),
+        otpMessage: pickupOtpDelivery ? pickupOtpDelivery.message : ""
+      }
+    } : {}),
+    trustScore: guardrails.profile,
     notification
   });
 });
@@ -645,6 +793,151 @@ router.post("/coupons/validate", (req, res) => {
   });
 });
 
+router.get("/pickup/stores", (req, res) => {
+  return res.json({
+    ok: true,
+    holdHours: 48,
+    highValueIdThreshold: 10000,
+    stores: listPickupStores()
+  });
+});
+
+router.get("/trust-profile", requireAuth, (req, res) => {
+  const db = readDb();
+  return res.json(getTrustProfile(db, req.user.id));
+});
+
+router.post("/otp/request", requireAuth, piiEncryption, async (req, res) => {
+  const db = readDb();
+  const user = (db.users || []).find((item) => item && item.id === req.user.id) || null;
+  if (!user) {
+    return res.status(404).json({ message: "Account not found." });
+  }
+  const purpose = String((req.body && req.body.purpose) || "order").trim().toLowerCase();
+  const channel = String((req.body && req.body.channel) || "whatsapp").trim().toLowerCase();
+  const orderId = String((req.body && req.body.orderId) || "").trim();
+  let order = null;
+
+  if (purpose === "order") {
+    order = {
+      id: "",
+      total: Number((req.body && req.body.orderTotal) || 0),
+      paymentMethod: String((req.body && req.body.paymentMethod) || "cod")
+    };
+  } else {
+    order = (db.orders || []).find((item) => item && item.id === orderId) || null;
+    if (!order) {
+      return res.status(404).json({ message: "Order not found." });
+    }
+    if (order.userId !== req.user.id && req.user.role !== "admin") {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+  }
+
+  const result = await requestTransactionOtp(db, { purpose, order, user, channel });
+  writeDb(db);
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      message: result.message,
+      resendAvailableAt: result.resendAvailableAt || null,
+      retryAfterSeconds: result.retryAfterSeconds || null,
+      lockedUntil: result.lockedUntil || null
+    });
+  }
+  return res.json({
+    ok: true,
+    purpose: result.purpose,
+    challengeId: result.challengeId,
+    channel: result.channel || channel,
+    channelLabel: channel === "whatsapp" ? "WhatsApp" : channel === "sms" ? "SMS" : "Email",
+    destinationMasked: result.challenge ? result.challenge.destinationMasked : "",
+    expiresAt: result.expiresAt || "",
+    resendAvailableAt: result.resendAvailableAt || "",
+    otpPreview: result.otpPreview,
+    message: result.message
+  });
+});
+
+router.post("/:id/cancel/otp", requireAuth, piiEncryption, async (req, res) => {
+  const db = readDb();
+  const order = (db.orders || []).find((item) => item && item.id === req.params.id);
+  if (!order) {
+    return res.status(404).json({ message: "Order not found" });
+  }
+  if (order.userId !== req.user.id && req.user.role !== "admin") {
+    return res.status(403).json({ message: "Forbidden" });
+  }
+  if (order.status === "delivered") {
+    return res.status(400).json({ message: "Delivered orders cannot be cancelled" });
+  }
+  if (order.status === "cancelled") {
+    return res.status(409).json({ message: "Order is already cancelled." });
+  }
+  const user = (db.users || []).find((item) => item && item.id === order.userId) || null;
+  const profile = getTrustProfile(db, order.userId);
+  const postDispatch = ["shipped", "out_for_delivery", "in_transit"].includes(String(order.status || "").toLowerCase());
+  const result = await requestTransactionOtp(db, {
+    purpose: "cancel",
+    order,
+    user,
+    channel: String((req.body && req.body.channel) || "whatsapp")
+  });
+  writeDb(db);
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      message: result.message,
+      resendAvailableAt: result.resendAvailableAt || null
+    });
+  }
+  return res.json({
+    ok: true,
+    challengeId: result.challengeId,
+    destinationMasked: result.challenge ? result.challenge.destinationMasked : "",
+    expiresAt: result.expiresAt || "",
+    resendAvailableAt: result.resendAvailableAt || "",
+    otpPreview: result.otpPreview,
+    requiresOtp: postDispatch || profile.score < 40,
+    postDispatch,
+    trustScore: profile.score,
+    message: result.message
+  });
+});
+
+router.post("/:id/return/otp", requireAuth, piiEncryption, async (req, res) => {
+  const db = readDb();
+  const order = (db.orders || []).find((item) => item && item.id === req.params.id);
+  if (!order) {
+    return res.status(404).json({ message: "Order not found" });
+  }
+  if (order.userId !== req.user.id && req.user.role !== "admin") {
+    return res.status(403).json({ message: "Forbidden" });
+  }
+  const user = (db.users || []).find((item) => item && item.id === order.userId) || null;
+  const result = await requestTransactionOtp(db, {
+    purpose: "return",
+    order,
+    user,
+    channel: String((req.body && req.body.channel) || "whatsapp")
+  });
+  writeDb(db);
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      message: result.message,
+      resendAvailableAt: result.resendAvailableAt || null
+    });
+  }
+  return res.json({
+    ok: true,
+    challengeId: result.challengeId,
+    destinationMasked: result.challenge ? result.challenge.destinationMasked : "",
+    expiresAt: result.expiresAt || "",
+    resendAvailableAt: result.resendAvailableAt || "",
+    otpPreview: result.otpPreview,
+    serialNumbers: Array.isArray(order.serialNumbers) ? order.serialNumbers : [],
+    message: result.message
+  });
+});
+
 router.get("/:id", requireAuth, (req, res) => {
   const db = readDb();
   const order = isSqliteOrderPaymentQueriesEnabled()
@@ -675,16 +968,66 @@ router.post("/:id/after-sales", requireAuth, piiEncryption, async (req, res) => 
         throw createHttpError(409, "This order is not eligible for a new return, refund, or exchange request.");
       }
 
+      const requestedType = String((req.body && req.body.type) || "return").trim().toLowerCase();
+      const requestedReason = String((req.body && req.body.reason) || "other").trim().toLowerCase();
+      const returnLike = ["return", "refund", "exchange"].includes(requestedType);
+      let returnVerdict = null;
+
+      if (returnLike && req.user.role !== "admin") {
+        const challengeId = String((req.body && (req.body.returnOtpChallengeId || req.body.returnOtpId)) || "").trim();
+        const returnOtp = String((req.body && (req.body.returnOtpCode || req.body.returnOtp)) || "").trim();
+        if (!challengeId || !returnOtp) {
+          throw createHttpError(428, "A 6-digit return verification OTP is required before a return, refund or replacement request can be opened.");
+        }
+        const otpResult = verifyTransactionOtp(currentDb, {
+          purpose: "return",
+          challengeId,
+          code: returnOtp,
+          orderId: order.id
+        });
+        recordTransactionOtpAttempt(currentDb, {
+          purpose: "return",
+          orderId: order.id,
+          userId: order.userId,
+          challengeId,
+          outcome: otpResult.ok ? "verified" : "rejected",
+          message: otpResult.ok ? "" : otpResult.message
+        });
+        if (!otpResult.ok) {
+          throw createHttpError(otpResult.status || 400, otpResult.message);
+        }
+        if (otpResult.challenge && String(otpResult.challenge.userId || "") !== String(order.userId)) {
+          throw createHttpError(403, "This return OTP belongs to a different account.");
+        }
+
+        lockOrderSerialNumbers(order, { at: order.createdAt || new Date().toISOString() });
+        returnVerdict = evaluateReturnRequest(currentDb, order, {
+          type: requestedType,
+          reason: requestedReason,
+          serialNumber: req.body && (req.body.serialNumber || req.body.imei),
+          sealIntact: req.body && req.body.sealIntact,
+          opened: req.body && req.body.opened,
+          tamperSealAccepted: Boolean(req.body && req.body.tamperSealAccepted)
+        });
+        if (!returnVerdict.ok) {
+          throw createHttpError(returnVerdict.status || 400, returnVerdict.message);
+        }
+      }
+
       const user = currentDb.users.find((item) => item.id === order.userId) || null;
       const result = createAfterSalesCase(currentDb, order, {
-        type: req.body && req.body.type,
-        reason: req.body && req.body.reason,
+        type: requestedType,
+        reason: requestedReason,
         requestedBy: req.user.role === "admin" ? "admin" : "customer",
         customerName: user && user.name ? user.name : req.user.name || "",
         customerEmail: user && user.email ? user.email : req.user.email || "",
         customerMobile: user && user.mobile ? user.mobile : "",
         note: req.body && req.body.note ? req.body.note : "",
-        refundAmount: req.body && req.body.refundAmount !== undefined ? req.body.refundAmount : order.total,
+        refundAmount: returnVerdict
+          ? returnVerdict.refundAmount
+          : req.body && req.body.refundAmount !== undefined
+            ? req.body.refundAmount
+            : order.total,
         currency: "INR"
       });
 
@@ -692,11 +1035,29 @@ router.post("/:id/after-sales", requireAuth, piiEncryption, async (req, res) => 
         throw createHttpError(result.status || 400, result.message || "Unable to submit after-sales request.");
       }
 
+      if (returnVerdict) {
+        result.caseItem.serialNumber = returnVerdict.serial ? returnVerdict.serial.serialNumber : "";
+        result.caseItem.serialVerified = true;
+        result.caseItem.sealIntact = returnVerdict.sealIntact;
+        result.caseItem.opened = returnVerdict.opened;
+        result.caseItem.tamperSealAccepted = true;
+        result.caseItem.restockingFeeRate = returnVerdict.feeRate;
+        result.caseItem.restockingFee = returnVerdict.feeAmount;
+        result.caseItem.refundAmount = returnVerdict.refundAmount;
+        result.caseItem.refundMethod = returnVerdict.refundMethod;
+        result.caseItem.refundMethodLabel = returnVerdict.refundMethodLabel;
+        result.caseItem.warehouseQcStatus = "pending_serial_match";
+        result.caseItem.duplicateClaimKey = `${order.id}:${returnVerdict.serial ? returnVerdict.serial.serialNumber : ""}`;
+      }
+
       writeDb(currentDb);
       return {
         status: result.status || 201,
         body: {
-          message: "Your after-sales request has been submitted.",
+          message: returnVerdict
+            ? returnVerdict.message
+            : "Your after-sales request has been submitted.",
+          returnRules: returnVerdict,
           caseItem: buildAfterSalesCaseView(result.caseItem),
           order: withOrderAfterSales(currentDb, order)
         }
@@ -730,6 +1091,79 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
       notification: { skipped: true, reason: "already-cancelled" }
     });
   }
+
+  const cancellationReason = String(
+    (req.body && (req.body.reason || req.body.cancellationReason)) || ""
+  ).trim();
+  if (!cancellationReason) {
+    return res.status(400).json({
+      code: "CANCELLATION_REASON_REQUIRED",
+      message: "Select or enter a cancellation reason before cancelling this order."
+    });
+  }
+
+  const cancellationProfile = getTrustProfile(db, order.userId);
+  const postDispatch = ["shipped", "out_for_delivery", "in_transit"].includes(String(order.status || "").toLowerCase());
+  const cancelOtpRequired = postDispatch || cancellationProfile.score < 40 || cancellationProfile.codDisabled;
+  let cancelOtpVerifiedAt = "";
+  if (cancelOtpRequired && req.user.role !== "admin") {
+    const challengeId = String(
+      (req.body && (req.body.cancelOtpChallengeId || req.body.cancellationOtpChallengeId)) || ""
+    ).trim();
+    const cancelOtp = String(
+      (req.body && (req.body.cancelOtpCode || req.body.cancellationOtp)) || ""
+    ).trim();
+    if (!challengeId || !cancelOtp) {
+      return res.status(428).json({
+        code: "CANCEL_OTP_REQUIRED",
+        message: "A 6-digit cancellation OTP is required for post-dispatch or flagged accounts.",
+        requiresCancelOtp: true,
+        postDispatch,
+        trustScore: cancellationProfile.score
+      });
+    }
+    const verification = verifyTransactionOtp(db, {
+      purpose: "cancel",
+      challengeId,
+      code: cancelOtp,
+      orderId: order.id
+    });
+    recordTransactionOtpAttempt(db, {
+      purpose: "cancel",
+      orderId: order.id,
+      userId: order.userId,
+      challengeId,
+      outcome: verification.ok ? "verified" : "rejected",
+      message: verification.ok ? "" : verification.message
+    });
+    if (!verification.ok) {
+      writeDb(db);
+      return res.status(verification.status || 400).json({
+        code: "CANCEL_OTP_INVALID",
+        message: verification.message,
+        attemptsRemaining: verification.attemptsRemaining
+      });
+    }
+    if (verification.challenge && String(verification.challenge.userId || "") !== String(order.userId)) {
+      writeDb(db);
+      return res.status(403).json({ code: "CANCEL_OTP_MISMATCH", message: "This cancellation OTP belongs to a different account." });
+    }
+    cancelOtpVerifiedAt = verification.verifiedAt || new Date().toISOString();
+  }
+  if (!Array.isArray(db.orderCancellationLog)) db.orderCancellationLog = [];
+  db.orderCancellationLog.unshift({
+    id: randomUUID(),
+    orderId: order.id,
+    userId: order.userId,
+    reason: cancellationReason,
+    postDispatch,
+    otpRequired: cancelOtpRequired,
+    otpVerifiedAt: cancelOtpVerifiedAt || null,
+    statusAtRequest: String(order.status || ""),
+    createdAt: new Date().toISOString()
+  });
+  db.orderCancellationLog = db.orderCancellationLog.slice(0, 500);
+  writeDb(db);
 
   let refundGatewayResult = null;
   const latestPayment = isSqliteOrderPaymentQueriesEnabled()
@@ -794,8 +1228,15 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
       }
 
       currentOrder.status = "cancelled";
+      currentOrder.cancellationReason = cancellationReason;
+      currentOrder.cancelOtpVerifiedAt = cancelOtpVerifiedAt || null;
+      currentOrder.refundMethod = "source-account";
       const cancelledAt = new Date().toISOString();
       currentOrder.statusHistory = appendOrderStatusEvent(currentOrder, "cancelled", cancelledAt);
+      recordOrderOutcome(currentDb, currentOrder, {
+        status: "cancelled",
+        reason: cancellationReason
+      });
       releaseInventoryForOrder(currentDb, currentOrder, {
         reason: "customer-cancel",
         at: cancelledAt
@@ -817,12 +1258,19 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
         "users",
         "giftCards",
         "giftCardRedemptions",
-        "paymentSourceReservations"
+        "paymentSourceReservations",
+        "orderCancellationLog",
+        "orderOtpChallenges",
+        "trustScoreEvents",
+        "trustScoreProfiles"
       ]);
       return {
         status: 200,
         body: {
           ...withOrderAfterSales(currentDb, currentOrder),
+          cancellationReason,
+          refundMethod: "source-account",
+          cancelOtpRequired,
           notification,
           paymentUpdate
         }

@@ -255,22 +255,146 @@
     };
   }
 
-  async function requestSocialSession(provider) {
+  function ensureConsentNotice() {
+    var container = document.querySelector("[data-em-social-auth]");
+    if (!container) return null;
+    var existing = container.querySelector("[data-em-social-consent]");
+    if (existing) return existing;
+    var wrapper = document.createElement("label");
+    wrapper.className = "em-social-consent";
+    wrapper.setAttribute("data-em-social-consent-wrap", "true");
+    wrapper.style.cssText = "display:flex;gap:8px;align-items:flex-start;margin:10px 0 4px;font-size:12.5px;line-height:1.45;color:#475569;";
+    var input = document.createElement("input");
+    input.type = "checkbox";
+    input.id = "emSocialGdprConsent";
+    input.setAttribute("data-em-social-consent", "true");
+    input.style.cssText = "margin-top:2px;";
+    var copy = document.createElement("span");
+    copy.setAttribute("data-i18n", "p71_gdpr_consent_notice");
+    copy.textContent = "I consent to ElectroMart processing my social profile name, verified mobile number and email under GDPR and international data-protection rules, as described in the Privacy Notice.";
+    wrapper.appendChild(input);
+    wrapper.appendChild(copy);
+    container.insertBefore(wrapper, container.firstChild);
+    return input;
+  }
+
+  function ensureStepUpMobileField() {
+    var container = document.querySelector("[data-em-social-auth]");
+    if (!container) return null;
+    var existing = container.querySelector("[data-em-social-mobile]");
+    if (existing) return existing;
+    var wrapper = document.createElement("label");
+    wrapper.className = "em-social-stepup";
+    wrapper.style.cssText = "display:block;margin:10px 0 4px;font-size:12.5px;color:#475569;";
+    var caption = document.createElement("span");
+    caption.setAttribute("data-i18n", "p71_social_stepup_label");
+    caption.textContent = "Mobile number for WhatsApp / SMS verification (with country code)";
+    var input = document.createElement("input");
+    input.type = "tel";
+    input.setAttribute("data-em-social-mobile", "true");
+    input.autocomplete = "tel";
+    input.placeholder = "+91 98765 43210";
+    input.style.cssText = "display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;";
+    wrapper.appendChild(caption);
+    wrapper.appendChild(input);
+    container.appendChild(wrapper);
+    return input;
+  }
+
+  async function requestSocialAuthorize(provider) {
+    if (typeof fetch !== "function") return null;
+    try {
+      var response = await fetch("/api/auth/social/authorize?provider=" + encodeURIComponent(provider), {
+        method: "GET",
+        headers: { Accept: "application/json" }
+      });
+      if (!response.ok) return null;
+      var payload = await response.json();
+      if (!payload || !payload.state || !payload.nonce) return null;
+      return payload;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  async function requestSocialPhoneOtp(provider, mobile, channel) {
+    var response = await fetch("/api/auth/social/otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: provider, mobile: mobile, channel: channel || "whatsapp" })
+    });
+    var payload = await response.json().catch(function () { return {}; });
+    if (!response.ok) {
+      throw new Error(payload.message || "Unable to send the verification OTP.");
+    }
+    return payload;
+  }
+
+  async function completeStepUpVerification(provider) {
+    var field = ensureStepUpMobileField();
+    var mobile = field && field.value ? String(field.value).trim() : "";
+    if (!isValidPhone(mobile)) {
+      mobile = String(window.prompt("Enter your mobile number with country code (for example +919876543210) for WhatsApp verification:", mobile || "") || "").trim();
+    }
+    if (!isValidPhone(mobile)) {
+      throw new Error("A valid E.164 mobile number is required for WhatsApp or SMS verification.");
+    }
+    var otp = await requestSocialPhoneOtp(provider, mobile, "whatsapp");
+    var preview = otp.otpPreview ? " Demo code: " + otp.otpPreview + "." : "";
+    var code = String(window.prompt(
+      "Enter the 6-digit OTP sent on WhatsApp to " + (otp.phoneMasked || mobile) + "." + preview,
+      ""
+    ) || "").trim();
+    if (!/^\d{6}$/.test(code)) {
+      throw new Error("A 6-digit OTP is required to finish creating this social account.");
+    }
+    return {
+      phoneVerificationChallengeId: otp.challengeId,
+      phoneVerificationCode: code
+    };
+  }
+
+  async function requestSocialSession(provider, handshake, gdprConsent) {
     if (typeof fetch !== "function") return null;
     var controller = typeof AbortController === "function" ? new AbortController() : null;
     var timer = controller ? setTimeout(function () { try { controller.abort(); } catch (error) {} }, 7000) : null;
+    var body = {
+      provider: provider,
+      gdprConsent: Boolean(gdprConsent),
+      dataProcessingConsent: Boolean(gdprConsent),
+      state: handshake && handshake.state ? handshake.state : "",
+      nonce: handshake && handshake.nonce ? handshake.nonce : ""
+    };
     try {
       var response = await fetch("/api/auth/social", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider: provider }),
+        body: JSON.stringify(body),
         signal: controller ? controller.signal : undefined
       });
-      if (!response.ok) return null;
-      var payload = await response.json();
+      var payload = await response.json().catch(function () { return {}; });
+      if (response.status === 428 && payload && payload.code === "SOCIAL_PHONE_OTP_REQUIRED") {
+        var stepUp = await completeStepUpVerification(provider);
+        response = await fetch("/api/auth/social", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.assign({}, body, stepUp)),
+          signal: controller ? controller.signal : undefined
+        });
+        payload = await response.json().catch(function () { return {}; });
+      }
+      if (!response.ok) {
+        if (payload && payload.message) {
+          throw new Error(payload.message);
+        }
+        return null;
+      }
       if (!payload || !payload.user) return null;
       return payload;
     } catch (error) {
+      if (error && error.message && /OTP|consent|state|mobile|verification/i.test(error.message)) {
+        throw error;
+      }
       return null;
     } finally {
       if (timer) clearTimeout(timer);
@@ -283,13 +407,30 @@
     var container = document.querySelector("[data-em-social-auth]");
     var status = document.querySelector("[data-em-social-status]");
     var buttons = document.querySelectorAll("[data-social-provider]");
+    var consentField = ensureConsentNotice();
+    ensureStepUpMobileField();
+
+    if (consentField && !consentField.checked) {
+      setStatus(status, "Accept the GDPR and international data-processing consent notice before using social sign-in.", true);
+      return null;
+    }
 
     for (var i = 0; i < buttons.length; i++) buttons[i].disabled = true;
     if (button) button.classList.add("is-busy");
     setStatus(status, t("p70_auth_social_connecting", { provider: name }), false);
 
     var account = socialAccount(provider);
-    var payload = await requestSocialSession(provider);
+    var handshake = await requestSocialAuthorize(provider);
+    var gdprConsent = Boolean(consentField && consentField.checked);
+    var payload = null;
+    try {
+      payload = await requestSocialSession(provider, handshake, gdprConsent);
+    } catch (error) {
+      setStatus(status, error.message || "Social sign-in could not be completed.", true);
+      for (var r = 0; r < buttons.length; r++) buttons[r].disabled = false;
+      if (button) button.classList.remove("is-busy");
+      return null;
+    }
     if (payload && payload.user) {
       rememberAccount(payload.user, provider);
       if (!payload.user.name) payload.user.name = account.name;
@@ -349,6 +490,10 @@
     composePhone: composePhone,
     localDigits: localDigits,
     signIn: signIn,
+    ensureConsentNotice: ensureConsentNotice,
+    ensureStepUpMobileField: ensureStepUpMobileField,
+    requestSocialAuthorize: requestSocialAuthorize,
+    requestSocialPhoneOtp: requestSocialPhoneOtp,
     translate: t
   };
 

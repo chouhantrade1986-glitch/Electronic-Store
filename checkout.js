@@ -188,6 +188,132 @@ const paymentMethodWallet = document.getElementById("paymentMethodWallet");
 const checkoutGiftCardCode = document.getElementById("checkoutGiftCardCode");
 const checkoutUseWalletBalance = document.getElementById("checkoutUseWalletBalance");
 
+// Phase 71: showroom / warehouse pickup, Smart Trust Score and step-up OTP UI
+const fulfillmentEls = Array.from(document.querySelectorAll("input[name='fulfillment']"));
+const pickupDetailsEl = document.getElementById("pickupDetails");
+const pickupStoreSelect = document.getElementById("pickupStoreSelect");
+const pickupIdTypeSelect = document.getElementById("pickupIdTypeSelect");
+const pickupRulesNote = document.getElementById("pickupRulesNote");
+const orderOtpPanel = document.getElementById("orderOtpPanel");
+const orderOtpChannel = document.getElementById("orderOtpChannel");
+const orderOtpCodeInput = document.getElementById("orderOtpCode");
+const orderOtpSendBtn = document.getElementById("orderOtpSendBtn");
+const orderOtpStatus = document.getElementById("orderOtpStatus");
+const P71_PICKUP_ID_LABELS = {
+  aadhaar: "Aadhaar",
+  passport: "Passport",
+  driving_licence: "Driving licence",
+  voter_id: "Voter ID",
+  pan: "PAN card"
+};
+let orderOtpChallengeId = "";
+
+function getSelectedFulfillment() {
+  const selected = fulfillmentEls.find((element) => element.checked);
+  return selected ? selected.value : "delivery";
+}
+
+function getCheckoutOrderTotal() {
+  const rows = getCartRows();
+  return Number(getPricingBreakdown(rows).total || 0);
+}
+
+function updateOrderOtpVisibility() {
+  if (!orderOtpPanel) {
+    return;
+  }
+  const method = getSelectedPaymentMethod();
+  const total = getCheckoutOrderTotal();
+  const needsOtp = method === "cod" || total >= 10000;
+  orderOtpPanel.hidden = !needsOtp;
+  if (needsOtp && orderOtpStatus && !orderOtpStatus.textContent) {
+    orderOtpStatus.textContent = method === "cod"
+      ? "Cash on Delivery is accepted only after a 6-digit OTP is verified."
+      : "This order is ₹10,000 or more, so a 6-digit OTP is verified before it is accepted.";
+  }
+}
+
+function updateFulfillmentUi() {
+  const mode = getSelectedFulfillment();
+  if (pickupDetailsEl) {
+    pickupDetailsEl.hidden = mode !== "pickup";
+  }
+  fulfillmentEls.forEach((element) => {
+    const label = element.closest(".payment-option");
+    if (label) {
+      label.classList.toggle("active", element.checked);
+    }
+  });
+  const slotContainer = deliverySlotSelect ? deliverySlotSelect.closest(".amz-delivery-slot-container") : null;
+  if (slotContainer) {
+    slotContainer.style.display = mode === "pickup" ? "none" : "";
+  }
+  if (pickupRulesNote && mode === "pickup") {
+    const total = getCheckoutOrderTotal();
+    pickupRulesNote.textContent = total >= 10000
+      ? "Original government photo ID is compulsory for this order. Photo or digital copies are not accepted at the counter."
+      : "Bring the Store Pickup OTP and the registered mobile number. A government photo ID may be requested.";
+  }
+  updateOrderOtpVisibility();
+}
+
+async function requestOrderOtp() {
+  const session = readSession();
+  if (!session || !session.token) {
+    showCheckoutToast({
+      title: "Sign in required",
+      message: "Sign in again to request an order verification OTP.",
+      tone: "warning"
+    });
+    return;
+  }
+  const channel = String(orderOtpChannel && orderOtpChannel.value || "whatsapp");
+  if (orderOtpSendBtn) {
+    orderOtpSendBtn.disabled = true;
+  }
+  if (orderOtpStatus) {
+    orderOtpStatus.textContent = `Sending the OTP on ${channel === "whatsapp" ? "WhatsApp" : channel === "sms" ? "SMS" : "email"}…`;
+  }
+  try {
+    const payload = {
+      purpose: "order",
+      channel,
+      orderTotal: getCheckoutOrderTotal(),
+      paymentMethod: getSelectedPaymentMethod()
+    };
+    const result = await postAuthed("/orders/otp/request", payload, session.token);
+    orderOtpChallengeId = String(result.challengeId || "");
+    if (orderOtpStatus) {
+      const preview = result.otpPreview ? ` Demo code: ${result.otpPreview}.` : "";
+      orderOtpStatus.textContent = `${result.message || "OTP sent."} Sent to ${result.destinationMasked || "your registered contact"}.${preview}`;
+    }
+  } catch (error) {
+    if (orderOtpStatus) {
+      orderOtpStatus.textContent = error.message || "Unable to send the OTP. Try another channel.";
+    }
+    showCheckoutToast({
+      title: "OTP not sent",
+      message: error.message || "Unable to send the order verification OTP.",
+      tone: "error"
+    });
+  } finally {
+    if (orderOtpSendBtn) {
+      orderOtpSendBtn.disabled = false;
+    }
+  }
+}
+
+function showOrderOtpPanel(message) {
+  if (orderOtpPanel) {
+    orderOtpPanel.hidden = false;
+    orderOtpPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  if (orderOtpStatus && message) {
+    orderOtpStatus.textContent = message;
+  }
+}
+
+
 const PAY_BALANCE_KEY = "electromart_pay_balance_v1";
 const PAY_TXNS_KEY = "electromart_pay_txns_v1";
 let authoritativeWalletBalance = null;
@@ -2022,6 +2148,27 @@ async function handlePlaceOrder() {
   const deliverySlot = getSelectedDeliverySlot();
   const reservation = getReservationState(rows);
 
+  if (getSelectedFulfillment() === "pickup" && !String(pickupStoreSelect && pickupStoreSelect.value || "").trim()) {
+    openAccordionStep(3);
+    showCheckoutToast({
+      title: "Choose a pickup location",
+      message: "Select the ElectroMart showroom or warehouse where you will collect this order.",
+      tone: "warning"
+    });
+    return;
+  }
+
+  const orderNeedsOtp = paymentMethod === "cod" || Number(pricing.total || 0) >= 10000;
+  if (orderNeedsOtp && (!orderOtpChallengeId || !String(orderOtpCodeInput && orderOtpCodeInput.value || "").trim())) {
+    showOrderOtpPanel("Send and enter the 6-digit OTP before placing this order.");
+    showCheckoutToast({
+      title: "OTP required",
+      message: "Cash on Delivery and orders of ₹10,000 or more need a 6-digit OTP before the order is accepted.",
+      tone: "warning"
+    });
+    return;
+  }
+
   if (!apiAvailable) {
     if (!isOfflineDemoEnabled()) {
       showCheckoutToast({
@@ -2081,7 +2228,17 @@ async function handlePlaceOrder() {
     deliverySlot,
     reservationUntil: reservation.hasLowStock ? reservation.reservationUntil.toISOString() : "",
     exchangeQuoteIds: exchangeSummary.quotes.map((quote) => quote.quoteId),
-    exchangeImeiByQuote
+    exchangeImeiByQuote,
+    fulfillment: getSelectedFulfillment(),
+    ...(getSelectedFulfillment() === "pickup" ? {
+      pickupStoreCode: String(pickupStoreSelect && pickupStoreSelect.value || ""),
+      pickupIdType: String(pickupIdTypeSelect && pickupIdTypeSelect.value || "")
+    } : {}),
+    otpChannel: String(orderOtpChannel && orderOtpChannel.value || "whatsapp"),
+    ...(orderOtpChallengeId ? {
+      orderOtpChallengeId,
+      orderOtpCode: String(orderOtpCodeInput && orderOtpCodeInput.value || "").trim()
+    } : {})
   };
 
   setPlacingState(true);
@@ -2200,6 +2357,12 @@ async function handlePlaceOrder() {
       return;
     }
     const baseMessage = error.message || "Unable to place order right now.";
+    if (error.payload && (error.payload.code === "ORDER_OTP_REQUIRED" || error.payload.code === "ORDER_OTP_INVALID")) {
+      showOrderOtpPanel(baseMessage || "Send and enter the 6-digit OTP before placing this order.");
+    }
+    if (error.payload && error.payload.code === "COD_NOT_AVAILABLE") {
+      orderOtpPanel && (orderOtpPanel.hidden = true);
+    }
     const retryHint = error.status === 402 || (error.payload && error.payload.retryable)
       ? " Update your payment details and try again."
       : "";
@@ -2359,6 +2522,7 @@ function updatePaymentSummary() {
   } else if (method === "cod") {
     paymentSummaryText.textContent = "Cash on Delivery (Pay on Delivery)";
   }
+  updateOrderOtpVisibility();
 }
 
 function setupAccordionFlow() {
@@ -2729,5 +2893,17 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
 }
 
 placeOrderBtn.addEventListener("click", handlePlaceOrder);
+
+// Phase 71: fulfillment, pickup and step-up OTP wiring
+fulfillmentEls.forEach((element) => {
+  element.addEventListener("change", updateFulfillmentUi);
+});
+if (pickupStoreSelect) {
+  pickupStoreSelect.addEventListener("change", updateFulfillmentUi);
+}
+if (orderOtpSendBtn) {
+  orderOtpSendBtn.addEventListener("click", requestOrderOtp);
+}
+updateFulfillmentUi();
 
 initCheckout();

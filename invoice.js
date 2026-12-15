@@ -576,6 +576,38 @@ function render(order) {
     `).join("");
   }
 
+  const invoicePickupBox = document.getElementById("invoicePickupBox");
+  if (invoicePickupBox) {
+    const isPickup = String(order.fulfillment || "").toLowerCase() === "pickup" || Boolean(order.pickupStoreName || order.pickup);
+    invoicePickupBox.hidden = !isPickup;
+    if (isPickup) {
+      const pickup = order.pickup && typeof order.pickup === "object" ? order.pickup : {};
+      const storeName = order.pickupStoreName || pickup.pickupStoreName || pickup.storeName || "-";
+      const holdUntil = order.pickupHoldUntil || pickup.holdUntil || "";
+      const holdDate = holdUntil ? new Date(holdUntil) : null;
+      const pickupStoreValue = document.getElementById("pickupStoreValue");
+      const pickupHoldValue = document.getElementById("pickupHoldValue");
+      const pickupIdValue = document.getElementById("pickupIdValue");
+      const pickupOtpValue = document.getElementById("pickupOtpValue");
+      if (pickupStoreValue) pickupStoreValue.textContent = storeName;
+      if (pickupHoldValue) {
+        pickupHoldValue.textContent = holdDate && !Number.isNaN(holdDate.getTime())
+          ? `${formatDateTime(holdDate)} (48-hour hold)`
+          : "48 hours from the ready-for-pickup update";
+      }
+      if (pickupIdValue) {
+        pickupIdValue.textContent = order.pickupGovtIdRequired || pickup.govtIdRequired
+          ? "Original government photo ID is compulsory at the counter. Photo or digital copies are not accepted."
+          : "Store Pickup OTP and registered mobile number. A government photo ID may be requested.";
+      }
+      if (pickupOtpValue) {
+        pickupOtpValue.textContent = order.pickupOtpChannel
+          ? `A 6-digit code was sent on ${order.pickupOtpChannel === "whatsapp" ? "WhatsApp" : order.pickupOtpChannel === "sms" ? "SMS" : "email"} to the registered contact. Never share it before collection.`
+          : "A 6-digit code is sent to the registered contact before collection. Never share it before collection.";
+      }
+    }
+  }
+
   let totalCgst = 0;
   let totalSgst = 0;
   let totalIgst = 0;
@@ -594,10 +626,15 @@ function render(order) {
     totalCgst += cgstAmt;
     totalSgst += sgstAmt;
     totalIgst += igstAmt;
+    const serialEntry = (Array.isArray(order.serialNumbers) ? order.serialNumbers : [])
+      .find((entry) => String(entry && entry.productId || "") === String(item.productId || ""));
+    const serialMarkup = serialEntry && serialEntry.serialNumber
+      ? `<div class="invoice-serial" style="font-size:11px;color:#475569;margin-top:2px;">Serial / IMEI: <strong>${String(serialEntry.serialNumber).replace(/[<>&"]/g, "")}</strong></div>`
+      : "";
     return `
       <tr>
         <td>${index + 1}</td>
-        <td>${item.name}</td>
+        <td>${item.name}${serialMarkup}</td>
         <td>${item.hsnSac}</td>
         <td>${item.quantity}</td>
         <td>${money(item.price)}</td>

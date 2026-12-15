@@ -220,6 +220,10 @@ curl -s https://api.electromart.in/api/metrics
 - [x] **Commerce journey:** Homepage → `laptops.html` → `product-detail.html` → Add to Cart → `cart.html` (SAVE10) → `checkout.html` (gift-card claim field + Express Delivery ₹99 + COD) → `orders.html` → `invoice.html` passed 29/29 checks with 0 console errors, 0 page errors and 0 failed requests.
 - [x] **Urdu RTL:** `dir="rtl"` verified on desktop and mobile; no extra horizontal overflow beyond the English baseline.
 - [x] **Brand safety:** 100% pure ElectroMart customer-facing text across all 11 languages; the retired Unsplash photo was replaced everywhere it was still referenced.
+- [x] **Phase 71/72 OTP & trust hardening:** SHA-256 hash-only single-use OTPs (5-min TTL, 30-second resend cooldown, 3 requests per 10 minutes, 15-minute lockout) across `email`/`sms`/`whatsapp`; OAuth 2.0 `state`+`nonce` and explicit GDPR consent enforced on social sign-in with a mandatory WhatsApp/SMS step-up OTP for new social accounts.
+- [x] **Smart Trust Score:** 0–100 scoring with COD disabled below 40 or after more than 3 rapid COD cancellations in 30 days, while trusted prepaid customers keep 1-Click checkout; order, cancellation and return step-up OTP endpoints verified (`428 ORDER_OTP_REQUIRED`, `428 CANCEL_OTP_REQUIRED`, `428 RETURN_OTP_REQUIRED` paths).
+- [x] **Showroom / warehouse pickup & returns:** 6-digit Store Pickup OTP, 48-hour hold, original government photo ID from ₹10,000, invoice-locked serial/IMEI, warehouse QC serial match, duplicate-claim rejection, 5–10% restocking fee and source-account-only refunds documented in `terms.html`, `privacy.html` and `shipping-policy.html` in all 11 languages.
+- [x] **Final gates:** `node scratch/run_all_tests.js` **105/105**, `npm --prefix backend run test:unit` **185/185**, `npm run smoke:baseline:verify` **13/13**, `node scratch/test-brand-safety-and-legal-compliance.js` **PASS**.
 
 ---
 

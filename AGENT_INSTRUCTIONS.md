@@ -311,6 +311,15 @@ git commit -m "feat(scope): your descriptive commit message"
 - **PII masking**: Logs/analytics/telemetry में email/phone/name mask करें (`a***@b.com`, `98****1234`, `R***h`)।
 - **Dependency scanning**: `npm audit --audit-level=high` हर PR पर; `package-lock.json` commit होता है।
 
+### 8A. OTP, Smart Trust Score और पिकअप/रिटर्न सुरक्षा नियम (Phase 71/72 — अनिवार्य)
+
+- **एक ही OTP इंजन:** कोई भी नया OTP कोड केवल `backend/src/lib/otpSecurity.js` से बने — `sha256(code:pepper)` hash, 6-अंकीय single-use कोड, 5 मिनट TTL, 30 सेकंड resend cooldown, 10 मिनट में अधिकतम 3 अनुरोध, 3 गलत प्रयासों पर 15 मिनट lockout। चैनल केवल `email`, `sms`, `whatsapp`। **plaintext OTP कभी persist/log न करें** (`code` field लिखना वर्जित; केवल `codeHash`)। `authOtp.js` और `orderOtp.js` इसी इंजन के façade हैं — इन्हें दोबारा न लिखें।
+- **सोशल साइन-इन:** `GET /api/auth/social/authorize` से `state` + `nonce` लें, single-use सत्यापित करें (`409 OAUTH_STATE_INVALID`); स्पष्ट GDPR/अंतर्राष्ट्रीय डेटा सहमति के बिना `428 GDPR_CONSENT_REQUIRED`; नए सोशल खाते पर WhatsApp/SMS स्टेप-अप OTP के बिना `428 SOCIAL_PHONE_OTP_REQUIRED`; `socialConsent` संस्करण और timestamp संग्रह करें।
+- **ट्रस्ट स्कोर:** `backend/src/lib/trustScore.js` ही एकमात्र स्रोत है (0–100, baseline 70, स्वच्छ प्रीपेड डिलीवरी +5 capped +30, दुरुपयोगी COD रद्द/अत्यधिक रिटर्न −15, धोखाधड़ी −20, भुगतान विफलता −5)। COD तब बंद जब स्कोर 40 से कम या 30 दिनों में 3 से अधिक तेज़ COD रद्द; विश्वसनीय प्रीपेड के लिए 1-Click चेकआउट बना रहे। स्कोर client से कभी न भेजें/न पढ़ें।
+- **ऑर्डर/रद्द/रिटर्न गेट:** COD, ₹10,000+ और नए/कम-ट्रस्ट ऑर्डर `POST /api/orders/otp/request` से गुजरें (`428 ORDER_OTP_REQUIRED`); रद्दीकरण में कारण अनिवार्य (`400 CANCELLATION_REASON_REQUIRED`) और post-dispatch/restricted खातों पर `POST /api/orders/:id/cancel/otp`; रिटर्न पर `POST /api/orders/:id/return/otp` + Open-Box सीरियल/IMEI + टैंपर-एविडेंट सील घोषणा। प्रत्येक प्रयास `orderCancellationLog`/`orderOtpChallenges` में लॉग हो।
+- **पिकअप/रिटर्न नियम:** `backend/src/lib/pickupRules.js` ही एकमात्र स्रोत है — 48 घंटे होल्ड, ₹10,000+ पर मूल सरकारी फोटो ID, `EM-…`/15-अंकीय IMEI का idempotent लॉक और इनवॉइस पर मुद्रण, डुप्लिकेट/पुराने सीरियल दावे अस्वीकार, वेयरहाउस QC सीरियल मिलान, 5%/10% रीस्टॉकिंग फी, रिफंड केवल स्रोत-खाते में (काउंटर नकद पूर्णतः वर्जित)।
+- **चेकआउट/ऑर्डर UI:** fulfillment/pickup/OTP पैनल की keys `checkout.js` में ही रखें; `orders.js` में कारण+OTP और सीरियल+सील फॉर्म; `invoice.js` में पिकअप हैंडओवर + सीरियल पंक्ति। कोई भी नया customer-facing वाक्य 11 भाषाओं (`PHASE71_TRUST_PICKUP_I18N`) में जोड़ें और `scratch/test-amazon-phase71.js` + `backend/tests/phase71-order-security.test.js` हरे रखें।
+
 ## 9. Performance Budgets (Enforced in CI)
 
 | Metric | Budget | Tool |

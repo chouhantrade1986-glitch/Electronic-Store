@@ -52,6 +52,10 @@ const router = express.Router();
 const PASSWORD_AUTH_FALLBACK_ENABLED = String(process.env.ALLOW_PASSWORD_AUTH_FALLBACK || "").trim().toLowerCase() === "true";
 const AUTH_IP_WINDOW_MS = 15 * 60 * 1000;
 const SOCIAL_PROVIDER_LABELS = { google: "Google", facebook: "Facebook", apple: "Apple" };
+const SOCIAL_STATE_TTL_MS = 10 * 60 * 1000;
+const GDPR_CONSENT_VERSION = "2026-12-15";
+const OAUTH_TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
+const SOCIAL_OTP_PURPOSE = "login";
 
 function authRequestIdentifier(req) {
   const body = req && req.body && typeof req.body === "object" ? req.body : {};
@@ -184,7 +188,7 @@ function isValidEmail(value) {
 
 function normalizeLoginIdentifier(value, channel) {
   const normalizedChannel = normalizeAuthOtpChannel(channel);
-  return normalizedChannel === "sms"
+  return normalizedChannel !== "email"
     ? normalizePhone(value || "")
     : normalizeEmail(value || "");
 }
@@ -262,6 +266,64 @@ function recordAuthEvent(req, user, eventKey, eventLabel, note = "", actor = "us
     userAgent: String(req && req.headers && req.headers["user-agent"] ? req.headers["user-agent"] : "").trim(),
     createdAt: new Date().toISOString()
   });
+}
+
+function ensureSocialAuthStateCollection(db) {
+  if (!Array.isArray(db.socialAuthStates)) {
+    db.socialAuthStates = [];
+  }
+  const cutoff = Date.now() - SOCIAL_STATE_TTL_MS * 2;
+  db.socialAuthStates = db.socialAuthStates
+    .filter((item) => Date.parse(item && item.createdAt ? item.createdAt : 0) >= cutoff)
+    .sort((left, right) => Date.parse(right.createdAt || 0) - Date.parse(left.createdAt || 0))
+    .slice(0, 500);
+  return db.socialAuthStates;
+}
+
+function isValidOauthToken(value) {
+  return OAUTH_TOKEN_PATTERN.test(String(value || "").trim());
+}
+
+function buildSocialOauthHandshake(provider) {
+  const now = Date.now();
+  return {
+    provider,
+    state: randomUUID().replace(/-/g, ""),
+    nonce: randomUUID().replace(/-/g, ""),
+    consentVersion: GDPR_CONSENT_VERSION,
+    createdAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + SOCIAL_STATE_TTL_MS).toISOString(),
+    usedAt: null
+  };
+}
+
+function consumeSocialOauthState(db, params = {}) {
+  ensureSocialAuthStateCollection(db);
+  const state = String(params.state || "").trim();
+  const nonce = String(params.nonce || "").trim();
+  const provider = String(params.provider || "").trim().toLowerCase();
+  if (!isValidOauthToken(state) || !isValidOauthToken(nonce)) {
+    return { ok: false, status: 400, message: "A valid OAuth state and nonce are required for social sign-in." };
+  }
+  const index = db.socialAuthStates.findIndex((item) => String(item.state || "") === state);
+  if (index === -1) {
+    return { ok: false, status: 400, message: "OAuth state was not issued by ElectroMart. Restart the sign-in flow." };
+  }
+  const record = db.socialAuthStates[index];
+  if (String(record.provider || "") !== provider) {
+    return { ok: false, status: 400, message: "OAuth state does not match the selected provider." };
+  }
+  if (String(record.nonce || "") !== nonce) {
+    return { ok: false, status: 400, message: "OAuth nonce verification failed. Restart the sign-in flow." };
+  }
+  if (record.usedAt) {
+    return { ok: false, status: 409, message: "This OAuth state has already been used. Restart the sign-in flow." };
+  }
+  if (Date.parse(record.expiresAt || 0) <= Date.now()) {
+    return { ok: false, status: 400, message: "OAuth state expired. Restart the sign-in flow." };
+  }
+  db.socialAuthStates[index] = { ...record, usedAt: new Date().toISOString() };
+  return { ok: true, record: db.socialAuthStates[index] };
 }
 
 router.post("/admin/bootstrap", piiEncryption, adminBootstrapLimiter, (req, res) => {
@@ -350,7 +412,7 @@ router.post("/otp/request", piiEncryption, authOtpRequestLimiter, async (req, re
       address,
       passwordHash: bcrypt.hashSync(String(password), 10)
     });
-    const destination = normalizedChannel === "sms" ? nextMobile : nextEmail;
+    const destination = normalizedChannel !== "email" ? nextMobile : nextEmail;
     const result = await createAuthOtpChallenge(db, {
       purpose: "register",
       channel: normalizedChannel,
@@ -390,7 +452,7 @@ router.post("/otp/request", piiEncryption, authOtpRequestLimiter, async (req, re
     return res.status(401).json({ message: "Invalid credentials" });
   }
 
-  const destination = normalizedChannel === "sms"
+  const destination = normalizedChannel !== "email"
     ? normalizePhone(user.mobile)
     : normalizeEmail(user.email);
   const result = await createAuthOtpChallenge(db, {
@@ -528,7 +590,7 @@ router.post("/password-reset/request", piiEncryption, passwordResetRequestLimite
   if (normalizedChannel === "email" && !isValidEmail(identifier)) {
     return res.status(400).json({ message: "Enter a valid email address." });
   }
-  if (normalizedChannel === "sms" && !isValidPhone(identifier)) {
+  if (normalizedChannel !== "email" && !isValidPhone(identifier)) {
     return res.status(400).json({ message: "Enter a valid mobile number." });
   }
 
@@ -541,7 +603,7 @@ router.post("/password-reset/request", piiEncryption, passwordResetRequestLimite
     return rejectBlockedSeededDemoUser(res);
   }
 
-  const destination = normalizedChannel === "sms"
+  const destination = normalizedChannel !== "email"
     ? normalizePhone(user.mobile)
     : normalizeEmail(user.email);
   const result = await createAuthOtpChallenge(db, {
@@ -606,7 +668,7 @@ router.post("/password-reset/confirm", piiEncryption, passwordResetConfirmLimite
     await writeDb(db);
     return res.json({
       message: "Password reset successful. Sign in with your new password.",
-      destinationMasked: normalizedChannel === "sms" ? user.mobile : user.email
+      destinationMasked: normalizedChannel !== "email" ? user.mobile : user.email
     });
   } catch (error) {
     console.error("Error confirming password reset:", error);
@@ -703,6 +765,93 @@ router.post("/login", piiEncryption, passwordLoginLimiter, async (req, res) => {
   }
 });
 
+router.get("/social/authorize", (req, res) => {
+  const provider = String((req.query && req.query.provider) || "").trim().toLowerCase();
+  const label = SOCIAL_PROVIDER_LABELS[provider];
+  if (!label) {
+    return res.status(400).json({ message: "Unsupported social provider." });
+  }
+  try {
+    const db = readDb();
+    if (!Array.isArray(db.users)) {
+      return res.status(500).json({ message: "Authentication store is unavailable." });
+    }
+    const handshake = buildSocialOauthHandshake(provider);
+    ensureSocialAuthStateCollection(db).unshift(handshake);
+    writeDb(db);
+    return res.json({
+      provider,
+      state: handshake.state,
+      nonce: handshake.nonce,
+      consentVersion: GDPR_CONSENT_VERSION,
+      expiresAt: handshake.expiresAt,
+      scope: "openid email profile",
+      responseType: "code",
+      codeChallengeMethod: "S256",
+      authorizationUrl: `/api/auth/social/callback?provider=${encodeURIComponent(provider)}&state=${encodeURIComponent(handshake.state)}&nonce=${encodeURIComponent(handshake.nonce)}`
+    });
+  } catch (error) {
+    console.error("Error during social authorize handshake:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+router.post("/social/otp", piiEncryption, authOtpRequestLimiter, async (req, res) => {
+  const provider = String((req.body && req.body.provider) || "").trim().toLowerCase();
+  const label = SOCIAL_PROVIDER_LABELS[provider];
+  if (!label) {
+    return res.status(400).json({ message: "Unsupported social provider." });
+  }
+  const channel = normalizeAuthOtpChannel((req.body && req.body.channel) || "whatsapp");
+  const mobile = normalizePhone((req.body && req.body.mobile) || "");
+  if (!isValidPhone(mobile)) {
+    return res.status(400).json({
+      message: "Enter a valid E.164 mobile number with 7 to 15 digits for WhatsApp or SMS verification."
+    });
+  }
+
+  try {
+    const db = readDb();
+    if (!Array.isArray(db.users)) {
+      return res.status(500).json({ message: "Authentication store is unavailable." });
+    }
+    const result = await createAuthOtpChallenge(db, {
+      purpose: SOCIAL_OTP_PURPOSE,
+      channel,
+      destination: mobile,
+      identifier: `social:${provider}:${mobile}`,
+      pendingUser: {
+        name: String((req.body && req.body.name) || "").trim(),
+        mobile
+      }
+    });
+    writeDb(db);
+    if (!result.ok) {
+      return res.status(result.status || 400).json({
+        message: result.message,
+        resendAvailableAt: result.resendAvailableAt || null
+      });
+    }
+    const otpResponse = buildOtpResponse(result, channel);
+    logInfo("auth_social_otp_requested", {
+      provider,
+      channel,
+      challengeId: otpResponse.challengeId
+    }, { requestId: req.requestId });
+    return res.json({
+      ...otpResponse,
+      provider,
+      channel,
+      channelLabel: channel === "whatsapp" ? "WhatsApp" : channel === "sms" ? "SMS" : "Email",
+      phoneMasked: (result.challenge && result.challenge.destinationMasked) || "",
+      consentVersion: GDPR_CONSENT_VERSION
+    });
+  } catch (error) {
+    console.error("Error during social OTP request:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+});
+
 router.post("/social", piiEncryption, passwordLoginLimiter, async (req, res) => {
   const provider = String((req.body && req.body.provider) || "").trim().toLowerCase();
   const label = SOCIAL_PROVIDER_LABELS[provider];
@@ -710,10 +859,37 @@ router.post("/social", piiEncryption, passwordLoginLimiter, async (req, res) => 
     return res.status(400).json({ message: "Unsupported social provider." });
   }
 
+  const stateCheckRequired = String(process.env.OAUTH_STATE_STRICT || "true").trim().toLowerCase() !== "false";
+  const gdprConsent = Boolean(
+    (req.body && req.body.gdprConsent === true)
+    || (req.body && req.body.dataProcessingConsent === true)
+  );
+  if (!gdprConsent) {
+    return res.status(428).json({
+      code: "GDPR_CONSENT_REQUIRED",
+      message: "Accept the international data-processing and GDPR consent notice before continuing with social sign-in."
+    });
+  }
+
   try {
     const db = readDb();
     if (!Array.isArray(db.users)) {
       return res.status(500).json({ message: "Authentication store is unavailable." });
+    }
+
+    if (stateCheckRequired) {
+      const stateResult = consumeSocialOauthState(db, {
+        state: req.body && req.body.state,
+        nonce: req.body && req.body.nonce,
+        provider
+      });
+      if (!stateResult.ok) {
+        writeDb(db);
+        return res.status(stateResult.status || 400).json({
+          code: "OAUTH_STATE_INVALID",
+          message: stateResult.message
+        });
+      }
     }
 
     const fallbackEmail = `${provider}.customer@electromart.in`;
@@ -727,35 +903,100 @@ router.post("/social", piiEncryption, passwordLoginLimiter, async (req, res) => 
       );
     }
 
+    let createdAccount = false;
     if (!user) {
+      // Step-up E.164 WhatsApp / SMS verification is mandatory before a new
+      // social account is created, so an attacker cannot mint accounts.
+      const challengeId = String(
+        (req.body && (req.body.phoneVerificationChallengeId || req.body.whatsappOtpChallengeId || req.body.otpChallengeId)) || ""
+      ).trim();
+      const code = String(
+        (req.body && (req.body.phoneVerificationCode || req.body.whatsappOtpCode || req.body.otpCode)) || ""
+      ).trim();
+      if (!challengeId || !code) {
+        return res.status(428).json({
+          code: "SOCIAL_PHONE_OTP_REQUIRED",
+          message: "New social accounts must verify a WhatsApp or SMS OTP before sign-in completes."
+        });
+      }
+      const verification = verifyAuthOtpChallenge(db, {
+        purpose: SOCIAL_OTP_PURPOSE,
+        challengeId,
+        code
+      });
+      if (!verification.ok) {
+        writeDb(db);
+        return res.status(verification.status || 400).json({
+          code: "SOCIAL_PHONE_OTP_INVALID",
+          message: verification.message
+        });
+      }
+      const pendingUser = normalizePendingUserDraft(verification.challenge && verification.challenge.pendingUser);
+      const mobile = normalizePhone(pendingUser.mobile);
+      const identifier = String(verification.challenge && verification.challenge.identifier || "");
+      if (!mobile || identifier !== `social:${provider}:${mobile}`) {
+        writeDb(db);
+        return res.status(400).json({
+          code: "SOCIAL_PHONE_MISMATCH",
+          message: "The verified mobile number does not match this social sign-in attempt."
+        });
+      }
+
       const socialId = randomUUID();
+      const verifiedAt = new Date().toISOString();
       user = {
         id: socialId,
         name: `${label} Customer`,
         email: fallbackEmail,
-        mobile: "",
+        mobile,
         role: "customer",
         address: "",
         socialProvider: provider,
         socialId,
+        socialConsent: {
+          provider,
+          version: GDPR_CONSENT_VERSION,
+          grantedAt: verifiedAt
+        },
         notificationPreferences: normalizeNotificationPreferences({}),
         securityPreferences: normalizeSecurityPreferences({}),
         sessionVersion: normalizeSessionVersion(1),
         authActivity: [],
-        phoneVerification: normalizePhoneVerificationState({})
+        phoneVerification: normalizePhoneVerificationState({
+          verifiedForMobile: mobile,
+          verifiedAt
+        })
       };
       db.users.push(user);
+      createdAccount = true;
     }
 
     user.socialProvider = user.socialProvider || provider;
     user.socialId = user.socialId || user.id;
-    recordAuthEvent(req, user, "social_login", `${label} sign-in`, "Social quick-account session.", "user");
-    await writeDb(db);
+    if (!user.socialConsent) {
+      user.socialConsent = {
+        provider,
+        version: GDPR_CONSENT_VERSION,
+        grantedAt: new Date().toISOString()
+      };
+    }
+    recordAuthEvent(
+      req,
+      user,
+      "social_login",
+      `${label} sign-in`,
+      createdAccount ? "Social account created after OTP step-up and GDPR consent." : "Social sign-in with GDPR consent.",
+      "user"
+    );
+    writeDb(db);
 
     const token = signToken(user);
     return res.json({
       token,
       provider,
+      createdAccount,
+      consentVersion: GDPR_CONSENT_VERSION,
+      stateVerified: stateCheckRequired,
       user: authUserPayload(user)
     });
   } catch (error) {

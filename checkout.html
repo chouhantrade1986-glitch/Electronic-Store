@@ -200,6 +200,7 @@
 
           <div id="codDetails" class="payment-detail" hidden>
             <p class="payment-note">Pay with cash when your order is delivered.</p>
+            <p id="codTrustNote" class="payment-note" data-i18n="p71_cod_trust_note">Cash on Delivery needs a one-time OTP and is unavailable when the trust score is below 40 or after more than 3 rapid COD cancellations.</p>
           </div>
 
           <!-- Phase 44: EMI plan details, shown when the EMI option is picked -->
@@ -282,6 +283,65 @@
             </label>
             <p id="deliverySlotHelp" class="payment-note">Select a delivery slot based on your cart stock and location.</p>
             <p id="reservationMessage" class="coupon-message"></p>
+          </div>
+
+          <!-- Phase 71: choose home delivery or showroom / warehouse pickup (BOPIS) -->
+          <div class="amz-fulfillment-container" id="fulfillmentSection" style="border-top: 1px solid #e7e7e7; padding-top: 1rem; margin-top: 1rem;">
+            <h3 data-i18n="p71_fulfillment_title" style="font-size: 1.05rem; font-weight: 700; margin: 0 0 8px 0; color: #0f1111;">How would you like to receive this order?</h3>
+            <div class="amz-fulfillment-options" role="radiogroup" aria-label="Fulfillment method">
+              <label class="payment-option active" for="fulfillmentDelivery" id="fulfillmentDeliveryOption">
+                <input type="radio" name="fulfillment" id="fulfillmentDelivery" value="delivery" checked />
+                <div class="payment-option-info">
+                  <strong data-i18n="p71_fulfillment_delivery">Home delivery</strong>
+                  <span class="payment-sub" data-i18n="p71_fulfillment_delivery_note">Delivered to your saved address in 1–5 days.</span>
+                </div>
+              </label>
+              <label class="payment-option" for="fulfillmentPickup" id="fulfillmentPickupOption">
+                <input type="radio" name="fulfillment" id="fulfillmentPickup" value="pickup" />
+                <div class="payment-option-info">
+                  <strong data-i18n="p71_fulfillment_pickup">Showroom or warehouse pickup</strong>
+                  <span class="payment-sub" data-i18n="p71_fulfillment_pickup_note">Collect in person with a 6-digit Store Pickup OTP. We hold the unit for 48 hours.</span>
+                </div>
+              </label>
+            </div>
+            <div id="pickupDetails" class="payment-detail" hidden>
+              <label data-i18n="p71_pickup_store_label">Pickup location
+                <select id="pickupStoreSelect">
+                  <option value="DEL-CP">ElectroMart Showroom — Connaught Place, New Delhi</option>
+                  <option value="BLR-WH">ElectroMart Warehouse — Whitefield, Bengaluru</option>
+                  <option value="BOM-AN">ElectroMart Showroom — Andheri East, Mumbai</option>
+                  <option value="HYD-GC">ElectroMart Warehouse — Gachibowli, Hyderabad</option>
+                </select>
+              </label>
+              <label data-i18n="p71_pickup_id_label">Government photo ID you will present
+                <select id="pickupIdTypeSelect">
+                  <option value="aadhaar" data-i18n="p71_id_aadhaar">Aadhaar</option>
+                  <option value="passport" data-i18n="p71_id_passport">Passport</option>
+                  <option value="driving_licence" data-i18n="p71_id_driving_licence">Driving licence</option>
+                  <option value="voter_id" data-i18n="p71_id_voter_id">Voter ID</option>
+                  <option value="pan" data-i18n="p71_id_pan">PAN card</option>
+                </select>
+              </label>
+              <p id="pickupRulesNote" class="payment-note" data-i18n="p71_pickup_rules_note">Original government photo ID is compulsory for orders of ₹10,000 or more. Photo or digital copies are not accepted at the counter.</p>
+            </div>
+          </div>
+
+          <!-- Phase 71: step-up OTP for COD, high-value and new / low-trust accounts -->
+          <div id="orderOtpPanel" class="payment-detail" hidden style="border-top: 1px solid #e7e7e7; padding-top: 1rem; margin-top: 1rem;">
+            <h3 data-i18n="p71_order_otp_title" style="font-size: 1.05rem; font-weight: 700; margin: 0 0 8px 0; color: #0f1111;">One-time order verification</h3>
+            <p id="orderOtpHelp" class="payment-note" data-i18n="p71_order_otp_help">Cash on Delivery, orders of ₹10,000 or more and new accounts need a 6-digit OTP. Trusted prepaid customers keep 1-Click checkout.</p>
+            <label data-i18n="p71_otp_channel_label">Send the code on
+              <select id="orderOtpChannel">
+                <option value="whatsapp" selected data-i18n="p71_otp_channel_whatsapp">WhatsApp</option>
+                <option value="sms" data-i18n="p71_otp_channel_sms">SMS</option>
+                <option value="email" data-i18n="p71_otp_channel_email">Email</option>
+              </select>
+            </label>
+            <button type="button" id="orderOtpSendBtn" class="amz-btn-primary" style="margin-top: 0.5rem;" data-i18n="p71_otp_send">Send OTP</button>
+            <p id="orderOtpStatus" class="payment-note" role="status" aria-live="polite"></p>
+            <label data-i18n="p71_otp_code_label">Enter the 6-digit OTP
+              <input id="orderOtpCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" />
+            </label>
           </div>
 
           <div style="border-top: 1px solid #e7e7e7; padding-top: 1rem; margin-top: 1rem;">
