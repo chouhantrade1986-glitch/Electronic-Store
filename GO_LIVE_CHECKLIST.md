@@ -82,9 +82,9 @@ Set these in the deployment platform for the **backend** service:
 | `PII_ENCRYPTION_KEY` | Yes | `<44-char base64 secret>` (32 random bytes) |
 | `JWT_SECRET` | Yes | `<64-char base64url secret>` (48 random bytes) |
 | `OTP_HASH_PEPPER` | Yes | `<64-char hex pepper>` (32 random bytes) |
-| `PUBLIC_STORE_BASE_URL` | Yes | `https://electromart.onrender.com` (free) or `https://electromart.in` |
-| `PUBLIC_API_BASE_URL` | Yes | `https://electromart.onrender.com/api` |
-| `CORS_ALLOWED_ORIGINS` | Yes | `https://electromart.onrender.com` (comma-separated) |
+| `PUBLIC_STORE_BASE_URL` | Yes | `https://electromart-k4oy.onrender.com` (free) or `https://electromart.in` |
+| `PUBLIC_API_BASE_URL` | Yes | `https://electromart-k4oy.onrender.com/api` |
+| `CORS_ALLOWED_ORIGINS` | Yes | `https://electromart-k4oy.onrender.com` (comma-separated) |
 | `DB_PROVIDER` | Optional | `json` (default) or `sqlite` |
 | `SQLITE_NORMALIZATION_MODE` | Optional | `compat` (default) or `strict` |
 | `LOG_LEVEL` | Optional | `info` |
@@ -444,7 +444,7 @@ curl -s https://api.electromart.in/api/metrics
 
 - [ ] One Render **Web Service** on `plan: free`, `runtime: node`, no custom domain, no persistent disk, no paid add-on.
 - [ ] The same Node process serves the storefront (`/index.html`, `/products.html`, CSS/JS/SVG) **and** `/api/*`; `render.yaml` uses `npm --prefix backend ci` + `npm --prefix backend start`.
-- [ ] Public URLs: `https://electromart.onrender.com`, API `https://electromart.onrender.com/api`, sitemap `https://electromart.onrender.com/sitemap.xml`, robots `https://electromart.onrender.com/robots.txt`.
+- [ ] Public URLs: `https://electromart-k4oy.onrender.com`, API `https://electromart-k4oy.onrender.com/api`, sitemap `https://electromart-k4oy.onrender.com/sitemap.xml`, robots `https://electromart-k4oy.onrender.com/robots.txt`.
 - [ ] `https://electromart.in` stays the canonical fallback in code; the free subdomain is supplied entirely through environment variables.
 - [ ] Free instances **sleep after ~15 minutes of inactivity** and wake with a 30–60 second cold start. The free plan includes ~750 instance hours/month — enough for one always-on service.
 
@@ -461,7 +461,7 @@ curl -s https://api.electromart.in/api/metrics
 - [ ] Enter the three secrets plus `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` when prompted (`sync: false`). For a pure offline demo you may set `PAYMENT_PROVIDER=simulated` instead.
 - [ ] Do **not** set `PORT`; Render injects it and `server.js` binds `process.env.PORT || 3000` on `0.0.0.0`.
 - [ ] Wait for the build (`npm --prefix backend ci`) and the readiness probe `/api/health/ready` to turn green.
-- [ ] Open `https://electromart.onrender.com/` — the storefront must render from the same service; then check `/api/health`, `/api/products`, `/sitemap.xml`, `/robots.txt`.
+- [ ] Open `https://electromart-k4oy.onrender.com/` — the storefront must render from the same service; then check `/api/health`, `/api/products`, `/sitemap.xml`, `/robots.txt`.
 - [ ] Copy the values from `backend/.env.production.example` into the Render Environment tab, replacing every `replace-with-strong-secret` / `changeme` placeholder. `backend/.env` must never be committed or copied to the server.
 - [ ] Optional gate: export the same values locally and run `npm --prefix backend run preflight:prod`; all URL, CORS, secret and datastore checks must pass before announcing the URL.
 
@@ -474,7 +474,7 @@ curl -s https://api.electromart.in/api/metrics
 
 ### 17.4 Keep-alive tips (avoid cold starts)
 
-- [ ] Create a free HTTP monitor (UptimeRobot, cron-job.org, Better Stack) pinging `https://electromart.onrender.com/api/health/ready` every **10–14 minutes**. One 24/7 free service stays within the ~750-hour monthly allowance.
+- [ ] Create a free HTTP monitor (UptimeRobot, cron-job.org, Better Stack) pinging `https://electromart-k4oy.onrender.com/api/health/ready` every **10–14 minutes**. One 24/7 free service stays within the ~750-hour monthly allowance.
 - [ ] Alternative: a GitHub Actions `schedule` workflow every 14 minutes that curls the readiness URL; note GitHub disables scheduled workflows after 60 days of repository inactivity.
 - [ ] Keep the ping lightweight (GET only) and alert after 2 consecutive failures so a real outage is not hidden by the keep-alive.
 - [ ] A sleeping instance still serves the first request after a cold start; static assets are cached by the browser, but the first `/api/*` call may take 30–60 seconds.
@@ -483,7 +483,7 @@ curl -s https://api.electromart.in/api/metrics
 
 - [ ] **Port scan fails:** confirm `PORT` is not set manually and the service starts with `npm --prefix backend start`; `server.js` must log `backend_server_started` with the injected port.
 - [ ] **Build fails on `npm ci`:** confirm `backend/package-lock.json` is committed and `backend/package.json` is unchanged.
-- [ ] **403 on the storefront/API:** set `CORS_ALLOWED_ORIGINS=https://electromart.onrender.com` (no trailing slash) and `PUBLIC_STORE_BASE_URL` to the same origin.
+- [ ] **403 on the storefront/API:** set `CORS_ALLOWED_ORIGINS=https://electromart-k4oy.onrender.com` (no trailing slash) and `PUBLIC_STORE_BASE_URL` to the same origin.
 - [ ] **Sitemap shows onrender.com:** expected on the free tier; set `PUBLIC_STORE_BASE_URL` to the final public domain only when a custom domain is added.
 - [ ] **Health is 503:** check `/api/health` for the failing dependency; a missing `JWT_SECRET` or unreadable datastore degrades the probe by design.
 

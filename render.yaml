@@ -30,11 +30,11 @@ services:
       - key: NODE_VERSION
         value: "24"
       - key: PUBLIC_STORE_BASE_URL
-        value: https://electromart.onrender.com
+        value: https://electromart-k4oy.onrender.com
       - key: PUBLIC_API_BASE_URL
-        value: https://electromart.onrender.com/api
+        value: https://electromart-k4oy.onrender.com/api
       - key: CORS_ALLOWED_ORIGINS
-        value: https://electromart.onrender.com
+        value: https://electromart-k4oy.onrender.com
       - key: DB_PROVIDER
         value: json
       - key: SQLITE_NORMALIZATION_MODE

@@ -39,7 +39,7 @@ const {
 } = require("../src/lib/publicStatic");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
-const RENDER_ORIGIN = "https://electromart.onrender.com";
+const RENDER_ORIGIN = "https://electromart-k4oy.onrender.com";
 const RENDER_API_URL = `${RENDER_ORIGIN}/api`;
 
 function readRepoFile(relativePath) {
@@ -91,9 +91,9 @@ test("Phase 78 render.yaml is a free-plan blueprint with no paid resources", () 
   assert.match(renderYaml, /healthCheckPath:\s*\/api\/health\/ready/);
   assert.match(renderYaml, /autoDeploy:\s*true/);
 
-  assert.match(renderYaml, /PUBLIC_STORE_BASE_URL[\s\S]{0,80}https:\/\/electromart\.onrender\.com/);
-  assert.match(renderYaml, /PUBLIC_API_BASE_URL[\s\S]{0,80}https:\/\/electromart\.onrender\.com\/api/);
-  assert.match(renderYaml, /CORS_ALLOWED_ORIGINS[\s\S]{0,80}https:\/\/electromart\.onrender\.com/);
+  assert.match(renderYaml, /PUBLIC_STORE_BASE_URL[\s\S]{0,80}https:\/\/electromart-k4oy\.onrender\.com/);
+  assert.match(renderYaml, /PUBLIC_API_BASE_URL[\s\S]{0,80}https:\/\/electromart-k4oy\.onrender\.com\/api/);
+  assert.match(renderYaml, /CORS_ALLOWED_ORIGINS[\s\S]{0,80}https:\/\/electromart-k4oy\.onrender\.com/);
   assert.match(renderYaml, /NODE_VERSION[\s\S]{0,40}value:\s*"24"/);
   assert.match(renderYaml, /NODE_ENV[\s\S]{0,40}value:\s*production/);
 
@@ -203,7 +203,7 @@ test("Phase 78 sitemap and robots are generated against the Render subdomain", (
     [{ id: "render-p1", status: "active", updatedAt: "2026-12-16T00:00:00.000Z" }],
     { baseUrl: RENDER_ORIGIN }
   );
-  assert.match(xml, /<loc>https:\/\/electromart\.onrender\.com\/<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/electromart-k4oy\.onrender\.com\/<\/loc>/);
   assert.ok(xml.includes(`${RENDER_ORIGIN}/product-detail.html?id=render-p1`));
   assert.doesNotMatch(xml, /localhost|127\.0\.0\.1/);
 
