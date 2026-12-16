@@ -281,6 +281,9 @@ function normalizeOrder(order) {
     paymentStatus: String(order.paymentStatus || "pending"),
     status: String(order.status || "processing"),
     shippingAddress: String(order.shippingAddress || "N/A"),
+    courierName: String(order.courierName || order.courier || "").trim(),
+    trackingNumber: String(order.trackingNumber || order.awb || "").trim(),
+    estimatedDelivery: String(order.estimatedDelivery || "").trim(),
     deliverySlot: order.deliverySlot && typeof order.deliverySlot === "object"
       ? {
           slotId: String(order.deliverySlot.slotId || "std-morning"),
@@ -294,16 +297,21 @@ function normalizeOrder(order) {
       const catalog = window.EM_CATALOG && Array.isArray(window.EM_CATALOG) ? window.EM_CATALOG : [];
       const prod = catalog.find((p) => String(p.id) === String(item.productId || item.id));
       let hsn = String(item.hsnSac || item.hsnCode || (prod ? prod.hsnCode : "")).trim();
+      const categoryLower = String((prod && prod.category) || item.category || "").toLowerCase();
       if (!hsn || hsn === "8471") {
         const titleLower = String(item.name || (prod ? prod.title : "")).toLowerCase();
-        if (titleLower.includes("battery") || titleLower.includes("power bank")) {
+        if (categoryLower.includes("mobile") || categoryLower.includes("smartphone")) {
+          hsn = "8517";
+        } else if (categoryLower.includes("laptop") || categoryLower.includes("computer") || categoryLower.includes("tablet")) {
+          hsn = "8471";
+        } else if (titleLower.includes("battery") || titleLower.includes("power bank")) {
           hsn = "85076000";
         } else if (titleLower.includes("tv") || titleLower.includes("monitor") || titleLower.includes("display")) {
           hsn = "85287200";
         } else if (titleLower.includes("headphone") || titleLower.includes("earphone") || titleLower.includes("audio")) {
           hsn = "85183000";
         } else if (titleLower.includes("phone") || titleLower.includes("mobile")) {
-          hsn = "85171300";
+          hsn = "8517";
         } else {
           hsn = "84713010";
         }
@@ -552,10 +560,16 @@ function render(order) {
     deliverySlotValue.textContent = order.deliverySlot?.label || "Standard delivery";
   }
   if (deliveryEtaValue) {
-    deliveryEtaValue.textContent = order.deliverySlot?.eta || "Expected in 2-4 business days";
+    const etaValue = order.estimatedDelivery
+      ? formatDateTime(order.estimatedDelivery)
+      : (order.deliverySlot?.eta || "Expected in 2-4 business days");
+    deliveryEtaValue.textContent = etaValue;
   }
   if (trackingRefValue) {
-    trackingRefValue.textContent = `TRK-${String(order.id).slice(0, 8).toUpperCase()}`;
+    const courier = String(order.courierName || order.courier || "").trim();
+    const awb = String(order.trackingNumber || order.awb || "").trim()
+      || `TRK-${String(order.id).slice(0, 8).toUpperCase()}`;
+    trackingRefValue.textContent = courier ? `${courier} - ${awb}` : awb;
   }
   if (reservationLine && reservationValue) {
     const reservationDate = order.reservationUntil ? new Date(order.reservationUntil) : null;
@@ -711,6 +725,13 @@ function render(order) {
   invoiceMessage.textContent = "";
 }
 
+function wantsPrintMode() {
+  // invoice.html?orderId=<id>&print=1 opens the browser print / save-as-PDF dialog.
+  const params = new URLSearchParams(window.location.search);
+  const flag = String(params.get("print") || "").toLowerCase();
+  return flag === "1" || flag === "true" || flag === "yes";
+}
+
 async function initInvoice() {
   const orderId = getOrderIdFromUrl();
   if (!orderId) {
@@ -725,6 +746,11 @@ async function initInvoice() {
   }
 
   render(order);
+  if (wantsPrintMode()) {
+    // Give the browser one frame to paint the printable layout, then open the
+    // native print / save-as-PDF dialog (Phase 81 download button contract).
+    setTimeout(() => window.print(), 350);
+  }
 }
 
 printBtn.addEventListener("click", () => window.print());

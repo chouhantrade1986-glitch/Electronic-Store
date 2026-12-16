@@ -10,6 +10,12 @@ const {
   listBackInStockRequests
 } = require("../lib/backInStock");
 const { appendOrderStatusEvent, withNormalizedOrderStatusHistory } = require("../lib/orderStatus");
+const {
+  buildTrackingEvent,
+  normalizeShipmentStatus,
+  normalizeTracking,
+  validateShipmentUpdate
+} = require("../lib/shipmentTracking");
 const { changeUserRole } = require("../lib/adminAccounts");
 const { dispatchOrderStatusNotification, listOrderNotifications, resendOrderNotification } = require("../lib/orderNotifications");
 const { phoneVerificationPublicView } = require("../lib/phoneVerification");
@@ -1019,9 +1025,133 @@ router.post("/media/upload-drive", piiEncryption, async (req, res) => {
   }
 });
 
+router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
+  try {
+    const committed = await withWriteLock(async () => {
+      const currentDb = readDb();
+      const currentOrder = currentDb.orders.find((item) => item.id === req.params.id);
+      if (!currentOrder) {
+        throw createHttpError(404, "Order not found");
+      }
+
+      const validation = validateShipmentUpdate(req.body, currentOrder);
+      if (!validation.ok) {
+        throw createHttpError(validation.status || 400, validation.message);
+      }
+
+      const {
+        status,
+        courierName,
+        trackingNumber,
+        estimatedDelivery,
+        note,
+        location
+      } = validation.value;
+
+      if (status === "cancelled") {
+        throw createHttpError(400, "Use the order status endpoint to cancel an order.");
+      }
+
+      const previousStatus = String(currentOrder.status || "processing");
+      const paymentStatus = String(currentOrder.paymentStatus || "pending").toLowerCase();
+      if (previousStatus === "cancelled") {
+        throw createHttpError(409, "Cancelled orders cannot be re-opened from Seller Central.");
+      }
+      if (
+        ["packed", "shipped", "out_for_delivery", "delivered"].includes(status)
+        && !isOrderPaymentCleared(currentOrder)
+      ) {
+        throw createHttpError(409, `Cannot mark this order as ${status} while payment is ${paymentStatus || "pending"}.`);
+      }
+
+      const at = new Date().toISOString();
+      currentOrder.courierName = courierName || currentOrder.courierName || "";
+      currentOrder.courier = currentOrder.courierName;
+      currentOrder.trackingNumber = trackingNumber || "";
+      currentOrder.estimatedDelivery = estimatedDelivery || "";
+      if (status !== previousStatus) {
+        currentOrder.status = status;
+        currentOrder.statusHistory = appendOrderStatusEvent(currentOrder, status, at);
+      } else {
+        currentOrder.statusHistory = withNormalizedOrderStatusHistory(currentOrder).statusHistory;
+      }
+
+      const event = buildTrackingEvent({
+        status,
+        at,
+        note,
+        location,
+        courierName: currentOrder.courierName,
+        trackingNumber: currentOrder.trackingNumber,
+        source: "seller-central"
+      });
+      const existingEvents = Array.isArray(currentOrder.trackingEvents) ? currentOrder.trackingEvents : [];
+      currentOrder.trackingEvents = [
+        ...existingEvents.filter((item) => normalizeShipmentStatus(item && item.status) !== status),
+        event
+      ].filter(Boolean);
+      currentOrder.updatedAt = at;
+
+      const notification = status !== previousStatus
+        ? await dispatchOrderStatusNotification(currentDb, currentOrder, {
+          eventKey: status,
+          triggeredBy: "admin-shipment-update",
+          triggeredFrom: "seller-central-orders"
+        })
+        : { delivered: false, skipped: true, reason: "status-unchanged" };
+
+      recordAdminAudit(currentDb, req, {
+        category: "order",
+        actionKey: "order_shipment_updated",
+        actionLabel: "Order shipment updated",
+        entityType: "order",
+        entityId: currentOrder.id,
+        orderId: currentOrder.id,
+        summary: `Shipment for ${currentOrder.id} moved from ${previousStatus} to ${status}.`,
+        details: {
+          previousStatus,
+          status,
+          courierName: currentOrder.courierName,
+          trackingNumber: currentOrder.trackingNumber,
+          estimatedDelivery: currentOrder.estimatedDelivery,
+          notificationStatus: notification && notification.failed
+            ? "failed"
+            : notification && notification.skipped
+              ? "skipped"
+              : notification && notification.delivered
+                ? "sent"
+                : "none"
+        }
+      });
+
+      persistAdminMutation(currentDb, [
+        "orders",
+        "orderNotifications",
+        "adminAuditTrail",
+        "users"
+      ]);
+
+      return {
+        status: 200,
+        body: {
+          ...withNormalizedOrderStatusHistory(currentOrder),
+          ...normalizeTracking(currentOrder),
+          notification
+        }
+      };
+    });
+
+    return res.status(committed.status).json(committed.body);
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      message: error.message || "Unable to update shipment tracking."
+    });
+  }
+});
+
 router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
   const { status } = req.body || {};
-  const allowed = ["processing", "shipped", "delivered", "cancelled"];
+  const allowed = ["processing", "packed", "shipped", "out_for_delivery", "delivered", "cancelled"];
   if (!allowed.includes(status)) {
     return res.status(400).json({ message: "Invalid status" });
   }

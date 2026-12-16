@@ -70,6 +70,9 @@ if (!files.includes('test-amazon-phase74.js')) {
 if (!files.includes('test-amazon-phase75.js')) {
   throw new Error('Phase 75 SEO, dynamic sitemap, robots.txt and JSON-LD structured data contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase81.js')) {
+  throw new Error('Phase 81 GST invoice and live shipment tracking contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

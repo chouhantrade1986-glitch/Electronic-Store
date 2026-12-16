@@ -1,11 +1,17 @@
 /* ==========================================================================
-   ElectroMart — tax invoice API (Phase 80)
+   ElectroMart - tax invoice API (Phase 81)
    --------------------------------------------------------------------------
    The storefront and Seller Central render invoices client-side from an order.
-   This endpoint exposes the same summary over REST so tax paperwork can be
-   fetched by the shopper who owns the order — and by nobody else.
+   This endpoint exposes the same GST summary over REST so tax paperwork can be
+   fetched by the shopper who owns the order - and by nobody else.
 
      GET /api/invoices/:id   (`:id` is the order id, optionally prefixed INV-)
+
+   Phase 81 additions:
+     - ElectroMart seller identity (legal name, address, GSTIN, PAN, Delhi 07)
+     - category-aware HSN codes (8517 mobile / 8471 computing)
+     - CGST 9% + SGST 9% for intra-state supply, IGST 18% otherwise
+     - itemized taxable values, GST split, shipping and INR grand total
 
    Ownership is enforced with the shared IDOR guard: a mismatched caller gets
    403 FORBIDDEN_RESOURCE_ACCESS instead of another shopper's invoice.
@@ -20,9 +26,14 @@ const {
   isSqliteOrderPaymentQueriesEnabled
 } = require("../lib/sqliteOrdersPayments");
 const {
+  isSqliteProductQueriesEnabled,
+  listSqliteProducts
+} = require("../lib/sqliteProducts");
+const {
   canAccessOrderResource,
   sendForbiddenResource
 } = require("../lib/resourceOwnership");
+const { buildGstInvoice } = require("../lib/gstInvoice");
 
 const router = express.Router();
 
@@ -31,36 +42,18 @@ function normalizeInvoiceOrderId(rawId) {
   return trimmed.replace(/^inv-?/i, "");
 }
 
-function toAmount(value) {
-  const amount = Number(value);
-  return Number.isFinite(amount) ? Math.round(amount * 100) / 100 : 0;
+function loadInvoiceProducts(db) {
+  if (isSqliteProductQueriesEnabled()) {
+    const sqliteProducts = listSqliteProducts();
+    if (Array.isArray(sqliteProducts) && sqliteProducts.length > 0) {
+      return sqliteProducts;
+    }
+  }
+  return Array.isArray(db && db.products) ? db.products : [];
 }
 
-function buildInvoiceSummary(order) {
-  const items = Array.isArray(order.items) ? order.items : [];
-  return {
-    id: `INV-${order.id}`,
-    orderId: String(order.id || ""),
-    status: String(order.status || ""),
-    paymentStatus: String(order.paymentStatus || ""),
-    paymentMethod: String(order.paymentMethod || ""),
-    currency: "INR",
-    issuedAt: String(order.createdAt || order.updatedAt || ""),
-    customerName: String(order.customerName || ""),
-    shippingAddress: String(order.shippingAddress || ""),
-    items: items.map((item) => ({
-      productId: String(item.productId || item.id || ""),
-      name: String(item.name || ""),
-      quantity: Number(item.quantity || item.qty || 0),
-      unitPrice: toAmount(item.price || item.unitPrice),
-      lineTotal: toAmount(item.lineTotal || item.total || 0)
-    })),
-    subtotal: toAmount(order.subtotal),
-    discount: toAmount(order.discount),
-    shipping: toAmount(order.shipping),
-    tax: toAmount(order.tax),
-    total: toAmount(order.total)
-  };
+function buildInvoiceSummary(order, options = {}) {
+  return buildGstInvoice(order, options);
 }
 
 router.get("/:id", requireAuth, (req, res) => {
@@ -90,10 +83,11 @@ router.get("/:id", requireAuth, (req, res) => {
 
   return res.json({
     ok: true,
-    invoice: buildInvoiceSummary(order)
+    invoice: buildInvoiceSummary(order, { products: loadInvoiceProducts(db) })
   });
 });
 
 module.exports = router;
 module.exports.buildInvoiceSummary = buildInvoiceSummary;
 module.exports.normalizeInvoiceOrderId = normalizeInvoiceOrderId;
+module.exports.loadInvoiceProducts = loadInvoiceProducts;

@@ -1258,6 +1258,81 @@ function latestAfterSalesCopy(caseItem) {
   return latestUpdate;
 }
 
+const P81_SHIPMENT_STEPS = [
+  { key: "processing", label: "Confirmed", i18nKey: "p81_step_confirmed" },
+  { key: "packed", label: "Packed", i18nKey: "p81_step_packed" },
+  { key: "shipped", label: "Shipped", i18nKey: "p81_step_shipped" },
+  { key: "out_for_delivery", label: "Out for delivery", i18nKey: "p81_step_out_for_delivery" },
+  { key: "delivered", label: "Delivered", i18nKey: "p81_step_delivered" }
+];
+
+const P81_PROGRESS_PERCENT = {
+  processing: 10,
+  packed: 30,
+  shipped: 60,
+  out_for_delivery: 85,
+  delivered: 100,
+  cancelled: 0
+};
+
+function normalizeShipmentStatusKey(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  if (!raw) {
+    return "";
+  }
+  const canonical = raw.replace(/[\s-]+/g, "_");
+  const aliases = {
+    confirmed: "processing",
+    order_placed: "processing",
+    ordered: "processing",
+    preparing: "processing",
+    preparing_for_dispatch: "processing",
+    packed: "packed",
+    ready_to_ship: "packed",
+    in_transit: "shipped",
+    outfordelivery: "out_for_delivery",
+    completed: "delivered"
+  };
+  const candidate = aliases[canonical] || canonical;
+  return ["processing", "packed", "shipped", "out_for_delivery", "delivered", "cancelled"].includes(candidate)
+    ? candidate
+    : "";
+}
+
+function normalizeTrackingEvents(list) {
+  const events = (Array.isArray(list) ? list : [])
+    .map((entry) => {
+      const status = normalizeShipmentStatusKey(entry && entry.status);
+      if (!status) {
+        return null;
+      }
+      return {
+        status,
+        label: String(entry && entry.label || ""),
+        note: String(entry && entry.note || ""),
+        location: String(entry && entry.location || ""),
+        at: String(entry && (entry.at || entry.createdAt) || "")
+      };
+    })
+    .filter(Boolean)
+    .sort((left, right) => new Date(left.at || 0).getTime() - new Date(right.at || 0).getTime());
+
+  const byStatus = new Map();
+  events.forEach((event) => {
+    byStatus.set(event.status, event);
+  });
+  return Array.from(byStatus.values())
+    .sort((left, right) => new Date(left.at || 0).getTime() - new Date(right.at || 0).getTime());
+}
+
+function buildTrackingEventsFromHistory(history) {
+  return normalizeTrackingEvents((Array.isArray(history) ? history : []).map((entry) => ({
+    status: entry && (entry.key || entry.status),
+    label: entry && entry.label,
+    at: entry && entry.createdAt
+  })));
+}
+
 function buildOrderView(order) {
   const firstItem = Array.isArray(order.items) && order.items.length ? order.items[0] : null;
   return {
@@ -1287,10 +1362,18 @@ function buildOrderView(order) {
     paymentMethod: order.paymentMethod || "N/A",
     afterSalesCases: Array.isArray(order.afterSalesCases) ? order.afterSalesCases.map(normalizeAfterSalesCaseView) : [],
     canRequestAfterSales: order.canRequestAfterSales === true,
+    courierName: String(order.courierName || order.courier || (order.tracking && order.tracking.carrier) || "").trim(),
+    trackingNumber: String(order.trackingNumber || order.awb || (order.tracking && order.tracking.trackingId) || "").trim(),
+    estimatedDelivery: String(order.estimatedDelivery || "").trim(),
+    trackingEvents: normalizeTrackingEvents(
+      Array.isArray(order.trackingEvents) && order.trackingEvents.length
+        ? order.trackingEvents
+        : buildTrackingEventsFromHistory(order.statusHistory)
+    ),
     tracking: {
-      carrier: "ElectroMart Logistics",
-      trackingId: `TRK-${String(order.id).slice(0, 8).toUpperCase()}`,
-      eta: getDeliveryLine(order)
+      carrier: String(order.courierName || order.courier || (order.tracking && order.tracking.carrier) || "ElectroMart Logistics"),
+      trackingId: String(order.trackingNumber || order.awb || (order.tracking && order.tracking.trackingId) || `TRK-${String(order.id).slice(0, 8).toUpperCase()}`),
+      eta: order.estimatedDelivery ? formatDateTime(order.estimatedDelivery) : getDeliveryLine(order)
     }
   };
 }
@@ -1421,6 +1504,72 @@ function trackingPanel(order) {
   const completedCount = tracking.steps.filter((step) => step.completed).length;
   const progressPercent = Math.max(8, Math.round((completedCount / tracking.steps.length) * 100));
 
+  const shipmentEvents = Array.isArray(order.trackingEvents) ? order.trackingEvents : [];
+  const shipmentStatus = normalizeShipmentStatusKey(order.status) || "processing";
+  const shipmentStepIndex = Math.max(0, P81_SHIPMENT_STEPS.findIndex((step) => step.key === shipmentStatus));
+  const shipmentStep = P81_SHIPMENT_STEPS[shipmentStepIndex] || P81_SHIPMENT_STEPS[0];
+  const shipmentProgress = P81_PROGRESS_PERCENT[shipmentStatus] !== undefined
+    ? P81_PROGRESS_PERCENT[shipmentStatus]
+    : 10;
+  const shipmentEventsByStatus = new Map(shipmentEvents.map((event) => [event.status, event]));
+  const isShipmentCancelled = shipmentStatus === "cancelled";
+  const courierName = order.courierName || order.tracking.carrier || "ElectroMart Logistics";
+  const trackingNumber = order.trackingNumber || order.tracking.trackingId;
+  const estimatedDelivery = order.estimatedDelivery
+    ? formatDateTime(order.estimatedDelivery)
+    : order.tracking.eta;
+
+  const p81ProgressHtml = `
+    <section class="p81-shipment-progress${isShipmentCancelled ? " cancelled" : ""}" data-shipment-status="${shipmentStatus}">
+      <div class="p81-progress-head">
+        <h4 data-i18n="p81_shipment_progress">Shipment progress</h4>
+        <span class="p81-progress-pill" data-i18n="${isShipmentCancelled ? "p81_step_cancelled" : shipmentStep.i18nKey}">${isShipmentCancelled ? "Cancelled" : shipmentStep.label}</span>
+      </div>
+      <div class="p81-progress" role="group" aria-label="Shipment progress">
+        <div class="p81-progress-track"><span class="p81-progress-fill" style="width:${shipmentProgress}%"></span></div>
+        <ol class="p81-progress-steps">
+          ${P81_SHIPMENT_STEPS.map((step, idx) => {
+            const event = shipmentEventsByStatus.get(step.key);
+            const completed = !isShipmentCancelled && idx <= shipmentStepIndex;
+            const current = !isShipmentCancelled && idx === shipmentStepIndex;
+            return `
+              <li class="p81-progress-step${completed ? " completed" : ""}${current ? " current" : ""}">
+                <span class="p81-progress-dot" aria-hidden="true"></span>
+                <strong data-i18n="${step.i18nKey}">${step.label}</strong>
+                <small>${event && event.at ? formatDateTime(event.at) : (completed ? "" : "Pending")}</small>
+              </li>
+            `;
+          }).join("")}
+        </ol>
+      </div>
+      <div class="p81-courier-grid">
+        <p><span data-i18n="p81_courier">Courier</span><strong>${escapeHtml(courierName)}</strong></p>
+        <p><span data-i18n="p81_tracking_number">Tracking number</span><strong>${escapeHtml(trackingNumber)}</strong></p>
+        <p><span data-i18n="p81_estimated_delivery">Estimated delivery</span><strong>${escapeHtml(estimatedDelivery)}</strong></p>
+      </div>
+      ${shipmentEvents.length ? `
+        <ol class="p81-tracking-events">
+          ${shipmentEvents.slice().reverse().map((event) => {
+            const eventI18nKey = event.status === "processing"
+              ? "p81_step_confirmed"
+              : (["packed", "shipped", "out_for_delivery", "delivered"].includes(event.status)
+                ? `p81_step_${event.status}`
+                : "");
+            return `
+              <li>
+                <strong ${eventI18nKey ? `data-i18n="${eventI18nKey}"` : ""}>${escapeHtml(event.label || event.status)}</strong>
+                <small>${formatDateTime(event.at)}</small>
+                ${event.location ? `<small>${escapeHtml(event.location)}</small>` : ""}
+                ${event.note ? `<small>${escapeHtml(event.note)}</small>` : ""}
+              </li>
+            `;
+          }).join("")}
+        </ol>
+      ` : ""}
+      <button type="button" class="secondary-pill-btn p81-invoice-print" data-order-id="${escapeHtml(order.id)}" data-i18n="p81_print_invoice">Download / Print GST Invoice</button>
+    </section>
+  `;
+
   const rows = tracking.steps.map((step) => `
     <li class="${step.completed ? "done" : ""}">
       <span class="dot"></span>
@@ -1450,6 +1599,7 @@ function trackingPanel(order) {
 
   return `
     <div class="tracking-panel order-tracking-panel" id="tracking-${order.id}" hidden>
+      ${p81ProgressHtml}
       ${stepperHtml}
       <div class="tracking-meta">
         <p><span>Carrier:</span> <strong>${order.tracking.carrier}</strong></p>
@@ -1627,7 +1777,9 @@ function openOrderDetailsModal(orderId) {
   if (!order) return;
 
   if (invoiceLink) {
-    invoiceLink.href = `invoice.html?orderId=${encodeURIComponent(order.id)}`;
+    invoiceLink.href = `invoice.html?orderId=${encodeURIComponent(order.id)}&print=1`;
+    invoiceLink.setAttribute("data-i18n", "p81_print_invoice");
+    invoiceLink.textContent = "Download / Print GST Invoice";
   }
 
   const recipientName = order.shippingAddress?.fullName || (typeof order.shippingAddress === "string" ? order.shippingAddress : (readSession()?.user?.name || "Customer"));
@@ -1891,7 +2043,7 @@ function orderCard(order) {
           ${canCancelOrder ? `<button type="button" class="cancel-order-btn" data-id="${order.id}" data-i18n="cancel_order">Cancel Order</button>` : ""}
           <button type="button" class="secondary-pill-btn write-review-btn" data-id="${order.id}" data-product-id="${escapeHtml(firstProductId)}" data-i18n="write_review">Write a product review</button>
           <button type="button" class="secondary-pill-btn seller-feedback-btn" data-id="${order.id}" data-i18n="seller_feedback">Leave seller feedback</button>
-          <a href="invoice.html?orderId=${encodeURIComponent(order.id)}" class="secondary-pill-btn" target="_blank" rel="noopener" data-i18n="download_invoice">Download Invoice</a>
+          <a href="invoice.html?orderId=${encodeURIComponent(order.id)}&print=1" class="secondary-pill-btn" target="_blank" rel="noopener" data-i18n="p81_print_invoice">Download / Print GST Invoice</a>
           ${hasProtectionPlan ? `<a href="warranty.html?orderId=${encodeURIComponent(order.id)}" class="secondary-pill-btn" data-i18n="warranty_certificate">Download Warranty Certificate</a><a href="warranty.html?orderId=${encodeURIComponent(order.id)}#claimWizardForm" class="secondary-pill-btn" data-i18n="claim_protection">Claim Protection</a>` : ""}
         </div>
       </div>
@@ -2149,6 +2301,15 @@ ordersGrid.addEventListener("click", async (event) => {
   const feedbackBtn = event.target.closest(".seller-feedback-btn");
   if (feedbackBtn) {
     alert("Thank you for rating ElectroMart Retail! Your seller feedback is highly appreciated.");
+    return;
+  }
+
+  const p81InvoiceBtn = event.target.closest(".p81-invoice-print");
+  if (p81InvoiceBtn) {
+    const orderId = String(p81InvoiceBtn.getAttribute("data-order-id") || "").trim();
+    if (orderId) {
+      window.open(`invoice.html?orderId=${encodeURIComponent(orderId)}&print=1`, "_blank", "noopener");
+    }
     return;
   }
 

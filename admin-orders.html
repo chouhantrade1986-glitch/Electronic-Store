@@ -136,8 +136,10 @@
         <div class="amz-form-group">
           <label for="modalOrderStatus">Fulfillment Status</label>
           <select id="modalOrderStatus">
-            <option value="pending">Pending Dispatch</option>
+            <option value="processing">Confirmed</option>
+            <option value="packed">Packed</option>
             <option value="shipped">Shipped (In Transit)</option>
+            <option value="out_for_delivery">Out for Delivery</option>
             <option value="delivered">Delivered</option>
             <option value="cancelled">Cancelled</option>
           </select>
@@ -147,6 +149,7 @@
           <select id="modalOrderCourier">
             <option value="Easy Ship Standard">Easy Ship Standard</option>
             <option value="Easy Ship Express">Easy Ship Express</option>
+            <option value="ElectroMart Logistics">ElectroMart Logistics</option>
             <option value="Delhivery Air">Delhivery Air</option>
             <option value="Blue Dart Express">Blue Dart Express</option>
           </select>
@@ -154,6 +157,14 @@
         <div class="amz-form-group">
           <label for="modalOrderTracking">Tracking AWB Number</label>
           <input type="text" id="modalOrderTracking" placeholder="e.g. EM-IN-7821990" />
+        </div>
+        <div class="amz-form-group">
+          <label for="modalOrderEta">Estimated Delivery Date</label>
+          <input type="date" id="modalOrderEta" />
+        </div>
+        <div class="amz-form-group">
+          <label for="modalOrderNote">Shipment Note (optional)</label>
+          <input type="text" id="modalOrderNote" placeholder="e.g. Reached the local delivery hub" maxlength="240" />
         </div>
       </div>
       <div class="amz-modal-footer">
@@ -175,6 +186,7 @@
       </div>
       <div class="amz-modal-footer">
         <button type="button" class="amz-btn-secondary" id="closeInvoiceFooterBtn">Close</button>
+        <a class="amz-btn-secondary" id="adminPrintInvoiceLink" href="invoice.html" target="_blank" rel="noopener" data-i18n="p81_print_invoice">Download / Print GST Invoice</a>
         <button type="button" class="amz-btn-primary" id="printInvoiceBtn">
           <span>🖨️</span>
           <span>Print Document</span>

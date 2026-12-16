@@ -57,12 +57,12 @@
 किसी भी फाइल में बदलाव करने से **पहले और बाद में** दोनों कमांड चलाएं:
 
 ```bash
-node scratch/run_all_tests.js          # फ्रंटएंड व i18n: सभी 108 टेस्ट सूट्स PASS होने चाहिए
-cd backend && npm run test:unit        # बैकएंड यूनिट: सभी 260 टेस्ट PASS होने चाहिए
+node scratch/run_all_tests.js          # फ्रंटएंड व i18n: सभी 109 टेस्ट सूट्स PASS होने चाहिए
+cd backend && npm run test:unit        # बैकएंड यूनिट: सभी 269 टेस्ट PASS होने चाहिए
 ```
 
-- वर्तमान लक्ष्य: **108 frontend suites + 260 backend unit tests = 368 / 368 (100%)** — **ElectroMart v1.0.0 Production-Ready (Render Free Tier + Phase 80 Cyber Hardening)**।
-- रिलीज़ से पहले `npm --prefix backend run preflight:prod` चलाएँ (dev `.env` पर निरीक्षण के लिए `preflight:prod:audit`); Phase 77 का isolated launch smoke `backend/tests/phase77-launch-smoke.test.js`, Phase 78 का deployment contract `backend/tests/phase78-deploy-artifacts.test.js` और Phase 80 का cyber-hardening contract `backend/tests/phase80-cyber-hardening.test.js` है।
+- वर्तमान लक्ष्य: **109 frontend suites + 269 backend unit tests = 378 / 378 (100%)** — **ElectroMart v1.0.0 Production-Ready (Render Free Tier + Phase 81 GST Invoice & Live Shipment Tracking + Phase 80 Cyber Hardening)**।
+- रिलीज़ से पहले `npm --prefix backend run preflight:prod` चलाएँ (dev `.env` पर निरीक्षण के लिए `preflight:prod:audit`); Phase 77 का isolated launch smoke `backend/tests/phase77-launch-smoke.test.js`, Phase 78 का deployment contract `backend/tests/phase78-deploy-artifacts.test.js`, Phase 80 का cyber-hardening contract `backend/tests/phase80-cyber-hardening.test.js` और Phase 81 का GST-invoice/shipment-tracking contract `backend/tests/phase81-invoice-tracking.test.js` है।
 - **TDD अपनाएँ:** हर नए फीचर के लिए पहले एक focused failing टेस्ट लिखें, फिर implement करें, फिर focused टेस्ट और दोनों regression suites हरे करें।
 - काम तब तक पूरा नहीं माना जाएगा जब तक focused suite और दोनों regression suites PASS न हों (या blocker स्पष्ट रूप से दर्ज न हो)।
 

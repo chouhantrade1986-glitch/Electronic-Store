@@ -1,9 +1,19 @@
-const STATUS_HISTORY_KEYS = new Set(["ordered", "processing", "shipped", "delivered", "cancelled"]);
+const STATUS_HISTORY_KEYS = new Set([
+  "ordered",
+  "processing",
+  "packed",
+  "shipped",
+  "out_for_delivery",
+  "delivered",
+  "cancelled"
+]);
 
 const STATUS_LABELS = {
   ordered: "Order placed",
   processing: "Preparing for dispatch",
+  packed: "Packed",
   shipped: "Shipped",
+  out_for_delivery: "Out for delivery",
   delivered: "Delivered",
   cancelled: "Cancelled"
 };
@@ -24,8 +34,11 @@ function normalizeHistoryKey(value) {
   if (raw === "order_placed" || raw === "placed") {
     return "ordered";
   }
-  if (raw === "packed") {
+  if (raw === "confirmed" || raw === "preparing_for_dispatch") {
     return "processing";
+  }
+  if (raw === "out for delivery" || raw === "outfordelivery" || raw === "out-for-delivery") {
+    return "out_for_delivery";
   }
   return STATUS_HISTORY_KEYS.has(raw) ? raw : "";
 }
@@ -74,7 +87,7 @@ function normalizeOrderStatusHistory(order) {
     }));
   }
 
-  if (["shipped", "delivered", "cancelled"].includes(currentStatus) && !byKey.has(currentStatus)) {
+  if (["packed", "shipped", "out_for_delivery", "delivered", "cancelled"].includes(currentStatus) && !byKey.has(currentStatus)) {
     byKey.set(currentStatus, buildStatusHistoryEntry(currentStatus, createdAt, { inferred: true }));
   }
 

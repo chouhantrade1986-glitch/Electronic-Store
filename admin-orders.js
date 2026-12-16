@@ -163,6 +163,29 @@
     });
   }
 
+  const SHIPMENT_STATUS_LABELS = {
+    processing: 'Confirmed',
+    packed: 'Packed',
+    shipped: 'Shipped',
+    out_for_delivery: 'Out for Delivery',
+    delivered: 'Delivered',
+    cancelled: 'Cancelled'
+  };
+
+  function normalizeAdminShipmentStatus(value) {
+    const raw = String(value || '').toLowerCase().trim();
+    if (raw === 'pending' || raw === 'confirmed' || raw === 'ordered') return 'processing';
+    if (raw === 'out-for-delivery' || raw === 'out for delivery') return 'out_for_delivery';
+    return raw;
+  }
+
+  function toEtaIso(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T00:00:00.000Z` : raw);
+    return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+  }
+
   function openShipModal(orderId) {
     const order = allOrders.find(o => o.id === orderId);
     if (!order) return;
@@ -173,23 +196,59 @@
     const statusSelect = document.getElementById('modalOrderStatus');
     const courierSelect = document.getElementById('modalOrderCourier');
     const trackingInput = document.getElementById('modalOrderTracking');
+    const etaInput = document.getElementById('modalOrderEta');
+    const noteInput = document.getElementById('modalOrderNote');
 
     if (displayId) displayId.value = order.id;
     if (hiddenId) hiddenId.value = order.id;
-    if (statusSelect) statusSelect.value = order.status || 'pending';
-    if (courierSelect) courierSelect.value = order.courier || 'Easy Ship Standard';
+    if (statusSelect) statusSelect.value = normalizeAdminShipmentStatus(order.status || 'processing');
+    if (courierSelect) courierSelect.value = order.courierName || order.courier || 'Easy Ship Standard';
     if (trackingInput) {
       trackingInput.value = order.trackingNumber || `EM-IN-${Math.floor(1000000 + Math.random() * 9000000)}`;
+    }
+    if (etaInput) {
+      etaInput.value = order.estimatedDelivery ? String(order.estimatedDelivery).slice(0, 10) : '';
+    }
+    if (noteInput) {
+      noteInput.value = '';
     }
 
     if (modal) modal.hidden = false;
   }
 
-  function saveShipModal() {
+  function applyLocalShipmentUpdate(order, payload) {
+    const status = normalizeAdminShipmentStatus(payload.status);
+    order.status = status;
+    order.courier = payload.courierName;
+    order.courierName = payload.courierName;
+    order.trackingNumber = payload.trackingNumber;
+    if (payload.estimatedDelivery) {
+      order.estimatedDelivery = payload.estimatedDelivery;
+    }
+    const at = new Date().toISOString();
+    const events = Array.isArray(order.trackingEvents)
+      ? order.trackingEvents.filter((event) => normalizeAdminShipmentStatus(event && event.status) !== status)
+      : [];
+    events.push({
+      status,
+      label: SHIPMENT_STATUS_LABELS[status] || status,
+      note: payload.note || '',
+      courierName: payload.courierName,
+      trackingNumber: payload.trackingNumber,
+      at,
+      source: 'seller-central'
+    });
+    order.trackingEvents = events;
+    order.updatedAt = at;
+  }
+
+  async function saveShipModal() {
     const hiddenId = document.getElementById('modalOrderId');
     const statusSelect = document.getElementById('modalOrderStatus');
     const courierSelect = document.getElementById('modalOrderCourier');
     const trackingInput = document.getElementById('modalOrderTracking');
+    const etaInput = document.getElementById('modalOrderEta');
+    const noteInput = document.getElementById('modalOrderNote');
 
     const orderId = hiddenId ? hiddenId.value : null;
     if (!orderId) return;
@@ -197,18 +256,63 @@
     const orderIndex = allOrders.findIndex(o => o.id === orderId);
     if (orderIndex === -1) return;
 
-    const prevStatus = allOrders[orderIndex].status;
-    const newStatus = statusSelect ? statusSelect.value : prevStatus;
+    const order = allOrders[orderIndex];
+    const prevStatus = order.status;
+    const newStatus = statusSelect ? normalizeAdminShipmentStatus(statusSelect.value) : prevStatus;
     const newCourier = courierSelect ? courierSelect.value : 'Easy Ship Standard';
     const newTracking = trackingInput ? trackingInput.value.trim() : '';
+    const newEta = etaInput ? toEtaIso(etaInput.value) : '';
+    const newNote = noteInput ? noteInput.value.trim() : '';
 
-    allOrders[orderIndex].status = newStatus;
-    allOrders[orderIndex].courier = newCourier;
-    allOrders[orderIndex].trackingNumber = newTracking;
+    const payload = {
+      status: newStatus,
+      courierName: newCourier,
+      trackingNumber: newTracking,
+      note: newNote
+    };
+    if (newEta) payload.estimatedDelivery = newEta;
 
-    window.EM_ADMIN.saveOrders(allOrders);
-    window.EM_ADMIN.recordAudit('ORDER_FULFILLMENT_UPDATE', 'order', orderId, `Status updated from ${prevStatus} to ${newStatus}. Courier: ${newCourier}, AWB: ${newTracking}`);
-    window.EM_ADMIN.showToast(`Order ${orderId} updated to ${newStatus.toUpperCase()}`, 'success');
+    let syncedFromApi = false;
+    try {
+      const session = window.EM_ADMIN.getSession();
+      const token = session && session.token ? String(session.token) : '';
+      if (token) {
+        const response = await fetch(
+          `${window.EM_ADMIN.API_BASE_URL}/admin/orders/${encodeURIComponent(orderId)}/shipment`,
+          {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify(payload)
+          }
+        );
+        if (response.ok) {
+          const updated = await response.json();
+          allOrders[orderIndex] = Object.assign({}, order, updated, {
+            courier: updated.courierName || newCourier,
+            status: updated.status || newStatus
+          });
+          syncedFromApi = true;
+        }
+      }
+    } catch (error) {
+      console.warn('Shipment sync to backend failed, keeping the local copy:', error);
+    }
+
+    if (!syncedFromApi) {
+      applyLocalShipmentUpdate(order, payload);
+      window.EM_ADMIN.saveOrders(allOrders);
+    }
+
+    window.EM_ADMIN.recordAudit(
+      'ORDER_FULFILLMENT_UPDATE',
+      'order',
+      orderId,
+      `Status updated from ${prevStatus} to ${newStatus}. Courier: ${newCourier}, AWB: ${newTracking}${newEta ? `, ETA: ${newEta}` : ''}`
+    );
+    window.EM_ADMIN.showToast(`Order ${orderId} updated to ${(SHIPMENT_STATUS_LABELS[newStatus] || newStatus).toUpperCase()}`, 'success');
 
     closeShipModal();
     applyFilters();
@@ -219,6 +323,15 @@
     if (modal) modal.hidden = true;
   }
 
+  function adminHsnForItem(item) {
+    const direct = String(item && (item.hsnCode || item.hsnSac) || '').trim();
+    if (direct) return direct;
+    const haystack = `${item && item.category || ''} ${item && item.name || ''}`.toLowerCase();
+    if (/mobile|smartphone|cellphone|phone/.test(haystack)) return '8517';
+    if (/laptop|notebook|computer|tablet/.test(haystack)) return '8471';
+    return '8471';
+  }
+
   function openInvoiceModal(orderId) {
     const order = allOrders.find(o => o.id === orderId);
     if (!order) return;
@@ -227,6 +340,11 @@
     const content = document.getElementById('invoiceModalContent');
     if (!modal || !content) return;
 
+    const printLink = document.getElementById('adminPrintInvoiceLink');
+    if (printLink) {
+      printLink.href = `invoice.html?orderId=${encodeURIComponent(order.id)}&print=1`;
+    }
+
     const customer = order.customer || {};
     const itemsHtml = Array.isArray(order.items)
       ? order.items.map((i, idx) => `
@@ -234,7 +352,7 @@
             <td style="padding: 8px; border-bottom: 1px solid #ddd;">${idx + 1}</td>
             <td style="padding: 8px; border-bottom: 1px solid #ddd;">
               <strong>${i.name || 'Product'}</strong><br />
-              <small style="color: #666;">HSN: 84713010 | SKU: ${i.id || 'N/A'}</small>
+              <small style="color: #666;">HSN: ${adminHsnForItem(i)} | SKU: ${i.id || 'N/A'}</small>
             </td>
             <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: center;">${i.quantity || 1}</td>
             <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">${window.EM_ADMIN.formatCurrency(i.price)}</td>
@@ -248,7 +366,7 @@
         <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #232f3e; padding-bottom: 12px; margin-bottom: 16px;">
           <div>
             <h2 style="margin: 0; color: #232f3e; font-size: 1.5rem;">ElectroMart India</h2>
-            <small style="color: #555;">GSTIN: 07AAACE9812M1Z2 | State: Delhi (07)</small><br />
+            <small style="color: #555;">GSTIN: 07ABCDE1234F1Z5 | State: Delhi (07)</small><br />
             <small style="color: #555;">Authorized Seller & Fulfillment Center</small>
           </div>
           <div style="text-align: right;">
@@ -291,8 +409,9 @@
         <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #ddd; padding-top: 12px;">
           <div style="font-size: 0.8rem; color: #555;">
             Payment Mode: <strong>${order.paymentMethod || 'UPI'}</strong> (Payment Cleared)<br />
-            Courier Partner: <strong>${order.courier || 'Easy Ship'}</strong><br />
-            AWB Tracking: <strong>${order.trackingNumber || 'Pending'}</strong>
+            Courier Partner: <strong>${order.courierName || order.courier || 'Easy Ship'}</strong><br />
+            AWB Tracking: <strong>${order.trackingNumber || 'Pending'}</strong><br />
+            Estimated Delivery: <strong>${order.estimatedDelivery ? window.EM_ADMIN.formatDate(order.estimatedDelivery) : 'To be confirmed'}</strong>
           </div>
           <div style="text-align: right;">
             <div style="font-size: 0.88rem; color: #555;">Shipping: Free Delivery (₹0.00)</div>

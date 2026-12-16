@@ -560,4 +560,38 @@ curl -s https://api.electromart.in/api/metrics
 
 ---
 
+## 19. GST Tax Invoice & Live Shipment Tracking / जीएसटी टैक्स इनवॉइस व लाइव शिपमेंट ट्रैकिंग (Phase 81)
+
+### 19.1 GST invoice (ElectroMart only)
+
+- [ ] `GET /api/invoices/:id` (और `INV-<orderId>` रूप) owner को ही GST पेलोड देता है; किसी और उपयोगकर्ता का अनुरोध Phase 80 का `403 FORBIDDEN_RESOURCE_ACCESS` IDOR गार्ड पाता है।
+- [ ] Invoice header में seller of record **ElectroMart Retail Pvt. Ltd.**, GSTIN **07ABCDE1234F1Z5**, PAN **ABCDE1234F**, दिल्ली (राज्य कोड 07) और place of supply दिखता है — किसी third-party marketplace का नाम कहीं नहीं।
+- [ ] HSN/SAC category-aware है: मोबाइल/स्मार्टफोन → `8517`, लैपटॉप/नोटबुक/कंप्यूटर/टैबलेट → `8471`; item का `hsnCode`/`hsnSac` या product का `hsnCode` पहले वरीयता पाता है।
+- [ ] Tax split सही है: same-state (दिल्ली → दिल्ली) पर CGST 9% + SGST 9%, अन्य राज्य पर IGST 18% — तीनों में से केवल एक जोड़ा भरा होता है।
+- [ ] Line items में taxable value, CGST/SGST/IGST amount, shipping charges, INR grand total और amount-in-words (भारतीय numbering) मुद्रित होते हैं।
+- [ ] `invoice.html?orderId=<id>&print=1` खुलते ही `window.print()` चलता है; `invoice.css` का `@media print` nav/header/footer/action bar छिपाकर A4 लेआउट देता है (`.no-print`)।
+- [ ] `orders.html` और Seller Central दोनों से **Download / Print GST Invoice** बटन उपलब्ध है।
+
+### 19.2 Shipment tracking chain
+
+- [ ] Seller Central में स्थिति केवल **Confirmed → Packed → Shipped → Out for Delivery → Delivered** (और `cancelled`) क्रम में आगे बढ़ती है; `PATCH /api/admin/orders/:id/shipment` courier name, AWB, expected delivery date और note सहेजता है।
+- [ ] गलत status, खाली tracking number और non-admin अनुरोध reject होते हैं (400/403)।
+- [ ] हर status परिवर्तन `trackingEvents` में timestamp के साथ जुड़ता है और duplicate status एक बार ही दर्ज होता है।
+- [ ] `orders.html` पर पाँच-चरणीय progress bar (10% → 30% → 60% → 85% → 100%), courier, tracking number, ETA और scan timeline दिखते हैं।
+- [ ] legacy orders (जिनमें `trackingEvents` नहीं है) के लिए `statusHistory` से इवेंट्स व्युत्पन्न होते हैं, इसलिए पुराने ऑर्डर भी ट्रैकिंग दिखाते हैं।
+- [ ] `tracking.html` वास्तविक `courierName` / `trackingNumber` / `estimatedDelivery` और backend इवेंट्स दिखाता है; मौजूदा 4-step milestone व्यवहार अपरिवर्तित है।
+
+### 19.3 i18n और ब्रांड सुरक्षा
+
+- [ ] `PHASE81_INVOICE_TRACKING_I18N` सभी 11 भाषाओं (`en, hi, ta, te, kn, ml, bn, mr, ur, pa, gu`) में हर नई लेबल देता है।
+- [ ] सभी नए customer-visible स्ट्रिंग 100% ElectroMart ब्रांडेड हैं; `node scratch/test-brand-safety-and-legal-compliance.js` PASS।
+
+### 19.4 Final Phase 81 gates
+
+- [ ] `backend/tests/phase81-invoice-tracking.test.js` → **9/9 PASS** (GST split, HSN, IDOR, shipment chain, validation, legacy tracking, frontend contract)।
+- [ ] `node scratch/test-amazon-phase81.js` → PASS।
+- [ ] `node scratch/run_all_tests.js` → **109/109**, `npm --prefix backend run test:unit` → **269/269**, `npm run smoke:baseline:verify` → **13/13**, brand safety → **PASS** (कुल **378/378**)।
+
+---
+
 **ElectroMart — GO LIVE ✅ / इलेक्ट्रोमार्ट — गो लाइव ✅**

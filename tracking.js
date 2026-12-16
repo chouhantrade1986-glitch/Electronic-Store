@@ -390,8 +390,14 @@
     // 2. Carrier & AWB Tracking Number
     const carrierNameEl = document.getElementById('trackingCarrierName');
     const awbNumberEl = document.getElementById('trackingAwbNumber');
-    const carrierName = order.tracking?.carrier || 'ElectroMart Logistics';
-    const awbNumber = order.tracking?.trackingId || order.awb || `EM-DEL-${String(order.id).replace(/[^0-9A-Z]/gi, '').slice(0, 8) || '89472914'}`;
+    const carrierName = order.courierName
+      || order.courier
+      || (order.tracking && order.tracking.carrier)
+      || 'ElectroMart Logistics';
+    const awbNumber = order.trackingNumber
+      || order.awb
+      || (order.tracking && order.tracking.trackingId)
+      || `EM-DEL-${String(order.id).replace(/[^0-9A-Z]/gi, '').slice(0, 8) || '89472914'}`;
 
     if (carrierNameEl) carrierNameEl.textContent = carrierName;
     if (awbNumberEl) awbNumberEl.textContent = awbNumber;
@@ -403,7 +409,10 @@
     const progressFillEl = document.getElementById('trackingProgressFill');
 
     if (etaHeadlineEl) {
-      etaHeadlineEl.textContent = milestone.headline;
+      const hasEta = Boolean(order.estimatedDelivery);
+      etaHeadlineEl.textContent = hasEta && !milestone.isDelivered && !milestone.isCancelled
+        ? `${getI18nText('p81_estimated_delivery', 'Estimated delivery')}: ${formatDate(order.estimatedDelivery)}`
+        : milestone.headline;
       if (milestone.isDelivered) {
         etaHeadlineEl.style.color = '#007600';
       } else if (milestone.isCancelled) {
@@ -530,7 +539,16 @@
     // 5. Expandable Activity Timeline
     const timelineListEl = document.getElementById('trackingTimelineList');
     if (timelineListEl) {
-      const activities = generateActivityTimeline(order, milestone);
+      const rawEvents = Array.isArray(order.trackingEvents) ? order.trackingEvents : [];
+      const activities = rawEvents.length
+        ? rawEvents.slice().reverse().map((event, index) => ({
+          status: event.label || String(event.status || '').replace(/_/g, ' '),
+          location: event.location || order.courierName || order.courier || 'ElectroMart Logistics',
+          time: formatDateTime(event.at || event.createdAt),
+          isLatest: index === 0,
+          note: event.note || ''
+        }))
+        : generateActivityTimeline(order, milestone);
       timelineListEl.innerHTML = activities.map((act) => `
         <li class="amz-timeline-item ${act.isLatest ? 'latest' : ''}">
           <div class="amz-timeline-dot"></div>
@@ -538,6 +556,7 @@
             <span class="amz-timeline-time">${escapeHtml(act.time)}</span>
             <strong class="amz-timeline-status">${escapeHtml(act.status)}</strong>
             <span class="amz-timeline-location">${escapeHtml(act.location)}</span>
+            ${act.note ? `<span class="amz-timeline-location">${escapeHtml(act.note)}</span>` : ''}
           </div>
         </li>
       `).join('');

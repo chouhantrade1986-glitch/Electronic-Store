@@ -22,6 +22,12 @@ const LOCK_BYPASS_RULES = [
     pattern: /^\/api\/admin\/orders\/[^/]+\/status\/?$/i
   },
   {
+    // Phase 81: Seller Central shipment updates take the write lock inside the
+    // handler via withWriteLock, so the global lock must not be held twice.
+    method: "PATCH",
+    pattern: /^\/api\/admin\/orders\/[^/]+\/shipment\/?$/i
+  },
+  {
     method: "PATCH",
     pattern: /^\/api\/orders\/[^/]+\/cancel\/?$/i
   },

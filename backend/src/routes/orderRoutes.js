@@ -7,6 +7,7 @@ const {
   sendForbiddenResource
 } = require("../lib/resourceOwnership");
 const { appendOrderStatusEvent, withNormalizedOrderStatusHistory } = require("../lib/orderStatus");
+const { normalizeTracking } = require("../lib/shipmentTracking");
 const { dispatchOrderStatusNotification, listOrderNotificationsForUser } = require("../lib/orderNotifications");
 const {
   getSqliteLatestPaymentForOrder,
@@ -316,6 +317,7 @@ function withOrderAfterSales(db, order) {
   const openCase = afterSalesCases.find((item) => !item.final) || null;
   return {
     ...publicOrder,
+    ...normalizeTracking(publicOrder),
     afterSalesCases,
     openAfterSalesCaseId: openCase ? openCase.id : "",
     canRequestAfterSales: canCustomerRequestAfterSalesForOrder(order) && !openCase
