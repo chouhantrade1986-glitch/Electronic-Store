@@ -7,6 +7,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const html = read("index.html");
 const script = read("script.js");
 const styles = read("styles.css");
+const amazonTheme = read("amazon-theme.css");
 const translations = read("translations.js");
 
 assert.match(
@@ -15,6 +16,14 @@ assert.match(
   "the ElectroMart trust strip must sit directly below the hero carousel"
 );
 assert.equal((html.match(/class="em-trust-pillar"/g) || []).length, 4, "the trust strip must contain four pillars");
+
+const quadGridStart = amazonTheme.indexOf(".amz-hero-quad-grid {");
+const quadGridEnd = amazonTheme.indexOf("/* Amazon Quad Card Styling */", quadGridStart);
+assert.ok(quadGridStart >= 0 && quadGridEnd > quadGridStart, "the category spotlight grid styles must be defined");
+const quadGridStyles = amazonTheme.slice(quadGridStart, quadGridEnd);
+assert.match(quadGridStyles, /margin:\s*24px\s+auto\s+24px\s*!important;/, "category cards must have clear top spacing below the trust strip");
+assert.doesNotMatch(quadGridStyles, /margin(?:-top)?\s*:\s*-\d+/i, "category cards must not overlap the hero or trust strip");
+assert.doesNotMatch(quadGridStyles, /z-index\s*:\s*10/i, "category cards must not stack over the trust strip");
 
 const trustDictionary = translations.match(/var PHASE86_STORE_TRUST_I18N = \{([\s\S]*?)\n\};/);
 assert.ok(trustDictionary, "translations.js must define the Phase 86 trust dictionary");

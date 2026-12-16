@@ -4714,12 +4714,10 @@ body:has(#heroCarousel) main {
   line-height: 1.4 !important;
 }
 
-/* 3. Hero Overlap 4-Quadrant Cards Grid */
+/* 3. Category spotlight cards below the trust strip */
 .amz-hero-quad-grid {
-  position: relative !important;
-  z-index: 10 !important;
   max-width: 1480px !important;
-  margin: -240px auto 24px auto !important;
+  margin: 24px auto 24px !important;
   padding: 0 16px !important;
   display: grid !important;
   grid-template-columns: repeat(4, 1fr) !important;
@@ -4729,14 +4727,12 @@ body:has(#heroCarousel) main {
 @media (max-width: 1200px) {
   .amz-hero-quad-grid {
     grid-template-columns: repeat(2, 1fr) !important;
-    margin-top: -140px !important;
   }
 }
 
 @media (max-width: 768px) {
   .amz-hero-quad-grid {
     grid-template-columns: 1fr !important;
-    margin-top: 10px !important;
   }
 }
 
