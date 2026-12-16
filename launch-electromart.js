@@ -87,6 +87,10 @@ function attachExitHandler(child, name) {
 
 async function main() {
   const backendEnv = { ...process.env };
+  // The local launcher always polls http://127.0.0.1:4000, while the server
+  // itself now defaults to Render's PORT/0.0.0.0 contract.
+  backendEnv.PORT = "4000";
+  backendEnv.HOST = "127.0.0.1";
   const backendEnvFileExists = fs.existsSync(BACKEND_ENV_PATH);
   const hasJwtSecret = Boolean(String(backendEnv.JWT_SECRET || "").trim());
 

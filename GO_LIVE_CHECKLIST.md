@@ -76,19 +76,22 @@ Set these in the deployment platform for the **backend** service:
 | Variable | Required | Value / मान |
 |---|---|---|
 | `NODE_ENV` | Yes | `production` |
+| `APP_RUNTIME_ENV` | Yes | `production` |
 | `NODE_VERSION` | Yes (Render) | `24` |
-| `PORT` | Yes | `4000` |
-| `PII_ENCRYPTION_KEY` | Yes | `<64-hex-char secret>` |
-| `JWT_SECRET` | Yes | `<64-hex-char secret>` |
-| `PUBLIC_API_BASE_URL` | Yes | `https://api.electromart.in` |
-| `CORS_ORIGIN` | Yes | `https://electromart.in` |
+| `PORT` | Render injects | Leave unset on Render; set `4000` only on VPS/Docker |
+| `PII_ENCRYPTION_KEY` | Yes | `<44-char base64 secret>` (32 random bytes) |
+| `JWT_SECRET` | Yes | `<64-char base64url secret>` (48 random bytes) |
+| `OTP_HASH_PEPPER` | Yes | `<64-char hex pepper>` (32 random bytes) |
+| `PUBLIC_STORE_BASE_URL` | Yes | `https://electromart.onrender.com` (free) or `https://electromart.in` |
+| `PUBLIC_API_BASE_URL` | Yes | `https://electromart.onrender.com/api` |
+| `CORS_ALLOWED_ORIGINS` | Yes | `https://electromart.onrender.com` (comma-separated) |
 | `DB_PROVIDER` | Optional | `json` (default) or `sqlite` |
 | `SQLITE_NORMALIZATION_MODE` | Optional | `compat` (default) or `strict` |
 | `LOG_LEVEL` | Optional | `info` |
 
-- [ ] `NODE_ENV=production` confirmed.
-- [ ] `CORS_ORIGIN` exactly matches the frontend origin (no trailing slash).
-- [ ] `PUBLIC_API_BASE_URL` is the public HTTPS API origin.
+- [ ] `NODE_ENV=production` and `APP_RUNTIME_ENV=production` confirmed.
+- [ ] `CORS_ALLOWED_ORIGINS` exactly matches the frontend origin (no trailing slash).
+- [ ] `PUBLIC_STORE_BASE_URL` and `PUBLIC_API_BASE_URL` both use HTTPS and the API URL ends in `/api`.
 - [ ] If `DB_PROVIDER=sqlite`, confirm the persistent volume is mounted and `SQLITE_DB_PATH` points inside it.
 
 ---
@@ -97,12 +100,14 @@ Set these in the deployment platform for the **backend** service:
 
 - [ ] Connect the GitHub repository to Render.
 - [ ] Create a **Web Service** from the root `render.yaml` blueprint.
-  - Build command: `npm --prefix backend install`
-  - Start command: `node backend/src/server.js`
-  - Health check path: `/api/health`
-- [ ] Confirm `render.yaml` env vars: `NODE_ENV=production`, `NODE_VERSION=24`, `PORT=4000`, `PII_ENCRYPTION_KEY`, `JWT_SECRET`, `PUBLIC_API_BASE_URL`, `CORS_ORIGIN`.
-- [ ] Deploy and wait for the first successful health check.
-- [ ] For `sqlite`, attach a persistent disk and set `SQLITE_DB_PATH` to the mounted path.
+  - Plan: `free` (zero-cost; no persistent disk)
+  - Build command: `npm --prefix backend ci`
+  - Start command: `npm --prefix backend start`
+  - Health check path: `/api/health/ready`
+- [ ] Confirm `render.yaml` env vars: `NODE_ENV=production`, `APP_RUNTIME_ENV=production`, `NODE_VERSION=24`, `PUBLIC_STORE_BASE_URL`, `PUBLIC_API_BASE_URL`, `CORS_ALLOWED_ORIGINS`, `PII_ENCRYPTION_KEY`, `JWT_SECRET`, `OTP_HASH_PEPPER`.
+- [ ] Do **not** set `PORT` on Render; the platform injects it and `server.js` binds `process.env.PORT || 3000` on `0.0.0.0`.
+- [ ] Deploy and wait for the first successful readiness check; the same process serves `/api/*` and the storefront HTML/CSS/JS.
+- [ ] For `sqlite` on a paid plan, attach a persistent disk and set `SQLITE_DB_PATH`; the free plan uses the ephemeral filesystem (see Section 17).
 - [ ] Note the service URL: `https://<service>.onrender.com`.
 
 ---
@@ -430,6 +435,62 @@ curl -s https://api.electromart.in/api/metrics
 
 - [ ] Release manager, backend owner and frontend owner sign the launch record with the commit SHA, preflight result, test totals (**344/344**) and backup snapshot id.
 - [ ] Post-launch: keep the previous release deployed-ready for 72 hours and keep the daily backup cron plus the readiness monitor active.
+
+---
+
+## 17. Zero-Cost Render Free Tier Deployment Guide & Keep-Alive / शून्य-लागत Render फ्री टियर डिप्लॉयमेंट गाइड (Phase 78)
+
+### 17.1 What the free blueprint gives you
+
+- [ ] One Render **Web Service** on `plan: free`, `runtime: node`, no custom domain, no persistent disk, no paid add-on.
+- [ ] The same Node process serves the storefront (`/index.html`, `/products.html`, CSS/JS/SVG) **and** `/api/*`; `render.yaml` uses `npm --prefix backend ci` + `npm --prefix backend start`.
+- [ ] Public URLs: `https://electromart.onrender.com`, API `https://electromart.onrender.com/api`, sitemap `https://electromart.onrender.com/sitemap.xml`, robots `https://electromart.onrender.com/robots.txt`.
+- [ ] `https://electromart.in` stays the canonical fallback in code; the free subdomain is supplied entirely through environment variables.
+- [ ] Free instances **sleep after ~15 minutes of inactivity** and wake with a 30–60 second cold start. The free plan includes ~750 instance hours/month — enough for one always-on service.
+
+### 17.2 Step-by-step deployment (₹0)
+
+- [ ] Push `main` (with `render.yaml`, `backend/.env.production.example`, and the committed `backend/package-lock.json`).
+- [ ] Generate three secrets locally:
+  ```bash
+  node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"  # JWT_SECRET
+  node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"     # PII_ENCRYPTION_KEY
+  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"        # OTP_HASH_PEPPER
+  ```
+- [ ] Render Dashboard → **New → Blueprint** → connect `Electronic-Store` → apply the root `render.yaml`.
+- [ ] Enter the three secrets plus `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` when prompted (`sync: false`). For a pure offline demo you may set `PAYMENT_PROVIDER=simulated` instead.
+- [ ] Do **not** set `PORT`; Render injects it and `server.js` binds `process.env.PORT || 3000` on `0.0.0.0`.
+- [ ] Wait for the build (`npm --prefix backend ci`) and the readiness probe `/api/health/ready` to turn green.
+- [ ] Open `https://electromart.onrender.com/` — the storefront must render from the same service; then check `/api/health`, `/api/products`, `/sitemap.xml`, `/robots.txt`.
+- [ ] Copy the values from `backend/.env.production.example` into the Render Environment tab, replacing every `replace-with-strong-secret` / `changeme` placeholder. `backend/.env` must never be committed or copied to the server.
+- [ ] Optional gate: export the same values locally and run `npm --prefix backend run preflight:prod`; all URL, CORS, secret and datastore checks must pass before announcing the URL.
+
+### 17.3 Free-tier data and backup reality
+
+- [ ] The free plan has an **ephemeral filesystem**: `backend/src/data/db.json` resets on every deploy, restart, or sleep/wake cycle. Treat the free URL as a demo/QA environment, not the system of record for paid orders.
+- [ ] Before any deploy, download the current `db.json` (or a `backup:db` snapshot) from the repo/dashboard so orders are not lost.
+- [ ] For durable production orders, either attach a paid persistent disk or point `DB_PROVIDER` at an external managed database — both are outside the ₹0 constraint.
+- [ ] Never enable `ALLOW_SEEDED_DEMO_USERS=true` on the public URL; the blueprint keeps it `false`.
+
+### 17.4 Keep-alive tips (avoid cold starts)
+
+- [ ] Create a free HTTP monitor (UptimeRobot, cron-job.org, Better Stack) pinging `https://electromart.onrender.com/api/health/ready` every **10–14 minutes**. One 24/7 free service stays within the ~750-hour monthly allowance.
+- [ ] Alternative: a GitHub Actions `schedule` workflow every 14 minutes that curls the readiness URL; note GitHub disables scheduled workflows after 60 days of repository inactivity.
+- [ ] Keep the ping lightweight (GET only) and alert after 2 consecutive failures so a real outage is not hidden by the keep-alive.
+- [ ] A sleeping instance still serves the first request after a cold start; static assets are cached by the browser, but the first `/api/*` call may take 30–60 seconds.
+
+### 17.5 Troubleshooting checklist
+
+- [ ] **Port scan fails:** confirm `PORT` is not set manually and the service starts with `npm --prefix backend start`; `server.js` must log `backend_server_started` with the injected port.
+- [ ] **Build fails on `npm ci`:** confirm `backend/package-lock.json` is committed and `backend/package.json` is unchanged.
+- [ ] **403 on the storefront/API:** set `CORS_ALLOWED_ORIGINS=https://electromart.onrender.com` (no trailing slash) and `PUBLIC_STORE_BASE_URL` to the same origin.
+- [ ] **Sitemap shows onrender.com:** expected on the free tier; set `PUBLIC_STORE_BASE_URL` to the final public domain only when a custom domain is added.
+- [ ] **Health is 503:** check `/api/health` for the failing dependency; a missing `JWT_SECRET` or unreadable datastore degrades the probe by design.
+
+### 17.6 Final Phase 78 gates
+
+- [ ] `backend/tests/phase78-deploy-artifacts.test.js` → PASS (free blueprint, env template, Render origin, sitemap/robots, preflight, static guard).
+- [ ] `node scratch/run_all_tests.js` → **108/108**, `npm --prefix backend run test:unit` → **245/245**, `npm run smoke:baseline:verify` → **13/13**, brand safety → **PASS**.
 
 ---
 

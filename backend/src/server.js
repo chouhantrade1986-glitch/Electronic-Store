@@ -25,6 +25,7 @@ const { sanitizeRequestBody } = require("./middleware/sanitize");
 const { compressionMiddleware } = require("./middleware/compression");
 const { cacheHeadersMiddleware } = require("./middleware/cacheHeaders");
 const piiEncryption = require("./middleware/piiEncryption");
+const { createPublicStaticMiddleware } = require("./lib/publicStatic");
 
 const authRoutes = require("./routes/authRoutes");
 const productRoutes = require("./routes/productRoutes");
@@ -38,7 +39,8 @@ const giftCardRoutes = require("./routes/giftCardRoutes");
 const corporateRoutes = require("./routes/corporateRoutes");
 const seoRoutes = require("./routes/seoRoutes");
 
-const PORT = process.env.PORT || 4000;
+const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || "0.0.0.0";
 
 /**
  * Phase 77: build the full Express application without binding a port. The
@@ -110,6 +112,11 @@ function createApp(options = {}) {
   app.use("/api/payments", paymentRoutes);
   app.use("/api/admin", adminRoutes);
 
+  // Phase 78: Render Free Tier serves the storefront from this same process.
+  // The allowlisted static handler rejects `/backend`, dotfiles, config files
+  // and non-storefront extensions before the JSON 404 fallback.
+  app.use(createPublicStaticMiddleware());
+
   app.use((req, res) => {
     return res.status(404).json({ message: "Route not found" });
   });
@@ -121,9 +128,10 @@ function createApp(options = {}) {
 function startServer(options = {}) {
   const app = createApp(options);
   ensureSeedData();
-  return app.listen(PORT, () => {
+  return app.listen(PORT, HOST, () => {
     logInfo("backend_server_started", {
       port: Number(PORT),
+      host: HOST,
       storageProvider: getDbProvider()
     }, {
       requestId: "startup"

@@ -47,12 +47,16 @@ assert.ok(
 const renderYaml = read('render.yaml');
 assert.match(renderYaml, /type:\s*web/, 'render.yaml must declare a web service');
 assert.match(renderYaml, /healthCheckPath:\s*\/api\/health/, 'render.yaml health check must target /api/health');
-assert.match(renderYaml, /startCommand:\s*node backend\/src\/server\.js/, 'render.yaml must start the backend server');
+assert.match(renderYaml, /startCommand:\s*npm --prefix backend start/, 'render.yaml must start the backend via npm start');
 assert.match(renderYaml, /NODE_ENV\s*\n?\s*value:\s*production/, 'render.yaml must force NODE_ENV=production');
 assert.match(renderYaml, /NODE_VERSION\s*\n?\s*value:\s*["']?24["']?/, 'render.yaml must pin a Node 24 runtime');
-for (const key of ['PII_ENCRYPTION_KEY', 'JWT_SECRET', 'PUBLIC_API_BASE_URL', 'CORS_ORIGIN']) {
+assert.match(renderYaml, /plan:\s*free/, 'render.yaml must stay on the zero-cost free plan');
+for (const key of ['PII_ENCRYPTION_KEY', 'JWT_SECRET', 'OTP_HASH_PEPPER']) {
   assert.ok(renderYaml.includes(key), `render.yaml must declare ${key}`);
   assert.match(renderYaml, new RegExp(`${key}[\\s\\S]{0,40}sync:\\s*false`), `${key} must be a platform-managed secret`);
+}
+for (const key of ['PUBLIC_STORE_BASE_URL', 'PUBLIC_API_BASE_URL', 'CORS_ALLOWED_ORIGINS']) {
+  assert.ok(renderYaml.includes(key), `render.yaml must declare ${key}`);
 }
 
 // ---------------------------------------------------------------------------

@@ -26,13 +26,15 @@ assert(existsSync(renderPath), 'render.yaml exists at repository root');
 
 if (existsSync(renderPath)) {
   const renderContent = readFileSync(renderPath, 'utf8');
-  assert(renderContent.includes('buildCommand: npm --prefix backend install'), 'render.yaml has correct buildCommand');
-  assert(renderContent.includes('startCommand: node backend/src/server.js'), 'render.yaml has correct startCommand');
-  assert(renderContent.includes('/api/health'), 'render.yaml references /api/health health check');
+  assert(renderContent.includes('buildCommand: npm --prefix backend ci'), 'render.yaml has correct ci buildCommand');
+  assert(renderContent.includes('startCommand: npm --prefix backend start'), 'render.yaml has correct startCommand');
+  assert(renderContent.includes('plan: free'), 'render.yaml stays on the zero-cost free plan');
+  assert(renderContent.includes('healthCheckPath: /api/health/ready'), 'render.yaml targets the readiness probe');
   assert(renderContent.includes('NODE_ENV=production') || renderContent.includes('NODE_ENV'), 'render.yaml has NODE_ENV production');
   assert(renderContent.includes('PII_ENCRYPTION_KEY'), 'render.yaml has PII_ENCRYPTION_KEY env placeholder');
   assert(renderContent.includes('JWT_SECRET'), 'render.yaml has JWT_SECRET env placeholder');
   assert(renderContent.includes('PUBLIC_API_BASE_URL'), 'render.yaml has PUBLIC_API_BASE_URL env placeholder');
+  assert(renderContent.includes('CORS_ALLOWED_ORIGINS'), 'render.yaml has CORS_ALLOWED_ORIGINS env placeholder');
 }
 
 // --- Dockerfile ---
