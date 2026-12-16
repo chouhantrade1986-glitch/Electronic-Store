@@ -49,8 +49,8 @@ for (const key of ['footer_know_us', 'footer_connect', 'footer_earn', 'footer_he
 assert.ok(footerJs.includes('INR - Indian Rupee'), 'the footer must show INR - Indian Rupee');
 assert.ok(footerJs.includes('IN India'), 'the footer must show IN India');
 assert.ok(
-  footerJs.includes('© 1996-2026, ElectroMart.com, Inc. or its affiliates'),
-  'the footer must render the 1996-2026 ElectroMart copyright'
+  footerJs.includes('© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved.'),
+  'the footer must render the ElectroMart Retail copyright'
 );
 assert.ok(
   /electro<span class=\\?"em-footer-logo-accent\\?">mart<\/span>/.test(footerJs),

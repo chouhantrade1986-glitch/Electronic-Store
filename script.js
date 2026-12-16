@@ -356,7 +356,7 @@ const translations = {
     "footer.yourAccount": "Your Account",
     "footer.shippingRates": "Shipping Rates",
     "footer.returns": "Returns",
-    "footer.copyright": "© 2026 ElectroMart clone experience",
+    "footer.copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved.",
     "categoryFilter.all": "All Categories",
     "categoryFilter.computer": "Computers & Desktops",
     "categoryFilter.laptop": "Laptops & Accessories",
@@ -976,7 +976,6 @@ async function fetchHomeProductsFromApi() {
 
     cacheCatalogProducts(data.products);
     homeApiProducts = mergeHomeProducts(data.products);
-    renderHomeSurface();
     return homeApiProducts;
   })();
 
@@ -984,6 +983,10 @@ async function fetchHomeProductsFromApi() {
     return await homeProductsFetchPromise;
   } finally {
     homeProductsFetchPromise = null;
+    // Always replace skeleton cards with populated shelves, even if the
+    // cold-start API request failed or returned an empty payload.
+    renderHomeSurface();
+    clearHomeShelfLoadingState();
   }
 }
 
@@ -1612,13 +1615,194 @@ function renderQuickGrid(sourceProducts) {
   }
 }
 
+function escapeHomeShelfText(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const HOME_SHELF_TARGET_IDS = [
+  "homeDealsGrid",
+  "homeTopPicksGrid",
+  "homeBestsellingRail",
+  "homeRecommendedShelfRow"
+];
+const HOME_SHELF_SKELETON_COUNT = 4;
+
+function homeShelfSkeletonCardMarkup() {
+  return `
+    <div class="em-skeleton-card" aria-hidden="true">
+      <div class="em-skeleton-block em-skeleton-img"></div>
+      <div class="em-skeleton-block em-skeleton-line em-skeleton-line--lg"></div>
+      <div class="em-skeleton-block em-skeleton-line em-skeleton-line--md"></div>
+      <div class="em-skeleton-meta">
+        <div class="em-skeleton-block em-skeleton-line em-skeleton-line--sm"></div>
+        <div class="em-skeleton-block em-skeleton-price"></div>
+      </div>
+      <div class="em-skeleton-block em-skeleton-btn"></div>
+    </div>
+  `;
+}
+
+// Phase 86: crisp skeleton cards shown while /api/products hydrates the
+// storefront on slow Render free-tier cold starts.
+function renderHomeShelfSkeleton(count = HOME_SHELF_SKELETON_COUNT) {
+  const total = Math.max(1, Math.min(8, Number(count) || HOME_SHELF_SKELETON_COUNT));
+  const cards = Array.from({ length: total }, () => homeShelfSkeletonCardMarkup()).join("");
+  HOME_SHELF_TARGET_IDS.forEach((id) => {
+    const shelf = document.getElementById(id);
+    if (!shelf) {
+      return;
+    }
+    shelf.setAttribute("aria-busy", "true");
+    shelf.setAttribute("data-shelf-state", "loading");
+    shelf.innerHTML = cards;
+  });
+  return cards.length > 0;
+}
+
+function clearHomeShelfLoadingState() {
+  HOME_SHELF_TARGET_IDS.forEach((id) => {
+    const shelf = document.getElementById(id);
+    if (!shelf) {
+      return;
+    }
+    shelf.removeAttribute("aria-busy");
+    shelf.setAttribute("data-shelf-state", "ready");
+  });
+}
+
+function homeShelfCardMarkup(product) {
+  const image = normalizeImageUrl(product.image) || FALLBACK_IMAGE_URL;
+  const title = String(product.name || "ElectroMart Product");
+  const safeTitle = escapeHomeShelfText(title);
+  const safeId = escapeHomeShelfText(product.id);
+  const price = Number(product.price || 0);
+  const listPrice = Number(product.listPrice || price);
+  const rating = Number(product.rating || 0);
+  const discountPercent = listPrice > price ? Math.round(((listPrice - price) / listPrice) * 100) : 0;
+  const badge = discountPercent > 0 ? `${discountPercent}% off` : "ElectroMart Pick";
+  const addLabel = escapeHomeShelfText(t("add_to_cart") || "Add to Cart");
+  const limitedLabel = escapeHomeShelfText(t("limited_time_deal") || "Limited time deal");
+  const detailUrl = `product-detail.html?id=${encodeURIComponent(product.id)}`;
+  const safeImage = escapeHomeShelfText(image);
+  const jsTitle = String(title).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+  return `
+    <div class="amz-shelf-card em-home-shelf-card" data-product-id="${safeId}">
+      <a href="${detailUrl}" class="amz-shelf-img-wrap">
+        <img src="${safeImage}" alt="${safeTitle}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
+      </a>
+      <a href="${detailUrl}" class="amz-shelf-product-title" title="${safeTitle}">${safeTitle}</a>
+      <div class="amz-shelf-rating">
+        <span class="amz-shelf-stars">&#9733; ${rating > 0 ? rating.toFixed(1) : "4.2"}</span>
+        <span>(${escapeHomeShelfText(Number(product.reviewCount || 0))})</span>
+      </div>
+      <div class="amz-shelf-price-row">
+        <span class="amz-shelf-deal-badge">${discountPercent > 0 ? badge : limitedLabel}</span>
+        <div class="amz-shelf-price"><sup>&#8377;</sup>${price.toLocaleString("en-IN")}</div>
+        <div class="amz-shelf-mrp">M.R.P.: ${money(listPrice)}</div>
+      </div>
+      <button class="amz-hp-atc-btn amz-shelf-add-btn add-btn" type="button" onclick="addToCart({id: '${safeId}', name: '${jsTitle}', price: ${price}, image: '${safeImage}'}, this)">${addLabel}</button>
+    </div>
+  `;
+}
+
+function getRetailHomeShelfProducts(sourceProducts) {
+  return (Array.isArray(sourceProducts) ? sourceProducts : []).filter((item) => (
+    item
+    && item.id
+    && item.segment !== "b2b"
+    && Number(item.price) > 0
+    && normalizeImageUrl(item.image)
+  ));
+}
+
+function getHomeShelfSlices(sourceProducts) {
+  const retail = getRetailHomeShelfProducts(sourceProducts);
+  const withImage = retail.slice();
+  const topPicks = withImage.slice().sort((a, b) => (
+    Number(b.rating || 0) - Number(a.rating || 0)
+    || Number(b.price || 0) - Number(a.price || 0)
+  )).slice(0, 8);
+  const bestSellers = withImage.slice().sort((a, b) => {
+    const aHardware = /laptop|computer|audio|mobile/.test(String(a.category || "").toLowerCase()) ? 1 : 0;
+    const bHardware = /laptop|computer|audio|mobile/.test(String(b.category || "").toLowerCase()) ? 1 : 0;
+    return bHardware - aHardware
+      || Number(b.rating || 0) - Number(a.rating || 0)
+      || Number(a.price || 0) - Number(b.price || 0);
+  }).slice(0, 8);
+  const recommended = withImage.slice().sort((a, b) => (
+    Number(Boolean(b.featured)) - Number(Boolean(a.featured))
+    || Number(b.rating || 0) - Number(a.rating || 0)
+    || Number(a.price || 0) - Number(b.price || 0)
+  )).slice(0, 8);
+  return { retail, topPicks, bestSellers, recommended };
+}
+
+// Phase 86: guarantee the homepage shelves are never left empty or stuck on
+// skeleton placeholders. Falls back to the translated static shelf models.
+function renderGuaranteedHomeShelves(sourceProducts) {
+  const { retail, topPicks, bestSellers, recommended } = getHomeShelfSlices(sourceProducts);
+  const shelfMap = [
+    ["homeTopPicksGrid", topPicks],
+    ["homeBestsellingRail", bestSellers],
+    ["homeRecommendedShelfRow", recommended]
+  ];
+  let populated = 0;
+  shelfMap.forEach(([id, items]) => {
+    const shelf = document.getElementById(id);
+    if (!shelf || !items.length) {
+      return;
+    }
+    shelf.innerHTML = items.map(homeShelfCardMarkup).join("");
+    shelf.setAttribute("data-shelf-state", "ready");
+    shelf.removeAttribute("aria-busy");
+    populated += 1;
+  });
+
+  const dealsShelf = document.getElementById("homeDealsGrid");
+  const dealsState = dealsShelf && typeof dealsShelf.getAttribute === "function"
+    ? dealsShelf.getAttribute("data-shelf-state")
+    : "";
+  const dealsMissing = dealsShelf && (
+    dealsState === "loading"
+    || !dealsShelf.children
+    || !dealsShelf.children.length
+    || (typeof dealsShelf.querySelector === "function" && Boolean(dealsShelf.querySelector(".em-skeleton-card")))
+  );
+  if (dealsMissing && retail.length) {
+    const deals = retail.slice().sort((a, b) => {
+      const aSave = Math.max(0, Number(a.listPrice || a.price || 0) - Number(a.price || 0));
+      const bSave = Math.max(0, Number(b.listPrice || b.price || 0) - Number(b.price || 0));
+      return (bSave - aSave) || Number(b.rating || 0) - Number(a.rating || 0);
+    }).slice(0, 8);
+    dealsShelf.innerHTML = deals.map(homeShelfCardMarkup).join("");
+    dealsShelf.setAttribute("data-shelf-state", "ready");
+    dealsShelf.removeAttribute("aria-busy");
+    populated += 1;
+  }
+
+  const dealsNowEmpty = dealsShelf && (
+    dealsShelf.getAttribute("data-shelf-state") === "loading"
+    || !dealsShelf.children
+    || !dealsShelf.children.length
+  );
+  if ((populated < 3 || dealsNowEmpty) && typeof window.renderHomepageProducts === "function") {
+    const lang = (typeof currentLang !== "undefined" && currentLang) || "en";
+    window.renderHomepageProducts(lang);
+  }
+  clearHomeShelfLoadingState();
+}
+
 function renderDealStrip(sourceProducts) {
-  const row = document.querySelector(".deal-strip-row");
+  const row = document.getElementById("homeDealsGrid") || document.querySelector(".deal-strip-row");
   if (!row) {
     return;
   }
-  const dealProducts = sourceProducts
-    .filter((item) => item.segment !== "b2b")
+  const dealProducts = getRetailHomeShelfProducts(sourceProducts)
     .slice()
     .sort((a, b) => {
       const aDiscount = Math.max(0, Number(a.listPrice || a.price || 0) - Number(a.price || 0));
@@ -1637,46 +1821,15 @@ function renderDealStrip(sourceProducts) {
       }
       return Number(a.price || 0) - Number(b.price || 0);
     })
-    .slice(0, 4);
+    .slice(0, 8);
 
   if (!dealProducts.length) {
     return;
   }
 
-  row.innerHTML = dealProducts.map((item, index) => {
-    const image = normalizeImageUrl(item.image) || FALLBACK_IMAGE_URL;
-    const listPrice = Number(item.listPrice || item.price || 0);
-    const livePrice = Number(item.price || 0);
-    const savings = Math.max(0, listPrice - livePrice);
-    const discountPercent = listPrice > livePrice ? Math.round(((listPrice - livePrice) / listPrice) * 100) : 0;
-    const badge = discountPercent > 0 ? `${discountPercent}% off` : "Top pick";
-    const kicker = item.featured ? "Featured deal" : getReadableCategoryLabel(item.category);
-    const priceMeta = savings > 0
-      ? `Was ${money(listPrice)} - Save ${money(savings)}`
-      : `${Number(item.rating || 0).toFixed(1)} star rated - ${item.brand || "ElectroMart"}`;
-    const deliveryMeta = item.featured
-      ? "Fast delivery eligible on featured stock"
-      : `${item.brand || "ElectroMart"} deal now live`;
-    const cardClass = index === 0 ? "deal-tile deal-tile--featured" : "deal-tile";
-    return `
-      <a href="product-detail.html?id=${encodeURIComponent(item.id)}" class="${cardClass}" aria-label="Open ${item.name} deal">
-        <img src="${image}" alt="${item.name}" loading="lazy" decoding="async" width="300" height="300">
-        <span class="deal-copy">
-          <span class="deal-topline">
-            <small class="deal-kicker">${kicker}</small>
-            <small class="deal-lane">${item.featured ? "Fast checkout" : `${item.brand || "ElectroMart"} pick`}</small>
-          </span>
-          <h3>${item.name}</h3>
-          <p class="deal-price-line"><span>${badge}</span> Now ${money(livePrice)}</p>
-          <span class="deal-meta-row">
-            <small class="deal-price-meta">${priceMeta}</small>
-            <small class="deal-delivery-note">${deliveryMeta}</small>
-          </span>
-          <span class="deal-tile__cta">${index === 0 ? "Shop featured deal" : "Open deal"}</span>
-        </span>
-      </a>
-    `;
-  }).join("");
+  row.innerHTML = dealProducts.map(homeShelfCardMarkup).join("");
+  row.setAttribute("data-shelf-state", "ready");
+  row.removeAttribute("aria-busy");
 }
 
 function getHeroBackdrop(category, product) {
@@ -2085,6 +2238,7 @@ function closeQuickViewModal() {
     return;
   }
   quickViewModal.hidden = true;
+  quickViewModal.setAttribute("aria-hidden", "true");
   document.body.classList.remove("quick-view-open");
 }
 
@@ -2108,6 +2262,7 @@ function openQuickViewModal(productId) {
   quickViewAddBtn.setAttribute("data-id", currentQuickViewProductId);
   quickViewDetailsLink.href = `product-detail.html?id=${encodeURIComponent(currentQuickViewProductId)}`;
   syncQuickViewWishlistState(currentQuickViewProductId);
+  quickViewModal.setAttribute("aria-hidden", "false");
   quickViewModal.hidden = false;
   document.body.classList.add("quick-view-open");
 }
@@ -2847,6 +3002,8 @@ function renderHomeSurface() {
   renderTopRatedSection(sourceProducts);
   renderRecommendedSection(sourceProducts);
   renderRecentlyViewedSection(sourceProducts);
+  renderGuaranteedHomeShelves(sourceProducts);
+  clearHomeShelfLoadingState();
   filterProducts();
 }
 
@@ -3133,6 +3290,7 @@ applyTranslations();
 initLocationPicker();
 syncCartCount();
 renderHomeSurface();
+renderHomeShelfSkeleton();
 void fetchHomeProductsFromApi();
 
 // Back to Top functionality matching Amazon India

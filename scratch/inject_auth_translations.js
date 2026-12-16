@@ -26,7 +26,7 @@ const authTranslations = `
       "auth_show_password": "Show password",
       "auth_hide_password": "Hide password",
       "auth_help_link": "Help",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. or its affiliates"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "hi": {
       "auth_card_title_signin": "साइन इन करें",
@@ -43,7 +43,7 @@ const authTranslations = `
       "auth_show_password": "पासवर्ड दिखाएं",
       "auth_hide_password": "पासवर्ड छिपाएं",
       "auth_help_link": "सहायता",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. या इसके सहयोगी"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "ta": {
       "auth_card_title_signin": "உள்நுழைய",
@@ -60,7 +60,7 @@ const authTranslations = `
       "auth_show_password": "கடவுச்சொல்லைக் காட்டு",
       "auth_hide_password": "கடவுச்சொல்லை மறைக்கவும்",
       "auth_help_link": "உதவி",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. அல்லது அதன் துணை நிறுவனங்கள்"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "te": {
       "auth_card_title_signin": "సైన్ ఇన్ చేయండి",
@@ -77,7 +77,7 @@ const authTranslations = `
       "auth_show_password": "పాస్‌వర్డ్ చూపించు",
       "auth_hide_password": "పాస్‌వర్డ్ దాచు",
       "auth_help_link": "సహాయం",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. లేదా దాని అనుబంధ సంస్థలు"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "kn": {
       "auth_card_title_signin": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -94,7 +94,7 @@ const authTranslations = `
       "auth_show_password": "ಪಾಸ್ವರ್ಡ್ ತೋರಿಸಿ",
       "auth_hide_password": "ಪಾಸ್ವರ್ಡ್ ಮರೆಮಾಡಿ",
       "auth_help_link": "ಸಹಾಯ",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. ಅಥವಾ ಅದರ ಅಂಗಸಂಸ್ಥೆಗಳು"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "ml": {
       "auth_card_title_signin": "സൈൻ ഇൻ ചെയ്യുക",
@@ -111,7 +111,7 @@ const authTranslations = `
       "auth_show_password": "പാസ്‌വേഡ് കാണിക്കുക",
       "auth_hide_password": "പാസ്‌വേഡ് മറയ്ക്കുക",
       "auth_help_link": "സഹായം",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. അല്ലെങ്കിൽ അതിന്റെ അനുബന്ധ സ്ഥാപനങ്ങൾ"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "bn": {
       "auth_card_title_signin": "সাইন ইন করুন",
@@ -128,7 +128,7 @@ const authTranslations = `
       "auth_show_password": "পাসওয়ার্ড দেখান",
       "auth_hide_password": "পাসওয়ার্ড লুকান",
       "auth_help_link": "সহায়তা",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. বা এর সহযোগীরা"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "mr": {
       "auth_card_title_signin": "साइन इन करा",
@@ -145,7 +145,7 @@ const authTranslations = `
       "auth_show_password": "पासवर्ड दाखवा",
       "auth_hide_password": "पासवर्ड लपवा",
       "auth_help_link": "मदत",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. किंवा त्याचे सहयोगी"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "ur": {
       "auth_card_title_signin": "سائن ان کریں",
@@ -162,7 +162,7 @@ const authTranslations = `
       "auth_show_password": "پاس ورڈ دکھائیں",
       "auth_hide_password": "پاس ورڈ چھپائیں",
       "auth_help_link": "مدد",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. یا اس کے ملحقہ ادارے"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "pa": {
       "auth_card_title_signin": "ਸਾਈਨ ਇਨ ਕਰੋ",
@@ -179,7 +179,7 @@ const authTranslations = `
       "auth_show_password": "ਪਾਸਵਰਡ ਦਿਖਾਓ",
       "auth_hide_password": "ਪਾਸਵਰਡ ਲੁਕਾਓ",
       "auth_help_link": "ਮਦਦ",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. ਜਾਂ ਇਸਦੇ ਸਹਿਯੋਗੀ"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "gu": {
       "auth_card_title_signin": "સાઇન ઇન કરો",
@@ -196,7 +196,7 @@ const authTranslations = `
       "auth_show_password": "પાસવર્ડ બતાવો",
       "auth_hide_password": "પાસવર્ડ છુપાવો",
       "auth_help_link": "મદદ",
-      "auth_footer_copyright": "© 2026, ElectroMart.in, Inc. અથવા તેની સંલગ્ન કંપનીઓ"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     }
   };
 

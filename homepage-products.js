@@ -501,6 +501,10 @@
     }
   ];
 
+  function isShelfLoading(el) {
+    return Boolean(el && typeof el.getAttribute === "function" && el.getAttribute("data-shelf-state") === "loading");
+  }
+
   function moneyINR(n) {
     try {
       return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
@@ -638,7 +642,7 @@
 
     // 1. Top Picks Grid
     const topPicksContainer = document.getElementById("homeTopPicksGrid");
-    if (topPicksContainer) {
+    if (topPicksContainer && !isShelfLoading(topPicksContainer)) {
       topPicksContainer.innerHTML = HOMEPAGE_TOP_PICKS.map((prod) => {
         const titleText = (prod.title && (prod.title[activeLang] || prod.title.en)) || "Product";
         return `
@@ -660,7 +664,7 @@
 
     // 2. Deals Grid
     const dealsContainer = document.getElementById("homeDealsGrid");
-    if (dealsContainer) {
+    if (dealsContainer && !isShelfLoading(dealsContainer)) {
       dealsContainer.innerHTML = HOMEPAGE_DEALS.map((d, i) => {
         const titleText = (d.title && (d.title[activeLang] || d.title.en)) || d.nameKey;
         const badgeLabel = d.badgeKey === "deal_of_the_day" ? dealOfTheDayText : (d.badgeKey === "limited_time_deal" ? limitedTimeDealText : (dict[d.badgeKey] || d.badgeKey));
@@ -694,7 +698,7 @@
 
     // 3. Recommended Shelf Row
     const shelfContainer = document.getElementById("homeRecommendedShelfRow");
-    if (shelfContainer) {
+    if (shelfContainer && !isShelfLoading(shelfContainer)) {
       shelfContainer.innerHTML = HOMEPAGE_RECOMMENDED.map((prod) => {
         const titleText = (prod.title && (prod.title[activeLang] || prod.title.en)) || "Product";
         const badgeLabel = prod.dealBadgeKey === "limited_time_deal" ? limitedTimeDealText : (dict[prod.dealBadgeKey] || prod.dealBadgeKey);
@@ -721,7 +725,7 @@
 
     // 3b. Bestselling Laptops & Components Rail
     const bestSellersContainer = document.getElementById("homeBestsellingRail");
-    if (bestSellersContainer) {
+    if (bestSellersContainer && !isShelfLoading(bestSellersContainer)) {
       bestSellersContainer.innerHTML = HOMEPAGE_BESTSELLERS.map((prod) => {
         const titleText = (prod.title && (prod.title[activeLang] || prod.title.en)) || "Product";
         const safeTitle = titleText.replace(/"/g, "&quot;");

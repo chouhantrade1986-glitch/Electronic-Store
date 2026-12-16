@@ -87,7 +87,7 @@ for (const page of AUTH_PAGES) {
   assert.match(html, /<footer[^>]*class="amz-auth-footer"/, `${page} must keep the slim auth footer`);
   assert.ok(html.includes('href="terms.html"'), `${page} must link terms.html`);
   assert.ok(html.includes('href="privacy.html"'), `${page} must link privacy.html`);
-  assert.ok(html.includes('1996-2026, ElectroMart.com, Inc. or its affiliates'), `${page} must show the 1996-2026 ElectroMart copyright`);
+  assert.ok(html.includes('© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved.'), `${page} must show the 2026 ElectroMart Retail copyright`);
   assert.ok(html.includes('class="amz-auth-brand-logo"') && html.includes('amz-logo-text'), `${page} must show the centred electromart.in logo`);
   assert.ok(!html.includes('amz-country-prefix'), `${page} must not hardcode the IN +91 prefix`);
 }

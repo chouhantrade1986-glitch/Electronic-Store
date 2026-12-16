@@ -208,6 +208,25 @@ const MANAGED_TABLES = {
       ];
     }
   },
+  loyaltyLedger: {
+    table: "loyalty_ledger",
+    key: "loyaltyLedger",
+    kind: "collection",
+    columns: ["user_id", "order_id", "entry_type", "points", "delta", "reason", "idempotency_key", "order_total", "created_at"],
+    values(item) {
+      return [
+        String(item && item.userId ? item.userId : ""),
+        String(item && item.orderId ? item.orderId : ""),
+        String(item && item.type ? item.type : "").toLowerCase(),
+        Number(item && item.points || 0),
+        Number(item && item.delta || 0),
+        String(item && item.reason ? item.reason : ""),
+        String(item && item.idempotencyKey ? item.idempotencyKey : ""),
+        item && item.orderTotal !== undefined ? Number(item.orderTotal) : null,
+        String(item && item.createdAt ? item.createdAt : "")
+      ];
+    }
+  },
   adminAuditTrail: {
     table: "admin_audit_trail",
     key: "adminAuditTrail",
@@ -775,6 +794,23 @@ function ensureSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_payment_source_reservations_order_id ON payment_source_reservations(order_id);
     CREATE INDEX IF NOT EXISTS idx_payment_source_reservations_status ON payment_source_reservations(status);
+
+    CREATE TABLE IF NOT EXISTS loyalty_ledger (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      user_id TEXT,
+      order_id TEXT,
+      entry_type TEXT,
+      points INTEGER,
+      delta INTEGER,
+      reason TEXT,
+      idempotency_key TEXT,
+      order_total REAL,
+      created_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_loyalty_ledger_user_created ON loyalty_ledger(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_loyalty_ledger_order_type ON loyalty_ledger(order_id, entry_type);
 
     CREATE TABLE IF NOT EXISTS admin_audit_trail (
       id TEXT PRIMARY KEY,

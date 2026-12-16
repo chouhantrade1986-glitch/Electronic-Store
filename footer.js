@@ -57,7 +57,7 @@
     p69_footer_select_language: "Select preferred language",
     p69_footer_currency_inr: "INR - Indian Rupee",
     p69_footer_country_india: "IN India",
-    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. or its affiliates"
+    p69_footer_copyright: "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
   };
 
   function currentLanguage() {

@@ -22,8 +22,10 @@ const {
   unsubscribeBackInStockRequestByToken
 } = require("../lib/backInStock");
 const catalogCache = require("../lib/catalogCache");
+const { findDefaultCatalogProduct, hydrateProductsIfEmpty } = require("../lib/defaultCatalog");
 
 const router = express.Router();
+const hydratedPayloads = new WeakSet();
 
 // Phase 74: any product mutation (admin create/update/bulk/clone/delete) makes
 // the cached catalog snapshots stale, so drop them as soon as the write lands.
@@ -324,6 +326,7 @@ router.get("/", (req, res) => {
     const cached = catalogCache.get(cacheKey);
     if (cached) {
       res.set("X-Catalog-Cache", "HIT");
+      res.set("X-Catalog-Hydration", hydratedPayloads.has(cached) ? "default-memory" : "live");
       return res.json(cached);
     }
   }
@@ -334,7 +337,7 @@ router.get("/", (req, res) => {
   const max = Number(maxPrice) || Number.MAX_SAFE_INTEGER;
   const minRating = Number(rating) || 0;
 
-  const baseProducts = isSqliteProductQueriesEnabled()
+  const liveBaseProducts = isSqliteProductQueriesEnabled()
     ? listSqliteProducts({
       segment,
       brand,
@@ -343,6 +346,11 @@ router.get("/", (req, res) => {
       status
     })
     : readDb().products;
+
+  // Phase 86: Render free-tier cold starts can boot with an empty datastore.
+  // Hydrate a read-only default catalog in memory only (never write db.json).
+  const hydration = hydrateProductsIfEmpty(liveBaseProducts, { status });
+  const baseProducts = hydration.products;
 
   let products = baseProducts.filter((product) => {
     const keywords = Array.isArray(product.keywords) ? product.keywords.join(" ").toLowerCase() : "";
@@ -369,6 +377,10 @@ router.get("/", (req, res) => {
   }
 
   const payload = { count: products.length, products };
+  res.set("X-Catalog-Hydration", hydration.hydrated ? "default-memory" : "live");
+  if (hydration.hydrated) {
+    hydratedPayloads.add(payload);
+  }
   if (cacheable) {
     catalogCache.set(cacheKey, payload);
     res.set("X-Catalog-Cache", "MISS");
@@ -601,9 +613,16 @@ router.get("/:id", (req, res) => {
     res.set("X-Catalog-Cache", "HIT");
     return res.json(cached);
   }
-  const product = isSqliteProductQueriesEnabled()
+  let product = isSqliteProductQueriesEnabled()
     ? getSqliteProductById(req.params.id)
     : readDb().products.find((item) => item.id === req.params.id);
+  if (!product) {
+    const fallback = findDefaultCatalogProduct(req.params.id);
+    if (fallback) {
+      product = fallback;
+      res.set("X-Catalog-Hydration", "default-memory");
+    }
+  }
   if (!product) {
     return res.status(404).json({ message: "Product not found" });
   }

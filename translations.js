@@ -8169,7 +8169,7 @@
       "auth_show_password": "Show password",
       "auth_hide_password": "Hide password",
       "auth_help_link": "Help",
-      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. or its affiliates"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "hi": {
       "auth_card_title_signin": "साइन इन करें",
@@ -8186,7 +8186,7 @@
       "auth_show_password": "पासवर्ड दिखाएं",
       "auth_hide_password": "पासवर्ड छिपाएं",
       "auth_help_link": "सहायता",
-      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. या इसके सहयोगी"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "ta": {
       "auth_card_title_signin": "உள்நுழைய",
@@ -8203,7 +8203,7 @@
       "auth_show_password": "கடவுச்சொல்லைக் காட்டு",
       "auth_hide_password": "கடவுச்சொல்லை மறைக்கவும்",
       "auth_help_link": "உதவி",
-      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. அல்லது அதன் துணை நிறுவனங்கள்"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "te": {
       "auth_card_title_signin": "సైన్ ఇన్ చేయండి",
@@ -8220,7 +8220,7 @@
       "auth_show_password": "పాస్‌వర్డ్ చూపించు",
       "auth_hide_password": "పాస్‌వర్డ్ దాచు",
       "auth_help_link": "సహాయం",
-      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. లేదా దాని అనుబంధ సంస్థలు"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "kn": {
       "auth_card_title_signin": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -8237,7 +8237,7 @@
       "auth_show_password": "ಪಾಸ್ವರ್ಡ್ ತೋರಿಸಿ",
       "auth_hide_password": "ಪಾಸ್ವರ್ಡ್ ಮರೆಮಾಡಿ",
       "auth_help_link": "ಸಹಾಯ",
-      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. ಅಥವಾ ಅದರ ಅಂಗಸಂಸ್ಥೆಗಳು"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "ml": {
       "auth_card_title_signin": "സൈൻ ഇൻ ചെയ്യുക",
@@ -8254,7 +8254,7 @@
       "auth_show_password": "പാസ്‌വേഡ് കാണിക്കുക",
       "auth_hide_password": "പാസ്‌വേഡ് മറയ്ക്കുക",
       "auth_help_link": "സഹായം",
-      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. അല്ലെങ്കിൽ അതിന്റെ അനുബന്ധ സ്ഥാപനങ്ങൾ"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "bn": {
       "auth_card_title_signin": "সাইন ইন করুন",
@@ -8271,7 +8271,7 @@
       "auth_show_password": "পাসওয়ার্ড দেখান",
       "auth_hide_password": "পাসওয়ার্ড লুকান",
       "auth_help_link": "সহায়তা",
-      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. বা এর সহযোগীরা"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "mr": {
       "auth_card_title_signin": "साइन इन करा",
@@ -8288,7 +8288,7 @@
       "auth_show_password": "पासवर्ड दाखवा",
       "auth_hide_password": "पासवर्ड लपवा",
       "auth_help_link": "मदत",
-      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. किंवा त्याचे सहयोगी"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "ur": {
       "auth_card_title_signin": "سائن ان کریں",
@@ -8305,7 +8305,7 @@
       "auth_show_password": "پاس ورڈ دکھائیں",
       "auth_hide_password": "پاس ورڈ چھپائیں",
       "auth_help_link": "مدد",
-      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. یا اس کے ملحقہ ادارے"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "pa": {
       "auth_card_title_signin": "ਸਾਈਨ ਇਨ ਕਰੋ",
@@ -8322,7 +8322,7 @@
       "auth_show_password": "ਪਾਸਵਰਡ ਦਿਖਾਓ",
       "auth_hide_password": "ਪਾਸਵਰਡ ਲੁਕਾਓ",
       "auth_help_link": "ਮਦਦ",
-      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. ਜਾਂ ਇਸਦੇ ਸਹਿਯੋਗੀ"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     },
     "gu": {
       "auth_card_title_signin": "સાઇન ઇન કરો",
@@ -8339,7 +8339,7 @@
       "auth_show_password": "પાસવર્ડ બતાવો",
       "auth_hide_password": "પાસવર્ડ છુપાવો",
       "auth_help_link": "મદદ",
-      "auth_footer_copyright": "© 1996-2026, ElectroMart.com, Inc. અથવા તેની સંલગ્ન કંપનીઓ"
+      "auth_footer_copyright": "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
     }
   };
 
@@ -32256,7 +32256,7 @@ var PHASE69_UNIVERSAL_FOOTER_I18N = {
     p69_footer_select_language: "Select preferred language",
     p69_footer_currency_inr: "INR - Indian Rupee",
     p69_footer_country_india: "IN India",
-    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. or its affiliates"
+    p69_footer_copyright: "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
   },
   hi: {
     p69_footer_facebook: "Facebook",
@@ -32266,7 +32266,7 @@ var PHASE69_UNIVERSAL_FOOTER_I18N = {
     p69_footer_select_language: "पसंदीदा भाषा चुनें",
     p69_footer_currency_inr: "INR - भारतीय रुपया",
     p69_footer_country_india: "IN भारत",
-    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. या इसके सहयोगी"
+    p69_footer_copyright: "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
   },
   ta: {
     p69_footer_facebook: "Facebook",
@@ -32276,7 +32276,7 @@ var PHASE69_UNIVERSAL_FOOTER_I18N = {
     p69_footer_select_language: "விருப்பமான மொழியைத் தேர்ந்தெடுக்கவும்",
     p69_footer_currency_inr: "INR - இந்திய ரூபாய்",
     p69_footer_country_india: "IN இந்தியா",
-    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. அல்லது அதன் இணை நிறுவனங்கள்"
+    p69_footer_copyright: "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
   },
   te: {
     p69_footer_facebook: "Facebook",
@@ -32286,7 +32286,7 @@ var PHASE69_UNIVERSAL_FOOTER_I18N = {
     p69_footer_select_language: "ఇష్టమైన భాషను ఎంచుకోండి",
     p69_footer_currency_inr: "INR - భారతీయ రూపాయి",
     p69_footer_country_india: "IN భారతదేశం",
-    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. లేదా దాని అనుబంధ సంస్థలు"
+    p69_footer_copyright: "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
   },
   kn: {
     p69_footer_facebook: "Facebook",
@@ -32296,7 +32296,7 @@ var PHASE69_UNIVERSAL_FOOTER_I18N = {
     p69_footer_select_language: "ನಿಮ್ಮ ಇಷ್ಟದ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
     p69_footer_currency_inr: "INR - ಭಾರತೀಯ ರೂಪಾಯಿ",
     p69_footer_country_india: "IN ಭಾರತ",
-    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. ಅಥವಾ ಅದರ ಸಹಯೋಗಿ ಸಂಸ್ಥೆಗಳು"
+    p69_footer_copyright: "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
   },
   ml: {
     p69_footer_facebook: "Facebook",
@@ -32306,7 +32306,7 @@ var PHASE69_UNIVERSAL_FOOTER_I18N = {
     p69_footer_select_language: "ഇഷ്ടപ്പെട്ട ഭാഷ തിരഞ്ഞെടുക്കുക",
     p69_footer_currency_inr: "INR - ഇന്ത്യൻ രൂപ",
     p69_footer_country_india: "IN ഇന്ത്യ",
-    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. അല്ലെങ്കിൽ അതിന്റെ അനുബന്ധ കമ്പനികൾ"
+    p69_footer_copyright: "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
   },
   bn: {
     p69_footer_facebook: "Facebook",
@@ -32316,7 +32316,7 @@ var PHASE69_UNIVERSAL_FOOTER_I18N = {
     p69_footer_select_language: "পছন্দের ভাষা নির্বাচন করুন",
     p69_footer_currency_inr: "INR - ভারতীয় রুপি",
     p69_footer_country_india: "IN ভারত",
-    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. বা এর সহযোগী প্রতিষ্ঠানসমূহ"
+    p69_footer_copyright: "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
   },
   mr: {
     p69_footer_facebook: "Facebook",
@@ -32326,7 +32326,7 @@ var PHASE69_UNIVERSAL_FOOTER_I18N = {
     p69_footer_select_language: "पसंतीची भाषा निवडा",
     p69_footer_currency_inr: "INR - भारतीय रुपया",
     p69_footer_country_india: "IN भारत",
-    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. किंवा त्याच्या संलग्न कंपन्या"
+    p69_footer_copyright: "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
   },
   ur: {
     p69_footer_facebook: "Facebook",
@@ -32336,7 +32336,7 @@ var PHASE69_UNIVERSAL_FOOTER_I18N = {
     p69_footer_select_language: "اپنی پسندیدہ زبان منتخب کریں",
     p69_footer_currency_inr: "INR - بھارتی روپیہ",
     p69_footer_country_india: "IN بھارت",
-    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. یا اس کے ملحقہ ادارے"
+    p69_footer_copyright: "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
   },
   pa: {
     p69_footer_facebook: "Facebook",
@@ -32346,7 +32346,7 @@ var PHASE69_UNIVERSAL_FOOTER_I18N = {
     p69_footer_select_language: "ਆਪਣੀ ਪਸੰਦੀਦਾ ਭਾਸ਼ਾ ਚੁਣੋ",
     p69_footer_currency_inr: "INR - ਭਾਰਤੀ ਰੁਪਇਆ",
     p69_footer_country_india: "IN ਭਾਰਤ",
-    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. ਜਾਂ ਇਸ ਦੀਆਂ ਸਹਿਯੋਗੀ ਕੰਪਨੀਆਂ"
+    p69_footer_copyright: "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
   },
   gu: {
     p69_footer_facebook: "Facebook",
@@ -32356,7 +32356,7 @@ var PHASE69_UNIVERSAL_FOOTER_I18N = {
     p69_footer_select_language: "તમારી પસંદગીની ભાષા પસંદ કરો",
     p69_footer_currency_inr: "INR - ભારતીય રૂપિયો",
     p69_footer_country_india: "IN ભારત",
-    p69_footer_copyright: "© 1996-2026, ElectroMart.com, Inc. અથવા તેની સહયોગી કંપનીઓ"
+    p69_footer_copyright: "© 2026 ElectroMart Retail Pvt. Ltd. All rights reserved."
   }
 };
 
@@ -34133,6 +34133,98 @@ var PHASE85_LOYALTY_WISHLIST_I18N = {
 if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
   Object.keys(PHASE85_LOYALTY_WISHLIST_I18N).forEach((lang) => {
     if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE85_LOYALTY_WISHLIST_I18N[lang]);
+  });
+}
+
+/* ==========================================================================
+   Phase 86: ElectroMart trust and security strip
+   ========================================================================== */
+var PHASE86_STORE_TRUST_I18N = {
+  en: {
+    p86_trust_heading: "Shop with confidence at ElectroMart",
+    p86_trust_genuine_title: "100% Genuine Electronics",
+    p86_trust_gst_title: "GST Tax Invoice Included",
+    p86_trust_secure_title: "Bank-Grade Encrypted Checkout",
+    p86_trust_replacement_title: "7-Day Easy Replacement"
+  },
+  hi: {
+    p86_trust_heading: "इलेक्ट्रोमार्ट में भरोसे के साथ खरीदारी करें",
+    p86_trust_genuine_title: "100% असली इलेक्ट्रॉनिक्स",
+    p86_trust_gst_title: "GST टैक्स इनवॉइस शामिल",
+    p86_trust_secure_title: "बैंक-स्तरीय एन्क्रिप्टेड चेकआउट",
+    p86_trust_replacement_title: "7-दिन में आसान रिप्लेसमेंट"
+  },
+  ta: {
+    p86_trust_heading: "எலக்ட்ரோமார்ட்டில் நம்பிக்கையுடன் வாங்குங்கள்",
+    p86_trust_genuine_title: "100% உண்மையான மின்னணுப் பொருட்கள்",
+    p86_trust_gst_title: "GST வரி விலைப்பட்டியல் சேர்க்கப்பட்டுள்ளது",
+    p86_trust_secure_title: "வங்கி-தர குறியாக்கப்பட்ட செக்அவுட்",
+    p86_trust_replacement_title: "7 நாள் எளிய மாற்று"
+  },
+  te: {
+    p86_trust_heading: "ఎలక్ట్రోమార్ట్‌లో నమ్మకంగా షాపింగ్ చేయండి",
+    p86_trust_genuine_title: "100% అసలైన ఎలక్ట్రానిక్స్",
+    p86_trust_gst_title: "GST పన్ను ఇన్వాయిస్ చేర్చబడింది",
+    p86_trust_secure_title: "బ్యాంక్-స్థాయి ఎన్‌క్రిప్టెడ్ చెక్అవుట్",
+    p86_trust_replacement_title: "7 రోజుల సులభమైన మార్పిడి"
+  },
+  kn: {
+    p86_trust_heading: "ಎಲೆಕ್ಟ್ರೋಮಾರ್ಟ್‌ನಲ್ಲಿ ವಿಶ್ವಾಸದಿಂದ ಖರೀದಿಸಿ",
+    p86_trust_genuine_title: "100% ನೈಜ ಎಲೆಕ್ಟ್ರಾನಿಕ್ಸ್",
+    p86_trust_gst_title: "GST ತೆರಿಗೆ ಇನ್‌ವಾಯ್ಸ್ ಸೇರಿಸಲಾಗಿದೆ",
+    p86_trust_secure_title: "ಬ್ಯಾಂಕ್-ಮಟ್ಟದ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಚೆಕ್‌ಔಟ್",
+    p86_trust_replacement_title: "7 ದಿನಗಳ ಸುಲಭ ಬದಲಿ"
+  },
+  ml: {
+    p86_trust_heading: "ഇലക്ട്രോമാർട്ടിൽ വിശ്വാസത്തോടെ ഷോപ്പുചെയ്യൂ",
+    p86_trust_genuine_title: "100% യഥാർത്ഥ ഇലക്ട്രോണിക്സ്",
+    p86_trust_gst_title: "GST നികുതി ഇൻവോയ്സ് ഉൾപ്പെടുന്നു",
+    p86_trust_secure_title: "ബാങ്ക്-നിലവാരമുള്ള എൻക്രിപ്റ്റഡ് ചെക്ക്ഔട്ട്",
+    p86_trust_replacement_title: "7 ദിവസത്തെ എളുപ്പത്തിലുള്ള മാറ്റിസ്ഥാപിക്കൽ"
+  },
+  bn: {
+    p86_trust_heading: "ইলেক্ট্রোমার্টে নিশ্চিন্তে কেনাকাটা করুন",
+    p86_trust_genuine_title: "100% আসল ইলেকট্রনিক্স",
+    p86_trust_gst_title: "GST কর চালান অন্তর্ভুক্ত",
+    p86_trust_secure_title: "ব্যাংক-মানের এনক্রিপ্টেড চেকআউট",
+    p86_trust_replacement_title: "7 দিনের সহজ প্রতিস্থাপন"
+  },
+  mr: {
+    p86_trust_heading: "इलेक्ट्रोमार्टवर विश्वासाने खरेदी करा",
+    p86_trust_genuine_title: "100% अस्सल इलेक्ट्रॉनिक्स",
+    p86_trust_gst_title: "GST कर चलन समाविष्ट",
+    p86_trust_secure_title: "बँक-स्तरीय एन्क्रिप्टेड चेकआउट",
+    p86_trust_replacement_title: "7 दिवसांत सोपी बदली"
+  },
+  ur: {
+    p86_trust_heading: "الیکٹرو مارٹ پر اعتماد کے ساتھ خریداری کریں",
+    p86_trust_genuine_title: "100% اصلی الیکٹرانکس",
+    p86_trust_gst_title: "GST ٹیکس انوائس شامل ہے",
+    p86_trust_secure_title: "بینک معیار کی انکرپٹڈ چیک آؤٹ",
+    p86_trust_replacement_title: "7 دن میں آسان تبدیلی"
+  },
+  pa: {
+    p86_trust_heading: "ਇਲੈਕਟ੍ਰੋਮਾਰਟ 'ਤੇ ਭਰੋਸੇ ਨਾਲ ਖਰੀਦਦਾਰੀ ਕਰੋ",
+    p86_trust_genuine_title: "100% ਅਸਲੀ ਇਲੈਕਟ੍ਰਾਨਿਕਸ",
+    p86_trust_gst_title: "GST ਟੈਕਸ ਇਨਵੌਇਸ ਸ਼ਾਮਲ",
+    p86_trust_secure_title: "ਬੈਂਕ-ਪੱਧਰੀ ਐਨਕ੍ਰਿਪਟਡ ਚੈੱਕਆਉਟ",
+    p86_trust_replacement_title: "7 ਦਿਨਾਂ ਵਿੱਚ ਆਸਾਨ ਬਦਲੀ"
+  },
+  gu: {
+    p86_trust_heading: "ઇલેક્ટ્રોમાર્ટ પર વિશ્વાસ સાથે ખરીદી કરો",
+    p86_trust_genuine_title: "100% અસલ ઇલેક્ટ્રોનિક્સ",
+    p86_trust_gst_title: "GST ટેક્સ ઇન્વૉઇસ સામેલ",
+    p86_trust_secure_title: "બૅન્ક-સ્તરનું એન્ક્રિપ્ટેડ ચેકઆઉટ",
+    p86_trust_replacement_title: "7 દિવસમાં સરળ બદલી"
+  }
+};
+
+if (typeof window !== "undefined") {
+  [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+    if (!dictionarySet) return;
+    Object.keys(PHASE86_STORE_TRUST_I18N).forEach((lang) => {
+      if (dictionarySet[lang]) Object.assign(dictionarySet[lang], PHASE86_STORE_TRUST_I18N[lang]);
+    });
   });
 }
 
