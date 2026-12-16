@@ -736,4 +736,34 @@ curl -s https://api.electromart.in/api/metrics
 
 ---
 
+## 23. Loyalty Rewards Ledger & Wishlist Price-Drop Guard / लॉयल्टी रिवॉर्ड्स लेजर और विशलिस्ट प्राइस-ड्रॉप (Phase 85)
+
+> **Why this exists / उद्देश्य:** ElectroMart loyalty points should be tamper-proof server-side value, and wishlist shoppers should immediately see when a saved item got cheaper. **Phase 85** adds an append-only points ledger plus saved-price detection without touching the existing demo loyalty hub.
+
+### 23.1 Loyalty ledger & API
+
+- [ ] `backend/src/lib/loyaltyLedger.js` keeps `db.loyaltyLedger[]` append-only with idempotency keys per `orderId`.
+- [ ] Earn: 1 point per ₹100 spent is credited automatically (floor) when an order transitions to **Delivered** (admin `status` and `shipment` routes); duplicate delivery does not double-credit.
+- [ ] Redeem: 1 point = ₹1; redemption is capped at **20% of order subtotal**; `POST /api/orders` validates and deducts inside the write lock, and only accepts `loyaltyPointsToRedeem` from the client.
+- [ ] Tampering: client-claimed points/discount mismatches answer `400 PRICE_TAMPER_DETECTED`; insufficient balance answers `400 INSUFFICIENT_LOYALTY_POINTS`; over-cap answers the redemption-limit code.
+- [ ] `GET /api/loyalty/balance` requires auth, returns `Cache-Control: no-store` with balance, lifetime earned, redeemed points and recent ledger entries; `GET /api/loyalty/balance/:userId` blocks foreign-user access with `403 FORBIDDEN_RESOURCE_ACCESS`.
+- [ ] Customer cancel and admin cancel both refund redeemed points cleanly (idempotent per order).
+- [ ] `backend/tests/phase85-loyalty-wishlist.test.js` covers ledger maths, idempotent earn, double-spend/insufficient rejection, cancel refund, IDOR and price tampering.
+
+### 23.2 Wishlist price-drop & UI
+
+- [ ] Wishlist stores a `savedPrice` snapshot per item in `electromart_wishlist_price_snapshots_v1` (plain ID array in `electromart_wishlist_v1` stays unchanged) from every add path: `products.js`, `product-detail.js`, `script.js`.
+- [ ] When current catalog price < saved price, the wishlist card shows the translated **"Price Dropped by ₹X!"** callout with drop percentage; removing the item clears its snapshot.
+- [ ] `account.html` shows a subtle **ElectroMart Loyalty Points** balance pill loaded from `/api/loyalty/balance`.
+- [ ] `checkout.html` shows the loyalty balance pill and a 1-click **Redeem Points / Remove Points** action, shows the loyalty discount row and clamps points to the 20% cap / available balance.
+- [ ] Phase 85 copy is translated across all 11 languages (`PHASE85_LOYALTY_WISHLIST_I18N`) and 100% ElectroMart-branded.
+
+### 23.3 Final Phase 85 gates
+
+- [ ] `npm --prefix backend run security:audit` → **12/12 PASS (100%)**, exit code 0.
+- [ ] `backend/tests/phase85-loyalty-wishlist.test.js` → **10/10 PASS**; `npm --prefix backend run test:unit` → **308/308**.
+- [ ] `node scratch/run_all_tests.js` → **112/112**, `npm run smoke:baseline:verify` → **13/13**, brand safety → **PASS** (कुल **420/420**)।
+
+---
+
 **ElectroMart — GO LIVE ✅ / इलेक्ट्रोमार्ट — गो लाइव ✅**

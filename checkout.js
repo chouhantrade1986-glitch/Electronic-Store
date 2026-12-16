@@ -392,6 +392,73 @@ async function fetchAuthoritativeWalletBalance(token) {
   syncWalletBalanceState();
 }
 
+function getMaxRedeemableLoyaltyPoints(subtotal) {
+  const safeSubtotal = Math.max(0, Number(subtotal) || 0);
+  const capBySubtotal = Math.floor((safeSubtotal * LOYALTY_MAX_REDEMPTION_SUBTOTAL_SHARE) / LOYALTY_INR_PER_POINT);
+  return Math.max(0, Math.min(Math.floor(Math.max(0, loyaltyBalance)), capBySubtotal));
+}
+
+function getEffectiveLoyaltyPoints(subtotal) {
+  const maxPoints = getMaxRedeemableLoyaltyPoints(subtotal);
+  const requested = Math.max(0, Math.floor(Number(loyaltyPointsApplied) || 0));
+  const effective = Math.max(0, Math.min(requested, maxPoints));
+  if (effective !== loyaltyPointsApplied) {
+    loyaltyPointsApplied = effective;
+  }
+  return effective;
+}
+
+async function fetchAuthoritativeLoyaltyBalance(token) {
+  if (!apiAvailable || !token) {
+    return;
+  }
+  const apiBaseUrl = await resolveApiBaseUrl();
+  const response = await fetch(`${apiBaseUrl}/loyalty/balance`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store"
+  });
+  const data = await response.json().catch(() => ({}));
+  const balance = Number(data.balance);
+  if (!response.ok || !Number.isFinite(balance) || balance < 0) {
+    throw new Error(data.message || "Unable to load your ElectroMart loyalty points balance.");
+  }
+  loyaltyBalance = Math.floor(balance);
+  loyaltyBalanceLoaded = true;
+  renderLoyaltyUi();
+}
+
+function renderLoyaltyUi(breakdownOverride) {
+  const breakdown = breakdownOverride || getPricingBreakdown(currentCheckoutRows);
+  const maxPoints = getMaxRedeemableLoyaltyPoints(breakdown.subtotal);
+  const applied = Number(breakdown.loyaltyPoints || 0);
+  if (loyaltyBalanceValue) {
+    loyaltyBalanceValue.textContent = String(Math.max(0, Math.floor(loyaltyBalance)));
+  }
+  if (applyLoyaltyBtn) {
+    applyLoyaltyBtn.disabled = !loyaltyBalanceLoaded || (maxPoints <= 0 && applied <= 0);
+    applyLoyaltyBtn.textContent = applied > 0
+      ? checkoutT("p85_remove_points", "Remove Points")
+      : checkoutT("p85_redeem_points", "Redeem Points");
+    applyLoyaltyBtn.setAttribute("aria-pressed", applied > 0 ? "true" : "false");
+  }
+  if (loyaltyRedeemMessage) {
+    if (applied > 0) {
+      loyaltyRedeemMessage.textContent = checkoutT("p85_loyalty_applied_msg", "{x} loyalty points applied. You save {y}.")
+        .replace("{x}", String(applied))
+        .replace("{y}", money(applied * LOYALTY_INR_PER_POINT));
+    } else if (!loyaltyBalanceLoaded) {
+      loyaltyRedeemMessage.textContent = checkoutT("p85_loyalty_unavailable_msg", "Loyalty points are temporarily unavailable.");
+    } else if (loyaltyBalance <= 0) {
+      loyaltyRedeemMessage.textContent = checkoutT("p85_loyalty_no_balance_msg", "Earn loyalty points on delivered orders to redeem them here.");
+    } else if (maxPoints <= 0) {
+      loyaltyRedeemMessage.textContent = checkoutT("p85_loyalty_earn_note", "Earn 1 point for every \u20B9100 of delivered order value.");
+    } else {
+      loyaltyRedeemMessage.textContent = checkoutT("p85_loyalty_max_msg", "You can redeem up to {x} points (20% of the order subtotal).")
+        .replace("{x}", String(maxPoints));
+    }
+  }
+}
+
 const upiDetails = document.getElementById("upiDetails");
 const cardDetails = document.getElementById("cardDetails");
 const netbankingDetails = document.getElementById("netbankingDetails");
@@ -413,6 +480,14 @@ const couponMessage = document.getElementById("couponMessage");
 const removeCouponBtn = document.getElementById("removeCouponBtn");
 const discountRow = document.getElementById("discountRow");
 const discountValue = document.getElementById("discountValue");
+// Phase 85: loyalty points widget + summary row
+const checkoutLoyaltyBox = document.getElementById("checkoutLoyaltyBox");
+const loyaltyBalancePill = document.getElementById("loyaltyBalancePill");
+const loyaltyBalanceValue = document.getElementById("loyaltyBalanceValue");
+const applyLoyaltyBtn = document.getElementById("applyLoyaltyBtn");
+const loyaltyRedeemMessage = document.getElementById("loyaltyRedeemMessage");
+const loyaltyDiscountRow = document.getElementById("loyaltyDiscountRow");
+const loyaltyDiscountValue = document.getElementById("loyaltyDiscountValue");
 const deliverySlotSelect = document.getElementById("deliverySlotSelect");
 const deliverySlotHelp = document.getElementById("deliverySlotHelp");
 const reservationMessage = document.getElementById("reservationMessage");
@@ -436,6 +511,12 @@ let razorpayScriptPromise = null;
 let pendingGatewayOrderContext = null;
 let paymentGatewayProvider = "simulated";
 let paymentGatewayLabel = "Built-in payment flow";
+// Phase 85: server-authoritative loyalty balance and current redemption
+const LOYALTY_MAX_REDEMPTION_SUBTOTAL_SHARE = 0.20;
+const LOYALTY_INR_PER_POINT = 1;
+let loyaltyBalance = 0;
+let loyaltyPointsApplied = 0;
+let loyaltyBalanceLoaded = false;
 const fallbackCatalogImage = "https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=900&q=80";
 const COUPONS = {
   SAVE10: {
@@ -1512,7 +1593,10 @@ function getPricingBreakdown(rows) {
   const roundedTax = Math.round(totalGst * 100) / 100;
   const roundedSubtotal = Math.round(subtotal * 100) / 100;
   const roundedDiscount = Math.round(coupon.amount * 100) / 100;
-  const total = Math.max(0, Math.round((roundedSubtotal + shipping + roundedTax - roundedDiscount - totalExchangeDiscount) * 100) / 100);
+  const loyaltyPoints = getEffectiveLoyaltyPoints(roundedSubtotal);
+  const loyaltyDiscount = Math.round((loyaltyPoints * LOYALTY_INR_PER_POINT) * 100) / 100;
+  const totalBeforeLoyalty = Math.max(0, Math.round((roundedSubtotal + shipping + roundedTax - roundedDiscount - totalExchangeDiscount) * 100) / 100);
+  const total = Math.max(0, Math.round((totalBeforeLoyalty - loyaltyDiscount) * 100) / 100);
 
   const rates = Object.keys(gstBreakdownByRate);
   let gstLabelSuffix = "18%";
@@ -1531,6 +1615,9 @@ function getPricingBreakdown(rows) {
     total,
     coupon,
     exchangeDiscount: totalExchangeDiscount,
+    loyaltyPoints,
+    loyaltyDiscount,
+    maxLoyaltyPoints: getMaxRedeemableLoyaltyPoints(roundedSubtotal),
     gstBreakdownByRate,
     gstLabelSuffix
   };
@@ -1631,6 +1718,12 @@ function renderSummary(rows) {
     checkoutExRow.hidden = !showEx;
     checkoutExVal.textContent = `-${money(breakdown.exchangeDiscount || 0)}`;
   }
+  if (loyaltyDiscountRow && loyaltyDiscountValue) {
+    const showLoyalty = Number(breakdown.loyaltyDiscount || 0) > 0;
+    loyaltyDiscountRow.hidden = !showLoyalty;
+    loyaltyDiscountValue.textContent = `-${money(breakdown.loyaltyDiscount || 0)}`;
+  }
+  renderLoyaltyUi(breakdown);
   if (removeCouponBtn) {
     removeCouponBtn.hidden = !coupon.code;
   }
@@ -2298,6 +2391,7 @@ async function handlePlaceOrder() {
     giftCardClaimCode: String(checkoutGiftCardCode && checkoutGiftCardCode.value || "").trim().toUpperCase(),
     useWalletBalance: Boolean((checkoutUseWalletBalance && checkoutUseWalletBalance.checked) || paymentMethod === "wallet"),
     couponCode: pricing.coupon.code || undefined,
+    loyaltyPointsToRedeem: Number(pricing.loyaltyPoints || 0),
     deliverySlot,
     deliverySpeed: getDeliverySpeed(),
     reservationUntil: reservation.hasLowStock ? reservation.reservationUntil.toISOString() : "",
@@ -2407,6 +2501,10 @@ async function handlePlaceOrder() {
     }
 
     pendingGatewayOrderContext = null;
+    if (Number(pricing.loyaltyPoints || 0) > 0) {
+      loyaltyBalance = Math.max(0, loyaltyBalance - Number(pricing.loyaltyPoints));
+    }
+    loyaltyPointsApplied = 0;
     saveCartMap({});
     clearCouponState();
     clearCheckoutIdempotencyKey();
@@ -2860,6 +2958,15 @@ async function initCheckout() {
         tone: "warning"
       });
     }
+    try {
+      await fetchAuthoritativeLoyaltyBalance(session.token);
+    } catch (error) {
+      loyaltyBalance = 0;
+      loyaltyBalanceLoaded = false;
+      if (loyaltyRedeemMessage) {
+        loyaltyRedeemMessage.textContent = checkoutT("p85_loyalty_unavailable_msg", "Loyalty points are temporarily unavailable.");
+      }
+    }
   }
   await fetchPaymentGatewayConfig();
 
@@ -2873,6 +2980,22 @@ async function initCheckout() {
       timeoutMs: 5400
     });
   }
+}
+
+if (applyLoyaltyBtn) {
+  applyLoyaltyBtn.addEventListener("click", () => {
+    if (!loyaltyBalanceLoaded) {
+      if (loyaltyRedeemMessage) {
+        loyaltyRedeemMessage.textContent = checkoutT("p85_loyalty_unavailable_msg", "Loyalty points are temporarily unavailable.");
+      }
+      return;
+    }
+    const rows = typeof getCartRows === "function" ? getCartRows() : currentCheckoutRows;
+    const breakdown = getPricingBreakdown(rows);
+    const maxPoints = getMaxRedeemableLoyaltyPoints(breakdown.subtotal);
+    loyaltyPointsApplied = Number(breakdown.loyaltyPoints || 0) > 0 ? 0 : maxPoints;
+    renderSummary(rows);
+  });
 }
 
 paymentMethodEls.forEach((element) => {

@@ -13,6 +13,7 @@
   const CATALOG_STORAGE_KEY = "electromart_catalog_v1";
   const WISHLIST_STORAGE_KEY = "electromart_wishlist_v1";
   const LISTS_STORAGE_KEY = "electromart_wishlist_lists_v1";
+  const PRICE_SNAPSHOT_STORAGE_KEY = "electromart_wishlist_price_snapshots_v1";
   const FALLBACK_IMAGE_URL = "./product-placeholder.svg";
 
   // Currency Formatter
@@ -141,6 +142,42 @@
     return String(item || "").trim();
   }
 
+  function normalizeSavedPrice(value) {
+    if (value === undefined || value === null || value === "") return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  }
+
+  // Phase 85: saved price snapshots let the wishlist prove a real price drop
+  // (current catalog price < the price when the shopper saved the item).
+  function loadPriceSnapshots() {
+    try {
+      const raw = localStorage.getItem(PRICE_SNAPSHOT_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function savePriceSnapshots(snapshots) {
+    try {
+      localStorage.setItem(PRICE_SNAPSHOT_STORAGE_KEY, JSON.stringify(snapshots || {}));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function removePriceSnapshot(productId) {
+    const key = String(productId || "").trim();
+    if (!key) return;
+    const snapshots = loadPriceSnapshots();
+    if (Object.prototype.hasOwnProperty.call(snapshots, key)) {
+      delete snapshots[key];
+      savePriceSnapshots(snapshots);
+    }
+  }
+
   function normalizeItem(raw) {
     if (typeof raw === "object" && raw !== null) {
       return {
@@ -149,7 +186,8 @@
         notes: raw.notes || "",
         wanted: Number(raw.wanted || raw.quantityWanted || 1),
         purchased: Number(raw.purchased || raw.quantityPurchased || 0),
-        addedDate: raw.addedDate || "Recently"
+        addedDate: raw.addedDate || "Recently",
+        savedPrice: normalizeSavedPrice(raw.savedPrice !== undefined ? raw.savedPrice : raw.priceAtSave)
       };
     }
     return {
@@ -158,7 +196,8 @@
       notes: "",
       wanted: 1,
       purchased: 0,
-      addedDate: "Recently"
+      addedDate: "Recently",
+      savedPrice: null
     };
   }
 
@@ -284,17 +323,29 @@
   }
 
   function resolveWishlistProducts(itemIds) {
+    const priceSnapshots = loadPriceSnapshots();
     return (itemIds || []).map((raw) => {
       const meta = normalizeItem(raw);
       const id = meta.productId;
       const product = getProductById(id);
+      const snapshot = priceSnapshots[id] && typeof priceSnapshots[id] === "object" ? priceSnapshots[id] : null;
+      const savedPrice = meta.savedPrice !== null
+        ? meta.savedPrice
+        : normalizeSavedPrice(snapshot ? (snapshot.savedPrice !== undefined ? snapshot.savedPrice : snapshot.price) : null);
       if (!product) {
+        const fallbackPrice = 999;
+        const priceDropAmount = savedPrice !== null && fallbackPrice < savedPrice
+          ? Math.round((savedPrice - fallbackPrice) * 100) / 100
+          : 0;
+        const priceDropPercent = priceDropAmount > 0 && savedPrice > 0
+          ? Math.round((priceDropAmount / savedPrice) * 100)
+          : 0;
         return {
           id: String(id),
           name: `Electronics Product #${id}`,
           brand: "ElectroMart",
           category: "electronics",
-          price: 999,
+          price: fallbackPrice,
           originalPrice: 1299,
           discount: 23,
           rating: 4.2,
@@ -302,7 +353,10 @@
           inStock: true,
           image: FALLBACK_IMAGE_URL,
           addedDate: meta.addedDate || "Recently",
-          meta: meta
+          savedPrice,
+          priceDropAmount,
+          priceDropPercent,
+          meta: { ...meta, savedPrice }
         };
       }
 
@@ -312,6 +366,12 @@
         originalPrice = Math.round(price * 1.22);
       }
       const discount = Math.max(0, Math.round(((originalPrice - price) / originalPrice) * 100));
+      const priceDropAmount = savedPrice !== null && price < savedPrice
+        ? Math.round((savedPrice - price) * 100) / 100
+        : 0;
+      const priceDropPercent = priceDropAmount > 0 && savedPrice > 0
+        ? Math.round((priceDropAmount / savedPrice) * 100)
+        : 0;
 
       return {
         id: String(product.id),
@@ -326,7 +386,10 @@
         inStock: product.inStock !== false && product.stock !== 0,
         image: product.image || (Array.isArray(product.images) && product.images[0]) || FALLBACK_IMAGE_URL,
         addedDate: meta.addedDate || product.addedDate || "Recently",
-        meta: meta
+        savedPrice,
+        priceDropAmount,
+        priceDropPercent,
+        meta: { ...meta, savedPrice }
       };
     });
   }
@@ -406,8 +469,14 @@
   function wishlistCard(product) {
     const meta = product.meta || { priority: "medium", notes: "", wanted: 1 };
     const hasPriceDrop = product.discount >= 10;
+    const hasSnapshotDrop = Number(product.priceDropAmount || 0) > 0;
     const priceDroppedTemplate = t("wishlist_price_dropped", "Price dropped {x}% since added");
     const priceDropText = priceDroppedTemplate.replace("{x}", product.discount);
+    const snapshotDropText = t("p85_wishlist_price_drop_amount", "Price Dropped by {x}!")
+      .replace("{x}", money(product.priceDropAmount || 0));
+    const snapshotDropSince = Number(product.priceDropPercent || 0) > 0
+      ? t("p85_wishlist_price_drop_since", "{x}% lower since you saved it").replace("{x}", product.priceDropPercent)
+      : "";
 
     const allLists = loadLists();
     const otherLists = allLists.filter((l) => l.id !== activeListId);
@@ -437,6 +506,16 @@
             <span class="wishlist-price">${money(product.price)}</span>
             <span class="amz-mrp-strikethrough">M.R.P.: ${money(product.originalPrice)}</span>
           </div>
+
+          ${
+            hasSnapshotDrop
+              ? `<div class="amz-price-drop-callout" data-price-drop-amount="${product.priceDropAmount}" role="status">
+                   <span class="amz-price-drop-arrow" aria-hidden="true">&#8595;</span>
+                   <span class="amz-price-drop-callout-text">${snapshotDropText}</span>
+                   ${snapshotDropSince ? `<span class="amz-price-drop-since">${snapshotDropSince}</span>` : ""}
+                 </div>`
+              : ""
+          }
 
           ${
             hasPriceDrop
@@ -690,6 +769,7 @@
     const removeBtn = event.target.closest("[data-remove-id]");
     if (removeBtn) {
       const productId = String(removeBtn.getAttribute("data-remove-id") || "").trim();
+      if (productId) removePriceSnapshot(productId);
       if (!productId) return;
 
       const lists = loadLists();
@@ -855,6 +935,8 @@
     loadLists,
     saveLists,
     getActiveList,
-    resolveWishlistProducts
+    resolveWishlistProducts,
+    loadPriceSnapshots,
+    savePriceSnapshots
   };
 })();

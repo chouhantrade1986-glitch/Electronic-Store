@@ -79,6 +79,9 @@ if (!files.includes('test-amazon-phase82.js')) {
 if (!files.includes('test-amazon-phase83.js')) {
   throw new Error('Phase 83 seller analytics, anomaly detection and lean-launch stock guard contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase85.js')) {
+  throw new Error('Phase 85 loyalty rewards ledger and wishlist price-drop contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

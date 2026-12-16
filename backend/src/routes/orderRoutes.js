@@ -74,10 +74,17 @@ const {
 const { logError, logInfo } = require("../lib/logger");
 const {
   assertCouponIntegrity,
+  assertLoyaltyRedemptionIntegrity,
   assertServerPricedOrder,
+  authorizeLoyaltyRedemption,
   resolveDeliverySpeed,
   resolveExpressDeliveryFee
 } = require("../lib/priceIntegrity");
+const {
+  creditLoyaltyForDeliveredOrder,
+  redeemLoyaltyPointsForOrder,
+  refundLoyaltyForCancelledOrder
+} = require("../lib/loyaltyLedger");
 const {
   consumeCouponUsage,
   listCouponRecords,
@@ -114,7 +121,7 @@ function createHttpError(status, message, code) {
 
 function persistOrderRouteMutation(db, collections) {
   if (isSqliteOrderPaymentQueriesEnabled()) {
-    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "corporateInvoices"].includes(collection))) {
+    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "corporateInvoices", "loyaltyLedger"].includes(collection))) {
       writeDb(db);
       return;
     }
@@ -457,6 +464,49 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
       message: couponIntegrity.message
     });
   }
+  // Phase 85: loyalty redemption is re-priced on the server before comparing
+  // any client-supplied amounts. Invalid/tampered points or discount claims
+  // fail as PRICE_TAMPER_DETECTED; valid requests are checked against the
+  // append-only ledger and the 20% subtotal cap.
+  const loyaltyIntegrity = assertLoyaltyRedemptionIntegrity({ body: req.body || {} });
+  if (!loyaltyIntegrity.ok) {
+    logInfo("order_loyalty_tamper_rejected", {
+      userId: req.user.id,
+      mismatches: loyaltyIntegrity.mismatches
+    }, {
+      requestId: req.requestId
+    });
+    return res.status(400).json({
+      code: loyaltyIntegrity.code,
+      message: loyaltyIntegrity.message,
+      mismatches: loyaltyIntegrity.mismatches
+    });
+  }
+  let loyaltyRedemption = { ok: true, points: 0, discount: 0 };
+  if (loyaltyIntegrity.points > 0) {
+    loyaltyRedemption = authorizeLoyaltyRedemption(db, {
+      userId: req.user.id,
+      points: loyaltyIntegrity.points,
+      subtotal: pricing.subtotal
+    });
+    if (!loyaltyRedemption.ok) {
+      return res.status(loyaltyRedemption.status || 400).json({
+        code: loyaltyRedemption.code,
+        message: loyaltyRedemption.message,
+        ...(loyaltyRedemption.balance !== undefined ? { balance: loyaltyRedemption.balance } : {}),
+        ...(loyaltyRedemption.shortfall !== undefined ? { shortfall: loyaltyRedemption.shortfall } : {}),
+        ...(loyaltyRedemption.maxRedeemablePoints !== undefined
+          ? { maxRedeemablePoints: loyaltyRedemption.maxRedeemablePoints }
+          : {})
+      });
+    }
+    pricing.loyaltyPoints = loyaltyRedemption.points;
+    pricing.loyaltyDiscount = loyaltyRedemption.discount;
+    pricing.total = Math.max(
+      0,
+      Math.round((Number(pricing.total || 0) - Number(loyaltyRedemption.discount || 0)) * 100) / 100
+    );
+  }
   const priceIntegrity = assertServerPricedOrder({ body: req.body || {}, pricing });
   if (!priceIntegrity.ok) {
     logInfo("order_price_tamper_rejected", {
@@ -632,6 +682,8 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     paymentMethod,
     couponCode: pricing.couponCode,
     discount: pricing.discount,
+    loyaltyPointsRedeemed: Number(loyaltyRedemption.points || 0),
+    loyaltyDiscount: Number(loyaltyRedemption.discount || 0),
     deliverySlot,
     reservationUntil: effectiveReservationUntil,
     paymentStatus: "pending",
@@ -761,6 +813,27 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     });
   }
   db.orders.push(order);
+  // Phase 85: deduct redeemed points atomically under the order write lock
+  // (all validations above used this same ledger snapshot). A duplicate call
+  // for the same orderId is refused/no-op, so points can never double-spend.
+  let loyaltyLedgerEntry = null;
+  if (Number(loyaltyRedemption.points || 0) > 0) {
+    const loyaltyDebit = redeemLoyaltyPointsForOrder(db, {
+      userId: req.user.id,
+      orderId: order.id,
+      points: loyaltyRedemption.points,
+      subtotal: pricing.subtotal,
+      at: createdAt
+    });
+    if (!loyaltyDebit.ok) {
+      return res.status(loyaltyDebit.status || 400).json({
+        code: loyaltyDebit.code || "INSUFFICIENT_LOYALTY_POINTS",
+        message: loyaltyDebit.message || "Unable to redeem loyalty points for this order."
+      });
+    }
+    loyaltyLedgerEntry = loyaltyDebit.entry || null;
+    order.loyaltyBalanceAfter = Number(loyaltyDebit.balanceAfter || 0);
+  }
   // Phase 82: only a persisted order redeems a promo code.
   const couponConsumption = pricing.couponCode
     ? consumeCouponUsage(db, pricing.couponCode, { orderId: order.id, at: createdAt })
@@ -799,6 +872,7 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     ...(exchangeQuotes.length ? ["exchangeQuotes"] : []),
     ...(pickupOtpDelivery ? ["orderOtpChallenges"] : []),
     ...(couponConsumption && couponConsumption.ok ? ["coupons"] : []),
+    ...(loyaltyLedgerEntry ? ["loyaltyLedger"] : []),
     ...(paymentSources.reservationId ? ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations"] : [])
   ]);
   logInfo("order_created", {
@@ -1339,6 +1413,10 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
         at: cancelledAt,
         refundGatewayResult
       });
+      // Phase 85: return every loyalty point redeemed on this order exactly once.
+      const loyaltyRefund = refundLoyaltyForCancelledOrder(currentDb, currentOrder, {
+        at: cancelledAt
+      });
       const notification = await dispatchOrderStatusNotification(currentDb, currentOrder, {
         eventKey: "cancelled",
         triggeredBy: "order-cancel",
@@ -1356,7 +1434,8 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
         "orderCancellationLog",
         "orderOtpChallenges",
         "trustScoreEvents",
-        "trustScoreProfiles"
+        "trustScoreProfiles",
+        "loyaltyLedger"
       ]);
       return {
         status: 200,
@@ -1366,7 +1445,10 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
           refundMethod: "source-account",
           cancelOtpRequired,
           notification,
-          paymentUpdate
+          paymentUpdate,
+          ...(loyaltyRefund && loyaltyRefund.refunded
+            ? { loyaltyRefund: { points: loyaltyRefund.points, balance: loyaltyRefund.balance } }
+            : {})
         }
       };
     });

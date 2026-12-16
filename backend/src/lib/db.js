@@ -267,6 +267,11 @@ function ensureSeedData() {
     db.exchangeQuotes = [];
   }
 
+  // Phase 85: append-only loyalty points ledger (never rewritten in place).
+  if (!Array.isArray(db.loyaltyLedger)) {
+    db.loyaltyLedger = [];
+  }
+
   ensureAfterSalesCollections(db);
 
   if (!db.payments) {

@@ -33957,3 +33957,182 @@ if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
   });
 }
 
+/* ==========================================================================
+   Phase 85: Tamper-proof loyalty rewards ledger + wishlist price-drop alerts
+   --------------------------------------------------------------------------
+   All 11 Indian languages. Brand rule: ElectroMart only.
+   ========================================================================== */
+var PHASE85_LOYALTY_WISHLIST_I18N = {
+  en: {
+    p85_loyalty_balance_pill: "ElectroMart Loyalty Points",
+    p85_loyalty_title: "ElectroMart Loyalty Rewards",
+    p85_redeem_points: "Redeem Points",
+    p85_remove_points: "Remove Points",
+    p85_loyalty_discount_label: "Loyalty Points Discount:",
+    p85_loyalty_applied_msg: "{x} loyalty points applied. You save {y}.",
+    p85_loyalty_no_balance_msg: "Earn loyalty points on delivered orders to redeem them here.",
+    p85_loyalty_max_msg: "You can redeem up to {x} points (20% of the order subtotal).",
+    p85_loyalty_unavailable_msg: "Loyalty points are temporarily unavailable.",
+    p85_loyalty_earn_note: "Earn 1 point for every ₹100 of delivered order value.",
+    p85_loyalty_redeemed_chip: "Loyalty Points",
+    p85_wishlist_price_drop_amount: "Price Dropped by {x}!",
+    p85_wishlist_price_drop_since: "{x}% lower since you saved it"
+  },
+  hi: {
+    p85_loyalty_balance_pill: "इलेक्ट्रोमार्ट लॉयल्टी पॉइंट्स",
+    p85_loyalty_title: "इलेक्ट्रोमार्ट लॉयल्टी रिवॉर्ड्स",
+    p85_redeem_points: "पॉइंट्स रिडीम करें",
+    p85_remove_points: "पॉइंट्स हटाएँ",
+    p85_loyalty_discount_label: "लॉयल्टी पॉइंट्स छूट:",
+    p85_loyalty_applied_msg: "{x} लॉयल्टी पॉइंट्स लागू किए गए। आपने {y} बचाए।",
+    p85_loyalty_no_balance_msg: "रिडीम करने के लिए डिलीवर हुए ऑर्डर पर लॉयल्टी पॉइंट्स कमाएँ।",
+    p85_loyalty_max_msg: "आप अधिकतम {x} पॉइंट्स रिडीम कर सकते हैं (ऑर्डर सबटोटल का 20%)।",
+    p85_loyalty_unavailable_msg: "लॉयल्टी पॉइंट्स अभी उपलब्ध नहीं हैं।",
+    p85_loyalty_earn_note: "हर ₹100 के डिलीवर ऑर्डर मूल्य पर 1 पॉइंट कमाएँ।",
+    p85_loyalty_redeemed_chip: "लॉयल्टी पॉइंट्स",
+    p85_wishlist_price_drop_amount: "{x} की प्राइस ड्रॉप!",
+    p85_wishlist_price_drop_since: "सेव करने के बाद से {x}% कम"
+  },
+  ta: {
+    p85_loyalty_balance_pill: "இலக்ட்ரோமார்ட் லாயல்டி புள்ளிகள்",
+    p85_loyalty_title: "இலக்ட்ரோமார்ட் லாயல்டி வெகுமதிகள்",
+    p85_redeem_points: "புள்ளிகளை மீட்டெடு",
+    p85_remove_points: "புள்ளிகளை நீக்கு",
+    p85_loyalty_discount_label: "லாயல்டி புள்ளிகள் தள்ளுபடி:",
+    p85_loyalty_applied_msg: "{x} லாயல்டி புள்ளிகள் பயன்படுத்தப்பட்டன. நீங்கள் {y} சேமித்தீர்கள்.",
+    p85_loyalty_no_balance_msg: "மீட்டெடுக்க டெலிவரி ஆன ஆர்டர்களில் லாயல்டி புள்ளிகள் சேகரிக்கவும்.",
+    p85_loyalty_max_msg: "நீங்கள் அதிகபட்சம் {x} புள்ளிகளை மீட்டெடுக்கலாம் (ஆர்டர் துணைத்தொகையின் 20%).",
+    p85_loyalty_unavailable_msg: "லாயல்டி புள்ளிகள் தற்காலிகமாக கிடைக்கவில்லை.",
+    p85_loyalty_earn_note: "டெலிவரி ஆன ஆர்டர் மதிப்பின் ஒவ்வொரு ₹100-க்கும் 1 புள்ளி சேகரிக்கவும்.",
+    p85_loyalty_redeemed_chip: "லாயல்டி புள்ளிகள்",
+    p85_wishlist_price_drop_amount: "விலை {x} குறைந்தது!",
+    p85_wishlist_price_drop_since: "நீங்கள் சேமித்ததிலிருந்து {x}% குறைவு"
+  },
+  te: {
+    p85_loyalty_balance_pill: "ఎలక్ట్రోమార్ట్ లాయల్టీ పాయింట్లు",
+    p85_loyalty_title: "ఎలక్ట్రోమార్ట్ లాయల్టీ రివార్డ్‌లు",
+    p85_redeem_points: "పాయింట్లను రీడీమ్ చేయండి",
+    p85_remove_points: "పాయింట్లను తొలగించండి",
+    p85_loyalty_discount_label: "లాయల్టీ పాయింట్ల తగ్గింపు:",
+    p85_loyalty_applied_msg: "{x} లాయల్టీ పాయింట్లు వర్తించబడ్డాయి. మీరు {y} ఆదా చేశారు.",
+    p85_loyalty_no_balance_msg: "రీడీమ్ చేయడానికి డెలివరీ అయిన ఆర్డర్లపై లాయల్టీ పాయింట్లను సంపాదించండి.",
+    p85_loyalty_max_msg: "మీరు గరిష్టంగా {x} పాయింట్లను రీడీమ్ చేయవచ్చు (ఆర్డర్ సబ్‌టోటల్‌లో 20%).",
+    p85_loyalty_unavailable_msg: "లాయల్టీ పాయింట్లు తాత్కాలికంగా అందుబాటులో లేవు.",
+    p85_loyalty_earn_note: "డెలివరీ అయిన ఆర్డర్ విలువలో ప్రతి ₹100కు 1 పాయింట్ సంపాదించండి.",
+    p85_loyalty_redeemed_chip: "లాయల్టీ పాయింట్లు",
+    p85_wishlist_price_drop_amount: "ధర {x} తగ్గింది!",
+    p85_wishlist_price_drop_since: "మీరు సేవ్ చేసినప్పటి నుండి {x}% తక్కువ"
+  },
+  kn: {
+    p85_loyalty_balance_pill: "ಎಲೆಕ್ಟ್ರೋಮಾರ್ಟ್ ಲಾಯಲ್ಟಿ ಅಂಕಗಳು",
+    p85_loyalty_title: "ಎಲೆಕ್ಟ್ರೋಮಾರ್ಟ್ ಲಾಯಲ್ಟಿ ರಿವಾರ್ಡ್‌ಗಳು",
+    p85_redeem_points: "ಅಂಕಗಳನ್ನು ರೀಡೀಮ್ ಮಾಡಿ",
+    p85_remove_points: "ಅಂಕಗಳನ್ನು ತೆಗೆದುಹಾಕಿ",
+    p85_loyalty_discount_label: "ಲಾಯಲ್ಟಿ ಅಂಕಗಳ ರಿಯಾಯಿತಿ:",
+    p85_loyalty_applied_msg: "{x} ಲಾಯಲ್ಟಿ ಅಂಕಗಳನ್ನು ಅನ್ವಯಿಸಲಾಗಿದೆ. ನೀವು {y} ಉಳಿಸಿದ್ದೀರಿ.",
+    p85_loyalty_no_balance_msg: "ರೀಡೀಮ್ ಮಾಡಲು ಡೆಲಿವರ್ ಆದ ಆರ್ಡರ್ಗಳಲ್ಲಿ ಲಾಯಲ್ಟಿ ಅಂಕಗಳನ್ನು ಗಳಿಸಿ.",
+    p85_loyalty_max_msg: "ನೀವು ಗರಿಷ್ಠ {x} ಅಂಕಗಳನ್ನು ರೀಡೀಮ್ ಮಾಡಬಹುದು (ಆರ್ಡರ್ ಸಬ್ಟೋಟಲ್ನ 20%).",
+    p85_loyalty_unavailable_msg: "ಲಾಯಲ್ಟಿ ಅಂಕಗಳು ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ.",
+    p85_loyalty_earn_note: "ಡೆಲಿವರ್ ಆದ ಆರ್ಡರ್ ಮೌಲ್ಯದ ಪ್ರತಿ ₹100ಕ್ಕೆ 1 ಅಂಕ ಗಳಿಸಿ.",
+    p85_loyalty_redeemed_chip: "ಲಾಯಲ್ಟಿ ಅಂಕಗಳು",
+    p85_wishlist_price_drop_amount: "ಬೆಲೆ {x} ಇಳಿಕೆ!",
+    p85_wishlist_price_drop_since: "ನೀವು ಉಳಿಸಿದಾಗಿನಿಂದ {x}% ಕಡಿಮೆ"
+  },
+  ml: {
+    p85_loyalty_balance_pill: "ഇലക്ട്രോമാർട്ട് ലോയൽറ്റി പോയിന്റുകൾ",
+    p85_loyalty_title: "ഇലക്ട്രോമാർട്ട് ലോയൽറ്റി റിവാർഡുകൾ",
+    p85_redeem_points: "പോയിന്റുകൾ റീഡീം ചെയ്യുക",
+    p85_remove_points: "പോയിന്റുകൾ നീക്കം ചെയ്യുക",
+    p85_loyalty_discount_label: "ലോയൽറ്റി പോയിന്റ് കിഴിവ്:",
+    p85_loyalty_applied_msg: "{x} ലോയൽറ്റി പോയിന്റുകൾ പ്രയോഗിച്ചു. നിങ്ങൾ {y} ലാഭിച്ചു.",
+    p85_loyalty_no_balance_msg: "റീഡീം ചെയ്യാൻ ഡെലിവർ ചെയ്ത ഓർഡറുകളിൽ ലോയൽറ്റി പോയിന്റുകൾ നേടുക.",
+    p85_loyalty_max_msg: "നിങ്ങൾക്ക് പരമാവധി {x} പോയിന്റുകൾ റീഡീം ചെയ്യാം (ഓർഡർ സബ്ടോട്ടലിന്റെ 20%).",
+    p85_loyalty_unavailable_msg: "ലോയൽറ്റി പോയിന്റുകൾ താൽക്കാലികമായി ലഭ്യമല്ല.",
+    p85_loyalty_earn_note: "ഡെലിവർ ചെയ്ത ഓർഡർ മൂല്യത്തിന്റെ ഓരോ ₹100-നും 1 പോയിന്റ് നേടുക.",
+    p85_loyalty_redeemed_chip: "ലോയൽറ്റി പോയിന്റുകൾ",
+    p85_wishlist_price_drop_amount: "വില {x} കുറഞ്ഞു!",
+    p85_wishlist_price_drop_since: "നിങ്ങൾ സേവ് ചെയ്തതിനുശേഷം {x}% കുറവ്"
+  },
+  bn: {
+    p85_loyalty_balance_pill: "ইলেক্ট্রোমার্ট লয়্যালটি পয়েন্ট",
+    p85_loyalty_title: "ইলেক্ট্রোমার্ট লয়্যালটি রিওয়ার্ড",
+    p85_redeem_points: "পয়েন্ট রিডিম করুন",
+    p85_remove_points: "পয়েন্ট সরান",
+    p85_loyalty_discount_label: "লয়্যালটি পয়েন্ট ছাড়:",
+    p85_loyalty_applied_msg: "{x} লয়্যালটি পয়েন্ট প্রয়োগ হয়েছে। আপনি {y} সাশ্রয় করেছেন।",
+    p85_loyalty_no_balance_msg: "রিডিম করতে ডেলিভারি হওয়া অর্ডারে লয়্যালটি পয়েন্ট অর্জন করুন।",
+    p85_loyalty_max_msg: "আপনি সর্বোচ্চ {x} পয়েন্ট রিডিম করতে পারেন (অর্ডার সাবটোটালের 20%)।",
+    p85_loyalty_unavailable_msg: "লয়্যালটি পয়েন্ট সাময়িকভাবে অনুপলব্ধ।",
+    p85_loyalty_earn_note: "ডেলিভারি হওয়া অর্ডার মূল্যের প্রতি ₹100-এ 1 পয়েন্ট অর্জন করুন।",
+    p85_loyalty_redeemed_chip: "লয়্যালটি পয়েন্ট",
+    p85_wishlist_price_drop_amount: "দাম {x} কমেছে!",
+    p85_wishlist_price_drop_since: "আপনি সংরক্ষণের পর থেকে {x}% কম"
+  },
+  mr: {
+    p85_loyalty_balance_pill: "इलेक्ट्रोमार्ट लॉयल्टी पॉइंट्स",
+    p85_loyalty_title: "इलेक्ट्रोमार्ट लॉयल्टी रिवॉर्ड्स",
+    p85_redeem_points: "पॉइंट्स रिडीम करा",
+    p85_remove_points: "पॉइंट्स काढा",
+    p85_loyalty_discount_label: "लॉयल्टी पॉइंट्स सूट:",
+    p85_loyalty_applied_msg: "{x} लॉयल्टी पॉइंट्स लागू केले. तुम्ही {y} वाचवले.",
+    p85_loyalty_no_balance_msg: "रिडीम करण्यासाठी डिलिव्हर झालेल्या ऑर्डरवर लॉयल्टी पॉइंट्स मिळवा.",
+    p85_loyalty_max_msg: "तुम्ही कमाल {x} पॉइंट्स रिडीम करू शकता (ऑर्डर सबटोटलच्या 20%).",
+    p85_loyalty_unavailable_msg: "लॉयल्टी पॉइंट्स तात्पुरते उपलब्ध नाहीत.",
+    p85_loyalty_earn_note: "डिलिव्हर झालेल्या ऑर्डर मूल्याच्या प्रत्येक ₹100 वर 1 पॉइंट मिळवा.",
+    p85_loyalty_redeemed_chip: "लॉयल्टी पॉइंट्स",
+    p85_wishlist_price_drop_amount: "किंमत {x} ने घटली!",
+    p85_wishlist_price_drop_since: "तुम्ही जतन केल्यापासून {x}% कमी"
+  },
+  ur: {
+    p85_loyalty_balance_pill: "الیکٹرو مارٹ لائلٹی پوائنٹس",
+    p85_loyalty_title: "الیکٹرو مارٹ لائلٹی انعامات",
+    p85_redeem_points: "پوائنٹس ریڈیم کریں",
+    p85_remove_points: "پوائنٹس ہٹائیں",
+    p85_loyalty_discount_label: "لائلٹی پوائنٹس رعایت:",
+    p85_loyalty_applied_msg: "{x} لائلٹی پوائنٹس لاگو ہوئے۔ آپ نے {y} بچائے۔",
+    p85_loyalty_no_balance_msg: "ریڈیم کرنے کے لیے ڈیلیور شدہ آرڈرز پر لائلٹی پوائنٹس کمائیں۔",
+    p85_loyalty_max_msg: "آپ زیادہ سے زیادہ {x} پوائنٹس ریڈیم کر سکتے ہیں (آرڈر سب ٹوٹل کا 20%)۔",
+    p85_loyalty_unavailable_msg: "لائلٹی پوائنٹس عارضی طور پر دستیاب نہیں ہیں۔",
+    p85_loyalty_earn_note: "ڈیلیور شدہ آرڈر کی قیمت کے ہر ₹100 پر 1 پوائنٹ کمائیں۔",
+    p85_loyalty_redeemed_chip: "لائلٹی پوائنٹس",
+    p85_wishlist_price_drop_amount: "قیمت {x} کم ہو گئی!",
+    p85_wishlist_price_drop_since: "آپ کے محفوظ کرنے کے بعد سے {x}% کم"
+  },
+  pa: {
+    p85_loyalty_balance_pill: "ਇਲੈਕਟ੍ਰੋਮਾਰਟ ਲੌਇਲਟੀ ਪੁਆਇੰਟਸ",
+    p85_loyalty_title: "ਇਲੈਕਟ੍ਰੋਮਾਰਟ ਲੌਇਲਟੀ ਇਨਾਮ",
+    p85_redeem_points: "ਪੁਆਇੰਟਸ ਰੀਡੀਮ ਕਰੋ",
+    p85_remove_points: "ਪੁਆਇੰਟਸ ਹਟਾਓ",
+    p85_loyalty_discount_label: "ਲੌਇਲਟੀ ਪੁਆਇੰਟਸ ਛੂਟ:",
+    p85_loyalty_applied_msg: "{x} ਲੌਇਲਟੀ ਪੁਆਇੰਟਸ ਲਾਗੂ ਕੀਤੇ ਗਏ। ਤੁਸੀਂ {y} ਬਚਾਏ।",
+    p85_loyalty_no_balance_msg: "ਰੀਡੀਮ ਕਰਨ ਲਈ ਡਿਲੀਵਰ ਹੋਏ ਆਰਡਰਾਂ 'ਤੇ ਲੌਇਲਟੀ ਪੁਆਇੰਟਸ ਕਮਾਓ।",
+    p85_loyalty_max_msg: "ਤੁਸੀਂ ਵੱਧ ਤੋਂ ਵੱਧ {x} ਪੁਆਇੰਟਸ ਰੀਡੀਮ ਕਰ ਸਕਦੇ ਹੋ (ਆਰਡਰ ਸਬਟੋਟਲ ਦਾ 20%)।",
+    p85_loyalty_unavailable_msg: "ਲੌਇਲਟੀ ਪੁਆਇੰਟਸ ਅਸਥਾਈ ਤੌਰ 'ਤੇ ਉਪਲਬਧ ਨਹੀਂ ਹਨ।",
+    p85_loyalty_earn_note: "ਡਿਲੀਵਰ ਹੋਏ ਆਰਡਰ ਮੁੱਲ ਦੇ ਹਰ ₹100 'ਤੇ 1 ਪੁਆਇੰਟ ਕਮਾਓ।",
+    p85_loyalty_redeemed_chip: "ਲੌਇਲਟੀ ਪੁਆਇੰਟਸ",
+    p85_wishlist_price_drop_amount: "ਕੀਮਤ {x} ਘਟ ਗਈ!",
+    p85_wishlist_price_drop_since: "ਤੁਹਾਡੇ ਸੰਭਾਲਣ ਤੋਂ ਬਾਅਦ {x}% ਘੱਟ"
+  },
+  gu: {
+    p85_loyalty_balance_pill: "ઇલેક્ટ્રોમાર્ટ લોયલ્ટી પોઇન્ટ્સ",
+    p85_loyalty_title: "ઇલેક્ટ્રોમાર્ટ લોયલ્ટી રિવોર્ડ્સ",
+    p85_redeem_points: "પોઇન્ટ્સ રિડીમ કરો",
+    p85_remove_points: "પોઇન્ટ્સ દૂર કરો",
+    p85_loyalty_discount_label: "લોયલ્ટી પોઇન્ટ્સ ડિસ્કાઉન્ટ:",
+    p85_loyalty_applied_msg: "{x} લોયલ્ટી પોઇન્ટ્સ લાગુ થયા. તમે {y} બચાવ્યા.",
+    p85_loyalty_no_balance_msg: "રિડીમ કરવા માટે ડિલિવર થયેલા ઓર્ડર પર લોયલ્ટી પોઇન્ટ્સ કમાઓ.",
+    p85_loyalty_max_msg: "તમે વધુમાં વધુ {x} પોઇન્ટ્સ રિડીમ કરી શકો છો (ઓર્ડર સબટોટલના 20%).",
+    p85_loyalty_unavailable_msg: "લોયલ્ટી પોઇન્ટ્સ અસ્થાયી રૂપે ઉપલબ્ધ નથી.",
+    p85_loyalty_earn_note: "ડિલિવર થયેલા ઓર્ડર મૂલ્યના દર ₹100 પર 1 પોઇન્ટ કમાઓ.",
+    p85_loyalty_redeemed_chip: "લોયલ્ટી પોઇન્ટ્સ",
+    p85_wishlist_price_drop_amount: "કિંમત {x} ઘટી!",
+    p85_wishlist_price_drop_since: "તમે સાચવ્યા પછી {x}% ઓછું"
+  }
+};
+
+if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
+  Object.keys(PHASE85_LOYALTY_WISHLIST_I18N).forEach((lang) => {
+    if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE85_LOYALTY_WISHLIST_I18N[lang]);
+  });
+}
+

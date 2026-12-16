@@ -15,10 +15,21 @@
    ₹99 fee regardless of what the browser displays.
    ========================================================================== */
 
+const {
+  LOYALTY_INSUFFICIENT_CODE,
+  LOYALTY_REDEMPTION_INR_PER_POINT,
+  LOYALTY_REDEMPTION_LIMIT_CODE,
+  calculateLoyaltyDiscount,
+  calculateMaxRedeemablePoints,
+  validateLoyaltyRedemption
+} = require("./loyaltyLedger");
+
 const PRICE_TAMPER_CODE = "PRICE_TAMPER_DETECTED";
 const INVALID_COUPON_CODE = "INVALID_COUPON";
 const EXPRESS_DELIVERY_FEE = 99;
 const MONEY_TOLERANCE = 0.01;
+const LOYALTY_POINT_FIELDS = ["loyaltyPoints", "redeemLoyaltyPoints", "loyaltyPointsToRedeem", "pointsToRedeem"];
+const LOYALTY_DISCOUNT_FIELDS = ["loyaltyDiscount", "loyaltyRedemptionValue", "loyaltyPointsValue", "loyaltyDiscountAmount"];
 
 const ITEM_PRICE_FIELDS = ["price", "unitPrice", "unit_price", "lineTotal", "line_total"];
 const ORDER_MONEY_FIELDS = {
@@ -163,17 +174,121 @@ function assertCouponIntegrity(params = {}) {
   return { ok: true, code: "", message: "", clientCode, serverCode };
 }
 
+/**
+ * Phase 85 - loyalty redemption integrity.
+ *
+ * The browser may ask to redeem a whole number of loyalty points. The server
+ * alone converts those points into a rupee discount (1 point = Rs 1) and caps
+ * the redemption at 20% of subtotal. Any non-integer/negative request or a
+ * client-claimed discount that disagrees with the server conversion is a
+ * tamper attempt (`PRICE_TAMPER_DETECTED`).
+ */
+function assertLoyaltyRedemptionIntegrity(params = {}) {
+  const body = params.body && typeof params.body === "object" ? params.body : {};
+  const mismatches = [];
+  const presentPointValues = [];
+  let points = 0;
+
+  LOYALTY_POINT_FIELDS.forEach((field) => {
+    if (!Object.prototype.hasOwnProperty.call(body, field)) return;
+    const raw = body[field];
+    if (raw === undefined || raw === null || raw === "") return;
+    presentPointValues.push({ field, raw });
+  });
+
+  if (presentPointValues.length > 0) {
+    const first = Number(presentPointValues[0].raw);
+    if (!Number.isFinite(first) || !Number.isInteger(first) || first < 0) {
+      mismatches.push({
+        scope: "order",
+        field: presentPointValues[0].field,
+        clientValue: presentPointValues[0].raw,
+        serverValue: 0
+      });
+    } else {
+      points = first;
+    }
+  }
+
+  presentPointValues.forEach(({ field, raw }) => {
+    const numeric = Number(raw);
+    if (!Number.isFinite(numeric) || !Number.isInteger(numeric) || numeric < 0 || numeric !== points) {
+      if (!mismatches.some((entry) => entry.field === field)) {
+        mismatches.push({
+          scope: "order",
+          field,
+          clientValue: raw,
+          serverValue: points
+        });
+      }
+    }
+  });
+
+  const serverDiscount = calculateLoyaltyDiscount(points);
+  LOYALTY_DISCOUNT_FIELDS.forEach((field) => {
+    if (!Object.prototype.hasOwnProperty.call(body, field)) return;
+    const raw = body[field];
+    if (raw === undefined || raw === null || raw === "") return;
+    const clientValue = toMoney(raw);
+    if (clientValue === null || amountsDiffer(clientValue, serverDiscount)) {
+      mismatches.push({
+        scope: "order",
+        field,
+        clientValue: raw,
+        serverValue: serverDiscount
+      });
+    }
+  });
+
+  if (mismatches.length > 0) {
+    return {
+      ok: false,
+      code: PRICE_TAMPER_CODE,
+      message: "The loyalty points or discount submitted with this order did not match ElectroMart server rules. Refresh your cart and try again.",
+      points: 0,
+      discount: 0,
+      mismatches
+    };
+  }
+
+  return {
+    ok: true,
+    code: "",
+    message: "",
+    points,
+    discount: serverDiscount,
+    mismatches: []
+  };
+}
+
+/**
+ * Phase 85 - validate a parsed redemption against the server-owned ledger and
+ * the 20% subtotal cap. Call inside the write lock before deducting points.
+ */
+function authorizeLoyaltyRedemption(db, params = {}) {
+  return validateLoyaltyRedemption(db, params);
+}
+
 module.exports = {
   EXPRESS_DELIVERY_FEE,
   INVALID_COUPON_CODE,
   ITEM_PRICE_FIELDS,
+  LOYALTY_DISCOUNT_FIELDS,
+  LOYALTY_INSUFFICIENT_CODE,
+  LOYALTY_POINT_FIELDS,
+  LOYALTY_REDEMPTION_INR_PER_POINT,
+  LOYALTY_REDEMPTION_LIMIT_CODE,
   MONEY_TOLERANCE,
   ORDER_MONEY_FIELDS,
   PRICE_TAMPER_CODE,
   SERVER_ONLY_AMOUNT_FIELDS,
   amountsDiffer,
   assertCouponIntegrity,
+  assertLoyaltyRedemptionIntegrity,
   assertServerPricedOrder,
+  authorizeLoyaltyRedemption,
+  calculateLoyaltyDiscount,
+  calculateMaxRedeemablePoints,
   normalizeCouponCode,
   resolveDeliverySpeed,
   resolveExpressDeliveryFee,

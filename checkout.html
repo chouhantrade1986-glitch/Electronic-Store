@@ -402,6 +402,19 @@
           <button id="removeCouponBtn" type="button" class="remove-coupon-btn" hidden data-i18n="p82_remove_coupon">Remove coupon</button>
         </div>
 
+        <!-- Phase 85: loyalty points balance pill + 1-click redemption -->
+        <div class="em-loyalty-box" id="checkoutLoyaltyBox">
+          <div class="em-loyalty-box-head">
+            <span class="em-loyalty-pill" id="loyaltyBalancePill">
+              <span aria-hidden="true">&#9733;</span>
+              <span data-i18n="p85_loyalty_balance_pill">ElectroMart Loyalty Points</span>:
+              <strong id="loyaltyBalanceValue">0</strong>
+            </span>
+            <button type="button" id="applyLoyaltyBtn" class="em-loyalty-redeem-btn" data-i18n="p85_redeem_points" aria-pressed="false">Redeem Points</button>
+          </div>
+          <p id="loyaltyRedeemMessage" class="em-loyalty-message" role="status" aria-live="polite"></p>
+        </div>
+
         <div class="amz-instrument-chips-wrap">
           <p class="amz-instrument-chips-title" data-i18n="p61_instruments_title">Applied payment instruments</p>
           <div id="checkoutInstrumentChips" class="amz-instrument-chips" aria-live="polite">
@@ -414,6 +427,7 @@
 
         <p id="discountRow" hidden><span>Discount:</span> <strong id="discountValue">&#8377;0</strong></p>
         <p id="checkoutExchangeDiscountRow" class="checkout-exchange-discount-row" hidden><span data-i18n="exchange_discount">Exchange Discount:</span> <strong id="checkoutExchangeDiscountValue" style="color: #007600;">-₹0</strong></p>
+        <p id="loyaltyDiscountRow" class="em-loyalty-discount-row" hidden><span data-i18n="p85_loyalty_discount_label">Loyalty Points Discount:</span> <strong id="loyaltyDiscountValue" style="color: #b45309;">-&#8377;0</strong></p>
         <p><span data-i18n="items">Items:</span> <strong id="summaryItems">0</strong></p>
         <p><span id="checkoutSubtotalLabel" data-i18n="cart_subtotal">Subtotal (Excl. Tax):</span> <strong id="subtotalValue">₹0</strong></p>
         <p><span data-i18n="shipping">Shipping:</span> <strong id="shippingValue">₹0</strong></p>

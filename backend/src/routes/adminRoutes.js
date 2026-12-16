@@ -31,6 +31,10 @@ const {
 } = require("../lib/phoneVerificationAutomation");
 const { executePhoneVerificationAutomationJob } = require("../lib/phoneVerificationAutomationJob");
 const {
+  creditLoyaltyForDeliveredOrder,
+  refundLoyaltyForCancelledOrder
+} = require("../lib/loyaltyLedger");
+const {
   releaseInventoryForOrder,
   reReserveInventoryForOrder
 } = require("../lib/orderCommerce");
@@ -113,7 +117,7 @@ function asNumber(value) {
 
 function persistAdminMutation(db, collections) {
   if (isSqliteOrderPaymentQueriesEnabled()) {
-    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations"].includes(collection))) {
+    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "loyaltyLedger"].includes(collection))) {
       writeDb(db);
       return;
     }
@@ -1257,6 +1261,11 @@ router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
       ].filter(Boolean);
       currentOrder.updatedAt = at;
 
+      // Phase 85: credit loyalty points once when the order reaches Delivered.
+      const loyaltyCredit = status === "delivered"
+        ? creditLoyaltyForDeliveredOrder(currentDb, currentOrder, { at })
+        : null;
+
       const notification = status !== previousStatus
         ? await dispatchOrderStatusNotification(currentDb, currentOrder, {
           eventKey: status,
@@ -1293,7 +1302,8 @@ router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
         "orders",
         "orderNotifications",
         "adminAuditTrail",
-        "users"
+        "users",
+        ...(loyaltyCredit && loyaltyCredit.credited ? ["loyaltyLedger"] : [])
       ]);
 
       return {
@@ -1301,7 +1311,15 @@ router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
         body: {
           ...withNormalizedOrderStatusHistory(currentOrder),
           ...normalizeTracking(currentOrder),
-          notification
+          notification,
+          ...(loyaltyCredit ? {
+            loyalty: {
+              credited: Boolean(loyaltyCredit.credited),
+              duplicate: Boolean(loyaltyCredit.duplicate),
+              points: Number(loyaltyCredit.points || 0),
+              balance: loyaltyCredit.balance !== undefined ? Number(loyaltyCredit.balance) : undefined
+            }
+          } : {})
         }
       };
     });
@@ -1433,6 +1451,18 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
         });
       }
 
+      // Phase 85: credit points once on Delivered and refund once on cancel.
+      const loyaltyCredit = currentPreviousStatus !== status && status === "delivered"
+        ? creditLoyaltyForDeliveredOrder(currentDb, currentOrder, {
+          at: new Date().toISOString()
+        })
+        : null;
+      const loyaltyRefund = currentPreviousStatus !== "cancelled" && status === "cancelled"
+        ? refundLoyaltyForCancelledOrder(currentDb, currentOrder, {
+          at: new Date().toISOString()
+        })
+        : null;
+
       const notification = currentPreviousStatus !== status
         ? await dispatchOrderStatusNotification(currentDb, currentOrder, {
           eventKey: status,
@@ -1491,13 +1521,26 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
         "users",
         "giftCards",
         "giftCardRedemptions",
-        "paymentSourceReservations"
+        "paymentSourceReservations",
+        ...(loyaltyCredit && loyaltyCredit.credited ? ["loyaltyLedger"] : []),
+        ...(loyaltyRefund && loyaltyRefund.refunded ? ["loyaltyLedger"] : [])
       ]);
       return {
         status: 200,
         body: {
           ...withNormalizedOrderStatusHistory(currentOrder),
-          notification
+          notification,
+          ...(loyaltyCredit ? {
+            loyalty: {
+              credited: Boolean(loyaltyCredit.credited),
+              duplicate: Boolean(loyaltyCredit.duplicate),
+              points: Number(loyaltyCredit.points || 0),
+              balance: loyaltyCredit.balance !== undefined ? Number(loyaltyCredit.balance) : undefined
+            }
+          } : {}),
+          ...(loyaltyRefund && loyaltyRefund.refunded
+            ? { loyaltyRefund: { points: loyaltyRefund.points, balance: loyaltyRefund.balance } }
+            : {})
         }
       };
     });

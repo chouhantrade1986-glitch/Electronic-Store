@@ -1078,6 +1078,64 @@ function saveWishlistIds(ids) {
   }
 }
 
+// Phase 85: snapshot the catalog price when an item is saved so wishlist.html
+// can prove a real price drop (current price < savedPrice).
+const WISHLIST_PRICE_SNAPSHOT_KEY = "electromart_wishlist_price_snapshots_v1";
+
+function loadWishlistPriceSnapshots() {
+  try {
+    const raw = localStorage.getItem(WISHLIST_PRICE_SNAPSHOT_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+function resolveWishlistSnapshotPrice(productId) {
+  const id = String(productId || "").trim();
+  if (!id) return null;
+  let product = window.EM_CATALOG_MAP && window.EM_CATALOG_MAP[id];
+  if (!product && Array.isArray(window.EM_CATALOG)) {
+    product = window.EM_CATALOG.find((item) => item && String(item.id) === id);
+  }
+  if (!product) {
+    try {
+      const raw = localStorage.getItem(CATALOG_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      if (parsed && typeof parsed === "object") product = parsed[id];
+    } catch (error) {}
+  }
+  const price = Number(product && (product.price !== undefined ? product.price : product.currentPrice));
+  return Number.isFinite(price) && price >= 0 ? price : null;
+}
+
+function recordWishlistPriceSnapshot(productId, explicitPrice) {
+  const id = String(productId || "").trim();
+  if (!id) return;
+  const price = explicitPrice !== undefined && Number.isFinite(Number(explicitPrice))
+    ? Number(explicitPrice)
+    : resolveWishlistSnapshotPrice(id);
+  if (!Number.isFinite(price) || price < 0) return;
+  try {
+    const snapshots = loadWishlistPriceSnapshots();
+    snapshots[id] = { savedPrice: price, savedAt: new Date().toISOString() };
+    localStorage.setItem(WISHLIST_PRICE_SNAPSHOT_KEY, JSON.stringify(snapshots));
+  } catch (error) {}
+}
+
+function removeWishlistPriceSnapshot(productId) {
+  const id = String(productId || "").trim();
+  if (!id) return;
+  try {
+    const snapshots = loadWishlistPriceSnapshots();
+    if (Object.prototype.hasOwnProperty.call(snapshots, id)) {
+      delete snapshots[id];
+      localStorage.setItem(WISHLIST_PRICE_SNAPSHOT_KEY, JSON.stringify(snapshots));
+    }
+  } catch (error) {}
+}
+
 function isWishlisted(productId) {
   return loadWishlistIds().includes(String(productId));
 }
@@ -1090,9 +1148,11 @@ function toggleWishlist(productId) {
   const ids = loadWishlistIds();
   if (ids.includes(key)) {
     saveWishlistIds(ids.filter((item) => item !== key));
+    removeWishlistPriceSnapshot(key);
     return false;
   }
   saveWishlistIds([key, ...ids]);
+  recordWishlistPriceSnapshot(key);
   return true;
 }
 

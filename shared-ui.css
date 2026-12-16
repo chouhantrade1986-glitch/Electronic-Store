@@ -316,3 +316,67 @@ button {
     grid-template-columns: 1fr !important;
   }
 }
+
+/* Phase 85: ElectroMart loyalty points pill, checkout redeem widget */
+.em-loyalty-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+  width: fit-content;
+}
+
+.em-loyalty-pill strong {
+  color: #b45309;
+  font-weight: 800;
+}
+
+.em-loyalty-box {
+  border: 1px solid #fed7aa;
+  background: #fffbf5;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.em-loyalty-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.em-loyalty-redeem-btn {
+  border: 1px solid #b45309;
+  background: #fff7ed;
+  color: #9a3412;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.em-loyalty-redeem-btn:hover:not(:disabled) {
+  background: #ffedd5;
+}
+
+.em-loyalty-redeem-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.em-loyalty-message {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  color: #7c2d12;
+  line-height: 1.35;
+}

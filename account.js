@@ -2353,6 +2353,33 @@ function setupAddressesManagement() {
 requireAuthSession();
 loadProfile();
 syncProfileFromBackend();
+
+async function loadLoyaltyBalance() {
+  const session = readSession();
+  const balanceEl = document.getElementById("accountLoyaltyBalance");
+  if (!balanceEl) {
+    return;
+  }
+  if (!session || !session.token) {
+    balanceEl.textContent = "0";
+    return;
+  }
+  try {
+    const response = await fetch(`${API_BASE_URL}/loyalty/balance`, {
+      headers: { Authorization: `Bearer ${session.token}` },
+      cache: "no-store"
+    });
+    const data = await response.json().catch(() => ({}));
+    const balance = Number(data.balance);
+    if (response.ok && Number.isFinite(balance) && balance >= 0) {
+      balanceEl.textContent = String(Math.floor(balance));
+    }
+  } catch (error) {
+    /* keep the subtle default pill when the API is unreachable */
+  }
+}
+
+loadLoyaltyBalance();
 loadNotificationPreferences();
 loadSecurityCenter();
 loadOrderNotifications();
