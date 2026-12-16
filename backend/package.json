@@ -23,6 +23,8 @@
     "backup:db:dry": "node scripts/backup-db.js --dry-run",
     "preflight:prod": "node scripts/preflight-check.js",
     "preflight:prod:audit": "node scripts/preflight-check.js --audit",
+    "security:audit": "node scripts/security-audit.js",
+    "security:audit:live": "node scripts/security-audit.js --url https://electromart-k4oy.onrender.com",
     "job:backup:restore-drill": "node src/jobs/runBackupRestoreDrill.js",
     "job:restore:drill": "node src/jobs/runDatastoreRestoreDrill.js",
     "job:load-test": "node src/jobs/runLoadTest.js",

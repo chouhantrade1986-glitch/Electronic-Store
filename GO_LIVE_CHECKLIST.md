@@ -683,4 +683,57 @@ curl -s https://api.electromart.in/api/metrics
 
 ---
 
+## 22. Running Automated Defensive Security Audits / स्वचालित रक्षात्मक सुरक्षा ऑडिट चलाना (Phase 84)
+
+> **Why this exists / उद्देश्य:** ElectroMart ships a self-contained, strictly non-destructive defensive security audit so every release can prove its hardening still holds — without touching production data. **Phase 84** in the roadmap; Phase 83 occupies Section 21, so this is the next free section number.
+
+### 22.1 Two audit modes
+
+- [ ] `npm --prefix backend run security:audit` → **Isolated in-process audit (default)**. Boots the real `createApp()` against an in-memory datastore (readDb/writeDb replaced before the Express app loads) — `backend/src/data/db.json` is never read or written.
+- [ ] `npm --prefix backend run security:audit -- --url https://electromart-k4oy.onrender.com` (or the shortcut `npm --prefix backend run security:audit:live`) → **Remote live header & exposure probe**. Strictly read-only `GET` requests against a live URL.
+- [ ] `--json` prints the machine-readable report; `--timeout <ms>` sets the remote per-request timeout (default 30000 ms, one retry on a cold-start timeout).
+
+### 22.2 Isolated controls (12)
+
+- [ ] **Security headers:** `Content-Security-Policy` (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera/microphone disabled).
+- [ ] **HSTS:** `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload` present in the production profile.
+- [ ] **Readiness:** `GET /api/health/ready` answers `200` with `ok: true`.
+- [ ] **Strict CORS:** untrusted `Origin: https://evil.example` → `403 CORS_ORIGIN_DENIED`; `https://electromart.in` → `200` with matching `Access-Control-Allow-Origin`.
+- [ ] **Open-redirect blocking:** `/api/auth/redirect-check` rejects `https://evil.com`, `//evil.com` and `javascript:alert(1)` (safe:false, target `/`).
+- [ ] **Admin analytics protection:** anonymous `401`, customer `403`, admin without 2FA `403 ADMIN_2FA_SESSION_REQUIRED`, 2FA admin `200` on `/api/admin/analytics/summary`.
+- [ ] **Admin coupons protection:** anonymous `401`, admin without 2FA `403 ADMIN_2FA_SESSION_REQUIRED`, 2FA admin `200` on `/api/admin/coupons`.
+- [ ] **IDOR — orders:** owner `200`, another shopper `403 FORBIDDEN_RESOURCE_ACCESS` on `/api/orders/:id`.
+- [ ] **IDOR — invoices:** owner `200`, another shopper `403 FORBIDDEN_RESOURCE_ACCESS` on `/api/invoices/:id`.
+- [ ] **Price tamper:** a client-edited order total is rejected with `400 PRICE_TAMPER_DETECTED`.
+- [ ] **Rate limiting:** the 11th `/api/auth/me` request in the window answers `429 RATE_LIMIT_EXCEEDED` with `Retry-After` ≥ 1 s.
+- [ ] **Static sensitive files:** `/backend/.env`, `/backend/src/data/db.json`, `/render.yaml` and `/package.json` answer `403`/`404` (never `200`).
+
+### 22.3 Remote probe checks (5)
+
+- [ ] **HTTPS transport:** the target URL uses `https://`.
+- [ ] **HTTP → HTTPS redirect:** the `http://` variant answers `301`/`302`/`307`/`308` pointing at `https://…`.
+- [ ] **Public security headers:** CSP, X-Frame-Options `DENY`, nosniff, Referrer-Policy, Permissions-Policy and HSTS on the HTML response.
+- [ ] **Sensitive path exposure:** `/backend/.env`, `/backend/src/data/db.json` and `/render.yaml` are not publicly served.
+- [ ] **Readiness status:** `GET /api/health/ready` answers `200` with `ok: true`.
+
+### 22.4 Scorecard & exit codes
+
+- [ ] Output is a clear PASS/FAIL table with one row per control, a category column, the detail, and a **security score percentage** (`passed / total`).
+- [ ] Exit code **0** only when every control passes (100%); **1** when any defence regresses; **2** on a CLI usage error.
+- [ ] The remote probe sends only read-only `GET`/`HEAD` requests with no body, no auth token, and stays within a handful of requests so it never trips rate limits or writes data.
+
+### 22.5 Safety guarantees
+
+- [ ] The isolated audit refuses to run if the Express app was already loaded in the process without the in-memory datastore stub.
+- [ ] No production file is mutated: `backend/src/data/db.json`, `db.json.bak`, `backend/.env`, `opencode.json` and `openconfig.json` remain untouched; `stash@{0}` is preserved.
+- [ ] `security-audit.js` comments and output use only ElectroMart branding.
+
+### 22.6 Final Phase 84 gates
+
+- [ ] `npm --prefix backend run security:audit` → **12/12 PASS (100%)**, exit code 0.
+- [ ] `backend/tests/phase84-security-audit.test.js` → **10/10 PASS**.
+- [ ] `node scratch/run_all_tests.js` → **111/111**, `npm --prefix backend run test:unit` → **298/298**, `npm run smoke:baseline:verify` → **13/13**, brand safety → **PASS** (कुल **409/409**)।
+
+---
+
 **ElectroMart — GO LIVE ✅ / इलेक्ट्रोमार्ट — गो लाइव ✅**
