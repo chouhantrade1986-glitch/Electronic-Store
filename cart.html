@@ -128,13 +128,14 @@
       </div>
 
       <div class="coupon-box" id="cartCouponBox">
-        <label for="couponInput" data-i18n="coupon_code">Coupon code</label>
+        <h2 class="coupon-box-title" data-i18n="p82_apply_promo_title">Apply Promo Code</h2>
+        <label for="couponInput" data-i18n="p82_promo_label">Promo code</label>
         <div class="coupon-row">
-          <input id="couponInput" type="text" placeholder="SAVE10" />
-          <button id="applyCouponBtn" type="button" data-i18n="apply">Apply</button>
+          <input id="couponInput" type="text" placeholder="SAVE10" data-i18n-placeholder="p82_promo_placeholder" />
+          <button id="applyCouponBtn" type="button" data-i18n="p82_apply">Apply</button>
         </div>
         <p id="couponMessage" class="coupon-message"></p>
-        <button id="removeCouponBtn" type="button" class="remove-coupon-btn" hidden>Remove coupon</button>
+        <button id="removeCouponBtn" type="button" class="remove-coupon-btn" hidden data-i18n="p82_remove_coupon">Remove coupon</button>
       </div>
 
       <div id="orderSummaryBlock" class="amz-order-summary-block">

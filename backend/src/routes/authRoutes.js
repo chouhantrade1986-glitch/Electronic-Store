@@ -964,7 +964,7 @@ router.post("/admin/login", piiEncryption, adminLoginLimiter, async (req, res) =
     }, { requestId: req.requestId });
 
     return res.json({
-      token: signToken(user),
+      token: signToken(user, { adminTwoFactorVerified: true, adminTwoFactorVerifiedAt: new Date().toISOString() }),
       user: authUserPayload(user),
       twoFactorVerified: true,
       channel: otpChannel,

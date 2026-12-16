@@ -28,6 +28,21 @@ const LOCK_BYPASS_RULES = [
     pattern: /^\/api\/admin\/orders\/[^/]+\/shipment\/?$/i
   },
   {
+    // Phase 82: promo validation is a read-only POST; holding the global write
+    // lock would serialise every shopper's promo check behind order writes.
+    method: "POST",
+    pattern: /^\/api\/coupons\/validate\/?$/i
+  },
+  {
+    // Phase 82: Seller Central promo create/update takes the write lock itself.
+    method: "POST",
+    pattern: /^\/api\/admin\/coupons\/?$/i
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/api\/admin\/coupons\/[^/]+\/?$/i
+  },
+  {
     method: "PATCH",
     pattern: /^\/api\/orders\/[^/]+\/cancel\/?$/i
   },

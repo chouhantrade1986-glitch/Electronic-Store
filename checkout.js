@@ -722,6 +722,10 @@ function loadCartMap() {
 function saveCartMap(cartMap) {
   try {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartMap));
+    // Phase 82: completing or emptying the cart clears the recovery banner.
+    if (!cartMap || Object.keys(cartMap).length === 0) {
+      localStorage.removeItem("electromart_abandoned_cart_v1");
+    }
   } catch (error) {
     return;
   }
@@ -1164,6 +1168,68 @@ function evaluateCoupon(code, subtotal, shipping) {
   };
 }
 
+/* ==========================================================================
+   Phase 82 — server-validated promo codes on checkout
+   The apply button asks the backend for the authoritative discount before the
+   code is stored. Cached server figures keep the summary exact; a cart change
+   invalidates them so the shopper re-applies instead of seeing a stale total.
+   ========================================================================== */
+async function requestServerCouponValidation(code, rows, shipping) {
+  let apiBase = "";
+  try {
+    apiBase = await resolveApiBaseUrl();
+  } catch (error) {
+    return null;
+  }
+  try {
+    const response = await fetch(`${apiBase}/coupons/validate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        code,
+        shipping,
+        items: rows.map((row) => ({
+          productId: String(row.productId || row.id),
+          quantity: Math.max(1, Math.floor(Number(row.quantity) || 1))
+        }))
+      })
+    });
+    const data = await response.json().catch(() => null);
+    return data && typeof data === "object" ? data : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function resolveCouponWithServerState(couponState, baseCoupon, subtotal, shipping) {
+  if (!couponState || !couponState.code) return baseCoupon;
+  const normalized = normalizeCouponCode(couponState.code);
+  const hasServerAmount = couponState.serverDiscount !== undefined
+    && couponState.serverDiscount !== null
+    && Number.isFinite(Number(couponState.serverDiscount));
+  if (!hasServerAmount) return baseCoupon;
+
+  const totalsMatch = Math.abs(Number(couponState.serverSubtotal) - subtotal) <= 0.01
+    && Math.abs(Number(couponState.serverShipping) - shipping) <= 0.01;
+
+  if (!totalsMatch) {
+    if (COUPONS[normalized]) return baseCoupon;
+    return {
+      code: normalized,
+      valid: false,
+      amount: 0,
+      message: `Re-apply ${normalized} after changing your cart.`
+    };
+  }
+
+  return {
+    code: normalized,
+    valid: true,
+    amount: Math.max(0, Math.min(subtotal + shipping, Number(couponState.serverDiscount) || 0)),
+    message: couponState.serverMessage || `${normalized} applied`
+  };
+}
+
 function fallbackImage() {
   return fallbackCatalogImage;
 }
@@ -1415,7 +1481,12 @@ function getPricingBreakdown(rows) {
   const expressFee = itemCount > 0 && getDeliverySpeed() === "express" ? 99 : 0;
   const shipping = baseShipping + expressFee;
   const couponState = loadCouponState();
-  const coupon = evaluateCoupon(couponState?.code || "", subtotal, shipping);
+  const coupon = resolveCouponWithServerState(
+    couponState,
+    evaluateCoupon(couponState?.code || "", subtotal, shipping),
+    subtotal,
+    shipping
+  );
   const appliedCoupon = COUPONS[coupon.code] || null;
   const nonShippingDiscount = coupon.valid && appliedCoupon?.type !== "shipping" ? coupon.amount : 0;
   const discountRatio = subtotal > 0 ? Math.max(0, 1 - (nonShippingDiscount / subtotal)) : 1;
@@ -2841,22 +2912,68 @@ document.querySelectorAll('input[name="deliverySpeed"]').forEach((input) => {
 });
 
 if (applyCouponBtn) {
-  applyCouponBtn.addEventListener("click", () => {
+  applyCouponBtn.addEventListener("click", async () => {
     const code = normalizeCouponCode(couponInput?.value || "");
-    const breakdown = getPricingBreakdown(currentCheckoutRows);
-    const coupon = evaluateCoupon(code, breakdown.subtotal, breakdown.shipping);
-    if (!coupon.code) {
+    if (!code) {
       clearCouponState();
-    } else if (!COUPONS[coupon.code]) {
-      if (couponMessage) {
-        couponMessage.textContent = coupon.message;
-        couponMessage.classList.add("error");
-      }
+      renderSummary(currentCheckoutRows);
       return;
-    } else {
-      saveCouponState({ code: coupon.code });
     }
-    renderSummary(currentCheckoutRows);
+    const breakdown = getPricingBreakdown(currentCheckoutRows);
+    const localCoupon = evaluateCoupon(code, breakdown.subtotal, breakdown.shipping);
+
+    if (couponMessage) {
+      couponMessage.textContent = "Checking promo code…";
+      couponMessage.classList.remove("error");
+    }
+    applyCouponBtn.disabled = true;
+    try {
+      const server = await requestServerCouponValidation(
+        code,
+        currentCheckoutRows,
+        breakdown.shipping
+      );
+      if (!server) {
+        if (!localCoupon.valid) {
+          if (couponMessage) {
+            couponMessage.textContent = localCoupon.message;
+            couponMessage.classList.add("error");
+          }
+          return;
+        }
+        saveCouponState({ code: localCoupon.code });
+        renderSummary(currentCheckoutRows);
+        return;
+      }
+
+      if (server.valid !== true) {
+        clearCouponState();
+        renderSummary(currentCheckoutRows);
+        if (couponMessage) {
+          couponMessage.textContent = server.message || "This promo code is not valid on ElectroMart.";
+          couponMessage.classList.add("error");
+        }
+        return;
+      }
+
+      const appliedCode = normalizeCouponCode(
+        server.couponCode || (server.coupon && server.coupon.code) || code
+      );
+      saveCouponState({
+        code: appliedCode,
+        serverDiscount: Number(server.discount || 0),
+        serverSubtotal: Number(server.subtotal !== undefined ? server.subtotal : breakdown.subtotal),
+        serverShipping: Number(server.shipping !== undefined ? server.shipping : breakdown.shipping),
+        serverMessage: server.message || `${appliedCode} applied`
+      });
+      renderSummary(currentCheckoutRows);
+      if (couponMessage) {
+        couponMessage.textContent = server.message || `${appliedCode} applied`;
+        couponMessage.classList.remove("error");
+      }
+    } finally {
+      applyCouponBtn.disabled = false;
+    }
   });
 }
 

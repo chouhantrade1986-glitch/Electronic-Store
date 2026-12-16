@@ -1,74 +1,26 @@
 const TAX_RATE = 0.18;
 const BASE_SHIPPING_CHARGE = 19;
 
-const COUPONS = {
-  SAVE10: {
-    label: "10% off up to Rs 500",
-    type: "percent",
-    value: 10,
-    maxDiscount: 500,
-    minSubtotal: 500,
-    category: "all",
-    description: "Get 10% instant discount up to Rs 500 on all electronics orders above Rs 500."
-  },
-  FREESHIP: {
-    label: "Free standard shipping",
-    type: "shipping",
-    value: BASE_SHIPPING_CHARGE,
-    minSubtotal: 0,
-    category: "all",
-    description: "Enjoy zero shipping charges on your order with no minimum spend."
-  },
-  WELCOME250: {
-    label: "Rs 250 off on orders above Rs 2,000",
-    type: "flat",
-    value: 250,
-    minSubtotal: 2000,
-    category: "all",
-    description: "Flat Rs 250 discount on your purchase of Rs 2,000 or more."
-  },
-  ELECTRO500: {
-    label: "Rs 500 off on orders above Rs 5,000",
-    type: "flat",
-    value: 500,
-    minSubtotal: 5000,
-    category: "all",
-    description: "Mega savings: flat Rs 500 off on orders of Rs 5,000 and above."
-  },
-  AUDIO15: {
-    label: "15% off audio gear up to Rs 750",
-    type: "percent",
-    value: 15,
-    maxDiscount: 750,
-    minSubtotal: 1500,
-    category: "audio",
-    description: "Save 15% up to Rs 750 on premium headphones, earbuds, and speakers."
-  },
-  LAPTOP1000: {
-    label: "Rs 1,000 flat discount on laptops & computers",
-    type: "flat",
-    value: 1000,
-    minSubtotal: 25000,
-    category: "laptops",
-    description: "Flat Rs 1,000 discount on flagship laptops, desktops, and computing rigs."
-  },
-  TECH100: {
-    label: "Rs 100 off on tech accessories",
-    type: "flat",
-    value: 100,
-    minSubtotal: 999,
-    category: "accessories",
-    description: "Save Rs 100 on cables, chargers, cases, and tech peripherals above Rs 999."
-  },
-  PRIMEEXTRA: {
-    label: "Extra Rs 300 off on orders above Rs 3,500",
-    type: "flat",
-    value: 300,
-    minSubtotal: 3500,
-    category: "all",
-    description: "Special savings bonus: Rs 300 off on carts over Rs 3,500."
-  }
-};
+const {
+  evaluateCouponAgainstList,
+  getDefaultCoupons
+} = require("./couponEngine");
+
+// Phase 82: the promo catalogue now lives in couponEngine so the storefront
+// validation endpoint and order creation can never disagree. The legacy
+// `COUPONS` map stays exported for the Phase 47 contracts.
+const COUPONS = getDefaultCoupons().reduce((accumulator, coupon) => {
+  accumulator[coupon.code] = {
+    label: coupon.label,
+    type: coupon.discountType,
+    value: coupon.discountValue,
+    maxDiscount: coupon.maxDiscountCap,
+    minSubtotal: coupon.minOrderAmount,
+    category: coupon.category,
+    description: coupon.description
+  };
+  return accumulator;
+}, {});
 
 function listPublicCoupons() {
   return Object.entries(COUPONS).map(([code, c]) => ({
@@ -159,55 +111,19 @@ function isPurchasableProduct(product) {
   return status === "active";
 }
 
-function evaluateCoupon(code, subtotal, shipping) {
+function evaluateCoupon(code, subtotal, shipping, coupons) {
   const normalized = normalizeCouponCode(code);
-  const safeSubtotal = roundCurrency(subtotal);
-  const safeShipping = roundCurrency(shipping);
-  const coupon = COUPONS[normalized];
-
-  if (!normalized) {
-    return { code: "", valid: false, amount: 0, coupon: null, message: "" };
-  }
-
-  if (!coupon) {
-    return {
-      code: normalized,
-      valid: false,
-      amount: 0,
-      coupon: null,
-      message: "Invalid coupon code."
-    };
-  }
-
-  if (safeSubtotal < Number(coupon.minSubtotal || 0)) {
-    const remaining = roundCurrency(Number(coupon.minSubtotal || 0) - safeSubtotal);
-    return {
-      code: normalized,
-      valid: false,
-      amount: 0,
-      coupon,
-      message: `Add Rs ${remaining.toFixed(2)} more to use ${normalized}.`
-    };
-  }
-
-  let amount = 0;
-  if (coupon.type === "percent") {
-    amount = safeSubtotal * (Number(coupon.value || 0) / 100);
-    if (coupon.maxDiscount) {
-      amount = Math.min(amount, Number(coupon.maxDiscount));
-    }
-  } else if (coupon.type === "flat") {
-    amount = Number(coupon.value || 0);
-  } else if (coupon.type === "shipping") {
-    amount = Math.min(safeShipping, Number(coupon.value || 0));
-  }
-
+  const list = Array.isArray(coupons) && coupons.length
+    ? coupons
+    : getDefaultCoupons();
+  const result = evaluateCouponAgainstList(normalized, subtotal, shipping, list);
   return {
-    code: normalized,
-    valid: true,
-    amount: roundCurrency(Math.min(safeSubtotal + safeShipping, Math.max(0, amount))),
-    coupon,
-    message: `${normalized} applied: ${coupon.label}`
+    code: result.code,
+    valid: result.valid,
+    amount: result.amount,
+    reason: result.reason || "",
+    coupon: result.coupon,
+    message: result.message
   };
 }
 
@@ -287,13 +203,16 @@ function buildOrderPricing(items, products, options = {}) {
   const subtotal = roundCurrency(enrichedItems.reduce((sum, item) => sum + item.lineTotal, 0));
   const expressFee = roundCurrency(Math.max(0, Number(options.expressFee || 0)));
   const shipping = roundCurrency(enrichedItems.length ? BASE_SHIPPING_CHARGE + expressFee : 0);
-  const couponResult = evaluateCoupon(options.couponCode, subtotal, shipping);
+  const couponResult = evaluateCoupon(options.couponCode, subtotal, shipping, options.coupons);
 
   if (normalizeCouponCode(options.couponCode) && !couponResult.valid) {
     return {
       ok: false,
       status: 400,
-      message: couponResult.message || "Invalid coupon code."
+      code: couponResult.reason === "min_order" ? "COUPON_MIN_ORDER" : "INVALID_COUPON",
+      reason: couponResult.reason || "invalid",
+      message: couponResult.message || "Invalid coupon code.",
+      coupon: couponResult
     };
   }
 

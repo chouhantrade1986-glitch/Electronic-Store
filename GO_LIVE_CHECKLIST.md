@@ -594,4 +594,41 @@ curl -s https://api.electromart.in/api/metrics
 
 ---
 
+## 20. Server-Validated Promo Coupons & Cart Retention / सर्वर-सत्यापित प्रोमो कूपन व कार्ट रिटेंशन (Phase 82)
+
+### 20.1 Coupon engine
+
+- [ ] `backend/src/lib/couponEngine.js` हर coupon को `code`, `discountType` (`percent`/`flat`), `discountValue`, `minOrderAmount`, `maxDiscountCap`, `expiresAt`, `usageLimit`, `usedCount`, `active` के साथ सत्यापित करता है।
+- [ ] `percent` coupon पर `maxDiscountCap` लागू होता है, `flat` coupon ठीक उतनी रुपये राशि घटाता है, और कोई भी discount subtotal + shipping से बड़ा नहीं हो सकता।
+- [ ] expired, exhausted (`usedCount >= usageLimit`), inactive और unknown codes `400 INVALID_COUPON` पाते हैं; minimum order से नीचे `400 COUPON_MIN_ORDER` और "Add Rs X more" संदेश।
+- [ ] लॉन्च ऑफ़र SAVE10, FREESHIP, WELCOME250, ELECTRO500, AUDIO15, LAPTOP1000, TECH100, PRIMEEXTRA पहले जैसे व्यवहार करते हैं; `db.coupons` अनुपस्थित होने पर भी पढ़ना सुरक्षित है (कोई `db.json` write नहीं)।
+
+### 20.2 Validation endpoint & order integrity
+
+- [ ] `POST /api/coupons/validate` प्रति IP 5 प्रयास/मिनट पर सख्ती से सीमित है; छठा प्रयास `429 RATE_LIMIT_EXCEEDED` + `Retry-After` पाता है।
+- [ ] सफल response में server-calculated `discount`, `subtotal`, `shipping`, `tax` और `total` होते हैं; cart items भेजने पर catalogue की कीमतें उपयोग होती हैं।
+- [ ] `POST /api/orders` coupon फिर से सत्यापित करता है: withdrawn/expired/swapped code → `400 INVALID_COUPON`; client द्वारा बदला गया discount/subtotal/total → `400 PRICE_TAMPER_DETECTED`।
+- [ ] `usedCount` केवल सफल, persisted order पर बढ़ता है और `lastOrderId` दर्ज होता है; असफल order किसी coupon की usage नहीं बढ़ाता।
+
+### 20.3 Seller Central coupon management
+
+- [ ] `GET/POST/PATCH /api/admin/coupons` केवल `role: admin` + 2FA-verified session (`adminMfa` claim) को खुलते हैं; अन्यथा `403 ADMIN_2FA_SESSION_REQUIRED`।
+- [ ] Duplicate code `409 COUPON_EXISTS`, अमान्य percent (>100) या खराब code format `400` with `errors[]`, अनजान code `404 COUPON_NOT_FOUND`।
+- [ ] हर create/update `adminAuditTrail` में `coupon_created` / `coupon_updated` के रूप में दर्ज होता है।
+
+### 20.4 Storefront promo box & abandoned cart
+
+- [ ] `cart.html` और `checkout.html` पर **Apply Promo Code** बॉक्स है; Apply बटन `/api/coupons/validate` कॉल करता है और server संदेश/सही discount दिखाता है; backend अनुपलब्ध होने पर local mirror fallback चलता है।
+- [ ] `app.js` non-empty cart को `electromart_abandoned_cart_v1` में `count`, `subtotal`, `createdAt`, `updatedAt` के साथ सहेजता है; खाली cart या order completion पर record हट जाता है।
+- [ ] homepage पर dismissible **Items waiting in your ElectroMart cart** bar item count, subtotal और 1-click **Proceed to Checkout** दिखाता है; dismiss पूरे session के लिए छिपाता है।
+- [ ] `PHASE82_COUPON_RETENTION_I18N` सभी 11 भाषाओं में उपलब्ध है और कोई third-party marketplace नाम customer-visible text में नहीं है।
+
+### 20.5 Final Phase 82 gates
+
+- [ ] `backend/tests/phase82-coupons-retention.test.js` → **10/10 PASS**।
+- [ ] `node scratch/test-amazon-phase82.js` → PASS।
+- [ ] `node scratch/run_all_tests.js` → **110/110**, `npm --prefix backend run test:unit` → **279/279**, `npm run smoke:baseline:verify` → **13/13**, brand safety → **PASS** (कुल **389/389**)।
+
+---
+
 **ElectroMart — GO LIVE ✅ / इलेक्ट्रोमार्ट — गो लाइव ✅**

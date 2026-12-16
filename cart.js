@@ -97,25 +97,59 @@ const inrFormatter = new Intl.NumberFormat("en-IN", {
   currency: "INR",
   maximumFractionDigits: 2
 });
+/* Phase 82: the local mirror keeps the promo box responsive while the backend
+   is unreachable. Values match couponEngine's launch offers; the server remains
+   the authority and every apply attempt is re-validated. */
 const COUPONS = {
   SAVE10: {
     type: "percent",
     value: 10,
-    minSubtotal: 1000,
+    minSubtotal: 500,
     maxDiscount: 500,
     label: "10% off up to ₹500"
   },
   FREESHIP: {
     type: "shipping",
     value: 19,
-    minSubtotal: 499,
+    minSubtotal: 0,
     label: "Free standard shipping"
   },
   WELCOME250: {
     type: "flat",
     value: 250,
-    minSubtotal: 3000,
-    label: "₹250 off on orders above ₹3,000"
+    minSubtotal: 2000,
+    label: "₹250 off on orders above ₹2,000"
+  },
+  ELECTRO500: {
+    type: "flat",
+    value: 500,
+    minSubtotal: 5000,
+    label: "₹500 off on orders above ₹5,000"
+  },
+  AUDIO15: {
+    type: "percent",
+    value: 15,
+    minSubtotal: 1500,
+    maxDiscount: 750,
+    label: "15% off audio gear up to ₹750"
+  },
+  LAPTOP1000: {
+    type: "flat",
+    value: 1000,
+    minSubtotal: 25000,
+    label: "₹1,000 off on orders above ₹25,000"
+  },
+  TECH100: {
+    type: "flat",
+    value: 100,
+    minSubtotal: 999,
+    label: "₹100 off on tech essentials above ₹999"
+  },
+  PRIMEEXTRA: {
+    type: "flat",
+    value: 300,
+    minSubtotal: 3500,
+    label: "Extra ₹300 off on orders above ₹3,500"
   }
 };
 
@@ -132,6 +166,10 @@ function loadCartMap() {
 function saveCartMap(cartMap) {
   try {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartMap));
+    // Phase 82: an emptied cart has nothing to recover.
+    if (!cartMap || Object.keys(cartMap).length === 0) {
+      localStorage.removeItem("electromart_abandoned_cart_v1");
+    }
   } catch (error) {
     return;
   }
@@ -585,6 +623,70 @@ function evaluateCoupon(code, subtotal, shipping) {
   };
 }
 
+/* ==========================================================================
+   Phase 82 — server-validated promo codes
+   The browser asks `POST /api/coupons/validate` for the authoritative value.
+   The returned figures are cached in the coupon state so the summary keeps
+   matching the backend while the shopper stays on this page; a cart change
+   invalidates the cached amount and asks them to re-apply.
+   ========================================================================== */
+function resolveCartApiBaseUrl() {
+  const configured = String(
+    window.__ELECTROMART_CONFIG__ && window.__ELECTROMART_CONFIG__.apiBaseUrl || ""
+  ).trim();
+  return (configured || "/api").replace(/\/+$/, "");
+}
+
+async function requestServerCouponValidation(code, rows, shipping) {
+  try {
+    const response = await fetch(`${resolveCartApiBaseUrl()}/coupons/validate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        code,
+        shipping,
+        items: rows.map((row) => ({
+          productId: String(row.id),
+          quantity: Math.max(1, Math.floor(Number(row.quantity) || 1))
+        }))
+      })
+    });
+    const data = await response.json().catch(() => null);
+    return data && typeof data === "object" ? data : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function resolveCouponWithServerState(couponState, baseCoupon, subtotal, shipping) {
+  if (!couponState || !couponState.code) return baseCoupon;
+  const normalized = normalizeCouponCode(couponState.code);
+  const hasServerAmount = couponState.serverDiscount !== undefined
+    && couponState.serverDiscount !== null
+    && Number.isFinite(Number(couponState.serverDiscount));
+  if (!hasServerAmount) return baseCoupon;
+
+  const totalsMatch = Math.abs(Number(couponState.serverSubtotal) - subtotal) <= 0.01
+    && Math.abs(Number(couponState.serverShipping) - shipping) <= 0.01;
+
+  if (!totalsMatch) {
+    if (COUPONS[normalized]) return baseCoupon;
+    return {
+      code: normalized,
+      valid: false,
+      amount: 0,
+      message: `Re-apply ${normalized} after changing your cart.`
+    };
+  }
+
+  return {
+    code: normalized,
+    valid: true,
+    amount: Math.max(0, Math.min(subtotal + shipping, Number(couponState.serverDiscount) || 0)),
+    message: couponState.serverMessage || `${normalized} applied`
+  };
+}
+
 function isPrimeActive() {
   try {
     if (typeof localStorage === "undefined") return false;
@@ -603,7 +705,12 @@ function getPricingBreakdown(rows) {
   const primeActive = isPrimeActive();
   const shipping = itemCount > 0 ? (primeActive || subtotal >= 499 ? 0 : 19) : 0;
   const couponState = loadCouponState();
-  const coupon = evaluateCoupon(couponState?.code || "", subtotal, shipping);
+  const coupon = resolveCouponWithServerState(
+    couponState,
+    evaluateCoupon(couponState?.code || "", subtotal, shipping),
+    subtotal,
+    shipping
+  );
   const appliedCoupon = COUPONS[coupon.code] || null;
   const nonShippingDiscount = coupon.valid && appliedCoupon?.type !== "shipping" ? coupon.amount : 0;
   const discountRatio = subtotal > 0 ? Math.max(0, 1 - (nonShippingDiscount / subtotal)) : 1;
@@ -1300,24 +1407,67 @@ checkoutBtn.addEventListener("click", () => {
 });
 
 if (applyCouponBtn) {
-  applyCouponBtn.addEventListener("click", () => {
+  applyCouponBtn.addEventListener("click", async () => {
     const code = normalizeCouponCode(couponInput?.value || "");
+    if (!code) {
+      clearCouponState();
+      renderCart();
+      return;
+    }
     const rows = getCartRows().filter((r) => r.selected !== false);
     const subtotal = rows.reduce((sum, row) => sum + row.price * row.quantity, 0);
     const shipping = rows.length > 0 ? (isPrimeActive() || subtotal >= 499 ? 0 : 19) : 0;
-    const coupon = evaluateCoupon(code, subtotal, shipping);
-    if (!coupon.code) {
-      clearCouponState();
-    } else if (!COUPONS[coupon.code]) {
-      if (couponMessage) {
-        couponMessage.textContent = coupon.message;
-        couponMessage.classList.add("error");
-      }
-      return;
-    } else {
-      saveCouponState({ code: coupon.code });
+    const localCoupon = evaluateCoupon(code, subtotal, shipping);
+
+    if (couponMessage) {
+      couponMessage.textContent = "Checking promo code…";
+      couponMessage.classList.remove("error");
     }
-    renderCart();
+    applyCouponBtn.disabled = true;
+    try {
+      const server = await requestServerCouponValidation(code, rows, shipping);
+      if (!server) {
+        // Backend unreachable: keep the promo box usable with the local mirror.
+        if (!localCoupon.valid) {
+          if (couponMessage) {
+            couponMessage.textContent = localCoupon.message;
+            couponMessage.classList.add("error");
+          }
+          return;
+        }
+        saveCouponState({ code: localCoupon.code });
+        renderCart();
+        return;
+      }
+
+      if (server.valid !== true) {
+        clearCouponState();
+        renderCart();
+        if (couponMessage) {
+          couponMessage.textContent = server.message || "This promo code is not valid on ElectroMart.";
+          couponMessage.classList.add("error");
+        }
+        return;
+      }
+
+      const appliedCode = normalizeCouponCode(
+        server.couponCode || (server.coupon && server.coupon.code) || code
+      );
+      saveCouponState({
+        code: appliedCode,
+        serverDiscount: Number(server.discount || 0),
+        serverSubtotal: Number(server.subtotal !== undefined ? server.subtotal : subtotal),
+        serverShipping: Number(server.shipping !== undefined ? server.shipping : shipping),
+        serverMessage: server.message || `${appliedCode} applied`
+      });
+      renderCart();
+      if (couponMessage) {
+        couponMessage.textContent = server.message || `${appliedCode} applied`;
+        couponMessage.classList.remove("error");
+      }
+    } finally {
+      applyCouponBtn.disabled = false;
+    }
   });
 }
 

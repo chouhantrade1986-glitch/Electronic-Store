@@ -1,6 +1,11 @@
 const express = require("express");
 const { readDb, writeDb, withWriteLock } = require("../lib/db");
-const { requireAuth, requireAdmin } = require("../middleware/authMiddleware");
+const { requireAdmin, requireAdminTwoFactorSession, requireAuth } = require("../middleware/authMiddleware");
+const {
+  createCouponRecord,
+  listCouponRecords,
+  updateCouponRecord
+} = require("../lib/couponEngine");
 const { isDriveConfigured, parseDataUrl, uploadBufferToDrive } = require("../lib/googleDrive");
 const {
   ensureBackInStockCollections,
@@ -299,6 +304,89 @@ function enrichAfterSalesCase(db, caseItem) {
     statusOptions: getAfterSalesStatusesForType(normalizedCase.type)
   };
 }
+
+router.get("/coupons", requireAdminTwoFactorSession, (req, res) => {
+  const db = readDb();
+  const coupons = listCouponRecords(db);
+  return res.json({
+    ok: true,
+    count: coupons.length,
+    coupons
+  });
+});
+
+router.post("/coupons", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
+  const result = await withWriteLock(async () => {
+    const db = readDb();
+    const created = createCouponRecord(db, req.body || {});
+    if (!created.ok) {
+      return created;
+    }
+    recordAdminAudit(db, req, {
+      category: "coupons",
+      actionKey: "coupon_created",
+      actionLabel: "Promo code created",
+      entityType: "coupon",
+      entityId: created.coupon.code,
+      summary: `Created promo ${created.coupon.code} (${created.coupon.discountType} ${created.coupon.discountValue}).`,
+      details: {
+        code: created.coupon.code,
+        discountType: created.coupon.discountType,
+        discountValue: created.coupon.discountValue,
+        minOrderAmount: created.coupon.minOrderAmount,
+        maxDiscountCap: created.coupon.maxDiscountCap,
+        expiresAt: created.coupon.expiresAt,
+        usageLimit: created.coupon.usageLimit
+      }
+    });
+    writeDb(db);
+    return created;
+  });
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      ...(result.code ? { code: result.code } : {}),
+      ...(result.errors ? { errors: result.errors } : {}),
+      message: result.message || "Unable to create this promo code."
+    });
+  }
+  return res.status(result.status || 201).json({ ok: true, coupon: result.coupon });
+});
+
+router.patch("/coupons/:code", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
+  const code = String(req.params.code || "").trim();
+  const result = await withWriteLock(async () => {
+    const db = readDb();
+    const updated = updateCouponRecord(db, code, req.body || {});
+    if (!updated.ok) {
+      return updated;
+    }
+    recordAdminAudit(db, req, {
+      category: "coupons",
+      actionKey: "coupon_updated",
+      actionLabel: "Promo code updated",
+      entityType: "coupon",
+      entityId: updated.coupon.code,
+      summary: `Updated promo ${updated.coupon.code} (active=${updated.coupon.active}).`,
+      details: {
+        code: updated.coupon.code,
+        active: updated.coupon.active,
+        discountValue: updated.coupon.discountValue,
+        expiresAt: updated.coupon.expiresAt,
+        usageLimit: updated.coupon.usageLimit
+      }
+    });
+    writeDb(db);
+    return updated;
+  });
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      ...(result.code ? { code: result.code } : {}),
+      ...(result.errors ? { errors: result.errors } : {}),
+      message: result.message || "Unable to update this promo code."
+    });
+  }
+  return res.json({ ok: true, coupon: result.coupon });
+});
 
 router.get("/dashboard", (req, res) => {
   const db = readDb();

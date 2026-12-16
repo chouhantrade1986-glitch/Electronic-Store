@@ -18,8 +18,6 @@ const {
 } = require("../lib/sqliteOrdersPayments");
 const {
   buildOrderPricing,
-  evaluateCoupon,
-  listPublicCoupons,
   normalizeCorporateOrderDetails,
   releaseInventoryForOrder,
   reserveInventoryForOrder
@@ -75,10 +73,17 @@ const {
 } = require("../lib/afterSalesCases");
 const { logError, logInfo } = require("../lib/logger");
 const {
+  assertCouponIntegrity,
   assertServerPricedOrder,
   resolveDeliverySpeed,
   resolveExpressDeliveryFee
 } = require("../lib/priceIntegrity");
+const {
+  consumeCouponUsage,
+  listCouponRecords,
+  listPublicCoupons: listEnginePublicCoupons,
+  validateCouponForCart
+} = require("../lib/couponEngine");
 
 const piiEncryption = require("../middleware/piiEncryption");
 const { encryptPiiValue } = piiEncryption;
@@ -426,9 +431,31 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     }
   }
 
-  const pricing = buildOrderPricing(orderItems, [...db.products, ...giftCardPurchase.products], { couponCode, expressFee });
+  const pricing = buildOrderPricing(orderItems, [...db.products, ...giftCardPurchase.products], {
+    couponCode,
+    expressFee,
+    coupons: listCouponRecords(db)
+  });
   if (!pricing.ok) {
-    return res.status(pricing.status || 400).json({ message: pricing.message || "Unable to create order." });
+    return res.status(pricing.status || 400).json({
+      ...(pricing.code ? { code: pricing.code } : {}),
+      ...(pricing.reason ? { reason: pricing.reason } : {}),
+      message: pricing.message || "Unable to create order."
+    });
+  }
+  const couponIntegrity = assertCouponIntegrity({ body: req.body || {}, pricing });
+  if (!couponIntegrity.ok) {
+    logInfo("order_coupon_rejected", {
+      userId: req.user.id,
+      clientCode: couponIntegrity.clientCode,
+      serverCode: couponIntegrity.serverCode
+    }, {
+      requestId: req.requestId
+    });
+    return res.status(400).json({
+      code: couponIntegrity.code,
+      message: couponIntegrity.message
+    });
   }
   const priceIntegrity = assertServerPricedOrder({ body: req.body || {}, pricing });
   if (!priceIntegrity.ok) {
@@ -730,6 +757,10 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     });
   }
   db.orders.push(order);
+  // Phase 82: only a persisted order redeems a promo code.
+  const couponConsumption = pricing.couponCode
+    ? consumeCouponUsage(db, pricing.couponCode, { orderId: order.id, at: createdAt })
+    : null;
   let pickupOtpDelivery = null;
   if (pickupStore) {
     const dbUser = (db.users || []).find((item) => item && item.id === req.user.id) || req.user;
@@ -763,6 +794,7 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     "orderNotifications",
     ...(exchangeQuotes.length ? ["exchangeQuotes"] : []),
     ...(pickupOtpDelivery ? ["orderOtpChallenges"] : []),
+    ...(couponConsumption && couponConsumption.ok ? ["coupons"] : []),
     ...(paymentSources.reservationId ? ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations"] : [])
   ]);
   logInfo("order_created", {
@@ -822,7 +854,8 @@ router.get("/notifications", requireAuth, (req, res) => {
 });
 
 router.get("/coupons", (req, res) => {
-  const coupons = listPublicCoupons();
+  const db = readDb();
+  const coupons = listEnginePublicCoupons(db);
   return res.json({
     ok: true,
     count: coupons.length,
@@ -835,10 +868,17 @@ router.post("/coupons/validate", (req, res) => {
   const code = String(body.code || "").trim();
   const subtotal = Number(body.subtotal || 0);
   const shipping = Number(body.shipping !== undefined ? body.shipping : 19);
-  const result = evaluateCoupon(code, subtotal, shipping);
-  return res.json({
+  const result = validateCouponForCart(readDb(), { code, subtotal, shipping });
+  return res.status(result.status || (result.valid ? 200 : 400)).json({
     ok: result.valid,
-    ...result
+    valid: result.valid,
+    ...(result.valid ? { couponCode: result.code } : { errorCode: result.errorCode }),
+    code: result.code,
+    amount: result.amount,
+    discount: result.discount,
+    reason: result.reason,
+    coupon: result.coupon,
+    message: result.message
   });
 });
 

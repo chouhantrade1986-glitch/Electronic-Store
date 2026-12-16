@@ -33486,3 +33486,145 @@ if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
   });
 }
 
+/* Phase 82 — server-validated promo codes + abandoned-cart recovery (11 Indian languages) */
+var PHASE82_COUPON_RETENTION_I18N = {
+  en: {
+    p82_apply_promo_title: "Apply Promo Code",
+    p82_promo_label: "Promo code",
+    p82_promo_placeholder: "Enter promo code",
+    p82_apply: "Apply",
+    p82_remove_coupon: "Remove coupon",
+    p82_checking: "Checking promo code…",
+    p82_abandoned_title: "Items waiting in your ElectroMart cart",
+    p82_abandoned_body: "You left {count} item(s) worth {subtotal} in your cart. Complete your order before they sell out.",
+    p82_abandoned_cta: "Proceed to Checkout",
+    p82_abandoned_dismiss: "Dismiss"
+  },
+  hi: {
+    p82_apply_promo_title: "प्रोमो कोड लागू करें",
+    p82_promo_label: "प्रोमो कोड",
+    p82_promo_placeholder: "प्रोमो कोड दर्ज करें",
+    p82_apply: "लागू करें",
+    p82_remove_coupon: "कूपन हटाएँ",
+    p82_checking: "प्रोमो कोड जाँचा जा रहा है…",
+    p82_abandoned_title: "आपके ElectroMart कार्ट में आइटम प्रतीक्षा कर रहे हैं",
+    p82_abandoned_body: "आपने {count} आइटम (कुल {subtotal}) अपने कार्ट में छोड़े हैं। स्टॉक खत्म होने से पहले अपना ऑर्डर पूरा करें।",
+    p82_abandoned_cta: "चेकआउट पर जाएँ",
+    p82_abandoned_dismiss: "बंद करें"
+  },
+  ta: {
+    p82_apply_promo_title: "விளம்பரக் குறியீட்டைப் பயன்படுத்து",
+    p82_promo_label: "விளம்பரக் குறியீடு",
+    p82_promo_placeholder: "விளம்பரக் குறியீட்டை உள்ளிடு",
+    p82_apply: "பயன்படுத்து",
+    p82_remove_coupon: "கூப்பனை நீக்கு",
+    p82_checking: "விளம்பரக் குறியீடு சரிபார்க்கப்படுகிறது…",
+    p82_abandoned_title: "உங்கள் ElectroMart வண்டியில் காத்திருக்கும் பொருட்கள்",
+    p82_abandoned_body: "நீங்கள் {count} பொருட்களை ({subtotal} மதிப்பு) வண்டியில் விட்டுவிட்டீர்கள். இருப்பு தீரும் முன் ஆர்டரை முடிக்கவும்.",
+    p82_abandoned_cta: "செக் அவுட்டுக்குச் செல்",
+    p82_abandoned_dismiss: "நிராகரி"
+  },
+  te: {
+    p82_apply_promo_title: "ప్రోమో కోడ్ వర్తింపజేయి",
+    p82_promo_label: "ప్రోమో కోడ్",
+    p82_promo_placeholder: "ప్రోమో కోడ్ నమోదు చేయండి",
+    p82_apply: "వర్తింపజేయి",
+    p82_remove_coupon: "కూపన్ తొలగించు",
+    p82_checking: "ప్రోమో కోడ్ తనిఖీ అవుతోంది…",
+    p82_abandoned_title: "మీ ElectroMart కార్ట్‌లో వేచి ఉన్న వస్తువులు",
+    p82_abandoned_body: "మీరు {count} వస్తువులను ({subtotal} విలువ) కార్ట్‌లో వదిలారు. స్టాక్ అయిపోకముందే మీ ఆర్డర్ పూర్తి చేయండి.",
+    p82_abandoned_cta: "చెక్అవుట్‌కు వెళ్లండి",
+    p82_abandoned_dismiss: "తీసివేయి"
+  },
+  kn: {
+    p82_apply_promo_title: "ಪ್ರೊಮೊ ಕೋಡ್ ಅನ್ವಯಿಸಿ",
+    p82_promo_label: "ಪ್ರೊಮೊ ಕೋಡ್",
+    p82_promo_placeholder: "ಪ್ರೊಮೊ ಕೋಡ್ ನಮೂದಿಸಿ",
+    p82_apply: "ಅನ್ವಯಿಸಿ",
+    p82_remove_coupon: "ಕೂಪನ್ ತೆಗೆದುಹಾಕಿ",
+    p82_checking: "ಪ್ರೊಮೊ ಕೋಡ್ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…",
+    p82_abandoned_title: "ನಿಮ್ಮ ElectroMart ಕಾರ್ಟ್‌ನಲ್ಲಿ ಕಾಯುತ್ತಿರುವ ವಸ್ತುಗಳು",
+    p82_abandoned_body: "ನೀವು {count} ವಸ್ತುಗಳನ್ನು ({subtotal} ಮೌಲ್ಯ) ಕಾರ್ಟ್‌ನಲ್ಲಿ ಬಿಟ್ಟಿದ್ದೀರಿ. ಸ್ಟಾಕ್ ಖಾಲಿಯಾಗುವ ಮೊದಲು ಆರ್ಡರ್ ಪೂರ್ಣಗೊಳಿಸಿ.",
+    p82_abandoned_cta: "ಚೆಕ್ಔಟ್‌ಗೆ ಹೋಗಿ",
+    p82_abandoned_dismiss: "ತಿರಸ್ಕರಿಸಿ"
+  },
+  ml: {
+    p82_apply_promo_title: "പ്രോമോ കോഡ് പ്രയോഗിക്കുക",
+    p82_promo_label: "പ്രോമോ കോഡ്",
+    p82_promo_placeholder: "പ്രോമോ കോഡ് നൽകുക",
+    p82_apply: "പ്രയോഗിക്കുക",
+    p82_remove_coupon: "കൂപ്പൺ നീക്കം ചെയ്യുക",
+    p82_checking: "പ്രോമോ കോഡ് പരിശോധിക്കുന്നു…",
+    p82_abandoned_title: "നിങ്ങളുടെ ElectroMart കാർട്ടിൽ കാത്തിരിക്കുന്ന ഇനങ്ങൾ",
+    p82_abandoned_body: "നിങ്ങൾ {count} ഇനങ്ങൾ ({subtotal} മൂല്യം) കാർട്ടിൽ വിട്ടു. സ്റ്റോക്ക് തീരുന്നതിന് മുമ്പ് ഓർഡർ പൂർത്തിയാക്കുക.",
+    p82_abandoned_cta: "ചെക്ക്ഔട്ടിലേക്ക് പോകുക",
+    p82_abandoned_dismiss: "ഒഴിവാക്കുക"
+  },
+  bn: {
+    p82_apply_promo_title: "প্রোমো কোড প্রয়োগ করুন",
+    p82_promo_label: "প্রোমো কোড",
+    p82_promo_placeholder: "প্রোমো কোড লিখুন",
+    p82_apply: "প্রয়োগ করুন",
+    p82_remove_coupon: "কুপন সরান",
+    p82_checking: "প্রোমো কোড যাচাই করা হচ্ছে…",
+    p82_abandoned_title: "আপনার ElectroMart কার্টে অপেক্ষমাণ পণ্য",
+    p82_abandoned_body: "আপনি {count}টি পণ্য ({subtotal} মূল্যের) কার্টে রেখে গেছেন। স্টক শেষ হওয়ার আগে অর্ডার সম্পন্ন করুন।",
+    p82_abandoned_cta: "চেকআউটে যান",
+    p82_abandoned_dismiss: "বাতিল করুন"
+  },
+  mr: {
+    p82_apply_promo_title: "प्रोमो कोड लागू करा",
+    p82_promo_label: "प्रोमो कोड",
+    p82_promo_placeholder: "प्रोमो कोड प्रविष्ट करा",
+    p82_apply: "लागू करा",
+    p82_remove_coupon: "कूपन काढा",
+    p82_checking: "प्रोमो कोड तपासला जात आहे…",
+    p82_abandoned_title: "तुमच्या ElectroMart कार्टमध्ये प्रतीक्षा करणारे आयटम",
+    p82_abandoned_body: "तुम्ही {count} आयटम ({subtotal} मूल्याचे) कार्टमध्ये सोडले आहेत. स्टॉक संपण्यापूर्वी तुमची ऑर्डर पूर्ण करा.",
+    p82_abandoned_cta: "चेकआउटला जा",
+    p82_abandoned_dismiss: "बंद करा"
+  },
+  ur: {
+    p82_apply_promo_title: "پرومو کوڈ لاگو کریں",
+    p82_promo_label: "پرومو کوڈ",
+    p82_promo_placeholder: "پرومو کوڈ درج کریں",
+    p82_apply: "لاگو کریں",
+    p82_remove_coupon: "کوپن ہٹائیں",
+    p82_checking: "پرومو کوڈ کی جانچ ہو رہی ہے…",
+    p82_abandoned_title: "آپ کے ElectroMart کارٹ میں منتظر اشیاء",
+    p82_abandoned_body: "آپ نے {count} اشیاء ({subtotal} مالیت) کارٹ میں چھوڑ دی ہیں۔ اسٹاک ختم ہونے سے پہلے اپنا آرڈر مکمل کریں۔",
+    p82_abandoned_cta: "چیک آؤٹ پر جائیں",
+    p82_abandoned_dismiss: "برخاست کریں"
+  },
+  pa: {
+    p82_apply_promo_title: "ਪ੍ਰੋਮੋ ਕੋਡ ਲਾਗੂ ਕਰੋ",
+    p82_promo_label: "ਪ੍ਰੋਮੋ ਕੋਡ",
+    p82_promo_placeholder: "ਪ੍ਰੋਮੋ ਕੋਡ ਦਰਜ ਕਰੋ",
+    p82_apply: "ਲਾਗੂ ਕਰੋ",
+    p82_remove_coupon: "ਕੂਪਨ ਹਟਾਓ",
+    p82_checking: "ਪ੍ਰੋਮੋ ਕੋਡ ਦੀ ਜਾਂਚ ਹੋ ਰਹੀ ਹੈ…",
+    p82_abandoned_title: "ਤੁਹਾਡੇ ElectroMart ਕਾਰਟ ਵਿੱਚ ਉਡੀਕ ਰਹੀਆਂ ਵਸਤੂਆਂ",
+    p82_abandoned_body: "ਤੁਸੀਂ {count} ਵਸਤੂਆਂ ({subtotal} ਮੁੱਲ) ਕਾਰਟ ਵਿੱਚ ਛੱਡੀਆਂ ਹਨ। ਸਟਾਕ ਖ਼ਤਮ ਹੋਣ ਤੋਂ ਪਹਿਲਾਂ ਆਪਣਾ ਆਰਡਰ ਪੂਰਾ ਕਰੋ।",
+    p82_abandoned_cta: "ਚੈੱਕਆਉਟ 'ਤੇ ਜਾਓ",
+    p82_abandoned_dismiss: "ਬੰਦ ਕਰੋ"
+  },
+  gu: {
+    p82_apply_promo_title: "પ્રોમો કોડ લાગુ કરો",
+    p82_promo_label: "પ્રોમો કોડ",
+    p82_promo_placeholder: "પ્રોમો કોડ દાખલ કરો",
+    p82_apply: "લાગુ કરો",
+    p82_remove_coupon: "કૂપન દૂર કરો",
+    p82_checking: "પ્રોમો કોડ તપાસાઈ રહ્યો છે…",
+    p82_abandoned_title: "તમારા ElectroMart કાર્ટમાં પ્રતીક્ષા કરતી વસ્તુઓ",
+    p82_abandoned_body: "તમે {count} વસ્તુઓ ({subtotal} મૂલ્ય) કાર્ટમાં છોડી છે. સ્ટોક ખતમ થાય તે પહેલાં તમારો ઓર્ડર પૂરો કરો.",
+    p82_abandoned_cta: "ચેકઆઉટ પર જાઓ",
+    p82_abandoned_dismiss: "બંધ કરો"
+  }
+};
+
+if (typeof window !== "undefined" && window.EM_TRANSLATIONS) {
+  Object.keys(PHASE82_COUPON_RETENTION_I18N).forEach((lang) => {
+    if (window.EM_TRANSLATIONS[lang]) Object.assign(window.EM_TRANSLATIONS[lang], PHASE82_COUPON_RETENTION_I18N[lang]);
+  });
+}
+

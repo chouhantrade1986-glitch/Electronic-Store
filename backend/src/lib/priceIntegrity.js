@@ -16,6 +16,7 @@
    ========================================================================== */
 
 const PRICE_TAMPER_CODE = "PRICE_TAMPER_DETECTED";
+const INVALID_COUPON_CODE = "INVALID_COUPON";
 const EXPRESS_DELIVERY_FEE = 99;
 const MONEY_TOLERANCE = 0.01;
 
@@ -41,6 +42,10 @@ function toMoney(value) {
   if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function normalizeCouponCode(value) {
+  return String(value === null || value === undefined ? "" : value).trim().toUpperCase();
 }
 
 function amountsDiffer(clientValue, serverValue) {
@@ -112,15 +117,64 @@ function assertServerPricedOrder(params = {}) {
   };
 }
 
+/**
+ * Phase 82 — the promo code a browser sends must be exactly the code the
+ * server priced. Expired, exhausted, inactive, deleted or silently swapped
+ * codes are rejected as `INVALID_COUPON` before inventory or money moves; a
+ * discount amount that disagrees with the server figure is rejected as
+ * `PRICE_TAMPER_DETECTED` by assertServerPricedOrder.
+ */
+function assertCouponIntegrity(params = {}) {
+  const body = params.body && typeof params.body === "object" ? params.body : {};
+  const pricing = params.pricing && typeof params.pricing === "object" ? params.pricing : {};
+  const clientCode = normalizeCouponCode(
+    body.couponCode !== undefined ? body.couponCode : (body.promoCode !== undefined ? body.promoCode : body.coupon)
+  );
+  const serverCode = normalizeCouponCode(
+    pricing.couponCode !== undefined
+      ? pricing.couponCode
+      : (pricing.coupon && pricing.coupon.code)
+  );
+
+  if (!clientCode && !serverCode) {
+    return { ok: true, code: "", message: "", clientCode, serverCode };
+  }
+
+  if (clientCode && !serverCode) {
+    return {
+      ok: false,
+      code: INVALID_COUPON_CODE,
+      message: `${clientCode} could not be applied to this order. It may have expired, sold out or been withdrawn. Refresh your cart and try again.`,
+      clientCode,
+      serverCode
+    };
+  }
+
+  if (clientCode !== serverCode) {
+    return {
+      ok: false,
+      code: INVALID_COUPON_CODE,
+      message: "The promo code submitted with this order does not match the code ElectroMart validated. Refresh your cart and try again.",
+      clientCode,
+      serverCode
+    };
+  }
+
+  return { ok: true, code: "", message: "", clientCode, serverCode };
+}
+
 module.exports = {
   EXPRESS_DELIVERY_FEE,
+  INVALID_COUPON_CODE,
   ITEM_PRICE_FIELDS,
   MONEY_TOLERANCE,
   ORDER_MONEY_FIELDS,
   PRICE_TAMPER_CODE,
   SERVER_ONLY_AMOUNT_FIELDS,
   amountsDiffer,
+  assertCouponIntegrity,
   assertServerPricedOrder,
+  normalizeCouponCode,
   resolveDeliverySpeed,
   resolveExpressDeliveryFee,
   toMoney

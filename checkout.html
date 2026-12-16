@@ -388,17 +388,18 @@
         <h3 data-i18n="order_summary" style="font-size: 1.15rem; font-weight: 700; margin: 0 0 10px 0; color: #0f1111;">Order Summary</h3>
         
         <div class="coupon-box" style="margin-bottom: 12px;">
-          <label for="couponInput">Coupon code</label>
+          <h3 class="coupon-box-title" data-i18n="p82_apply_promo_title" style="font-size: 0.95rem; font-weight: 700; margin: 0 0 6px 0; color: #0f1111;">Apply Promo Code</h3>
+          <label for="couponInput" data-i18n="p82_promo_label">Promo code</label>
           <div class="coupon-row">
-            <input id="couponInput" type="text" placeholder="SAVE10" />
-            <button id="applyCouponBtn" type="button">Apply</button>
+            <input id="couponInput" type="text" placeholder="SAVE10" data-i18n-placeholder="p82_promo_placeholder" />
+            <button id="applyCouponBtn" type="button" data-i18n="p82_apply">Apply</button>
           </div>
           <p id="couponMessage" class="coupon-message"></p>
           <div id="clippedCouponsBox" class="clipped-coupons-box" style="margin-top: 8px;" hidden>
             <span class="clipped-coupons-title" data-i18n="clipped_coupons_available" style="font-size: 0.82rem; font-weight: 600; color: #007600;">Clipped Coupons Available:</span>
             <div id="clippedCouponsList" class="clipped-coupons-list" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px;"></div>
           </div>
-          <button id="removeCouponBtn" type="button" class="remove-coupon-btn" hidden>Remove coupon</button>
+          <button id="removeCouponBtn" type="button" class="remove-coupon-btn" hidden data-i18n="p82_remove_coupon">Remove coupon</button>
         </div>
 
         <div class="amz-instrument-chips-wrap">

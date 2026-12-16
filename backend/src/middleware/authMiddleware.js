@@ -38,6 +38,8 @@ function requireAuth(req, res, next) {
       organizationId: user.organizationId || "",
       sessionVersion: expectedSessionVersion
     };
+    // Phase 82: keep the verified claims available to privileged routes.
+    req.authPayload = payload;
     return next();
   } catch (error) {
     return res.status(401).json({ message: "Invalid token" });
@@ -51,7 +53,26 @@ function requireAdmin(req, res, next) {
   return next();
 }
 
+/**
+ * Phase 82 — Seller Central admin session with the step-up OTP already
+ * verified. `POST /api/auth/admin/login` mints `adminMfa` only after the 6-digit
+ * code is checked, so a stolen password alone can never create promo codes.
+ */
+function requireAdminTwoFactorSession(req, res, next) {
+  if (!req.user || req.user.role !== "admin") {
+    return res.status(403).json({ code: "ADMIN_ACCESS_REQUIRED", message: "Admin access required" });
+  }
+  if (!req.authPayload || req.authPayload.adminMfa !== true) {
+    return res.status(403).json({
+      code: "ADMIN_2FA_SESSION_REQUIRED",
+      message: "Seller Central two-factor verification is required for this action. Sign in again with your 6-digit code."
+    });
+  }
+  return next();
+}
+
 module.exports = {
-  requireAuth,
-  requireAdmin
+  requireAdmin,
+  requireAdminTwoFactorSession,
+  requireAuth
 };
