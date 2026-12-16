@@ -38,6 +38,7 @@ const couponRoutes = require("./routes/couponRoutes");
 const invoiceRoutes = require("./routes/invoiceRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const adminAnalyticsRoutes = require("./routes/adminAnalyticsRoutes");
 const exchangeRoutes = require("./routes/exchangeRoutes");
 const giftCardRoutes = require("./routes/giftCardRoutes");
 const corporateRoutes = require("./routes/corporateRoutes");
@@ -127,6 +128,7 @@ function createApp(options = {}) {
   app.use("/api/gift-cards", giftCardRoutes);
   app.use("/api/corporate", corporateRoutes);
   app.use("/api/payments", paymentRoutes);
+  app.use("/api/admin/analytics", adminAnalyticsRoutes);
   app.use("/api/admin", adminRoutes);
 
   // Phase 78: Render Free Tier serves the storefront from this same process.

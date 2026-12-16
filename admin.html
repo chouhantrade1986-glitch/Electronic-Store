@@ -24,7 +24,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="admin-portal.css" />
+  <link rel="stylesheet" href="admin-portal.css" />
+  <link rel="stylesheet" href="admin-insights.css?v=20261216a" />
   <link rel="stylesheet" href="amazon-theme.css?v=20260411a" />
   <script src="android-compat.js?v=20260410a"></script>
 </head>
@@ -69,6 +70,50 @@
       </article>
     </section>
 
+    <!-- Phase 83: Sales & Security Insights (2FA-gated analytics) -->
+    <section class="em-insights-panel" id="emInsightsPanel" data-em-insights="phase83" aria-labelledby="emInsightsHeading">
+      <div class="em-insights-head">
+        <div>
+          <h2 id="emInsightsHeading" data-i18n="p83_insights_title">Sales &amp; Security Insights</h2>
+          <p data-i18n="p83_insights_subtitle">Live revenue, lean-launch stock alerts and fraud signals from real orders.</p>
+        </div>
+        <div class="em-insights-actions">
+          <span class="em-insights-risk" id="emInsightsRisk" hidden></span>
+          <button type="button" class="primary-btn" id="emInsightsRefresh" data-i18n="p83_refresh">Refresh insights</button>
+        </div>
+      </div>
+      <p class="em-insights-meta" id="emInsightsUpdated" data-i18n="p83_loading">Loading insights…</p>
+      <div class="em-insights-grid">
+        <article class="em-insights-card">
+          <span data-i18n="p83_revenue_gross">Gross revenue</span>
+          <strong id="emInsightsGross">₹0</strong>
+        </article>
+        <article class="em-insights-card">
+          <span data-i18n="p83_revenue_net">Net revenue</span>
+          <strong id="emInsightsNet">₹0</strong>
+        </article>
+        <article class="em-insights-card">
+          <span data-i18n="p83_active_orders">Active orders</span>
+          <strong id="emInsightsActive">0</strong>
+        </article>
+        <article class="em-insights-card">
+          <span data-i18n="p83_average_order">Average order value</span>
+          <strong id="emInsightsAverage">₹0</strong>
+        </article>
+      </div>
+      <div class="em-insights-columns">
+        <div class="em-insights-block">
+          <h3 data-i18n="p83_inventory_heading">Inventory Alerts</h3>
+          <ul class="em-insights-list" id="emInsightsStockList"></ul>
+        </div>
+        <div class="em-insights-block">
+          <h3 data-i18n="p83_anomalies_heading">Security &amp; Anomaly Alerts</h3>
+          <ul class="em-insights-list" id="emInsightsAnomalyList"></ul>
+        </div>
+      </div>
+      <p class="em-insights-locked" id="emInsightsLocked" hidden data-i18n="p83_locked_2fa">Sign in with your 6-digit code to unlock live insights.</p>
+    </section>
+
     <section class="admin-checklist">
       <h2>Quick Access Checklist</h2>
       <ol>
@@ -82,6 +127,7 @@
 
   <script src="translations.js"></script>
   <script src="admin-portal.js"></script>
+  <script src="admin-insights.js?v=20261216a"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();

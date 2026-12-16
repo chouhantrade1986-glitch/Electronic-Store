@@ -1,0 +1,257 @@
+/* ==========================================================================
+   ElectroMart — Phase 83 Seller Central "Sales & Security Insights" panel
+   --------------------------------------------------------------------------
+   Shared by admin.html and admin-dashboard.html. Colours follow the existing
+   Seller Central palette so the panel reads as part of the same product.
+   ========================================================================== */
+.em-insights-panel {
+  background: #ffffff;
+  border: 1px solid #e3e6e6;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 17, 17, 0.08);
+  padding: 20px 22px;
+  margin: 0 0 28px;
+}
+
+.em-insights-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.em-insights-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.em-insights-head p {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: #565959;
+  max-width: 640px;
+}
+
+.em-insights-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.em-insights-risk {
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.em-insights-risk.risk-high {
+  background: #fdecea;
+  color: #b12704;
+  border: 1px solid #f5c6c2;
+}
+
+.em-insights-risk.risk-medium {
+  background: #fff4e5;
+  color: #8a5300;
+  border: 1px solid #ffd8a8;
+}
+
+.em-insights-risk.risk-normal {
+  background: #e8f5ee;
+  color: #067d62;
+  border: 1px solid #b7e1cd;
+}
+
+.em-insights-meta {
+  margin: 10px 0 14px;
+  font-size: 0.78rem;
+  color: #565959;
+}
+
+.em-insights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.em-insights-card {
+  background: #f7f8f8;
+  border: 1px solid #e7e9ec;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.em-insights-card span {
+  font-size: 0.78rem;
+  color: #565959;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.em-insights-card strong {
+  font-size: 1.35rem;
+  color: #0f1111;
+  font-weight: 800;
+}
+
+.em-insights-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.em-insights-block h3 {
+  margin: 0 0 10px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.em-insights-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.em-insights-list li {
+  border: 1px solid #e7e9ec;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.em-insights-list li.em-insights-empty {
+  color: #565959;
+  font-size: 0.85rem;
+  border-style: dashed;
+  justify-content: flex-start;
+}
+
+.em-insights-item-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 160px;
+}
+
+.em-insights-item-copy strong {
+  font-size: 0.9rem;
+  color: #0f1111;
+}
+
+.em-insights-item-copy small {
+  font-size: 0.78rem;
+  color: #565959;
+}
+
+.em-insights-badge {
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.em-insights-badge.badge-last-unit {
+  background: #fff4e5;
+  color: #8a5300;
+  border: 1px solid #ffd8a8;
+}
+
+.em-insights-badge.badge-out {
+  background: #fdecea;
+  color: #b12704;
+  border: 1px solid #f5c6c2;
+}
+
+.em-insights-badge.badge-anomaly {
+  background: #fff4e5;
+  color: #8a5300;
+  border: 1px solid #ffd8a8;
+}
+
+.em-insights-badge.badge-anomaly.high {
+  background: #fdecea;
+  color: #b12704;
+  border-color: #f5c6c2;
+}
+
+.em-insights-restock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.em-insights-restock input {
+  width: 74px;
+  padding: 6px 8px;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.em-insights-restock button {
+  background: #ffd814;
+  border: 1px solid #f7ca00;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0f1111;
+  cursor: pointer;
+}
+
+.em-insights-restock button:hover,
+.em-insights-restock button:focus {
+  background: #f7ca00;
+}
+
+.em-insights-locked {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px dashed #ffd8a8;
+  background: #fff8ef;
+  border-radius: 10px;
+  color: #8a5300;
+  font-size: 0.85rem;
+}
+
+.em-insights-locked a {
+  color: #007185;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .em-insights-panel {
+    padding: 16px;
+  }
+
+  .em-insights-list li {
+    align-items: flex-start;
+  }
+
+  .em-insights-restock {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

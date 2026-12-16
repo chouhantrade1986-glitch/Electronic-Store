@@ -678,7 +678,11 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
 
   const inventory = reserveInventoryForOrder(db, order, { at: createdAt });
   if (!inventory.ok) {
+    // Phase 83: the whole order POST runs inside the global write lock, so this
+    // aggregated stock check is atomic — the second buyer of the last unit gets
+    // 409 OUT_OF_STOCK instead of silently overselling the catalogue.
     return res.status(inventory.status || 409).json({
+      ...(inventory.code ? { code: inventory.code } : {}),
       message: inventory.message || "Unable to reserve inventory for this order."
     });
   }

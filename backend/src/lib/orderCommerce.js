@@ -142,6 +142,16 @@ function buildOrderPricing(items, products, options = {}) {
   );
   const enrichedItems = [];
 
+  // Phase 83: aggregate duplicate lines per SKU so two rows of the same product
+  // can never pass their individual stock check and oversell the last unit.
+  const requestedQuantities = new Map();
+  requestedItems.forEach((rawItem) => {
+    const productId = String(rawItem && rawItem.productId ? rawItem.productId : "").trim();
+    if (!productId) return;
+    const quantity = normalizeQuantity(rawItem && rawItem.quantity, 1);
+    requestedQuantities.set(productId, (requestedQuantities.get(productId) || 0) + quantity);
+  });
+
   for (const rawItem of requestedItems) {
     const productId = String(rawItem && rawItem.productId ? rawItem.productId : "").trim();
     const quantity = normalizeQuantity(rawItem && rawItem.quantity, 1);
@@ -173,11 +183,13 @@ function buildOrderPricing(items, products, options = {}) {
     }
 
     const availableStock = normalizeStock(product.stock);
-    if (availableStock < quantity) {
+    const requestedQuantity = requestedQuantities.get(productId) || quantity;
+    if (availableStock < requestedQuantity) {
       return {
         ok: false,
         status: 409,
-        message: quantity === 1
+        code: "OUT_OF_STOCK",
+        message: availableStock <= 0
           ? `${product.name || "This product"} is out of stock.`
           : `Only ${availableStock} unit(s) of ${product.name || "this product"} are available right now.`
       };
@@ -283,25 +295,41 @@ function reserveInventoryForOrder(db, order, options = {}) {
   }
 
   const adjustments = [];
+  // Phase 83: stock is validated per SKU against the *summed* quantity, inside
+  // the write lock held by serializeDbMutations, so two simultaneous buyers can
+  // never both reserve the last unit.
+  const quantities = new Map();
+  const names = new Map();
   for (const item of Array.isArray(order && order.items) ? order.items : []) {
     if (item && item.isGiftCard === true) {
       continue;
     }
-    const product = (db.products || []).find((entry) => String(entry && entry.id ? entry.id : "") === String(item.productId || ""));
+    const productId = String(item && item.productId || "");
+    const quantity = normalizeQuantity(item && item.quantity, 1);
+    quantities.set(productId, (quantities.get(productId) || 0) + quantity);
+    if (!names.has(productId)) {
+      names.set(productId, String(item && item.name || ""));
+    }
+  }
+
+  for (const [productId, quantity] of quantities) {
+    const product = (db.products || []).find((entry) => String(entry && entry.id ? entry.id : "") === productId);
     if (!product) {
       return {
         ok: false,
         status: 404,
-        message: `${item.name || "A product"} is no longer available.`
+        message: `${names.get(productId) || "A product"} is no longer available.`
       };
     }
-    const quantity = normalizeQuantity(item.quantity, 1);
     const availableStock = normalizeStock(product.stock);
     if (availableStock < quantity) {
       return {
         ok: false,
         status: 409,
-        message: `Insufficient stock for ${item.name || "this product"}. Available: ${availableStock}.`
+        code: "OUT_OF_STOCK",
+        message: availableStock <= 0
+          ? `${product.name || "This product"} is out of stock.`
+          : `Insufficient stock for ${product.name || "this product"}. Available: ${availableStock}.`
       };
     }
     adjustments.push({ product, quantity });
@@ -369,22 +397,36 @@ function reReserveInventoryForOrder(db, order, options = {}) {
   }
 
   const adjustments = [];
+  const quantities = new Map();
+  const names = new Map();
   for (const item of Array.isArray(order && order.items) ? order.items : []) {
-    const product = (db.products || []).find((entry) => String(entry && entry.id ? entry.id : "") === String(item.productId || ""));
+    if (item && item.isGiftCard === true) {
+      continue;
+    }
+    const productId = String(item && item.productId || "");
+    const quantity = normalizeQuantity(item && item.quantity, 1);
+    quantities.set(productId, (quantities.get(productId) || 0) + quantity);
+    if (!names.has(productId)) {
+      names.set(productId, String(item && item.name || ""));
+    }
+  }
+
+  for (const [productId, quantity] of quantities) {
+    const product = (db.products || []).find((entry) => String(entry && entry.id ? entry.id : "") === productId);
     if (!product) {
       return {
         ok: false,
         status: 404,
-        message: `${item.name || "A product"} is no longer available to re-open this order.`
+        message: `${names.get(productId) || "A product"} is no longer available to re-open this order.`
       };
     }
-    const quantity = normalizeQuantity(item.quantity, 1);
     const availableStock = normalizeStock(product.stock);
     if (availableStock < quantity) {
       return {
         ok: false,
         status: 409,
-        message: `Cannot re-open order. ${item.name || "A product"} only has ${availableStock} unit(s) available now.`
+        code: "OUT_OF_STOCK",
+        message: `Cannot re-open order. ${product.name || "A product"} only has ${availableStock} unit(s) available now.`
       };
     }
     adjustments.push({ product, quantity });

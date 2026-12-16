@@ -21,6 +21,7 @@
   <meta name="twitter:url" content="https://electromart.in/admin-dashboard.html" />
   <meta name="twitter:image" content="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
   <link rel="stylesheet" href="admin-dashboard.css?v=20260412a" />
+  <link rel="stylesheet" href="admin-insights.css?v=20261216a" />
 </head>
 <body>
   <!-- Universal Amazon Seller Central Header -->
@@ -51,6 +52,50 @@
         </a>
       </div>
     </div>
+
+    <!-- Phase 83: Sales & Security Insights (2FA-gated analytics) -->
+    <section class="em-insights-panel" id="emInsightsPanel" data-em-insights="phase83" aria-labelledby="emInsightsHeading">
+      <div class="em-insights-head">
+        <div>
+          <h2 id="emInsightsHeading" data-i18n="p83_insights_title">Sales &amp; Security Insights</h2>
+          <p data-i18n="p83_insights_subtitle">Live revenue, lean-launch stock alerts and fraud signals from real orders.</p>
+        </div>
+        <div class="em-insights-actions">
+          <span class="em-insights-risk" id="emInsightsRisk" hidden></span>
+          <button type="button" class="amz-btn-secondary" id="emInsightsRefresh" data-i18n="p83_refresh">Refresh insights</button>
+        </div>
+      </div>
+      <p class="em-insights-meta" id="emInsightsUpdated" data-i18n="p83_loading">Loading insights…</p>
+      <div class="em-insights-grid">
+        <article class="em-insights-card">
+          <span data-i18n="p83_revenue_gross">Gross revenue</span>
+          <strong id="emInsightsGross">₹0</strong>
+        </article>
+        <article class="em-insights-card">
+          <span data-i18n="p83_revenue_net">Net revenue</span>
+          <strong id="emInsightsNet">₹0</strong>
+        </article>
+        <article class="em-insights-card">
+          <span data-i18n="p83_active_orders">Active orders</span>
+          <strong id="emInsightsActive">0</strong>
+        </article>
+        <article class="em-insights-card">
+          <span data-i18n="p83_average_order">Average order value</span>
+          <strong id="emInsightsAverage">₹0</strong>
+        </article>
+      </div>
+      <div class="em-insights-columns">
+        <div class="em-insights-block">
+          <h3 data-i18n="p83_inventory_heading">Inventory Alerts</h3>
+          <ul class="em-insights-list" id="emInsightsStockList"></ul>
+        </div>
+        <div class="em-insights-block">
+          <h3 data-i18n="p83_anomalies_heading">Security &amp; Anomaly Alerts</h3>
+          <ul class="em-insights-list" id="emInsightsAnomalyList"></ul>
+        </div>
+      </div>
+      <p class="em-insights-locked" id="emInsightsLocked" hidden data-i18n="p83_locked_2fa">Sign in with your 6-digit code to unlock live insights.</p>
+    </section>
 
     <!-- Executive KPI Grid -->
     <section class="amz-kpi-grid" aria-label="Key Performance Indicators">
@@ -266,6 +311,7 @@
   <script src="products-data.js?v=20260412a"></script>
   <script src="/api/config.js"></script>
   <script src="admin-shared.js?v=20260412a"></script>
+  <script src="admin-insights.js?v=20261216a"></script>
   <script src="admin-dashboard.js?v=20260412a"></script>
 </body>
 </html>

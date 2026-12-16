@@ -627,7 +627,59 @@ curl -s https://api.electromart.in/api/metrics
 
 - [ ] `backend/tests/phase82-coupons-retention.test.js` → **10/10 PASS**।
 - [ ] `node scratch/test-amazon-phase82.js` → PASS।
-- [ ] `node scratch/run_all_tests.js` → **110/110**, `npm --prefix backend run test:unit` → **279/279**, `npm run smoke:baseline:verify` → **13/13**, brand safety → **PASS** (कुल **389/389**)।
+- [ ] `node scratch/run_all_tests.js` → **111/111**, `npm --prefix backend run test:unit` → **288/288**, `npm run smoke:baseline:verify` → **13/13**, brand safety → **PASS** (कुल **399/399**)।
+
+---
+
+## 21. 2FA Seller Analytics, Anomaly Detection & Lean-Launch Low-Stock Guard / 2FA सेलर एनालिटिक्स, एनोमली डिटेक्शन व लीन-लॉन्च लो-स्टॉक गार्ड (Phase 83)
+
+### 21.1 2FA-protected analytics endpoint
+
+- [ ] `GET /api/admin/analytics/summary` केवल valid token + `role: admin` + `adminMfa` 2FA सत्र को खुलता है; अन्यथा `401` / `403 ADMIN_2FA_SESSION_REQUIRED`।
+- [ ] प्रत्येक response `Cache-Control: no-store` (और `Pragma: no-cache`) के साथ आता है — revenue और fraud data कभी cache नहीं होता।
+- [ ] Router `/api/admin/analytics` generic `/api/admin` router से **पहले** माउंट है; non-admin कभी revenue data नहीं पाता।
+
+### 21.2 Revenue, orders और trend
+
+- [ ] `grossRevenue`, `netRevenue`, `cancelledRevenue`, `refundedRevenue`, `averageOrderValue` सही हैं; cancelled और refunded orders net revenue में कभी नहीं जुड़ते।
+- [ ] `orders.byStatus` हर status का count देता है, `orders.active` केवल non-terminal orders गिनता है।
+- [ ] `topProducts` केवल net revenue orders से revenue/quantity aggregate करता है।
+- [ ] `revenueTrend7Days` में ठीक 7 slots और `revenueTrend30Days` में ठीक 30 daily slots हैं (UTC दिन), और cancelled orders किसी भी slot में नहीं आते।
+
+### 21.3 Anomaly detection
+
+- [ ] `cancellation_spike` तब flag होता है जब ≥30% orders cancelled हों या 24 घंटे में ≥3 cancellations हों।
+- [ ] `refund_spike` तब flag होता है जब ≥20% orders refunded हों या 24 घंटे में ≥3 refunds हों।
+- [ ] `high_value_order_burst` तब flag होता है जब ₹50,000+ के ≥3 orders 10 मिनट के भीतर आएं (card-testing fraud संकेत)।
+- [ ] `security_attempt_spike` तब flag होता है जब 24 घंटे में ≥5 failed/blocked/tamper events `securityAuditLog` में हों; पुराने events (window के बाहर) कभी नहीं गिने जाते।
+- [ ] `riskLevel` = `high` (कोई high-severity flag), `medium` (कोई flag), `normal` (कोई flag नहीं)।
+
+### 21.4 Lean-launch stock और atomic oversell guard
+
+- [ ] `stock === 2` = **healthy** (लॉन्च पर 2 units कोई alarm नहीं), `stock === 1` = **Last Unit Remaining** (`lowStockThreshold ?? 1`), `stock === 0` = **Out of Stock**।
+- [ ] Per-product `lowStockThreshold: 2` सेट करने पर stock 2 भी last-unit माना जाता है; यह default `inventorySettings.defaultLowStockThreshold` को नहीं बदलता।
+- [ ] `POST /api/orders` write lock के भीतर aggregated per-SKU stock check करता है: एक ही SKU की दो lines मिलकर oversell नहीं कर सकतीं और दो simultaneous buyers में केवल एक को `201` मिलता है, दूसरे को `409 OUT_OF_STOCK`।
+- [ ] असफल stock check कभी product stock नहीं घटाता और कोई order persist नहीं होता।
+
+### 21.5 Restock endpoint
+
+- [ ] `PATCH /api/admin/products/:id/stock` 2FA session (`adminMfa`) मांगता है; बिना 2FA `403 ADMIN_2FA_SESSION_REQUIRED`, non-admin `403`, anonymous `401`।
+- [ ] `stock` अनिवार्य non-negative integer है (`-1`, `1.5`, `"abc"`, `null` → `400 INVALID_STOCK_UPDATE` with `errors[]`); optional `lowStockThreshold` भी non-negative integer होना चाहिए।
+- [ ] अनजान product `404 PRODUCT_NOT_FOUND` देता है; सफल update `product.stock`, `lowStockThreshold`, `status`, `previous` और `restored` लौटाता है।
+- [ ] हर सफल restock `adminAuditTrail` में `product_stock_updated` (previousStock, stock, threshold, status, restored) के रूप में दर्ज होता है और `catalogCache.invalidate(...)` चलाता है ताकि storefront तुरंत नया stock देखे।
+
+### 21.6 Seller Central insights panel
+
+- [ ] `admin-dashboard.html` और `admin.html` दोनों **Sales & Security Insights** पैनल रेंडर करते हैं: gross revenue, net revenue, active orders, average order value, inventory alerts (quick restock input + Restock बटन) और anomaly list।
+- [ ] `admin-insights.js` bearer token के साथ `/api/admin/analytics/summary` कॉल करता है, जवाब में `ADMIN_2FA_SESSION_REQUIRED` मिलने पर locked notice दिखाता है, और Restock पर `PATCH /api/admin/products/:id/stock` भेजता है।
+- [ ] `admin-insights.css` existing ElectroMart palette में panel, last-unit/out-of-stock badges और restock controls को स्टाइल करता है; कोई new inline `<script>`/`<style>` नहीं (CSP hashes स्थिर)।
+- [ ] `PHASE83_ANALYTICS_SECURITY_I18N` सभी 11 भाषाओं में पूरा है और कोई third-party marketplace नाम customer-visible text में नहीं है।
+
+### 21.7 Final Phase 83 gates
+
+- [ ] `backend/tests/phase83-analytics-security.test.js` → **9/9 PASS**।
+- [ ] `node scratch/test-amazon-phase83.js` → PASS।
+- [ ] `node scratch/run_all_tests.js` → **111/111**, `npm --prefix backend run test:unit` → **288/288**, `npm run smoke:baseline:verify` → **13/13**, brand safety → **PASS** (कुल **399/399**)।
 
 ---
 

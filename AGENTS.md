@@ -57,12 +57,12 @@
 किसी भी फाइल में बदलाव करने से **पहले और बाद में** दोनों कमांड चलाएं:
 
 ```bash
-node scratch/run_all_tests.js          # फ्रंटएंड व i18n: सभी 110 टेस्ट सूट्स PASS होने चाहिए
-cd backend && npm run test:unit        # बैकएंड यूनिट: सभी 279 टेस्ट PASS होने चाहिए
+node scratch/run_all_tests.js          # फ्रंटएंड व i18n: सभी 111 टेस्ट सूट्स PASS होने चाहिए
+cd backend && npm run test:unit        # बैकएंड यूनिट: सभी 288 टेस्ट PASS होने चाहिए
 ```
 
-- वर्तमान लक्ष्य: **110 frontend suites + 279 backend unit tests = 389 / 389 (100%)** — **ElectroMart v1.0.0 Production-Ready (Render Free Tier + Phase 82 Promo Coupon Engine & Cart Retention + Phase 81 GST Invoice & Live Shipment Tracking + Phase 80 Cyber Hardening)**।
-- रिलीज़ से पहले `npm --prefix backend run preflight:prod` चलाएँ (dev `.env` पर निरीक्षण के लिए `preflight:prod:audit`); Phase 77 का isolated launch smoke `backend/tests/phase77-launch-smoke.test.js`, Phase 78 का deployment contract `backend/tests/phase78-deploy-artifacts.test.js`, Phase 80 का cyber-hardening contract `backend/tests/phase80-cyber-hardening.test.js`, Phase 81 का GST-invoice/shipment-tracking contract `backend/tests/phase81-invoice-tracking.test.js` और Phase 82 का coupon/retention contract `backend/tests/phase82-coupons-retention.test.js` है।
+- वर्तमान लक्ष्य: **111 frontend suites + 288 backend unit tests = 399 / 399 (100%)** — **ElectroMart v1.0.0 Production-Ready (Render Free Tier + Phase 83 2FA Seller Analytics, Anomaly Detection & Lean-Launch Low-Stock Guard + Phase 82 Promo Coupon Engine & Cart Retention + Phase 81 GST Invoice & Live Shipment Tracking + Phase 80 Cyber Hardening)**।
+- रिलीज़ से पहले `npm --prefix backend run preflight:prod` चलाएँ (dev `.env` पर निरीक्षण के लिए `preflight:prod:audit`); Phase 77 का isolated launch smoke `backend/tests/phase77-launch-smoke.test.js`, Phase 78 का deployment contract `backend/tests/phase78-deploy-artifacts.test.js`, Phase 80 का cyber-hardening contract `backend/tests/phase80-cyber-hardening.test.js`, Phase 81 का GST-invoice/shipment-tracking contract `backend/tests/phase81-invoice-tracking.test.js`, Phase 82 का coupon/retention contract `backend/tests/phase82-coupons-retention.test.js` और Phase 83 का 2FA-analytics/anomaly/low-stock contract `backend/tests/phase83-analytics-security.test.js` है।
 - **TDD अपनाएँ:** हर नए फीचर के लिए पहले एक focused failing टेस्ट लिखें, फिर implement करें, फिर focused टेस्ट और दोनों regression suites हरे करें।
 - काम तब तक पूरा नहीं माना जाएगा जब तक focused suite और दोनों regression suites PASS न हों (या blocker स्पष्ट रूप से दर्ज न हो)।
 

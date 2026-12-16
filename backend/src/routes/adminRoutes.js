@@ -6,6 +6,8 @@ const {
   listCouponRecords,
   updateCouponRecord
 } = require("../lib/couponEngine");
+const { classifyStockState, validateStockUpdate } = require("../lib/sellerAnalytics");
+const catalogCache = require("../lib/catalogCache");
 const { isDriveConfigured, parseDataUrl, uploadBufferToDrive } = require("../lib/googleDrive");
 const {
   ensureBackInStockCollections,
@@ -935,6 +937,81 @@ router.patch("/inventory-settings", piiEncryption, (req, res) => {
   });
   writeDb(db);
   return res.json(nextSettings);
+});
+
+/**
+ * Phase 83 — lean-launch restock endpoint.
+ * Stock must be a non-negative integer; `lowStockThreshold` is optional and
+ * defaults to the per-product lean-launch value of 1. Every accepted mutation
+ * is written to the admin audit trail and invalidates the public catalog cache
+ * so the storefront sees the new stock immediately.
+ */
+router.patch("/products/:id/stock", requireAdminTwoFactorSession, piiEncryption, (req, res) => {
+  const db = readDb();
+  const productId = String(req.params.id || "").trim();
+  const product = (Array.isArray(db.products) ? db.products : [])
+    .find((entry) => String(entry && entry.id || "") === productId);
+  if (!product) {
+    return res.status(404).json({
+      code: "PRODUCT_NOT_FOUND",
+      message: "This product is not in the ElectroMart catalog."
+    });
+  }
+
+  const validation = validateStockUpdate(req.body || {});
+  if (!validation.ok) {
+    return res.status(400).json({
+      code: "INVALID_STOCK_UPDATE",
+      message: "Enter a whole number of units (0 or more) for stock.",
+      errors: validation.errors
+    });
+  }
+
+  const previousStock = Number(product.stock || 0);
+  const previousThreshold = product.lowStockThreshold;
+  product.stock = validation.stock;
+  if (validation.lowStockThreshold !== undefined) {
+    product.lowStockThreshold = validation.lowStockThreshold;
+  }
+  const stockState = classifyStockState(product);
+  const restored = previousStock <= 0 && validation.stock > 0;
+
+  recordAdminAudit(db, req, {
+    category: "catalog",
+    actionKey: "product_stock_updated",
+    actionLabel: "Product stock updated",
+    entityType: "product",
+    entityId: productId,
+    summary: `${product.name || "Product"} stock set to ${product.stock} (was ${previousStock}). Status: ${stockState.status}.`,
+    details: {
+      previousStock,
+      stock: product.stock,
+      previousLowStockThreshold: previousThreshold === undefined ? null : previousThreshold,
+      lowStockThreshold: stockState.lowStockThreshold,
+      status: stockState.status,
+      restored
+    }
+  });
+  writeDb(db);
+  const invalidatedEntries = catalogCache.invalidate("admin-product-stock-update");
+
+  return res.json({
+    ok: true,
+    cacheInvalidatedEntries: invalidatedEntries,
+    product: {
+      id: productId,
+      name: String(product.name || ""),
+      sku: String(product.sku || ""),
+      stock: stockState.stock,
+      lowStockThreshold: stockState.lowStockThreshold,
+      status: stockState.status
+    },
+    previous: {
+      stock: previousStock,
+      lowStockThreshold: previousThreshold === undefined ? null : previousThreshold
+    },
+    restored
+  });
 });
 
 router.get("/analytics", (req, res) => {
