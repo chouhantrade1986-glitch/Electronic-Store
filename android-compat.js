@@ -97,8 +97,12 @@
   }
 
   try {
-    // Detects parser support for syntax used by app scripts.
-    new Function("var obj={v:1}; return (obj?.v ?? 0) === 1;");
+    // Detects engines that support the syntax used by app scripts without
+    // relying on eval/Function, which a strict Content-Security-Policy blocks.
+    // Object.hasOwn (2022) and Array.prototype.at (2022) ship in every engine
+    // that also parses optional chaining and nullish coalescing.
+    supportsModernSyntax = typeof Object.hasOwn === "function"
+      && typeof Array.prototype.at === "function";
   } catch (error) {
     supportsModernSyntax = false;
   }

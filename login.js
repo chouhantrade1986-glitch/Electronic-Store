@@ -29,6 +29,10 @@
   const params = new URLSearchParams(window.location.search);
   const redirectTarget = (() => {
     const raw = String(params.get("redirect") || "").trim();
+    const validator = window.ElectroMartSafeRedirect;
+    if (validator && typeof validator.sanitizeRedirectTarget === "function") {
+      return validator.sanitizeRedirectTarget(raw, "index.html");
+    }
     if (!raw || /^(https?:|\/\/|javascript:)/i.test(raw)) return "index.html";
     if (!/^[a-z0-9\-_/?.=&.]+$/i.test(raw)) return "index.html";
     return raw;

@@ -494,4 +494,70 @@ curl -s https://api.electromart.in/api/metrics
 
 ---
 
+## 18. Post-Launch Cyber Defense, Social Link Safety & Incident Response / लॉन्च-पश्चात साइबर सुरक्षा (Phase 80)
+
+### 18.1 Content-Security-Policy & anti-clickjacking
+
+- [ ] Every response carries a strict `Content-Security-Policy` (`backend/src/middleware/securityHeaders.js`): `default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, plus `upgrade-insecure-requests` in production.
+- [ ] `script-src` allows only `'self'`, `https://checkout.razorpay.com` and the sha256 hashes of the inline blocks that ship in the repo (`backend/src/lib/cspHashes.js`). Any injected `<script>` — including a clickjacking payload injected through a social-media preview — has no matching hash and is refused.
+- [ ] Third-party allowlist: images from Unsplash / Wix / placehold.co / QR Server / Google Cloud Storage, fonts from Google Fonts, Razorpay Checkout frames and API. No wildcard `*` origins.
+- [ ] `style-src` and `script-src-attr` keep `'unsafe-inline'` **only** for the existing static `style="…"` attributes and inline `onclick` handlers — they can never execute an injected script block.
+- [ ] Inline `on*` handlers rely on CSP Level 3 `script-src-attr` (Chrome/Edge 75+, Firefox 108+, Safari 15.4+); older engines block them while the core cart/checkout flows stay bound with `addEventListener`.
+- [ ] After any release that edits inline `<script>` code, confirm the CSP still matches: `node -e "console.log(require('./backend/src/middleware/securityHeaders').buildContentSecurityPolicy({NODE_ENV:'production'}))"`.
+- [ ] `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` remain on every response; HSTS only on HTTPS profiles.
+
+### 18.2 Sliding-window rate limits (`backend/src/middleware/rateLimiter.js`)
+
+| Scope | Budget | Where |
+|---|---|---|
+| `auth` | 10 requests / 15 min / IP | `/api/auth/*` (OTP, login, password reset) |
+| `checkout` | 20 requests / 10 min / IP | `/api/orders*`, `/api/payments*` |
+| `general` | 120 requests / 1 min / IP | every other `/api/*` route |
+
+- [ ] Blocked callers receive `429` with `code: "RATE_LIMIT_EXCEEDED"`, a `Retry-After` header and `X-RateLimit-*` counters.
+- [ ] Each blocked window appends one `securityAuditLog` entry (`eventKey: "rate_limit_exceeded"`) with scope, path, limit and IP — never a password, OTP, token or request body.
+- [ ] Health probes (`/api/health`, `/api/health/ready`) stay outside the limiter so uptime monitors and Render keep-alives never trip it.
+- [ ] Multi-instance deployments must inject a shared store into `createRateLimiter({ store })` (e.g. Redis implementing `hit(key, { windowMs, max, now })`) so limits stay global; the default in-memory store is bounded and per-instance.
+- [ ] Alert when `securityAuditLog` shows repeated `rate_limit_exceeded` entries for one IP (> 3 windows in an hour) — treat as a credential-stuffing or scraping wave.
+
+### 18.3 IDOR / ownership enforcement
+
+- [ ] `GET /api/orders/:id`, cancel/return OTP, cancellation, after-sales and `GET /api/invoices/:id` all call `canAccessOrderResource` (`backend/src/lib/resourceOwnership.js`).
+- [ ] The signed-in JWT user id must match `order.userId`, or the account email must match the order owner email (legacy/guest records). A verified `role === "admin"` token bypasses the check.
+- [ ] Mismatches return `403 FORBIDDEN_RESOURCE_ACCESS` — never the other shopper's order, totals or address.
+- [ ] `GET /api/invoices/:id` is answered with `Cache-Control: no-store` so tax paperwork is never cached by a proxy or CDN.
+- [ ] `PATCH /api/auth/profile` rejects any foreign `userId` / `user_id` / `id` claim with the same 403 code.
+- [ ] Re-run the cross-user probes after every release: owner 200, second customer 403, anonymous 401.
+
+### 18.4 Open-redirect / social-link safety
+
+- [ ] `backend/src/lib/safeRedirect.js` and the browser mirror `safe-redirect.js` accept only relative internal paths (`/products.html`, `checkout.html?step=payment`, `/account.html#orders`).
+- [ ] Rejected: `https://evil.example`, `//evil.example`, `/\evil.example`, `%2F%2Fevil.example`, `javascript:…`, `vbscript:…`, `data:…`, CRLF-injected targets and anything containing a backslash.
+- [ ] Login, Register, Social sign-in and Admin sign-in read `?redirect=` only through `ElectroMartSafeRedirect`; unsafe values fall back to `index.html` and never navigate.
+- [ ] `GET /api/auth/redirect-check?next=…` returns `{ safe, target }` for server-side validation and QA.
+- [ ] Marketing/social posts must link to canonical `https://electromart-k4oy.onrender.com/...` URLs only; never pass `redirect=` values sourced from user input into emails or social previews.
+
+### 18.5 Payment webhook replay & signature verification
+
+- [ ] Razorpay webhooks verify `x-razorpay-signature` with HMAC-SHA256 and `crypto.timingSafeEqual` (`backend/src/lib/razorpayGateway.js`); a bad or missing signature returns `400 WEBHOOK_SIGNATURE_INVALID`.
+- [ ] A repeated `x-razorpay-event-id`, or a byte-identical signed payload under a rotated event id, is refused with `409 WEBHOOK_REPLAY_DETECTED` and recorded in `paymentWebhookEvents` for forensics.
+- [ ] Never disable the replay guard to "fix" a stuck payment: reconcile the order through `/api/admin` and the Razorpay dashboard instead.
+- [ ] Rotate `RAZORPAY_WEBHOOK_SECRET` immediately if the dashboard shows deliveries from an unknown source.
+
+### 18.6 Incident response quick playbook
+
+- [ ] **Suspected XSS / injected script:** confirm the CSP header is intact, search the deployed HTML for unhashed `<script>` blocks, remove the injection, then rotate `JWT_SECRET` only if a session token may have leaked.
+- [ ] **Credential stuffing / OTP abuse:** watch `429 RATE_LIMIT_EXCEEDED` volume; block the offending IP range at the Render/Cloudflare edge, then force `logout-all` for targeted accounts.
+- [ ] **IDOR probe found a leak:** capture the `403 FORBIDDEN_RESOURCE_ACCESS` logs, verify no foreign order data was returned, and add a regression test before the next deploy.
+- [ ] **Open redirect reported:** confirm the client fell back to `index.html`, grep the repo for any new raw `location.href = params.get(...)` pattern, and patch it to use `ElectroMartSafeRedirect`.
+- [ ] **Webhook replay / payment spoofing:** verify `paymentWebhookEvents` shows `outcome: "webhook-replay"`, confirm no duplicate capture, and reconcile the ledger before re-enabling deliveries.
+- [ ] Record every incident with UTC timestamps, request IDs (`X-Request-Id`), affected accounts and the exact mitigation commit SHA.
+
+### 18.7 Final Phase 80 gates
+
+- [ ] `backend/tests/phase80-cyber-hardening.test.js` → PASS (CSP, 429 limits + audit, IDOR, open redirect, webhook signature/replay, docs).
+- [ ] `node scratch/run_all_tests.js` → **108/108**, `npm --prefix backend run test:unit` → **260/260**, `npm run smoke:baseline:verify` → **13/13**, brand safety → **PASS**.
+
+---
+
 **ElectroMart — GO LIVE ✅ / इलेक्ट्रोमार्ट — गो लाइव ✅**

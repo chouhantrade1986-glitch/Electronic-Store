@@ -7,6 +7,13 @@ const LOCK_BYPASS_RULES = [
     pattern: /^\/api\/payments\/(?:intent|[^/]+\/(?:confirm|refund|cancel))\/?$/i
   },
   {
+    // Phase 80: Razorpay webhooks take the write lock inside the handler (the
+    // signature check must run before any mutation), so the global lock must
+    // not be held for the request or the two acquisitions deadlock.
+    method: "POST",
+    pattern: /^\/api\/payments\/webhooks\/razorpay\/?$/i
+  },
+  {
     method: "POST",
     pattern: /^\/api\/admin\/media\/upload-drive\/?$/i
   },

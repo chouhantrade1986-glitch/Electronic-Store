@@ -71,7 +71,14 @@ const pageParams = new URLSearchParams(window.location.search);
 const authMode = String(pageParams.get("mode") || "").trim().toLowerCase();
 const requestedRedirect = (() => {
   const raw = String(pageParams.get("redirect") || "").trim();
-  if (!raw || /^(https?:|\/\/|javascript:)/i.test(raw)) {
+  if (!raw) {
+    return "";
+  }
+  const validator = typeof window !== "undefined" ? window.ElectroMartSafeRedirect : null;
+  if (validator && typeof validator.isSafeRedirectTarget === "function") {
+    return validator.isSafeRedirectTarget(raw) ? raw : "";
+  }
+  if (/^(https?:|\/\/|javascript:)/i.test(raw)) {
     return "";
   }
   if (!/^[a-z0-9\-_/?.=&.]+$/i.test(raw)) {

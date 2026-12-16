@@ -24,6 +24,7 @@ const DEFAULT_DOCUMENT_CACHE = "no-cache";
 const NO_STORE_PREFIXES = [
   "/api/auth",
   "/api/orders",
+  "/api/invoices",
   "/api/admin",
   "/api/payments",
   "/api/exchange",

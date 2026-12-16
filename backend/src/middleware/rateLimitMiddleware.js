@@ -54,6 +54,7 @@ function createMemoryRateLimiter(options = {}) {
       res.setHeader("X-RateLimit-Remaining", "0");
       res.setHeader("X-RateLimit-Reset", String(bucket.resetAt));
       return res.status(statusCode).json({
+        code: "RATE_LIMIT_EXCEEDED",
         message,
         retryAfterSeconds
       });

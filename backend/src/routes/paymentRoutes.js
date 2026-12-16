@@ -180,8 +180,33 @@ function rememberWebhookEvent(db, details = {}) {
     });
     return {
       accepted: false,
+      replayed: true,
+      reason: "duplicate-event-id",
       entry: existing
     };
+  }
+
+  // Phase 80: a replayed payload is rejected even when the caller rotates the
+  // event id, because the signed body is byte-identical to an event we already
+  // processed.
+  const payloadHashValue = String(details.payloadHash || "").trim();
+  if (payloadHashValue) {
+    const replayed = events.find(
+      (entry) => entry && String(entry.payloadHash || "").trim() === payloadHashValue
+    );
+    if (replayed) {
+      markWebhookEvent(replayed, {
+        lastSeenAt: now,
+        duplicateCount: Number(replayed.duplicateCount || 0) + 1,
+        attemptCount: Number(replayed.attemptCount || 1) + 1
+      });
+      return {
+        accepted: false,
+        replayed: true,
+        reason: "replayed-payload",
+        entry: replayed
+      };
+    }
   }
 
   const entry = {
@@ -315,7 +340,10 @@ router.post("/webhooks/razorpay", piiEncryption, paymentWebhookLimiter, async (r
 
   const signature = req.headers["x-razorpay-signature"];
   if (!verifyRazorpayWebhookSignature(req.rawBody || "", signature)) {
-    return res.status(400).json({ message: "Invalid Razorpay webhook signature." });
+    return res.status(400).json({
+      code: "WEBHOOK_SIGNATURE_INVALID",
+      message: "Invalid Razorpay webhook signature."
+    });
   }
 
   const eventName = String(req.body && req.body.event ? req.body.event : "").trim().toLowerCase() || "unknown";
@@ -356,15 +384,17 @@ router.post("/webhooks/razorpay", piiEncryption, paymentWebhookLimiter, async (r
       const webhookEvent = trackedEvent.entry;
       if (!trackedEvent.accepted) {
         markWebhookEvent(webhookEvent, {
-          status: "duplicate",
-          outcome: "duplicate",
-          reason: "duplicate-event"
+          status: "rejected",
+          outcome: "webhook-replay",
+          reason: trackedEvent.reason || "duplicate-event"
         });
         persistPaymentRouteMutation(db, ["paymentWebhookEvents"]);
         return {
-          statusCode: 200,
+          statusCode: 409,
           body: {
-            ok: true,
+            ok: false,
+            code: "WEBHOOK_REPLAY_DETECTED",
+            message: "This webhook event was already processed.",
             duplicate: true,
             event: eventName,
             eventId

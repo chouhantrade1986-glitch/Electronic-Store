@@ -423,6 +423,20 @@ document.addEventListener("DOMContentLoaded", () => {
   initMediaUpload();
   renderReviews();
 
+  // Safe "Cancel" navigation (Phase 80): never rely on javascript: URLs, which
+  // a strict Content-Security-Policy blocks.
+  const cancelReviewBtn = document.getElementById("cancelReviewBtn");
+  if (cancelReviewBtn) {
+    cancelReviewBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (window.history.length > 1) {
+        window.history.back();
+      } else {
+        window.location.href = "index.html";
+      }
+    });
+  }
+
   // Pre-fill reviewer name if logged in
   try {
     const authRaw = localStorage.getItem("electromart_auth_v1");

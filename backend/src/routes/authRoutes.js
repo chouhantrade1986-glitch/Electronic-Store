@@ -58,6 +58,16 @@ const {
   verifyAdminTwoFactorOtp
 } = require("../lib/adminSecurity");
 const { logInfo } = require("../lib/logger");
+const {
+  DEFAULT_REDIRECT,
+  isSafeRedirectTarget,
+  sanitizeRedirectTarget
+} = require("../lib/safeRedirect");
+const {
+  FORBIDDEN_RESOURCE_CODE,
+  FORBIDDEN_RESOURCE_MESSAGE,
+  findForeignIdentityClaim
+} = require("../lib/resourceOwnership");
 
 const piiEncryption = require("../middleware/piiEncryption");
 const router = express.Router();
@@ -1209,6 +1219,24 @@ router.post("/social", piiEncryption, passwordLoginLimiter, async (req, res) => 
   }
 });
 
+/**
+ * Phase 80: open-redirect guard. The auth pages ask this endpoint (and the
+ * mirrored browser-side validator) before navigating after a successful login,
+ * so `?redirect=https://evil.example`, `//evil.example` or `javascript:…` can
+ * never bounce a shopper to an attacker-controlled page.
+ */
+router.get("/redirect-check", (req, res) => {
+  const requested = String(
+    (req.query && (req.query.next || req.query.redirect)) || ""
+  ).trim();
+  const safe = isSafeRedirectTarget(requested);
+  return res.json({
+    ok: true,
+    safe,
+    target: sanitizeRedirectTarget(requested, DEFAULT_REDIRECT)
+  });
+});
+
 router.get("/me", requireAuth, (req, res) => {
   const db = readDb();
   const user = db.users.find((item) => item.id === req.user.id);
@@ -1326,6 +1354,12 @@ router.patch("/notification-preferences", requireAuth, piiEncryption, (req, res)
 });
 
 router.patch("/profile", requireAuth, piiEncryption, (req, res) => {
+  if (findForeignIdentityClaim(req)) {
+    return res.status(403).json({
+      code: FORBIDDEN_RESOURCE_CODE,
+      message: FORBIDDEN_RESOURCE_MESSAGE
+    });
+  }
   const { name, email, mobile, address } = req.body || {};
   const db = readDb();
   const user = db.users.find((item) => item.id === req.user.id);

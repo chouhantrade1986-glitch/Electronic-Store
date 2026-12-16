@@ -2,6 +2,10 @@ const express = require("express");
 const { createHash, randomUUID } = require("crypto");
 const { readDb, writeDb, withWriteLock } = require("../lib/db");
 const { requireAuth } = require("../middleware/authMiddleware");
+const {
+  canAccessOrderResource,
+  sendForbiddenResource
+} = require("../lib/resourceOwnership");
 const { appendOrderStatusEvent, withNormalizedOrderStatusHistory } = require("../lib/orderStatus");
 const { dispatchOrderStatusNotification, listOrderNotificationsForUser } = require("../lib/orderNotifications");
 const {
@@ -95,9 +99,10 @@ router.use((req, res, next) => {
   return next();
 });
 
-function createHttpError(status, message) {
+function createHttpError(status, message, code) {
   const error = new Error(message);
   error.status = status;
+  if (code) error.code = code;
   return error;
 }
 
@@ -871,8 +876,8 @@ router.post("/otp/request", requireAuth, piiEncryption, async (req, res) => {
     if (!order) {
       return res.status(404).json({ message: "Order not found." });
     }
-    if (order.userId !== req.user.id && req.user.role !== "admin") {
-      return res.status(403).json({ message: "Forbidden" });
+    if (!canAccessOrderResource(req.user, order)) {
+      return sendForbiddenResource(res);
     }
   }
 
@@ -906,8 +911,8 @@ router.post("/:id/cancel/otp", requireAuth, piiEncryption, async (req, res) => {
   if (!order) {
     return res.status(404).json({ message: "Order not found" });
   }
-  if (order.userId !== req.user.id && req.user.role !== "admin") {
-    return res.status(403).json({ message: "Forbidden" });
+  if (!canAccessOrderResource(req.user, order)) {
+    return sendForbiddenResource(res);
   }
   if (order.status === "delivered") {
     return res.status(400).json({ message: "Delivered orders cannot be cancelled" });
@@ -951,8 +956,8 @@ router.post("/:id/return/otp", requireAuth, piiEncryption, async (req, res) => {
   if (!order) {
     return res.status(404).json({ message: "Order not found" });
   }
-  if (order.userId !== req.user.id && req.user.role !== "admin") {
-    return res.status(403).json({ message: "Forbidden" });
+  if (!canAccessOrderResource(req.user, order)) {
+    return sendForbiddenResource(res);
   }
   const user = (db.users || []).find((item) => item && item.id === order.userId) || null;
   const result = await requestTransactionOtp(db, {
@@ -988,8 +993,8 @@ router.get("/:id", requireAuth, (req, res) => {
   if (!order) {
     return res.status(404).json({ message: "Order not found" });
   }
-  if (order.userId !== req.user.id && req.user.role !== "admin") {
-    return res.status(403).json({ message: "Forbidden" });
+  if (!canAccessOrderResource(req.user, order)) {
+    return sendForbiddenResource(res);
   }
   return res.json(withOrderAfterSales(db, order));
 });
@@ -1003,8 +1008,8 @@ router.post("/:id/after-sales", requireAuth, piiEncryption, async (req, res) => 
       if (!order) {
         throw createHttpError(404, "Order not found");
       }
-      if (order.userId !== req.user.id && req.user.role !== "admin") {
-        throw createHttpError(403, "Forbidden");
+      if (!canAccessOrderResource(req.user, order)) {
+        throw createHttpError(403, "You do not have permission to access this resource.", "FORBIDDEN_RESOURCE_ACCESS");
       }
       if (!canCustomerRequestAfterSalesForOrder(order)) {
         throw createHttpError(409, "This order is not eligible for a new return, refund, or exchange request.");
@@ -1109,7 +1114,8 @@ router.post("/:id/after-sales", requireAuth, piiEncryption, async (req, res) => 
     return res.status(committed.status).json(committed.body);
   } catch (error) {
     return res.status(error.status || 500).json({
-      message: error.message || "Unable to submit after-sales request."
+      message: error.message || "Unable to submit after-sales request.",
+      ...(error.code === "FORBIDDEN_RESOURCE_ACCESS" ? { code: error.code } : {})
     });
   }
 });
@@ -1120,8 +1126,8 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
   if (!order) {
     return res.status(404).json({ message: "Order not found" });
   }
-  if (order.userId !== req.user.id && req.user.role !== "admin") {
-    return res.status(403).json({ message: "Forbidden" });
+  if (!canAccessOrderResource(req.user, order)) {
+    return sendForbiddenResource(res);
   }
   if (order.status === "delivered") {
     return res.status(400).json({ message: "Delivered orders cannot be cancelled" });
@@ -1242,8 +1248,8 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
       if (!currentOrder) {
         throw createHttpError(404, "Order not found");
       }
-      if (currentOrder.userId !== req.user.id && req.user.role !== "admin") {
-        throw createHttpError(403, "Forbidden");
+      if (!canAccessOrderResource(req.user, currentOrder)) {
+        throw createHttpError(403, "You do not have permission to access this resource.", "FORBIDDEN_RESOURCE_ACCESS");
       }
       if (currentOrder.status === "delivered") {
         throw createHttpError(400, "Delivered orders cannot be cancelled");
@@ -1322,7 +1328,8 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
     return res.status(committed.status).json(committed.body);
   } catch (error) {
     return res.status(error.status || 500).json({
-      message: error.message || "Unable to cancel order."
+      message: error.message || "Unable to cancel order.",
+      ...(error.code === "FORBIDDEN_RESOURCE_ACCESS" ? { code: error.code } : {})
     });
   }
 });

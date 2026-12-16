@@ -175,6 +175,10 @@
     try {
       var params = new URLSearchParams(window.location.search);
       var raw = String(params.get("redirect") || "").trim();
+      var validator = window.ElectroMartSafeRedirect;
+      if (validator && typeof validator.isSafeRedirectTarget === "function") {
+        return validator.sanitizeRedirectTarget(raw, "index.html");
+      }
       if (!raw || /^(https?:|\/\/|javascript:)/i.test(raw)) return "index.html";
       if (!/^[a-z0-9\-_/?.=&.]+$/i.test(raw)) return "index.html";
       return raw;

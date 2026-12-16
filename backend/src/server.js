@@ -25,6 +25,8 @@ const { sanitizeRequestBody } = require("./middleware/sanitize");
 const { compressionMiddleware } = require("./middleware/compression");
 const { cacheHeadersMiddleware } = require("./middleware/cacheHeaders");
 const piiEncryption = require("./middleware/piiEncryption");
+const { createRateLimiter } = require("./middleware/rateLimiter");
+const { collectInlineScriptHashes } = require("./lib/cspHashes");
 const { createPublicStaticMiddleware } = require("./lib/publicStatic");
 
 const authRoutes = require("./routes/authRoutes");
@@ -32,6 +34,7 @@ const productRoutes = require("./routes/productRoutes");
 const productReviewRoutes = require("./routes/productReviewRoutes");
 const productQuestionRoutes = require("./routes/productQuestionRoutes");
 const orderRoutes = require("./routes/orderRoutes");
+const invoiceRoutes = require("./routes/invoiceRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const exchangeRoutes = require("./routes/exchangeRoutes");
@@ -54,6 +57,9 @@ function createApp(options = {}) {
 
   const app = express();
   app.set("trust proxy", 1);
+  // Phase 80: pre-compute inline-script hashes once so every response carries
+  // the exact strict CSP without doing file I/O per request.
+  collectInlineScriptHashes();
   app.use(securityHeadersMiddleware(process.env));
   app.use(enforceOriginAllowlist(process.env));
   app.use(cors(buildCorsOptions(env)));
@@ -101,11 +107,20 @@ function createApp(options = {}) {
   // catalogue and must answer before the API routers and the 404 fallback.
   app.use(seoRoutes);
 
+  // Phase 80: sliding-window rate limits. The strict auth budget runs first,
+  // then checkout, then the broad /api guard; health probes are registered
+  // above and stay unlimited for load balancers.
+  app.use("/api/auth", createRateLimiter({ profile: "auth" }));
+  app.use("/api/orders", createRateLimiter({ profile: "checkout" }));
+  app.use("/api/payments", createRateLimiter({ profile: "checkout" }));
+  app.use("/api", createRateLimiter({ profile: "general" }));
+
   app.use("/api/auth", authRoutes);
   app.use("/api/products", productRoutes);
   app.use("/api/products", productReviewRoutes);
   app.use("/api/products", productQuestionRoutes);
   app.use("/api/orders", orderRoutes);
+  app.use("/api/invoices", invoiceRoutes);
   app.use("/api/exchange", exchangeRoutes);
   app.use("/api/gift-cards", giftCardRoutes);
   app.use("/api/corporate", corporateRoutes);

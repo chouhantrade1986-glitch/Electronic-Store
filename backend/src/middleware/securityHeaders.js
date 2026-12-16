@@ -15,6 +15,7 @@
      • Unknown origins are rejected with 403 CORS_ORIGIN_DENIED
    ========================================================================== */
 const { resolveRuntimeProfile } = require("../lib/runtimeMode");
+const { collectInlineScriptHashes } = require("../lib/cspHashes");
 
 const PRODUCTION_PROFILES = new Set(["staging", "production"]);
 
@@ -33,6 +34,30 @@ const LOCAL_DEV_ORIGINS = [
 ];
 
 const HSTS_VALUE = "max-age=31536000; includeSubDomains; preload";
+
+// Phase 80: trusted third-party origins used by the storefront.
+const CSP_SCRIPT_ORIGINS = ["https://checkout.razorpay.com"];
+const CSP_STYLE_ORIGINS = ["https://fonts.googleapis.com", "https://checkout.razorpay.com"];
+const CSP_FONT_ORIGINS = ["https://fonts.gstatic.com"];
+const CSP_IMAGE_ORIGINS = [
+  "https://images.unsplash.com",
+  "https://static.wixstatic.com",
+  "https://placehold.co",
+  "https://api.qrserver.com",
+  "https://commondatastorage.googleapis.com",
+  "https://drive.google.com",
+  "https://checkout.razorpay.com"
+];
+const CSP_CONNECT_ORIGINS = [
+  "https://api.razorpay.com",
+  "https://lumberjack.razorpay.com",
+  "https://checkout.razorpay.com"
+];
+const CSP_FRAME_ORIGINS = [
+  "https://checkout.razorpay.com",
+  "https://api.razorpay.com",
+  "https://www.youtube.com"
+];
 
 const PERMISSIONS_POLICY = [
   "accelerometer=()",
@@ -97,28 +122,85 @@ function isOriginAllowed(origin, allowlist) {
 }
 
 /**
+ * Phase 80: strict Content-Security-Policy.
+ *
+ * `script-src` is intentionally strict: inline blocks ship only through their
+ * exact sha256 hash, so an injected `<script>` (or a social-iframe clickjack
+ * payload that needs script execution) is refused. `frame-ancestors 'none'`
+ * and `object-src 'none'` block framing and plugin execution; `base-uri 'self'`
+ * stops `<base>` hijacking of relative URLs.
+ *
+ * `style-src` keeps `'unsafe-inline'` because the storefront uses many static
+ * `style="…"` attributes, and `script-src-attr` keeps `'unsafe-inline'` for the
+ * remaining inline `onclick="…"` handlers; neither can execute an injected
+ * script block. Razorpay Checkout, Unsplash/Wix imagery and Google Fonts are
+ * the only third-party origins allowed.
+ */
+function buildContentSecurityPolicy(env = process.env, options = {}) {
+  const restricted = PRODUCTION_PROFILES.has(resolveRuntimeProfile(env));
+  const inlineScriptHashes = Array.isArray(options.inlineScriptHashes)
+    ? options.inlineScriptHashes
+    : options.includeInlineScriptHashes === false
+      ? []
+      : collectInlineScriptHashes(options.staticRoot);
+
+  const scriptSources = ["'self'", ...CSP_SCRIPT_ORIGINS, ...inlineScriptHashes];
+  const styleSources = ["'self'", "'unsafe-inline'", ...CSP_STYLE_ORIGINS];
+  const connectSources = new Set(["'self'", ...CSP_CONNECT_ORIGINS]);
+  const apiOrigin = toOrigin(env.PUBLIC_API_BASE_URL);
+  if (apiOrigin) connectSources.add(apiOrigin);
+  if (!restricted) {
+    LOCAL_DEV_ORIGINS.forEach((origin) => connectSources.add(origin));
+  }
+
+  const directives = [
+    "default-src 'self'",
+    `script-src ${scriptSources.join(" ")}`,
+    "script-src-attr 'unsafe-inline'",
+    `style-src ${styleSources.join(" ")}`,
+    "style-src-attr 'unsafe-inline'",
+    `img-src 'self' data: blob: ${CSP_IMAGE_ORIGINS.join(" ")}`,
+    `font-src 'self' data: ${CSP_FONT_ORIGINS.join(" ")}`,
+    `connect-src ${[...connectSources].join(" ")}`,
+    "media-src 'self' data: blob: https:",
+    `frame-src 'self' ${CSP_FRAME_ORIGINS.join(" ")}`,
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self' https://checkout.razorpay.com",
+    "manifest-src 'self'",
+    "worker-src 'self' blob:"
+  ];
+  if (restricted) {
+    directives.push("upgrade-insecure-requests");
+  }
+  return directives.join("; ");
+}
+
+/**
  * Security headers for one response. HSTS is intentionally production-only so
  * localhost and plain-HTTP staging never pin a browser to HTTPS.
  */
-function buildSecurityHeaders(env = process.env) {
+function buildSecurityHeaders(env = process.env, options = {}) {
   const headers = { ...BASE_SECURITY_HEADERS };
+  headers["Content-Security-Policy"] = buildContentSecurityPolicy(env, options);
   if (PRODUCTION_PROFILES.has(resolveRuntimeProfile(env))) {
     headers["Strict-Transport-Security"] = HSTS_VALUE;
   }
   return headers;
 }
 
-function applySecurityHeaders(res, env = process.env) {
-  const headers = buildSecurityHeaders(env);
+function applySecurityHeaders(res, env = process.env, options = {}) {
+  const headers = buildSecurityHeaders(env, options);
   Object.entries(headers).forEach(([name, value]) => {
     res.setHeader(name, value);
   });
   return headers;
 }
 
-function securityHeadersMiddleware(env = process.env) {
+function securityHeadersMiddleware(env = process.env, options = {}) {
   return function securityHeaders(req, res, next) {
-    applySecurityHeaders(res, env);
+    applySecurityHeaders(res, env, options);
     next();
   };
 }
@@ -147,10 +229,17 @@ function enforceOriginAllowlist(env = process.env) {
 module.exports = {
   BASE_SECURITY_HEADERS,
   CANONICAL_STORE_ORIGINS,
+  CSP_CONNECT_ORIGINS,
+  CSP_FONT_ORIGINS,
+  CSP_FRAME_ORIGINS,
+  CSP_IMAGE_ORIGINS,
+  CSP_SCRIPT_ORIGINS,
+  CSP_STYLE_ORIGINS,
   HSTS_VALUE,
   LOCAL_DEV_ORIGINS,
   PERMISSIONS_POLICY,
   applySecurityHeaders,
+  buildContentSecurityPolicy,
   buildSecurityHeaders,
   buildStrictOriginAllowlist,
   enforceOriginAllowlist,
