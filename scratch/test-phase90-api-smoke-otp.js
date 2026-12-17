@@ -4,6 +4,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const smoke = fs.readFileSync(path.join(root, "qa-smoke.ps1"), "utf8");
+const uiSmoke = fs.readFileSync(path.join(root, "qa-ui-smoke.js"), "utf8");
 const helper = smoke.match(/function Post-OrderWithOtp\s*\{[\s\S]*?\n\}/);
 const errorPayloadHelper = smoke.match(/function Get-ApiErrorPayload\s*\{[\s\S]*?\n\}/);
 const adminHelper = smoke.match(/function Invoke-AdminOtpLogin\s*\{[\s\S]*?\n\}/);
@@ -31,5 +32,7 @@ assert.match(adminHelper[0], /ADMIN_2FA_REQUIRED/, "admin smoke login must handl
 assert.match(adminHelper[0], /otpChallengeId\s*=/, "admin step-up retry must include its challenge identifier");
 assert.match(adminHelper[0], /otpCode\s*=/, "admin step-up retry must include the OTP code");
 assert.match(smoke, /\$adminLogin\s*=\s*Invoke-AdminOtpLogin/, "admin checks must use a two-factor-verified session");
+assert.match(uiSmoke, /waitForResponse\([\s\S]*?\/auth\/profile[\s\S]*?method\(\) === "PATCH"/, "account smoke must wait for the real profile save response");
+assert.match(uiSmoke, /profileSaveResponse\.ok\(\)/, "account smoke must fail explicitly on unsuccessful profile updates");
 
 console.log("Phase 90 API smoke order-security contract passed.");

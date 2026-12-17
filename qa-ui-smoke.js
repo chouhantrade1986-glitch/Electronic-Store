@@ -564,11 +564,26 @@ async function runAccountSmoke(browser, customerSession) {
     if (!currentPhone) {
       await page.fill("#phone", "9876543210");
     }
+    const profileSaveResponsePromise = page.waitForResponse(
+      (response) => response.url().includes("/auth/profile")
+        && response.request().method() === "PATCH",
+      { timeout: 15000 }
+    );
     await page.click("#profileForm button[type='submit']");
+    const profileSaveResponse = await profileSaveResponsePromise;
+    const profileSavePayload = await profileSaveResponse.json().catch(() => ({}));
+    if (!profileSaveResponse.ok()) {
+      throw new Error(
+        `Account profile save failed with HTTP ${profileSaveResponse.status()}: `
+        + String(profileSavePayload.message || "No API error message.")
+      );
+    }
     await waitFor(
       async () => hasDialogOrToastMessage(/profile saved/i),
-      15000,
-      async () => "Account profile save confirmation did not appear. Toasts: " + JSON.stringify(await readToastMessages()) + ", Dialogs: " + JSON.stringify(dialogs)
+      5000,
+      async () => "Account profile save API succeeded but confirmation did not appear. "
+        + `API message: ${String(profileSavePayload.message || "")}. `
+        + "Toasts: " + JSON.stringify(await readToastMessages()) + ", Dialogs: " + JSON.stringify(dialogs)
     );
 
     const toastMessages = await readToastMessages();
