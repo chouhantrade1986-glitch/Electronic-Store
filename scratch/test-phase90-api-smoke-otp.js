@@ -9,6 +9,7 @@ const helper = smoke.match(/function Post-OrderWithOtp\s*\{[\s\S]*?\n\}/);
 assert.ok(helper, "API smoke must retry OTP-gated order creation with a verified challenge");
 assert.match(helper[0], /ORDER_OTP_REQUIRED/, "order helper must only handle the explicit step-up response");
 assert.doesNotMatch(helper[0], /StatusCode\.value__/, "order helper must not depend on PowerShell-specific HTTP status enum access");
+assert.match(helper[0], /ErrorDetails\.Message/, "order helper must read PowerShell's structured response body");
 assert.match(helper[0], /\/orders\/otp\/request/, "order helper must request a transaction OTP");
 assert.match(helper[0], /orderTotal\s*=\s*\$orderFailure\.orderTotal/, "OTP request must use the authoritative server-priced total");
 assert.match(helper[0], /paymentMethod\s*=\s*\[string\]\$Body\.paymentMethod/, "OTP request must use the order payment method");

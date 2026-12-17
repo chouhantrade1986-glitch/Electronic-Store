@@ -130,14 +130,23 @@ function Post-OrderWithOtp {
   }
   catch {
     $orderError = $_
-    $response = $orderError.Exception.Response
-    if (-not $response) {
-      throw $orderError
+    $responseBody = [string]$orderError.ErrorDetails.Message
+    if ([string]::IsNullOrWhiteSpace($responseBody)) {
+      $response = $orderError.Exception.Response
+      if (-not $response) {
+        throw $orderError
+      }
+
+      $reader = New-Object System.IO.StreamReader($response.GetResponseStream())
+      $responseBody = $reader.ReadToEnd()
     }
 
-    $reader = New-Object System.IO.StreamReader($response.GetResponseStream())
-    $responseBody = $reader.ReadToEnd()
-    $orderFailure = $responseBody | ConvertFrom-Json
+    try {
+      $orderFailure = $responseBody | ConvertFrom-Json -ErrorAction Stop
+    }
+    catch {
+      throw $orderError
+    }
     if ([string]$orderFailure.code -ne "ORDER_OTP_REQUIRED") {
       throw $orderError
     }
