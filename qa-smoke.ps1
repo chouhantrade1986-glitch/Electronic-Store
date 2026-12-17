@@ -116,6 +116,50 @@ function Post-Json {
   }
 }
 
+function Post-OrderWithOtp {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$ApiBaseUrl,
+    [Parameter(Mandatory = $true)]
+    [hashtable]$Body,
+    [hashtable]$Headers = @{}
+  )
+
+  try {
+    return Post-Json -Url ($ApiBaseUrl + "/orders") -Headers $Headers -Body $Body
+  }
+  catch {
+    $orderError = $_
+    $response = $orderError.Exception.Response
+    if (-not $response -or $response.StatusCode.value__ -ne 428) {
+      throw $orderError
+    }
+
+    $reader = New-Object System.IO.StreamReader($response.GetResponseStream())
+    $responseBody = $reader.ReadToEnd()
+    $orderFailure = $responseBody | ConvertFrom-Json
+    if ([string]$orderFailure.code -ne "ORDER_OTP_REQUIRED") {
+      throw $orderError
+    }
+
+    $otpChannel = "whatsapp"
+    $challenge = Post-Json -Url ($ApiBaseUrl + "/orders/otp/request") -Headers $Headers -Body @{
+      purpose = "order"
+      orderTotal = $orderFailure.orderTotal
+      paymentMethod = [string]$Body.paymentMethod
+      channel = $otpChannel
+    }
+    if (-not $challenge.challengeId -or -not $challenge.otpPreview) {
+      throw "Order smoke requires a transaction OTP challenge and simulated OTP preview."
+    }
+
+    $Body.orderOtpChallengeId = [string]$challenge.challengeId
+    $Body.orderOtpCode = [string]$challenge.otpPreview
+    $Body.otpChannel = [string]$challenge.channel
+    return Post-Json -Url ($ApiBaseUrl + "/orders") -Headers $Headers -Body $Body
+  }
+}
+
 function Patch-Json {
   param(
     [Parameter(Mandatory = $true)]
@@ -420,7 +464,7 @@ try {
   } -Headers $customerHeaders
   $testNotification = Post-Json -Url "http://127.0.0.1:4000/api/auth/test-notification" -Body @{} -Headers $customerHeaders
 
-  $orderA = Post-Json -Url "http://127.0.0.1:4000/api/orders" -Headers $customerHeaders -Body @{
+  $orderA = Post-OrderWithOtp -ApiBaseUrl "http://127.0.0.1:4000/api" -Headers $customerHeaders -Body @{
     items = @(@{ productId = $smokeProductId; quantity = 1 })
     shippingAddress = "Jaipur, Rajasthan"
     paymentMethod = "cod"
@@ -433,12 +477,14 @@ try {
     status = "shipped"
   }
 
-  $orderB = Post-Json -Url "http://127.0.0.1:4000/api/orders" -Headers $customerHeaders -Body @{
+  $orderB = Post-OrderWithOtp -ApiBaseUrl "http://127.0.0.1:4000/api" -Headers $customerHeaders -Body @{
     items = @(@{ productId = $smokeProductId; quantity = 1 })
     shippingAddress = "Jaipur, Rajasthan"
     paymentMethod = "cod"
   }
-  $cancelB = Patch-Json -Url ("http://127.0.0.1:4000/api/orders/" + $orderB.id + "/cancel") -Headers $customerHeaders -Body @{}
+  $cancelB = Patch-Json -Url ("http://127.0.0.1:4000/api/orders/" + $orderB.id + "/cancel") -Headers $customerHeaders -Body @{
+    reason = "Changed my mind"
+  }
   $customerOrders = Invoke-RestMethod -Uri "http://127.0.0.1:4000/api/orders/my" -Headers $customerHeaders
   $customerNotifications = Invoke-RestMethod -Uri "http://127.0.0.1:4000/api/orders/notifications?limit=20" -Headers $customerHeaders
 
