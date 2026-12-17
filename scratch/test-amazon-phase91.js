@@ -87,6 +87,7 @@ assert.match(script, /PDP_CONVERSION_UTILS\.calculateBundleTotals/, "bundle rend
 assert.match(script, /localStorage\.setItem\(["']electromart_delivery_pincode["']/, "a valid delivery pincode must use the existing shared location key");
 assert.match(script, /function renderPdpFinanceModal[\s\S]*?PDP_FINANCE_TENURES\.map[\s\S]*?calculatePdpEmi/, "finance dialog must render standard and no-cost EMI estimates for each tenure");
 assert.match(script, /showModal\(\)/, "finance dialog must open using the native modal API");
+assert.match(script, /bindPdpDeliveryChecker\(\);\r?\nbindPdpFinanceDialog\(\);\r?\ninitProductPage\(\);/, "delivery and finance controls must bind during initial page startup");
 
 for (const selector of [".pdp-delivery-checker", ".pdp-bundle-items", ".pdp-finance-dialog", ".pdp-finance-trigger"]) {
   assert.ok(theme.includes(selector), `amazon-theme.css must style ${selector}`);

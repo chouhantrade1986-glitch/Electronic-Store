@@ -5137,8 +5137,6 @@ if (productVideo) {
 if (fullscreenViewer) {
   fullscreenViewer.addEventListener("click", (event) => {
     if (event.target === fullscreenViewer) {
-      bindPdpDeliveryChecker();
-      bindPdpFinanceDialog();
       closeFullscreenViewer();
     }
   });
@@ -5152,6 +5150,8 @@ document.addEventListener("keydown", (event) => {
 closeFullscreenViewer();
 syncCartCount();
 bindZoomEvents();
+bindPdpDeliveryChecker();
+bindPdpFinanceDialog();
 initProductPage();
 
 
