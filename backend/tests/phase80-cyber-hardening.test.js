@@ -374,6 +374,18 @@ test("phase80: auth, checkout and general limits are enforced on the live app", 
   assert.equal(authBlocked.body.code, "RATE_LIMIT_EXCEEDED");
   assert.ok(Number(authBlocked.response.headers.get("retry-after")) > 0);
 
+  const profileSave = await fetchJson("/api/auth/profile", {
+    method: "PATCH",
+    headers: authHeaders(OWNER_ID, { "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      name: "Phase 80 Owner Updated",
+      email: OWNER_EMAIL,
+      mobile: "+919800000801",
+      address: "Phase 80 Test Street, Jaipur"
+    })
+  });
+  assert.equal(profileSave.response.status, 200, "profile saves must not inherit another auth endpoint's exhausted budget");
+
   resetRateLimitStore();
 
   // checkout: 20 allowed, 21st blocked

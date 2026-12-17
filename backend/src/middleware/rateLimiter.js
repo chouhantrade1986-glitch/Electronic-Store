@@ -103,6 +103,16 @@ const sharedStore = new SlidingWindowStore();
 function resolveEndpointBucket(req) {
   const baseUrl = String((req && req.baseUrl) || "").trim().toLowerCase();
   if (baseUrl) {
+    const baseSegments = baseUrl.split("/").filter(Boolean);
+    if (baseSegments[0] === "api" && baseSegments[1] === "auth") {
+      const originalPath = String((req && (req.originalUrl || req.path)) || "/")
+        .split(/[?#]/, 1)[0]
+        .toLowerCase();
+      const endpoint = originalPath.split("/").filter(Boolean)[baseSegments.length];
+      if (endpoint) {
+        return `${baseUrl}/${endpoint.replace(/[^a-z0-9_-]/g, "")}`;
+      }
+    }
     return baseUrl.replace(/[^a-z0-9/_-]/g, "").slice(0, 80) || "/api";
   }
   const path = String((req && req.path) || "/").trim().toLowerCase();
