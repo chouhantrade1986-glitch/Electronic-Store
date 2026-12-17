@@ -91,6 +91,11 @@
           </div>
         </div>
 
+        <div class="pdp-finance-triggers">
+          <button type="button" id="pdpEmiTrigger" class="pdp-finance-trigger" aria-haspopup="dialog" aria-controls="pdpFinanceModal" data-i18n="p91_view_plans">EMI plans</button>
+          <button type="button" id="pdpBankOffersTrigger" class="pdp-finance-trigger" aria-haspopup="dialog" aria-controls="pdpFinanceModal" data-i18n="p91_bank_offers">Bank Offers</button>
+        </div>
+
         <!-- Phase 22: Lightning Deal Countdown & Claim Progress Bar -->
         <div class="pdp-lightning-deal-box" id="pdpLightningDealBox" style="display: none;">
           <div class="pdp-lightning-header">
@@ -253,6 +258,14 @@
               <span id="buyboxLocationText">Deliver to New Delhi 110001</span>
             </a>
           </div>
+          <form id="pdpDeliveryChecker" class="pdp-delivery-checker" novalidate>
+            <label for="pdpDeliveryPincode" data-i18n="p91_delivery_label">Check delivery to your pincode</label>
+            <div class="pdp-delivery-checker__controls">
+              <input id="pdpDeliveryPincode" name="pincode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" pattern="[1-9][0-9]{5}" placeholder="Enter 6-digit pincode" data-i18n-placeholder="p91_delivery_pincode_placeholder" aria-describedby="pdpDeliveryEstimate" />
+              <button type="submit" id="pdpCheckDelivery" class="pdp-delivery-checker__button" data-i18n="p91_check_delivery">Check</button>
+            </div>
+            <p id="pdpDeliveryEstimate" class="pdp-delivery-checker__message" role="status" aria-live="polite" data-i18n="p91_enter_pincode">Enter a valid Indian pincode to see an estimate.</p>
+          </form>
         </div>
 
         <!-- In Stock Status -->
@@ -861,6 +874,34 @@
         <button type="button" class="btn-modal-apply" id="btnApplyExchangeModal" data-i18n="modal_exchange_apply_btn">Apply Exchange Discount</button>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="pdpFinanceModal" class="pdp-finance-dialog" aria-labelledby="pdpFinanceModalTitle">
+    <section class="pdp-finance-dialog__card">
+      <header class="pdp-finance-dialog__header">
+        <h2 id="pdpFinanceModalTitle" data-i18n="p91_emi_modal_title">EMI plans and bank offers</h2>
+        <button type="button" id="pdpFinanceModalClose" class="pdp-finance-dialog__close" aria-label="Close dialog">&times;</button>
+      </header>
+      <div class="pdp-finance-dialog__body">
+        <div class="pdp-finance-dialog__table-wrap">
+          <table class="pdp-finance-dialog__table">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="p91_emi_tenure">Tenure</th>
+                <th scope="col" data-i18n="p91_emi_no_cost">Estimated No-Cost EMI</th>
+                <th scope="col" data-i18n="p91_emi_standard">Standard EMI</th>
+              </tr>
+            </thead>
+            <tbody id="pdpEmiPlansBody"></tbody>
+          </table>
+        </div>
+        <section class="pdp-finance-dialog__bank-terms" aria-labelledby="pdpBankOffersTitle">
+          <h3 id="pdpBankOffersTitle" data-i18n="p91_bank_offers">Bank Offers</h3>
+          <p data-i18n="p91_bank_offer_terms">Card offers vary by eligible bank and card type. Final discount terms are shown at checkout.</p>
+        </section>
+        <p class="pdp-finance-dialog__disclaimer" data-i18n="p91_emi_disclaimer">These are illustrative estimates. No-cost plans may include issuer processing fees and tax; approval and final terms are set by the card issuer.</p>
+      </div>
+    </section>
   </dialog>
 
   <script src="translations.js"></script>

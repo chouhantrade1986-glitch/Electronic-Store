@@ -314,11 +314,43 @@ let currentProductRecord = null;
 let apiCatalogProducts = [];
 let catalogProductsFetchPromise = null;
 const FALLBACK_IMAGE_URL = "./product-placeholder.svg";
+const PDP_FINANCE_TENURES = [3, 6, 9, 12];
+const PDP_FAST_DELIVERY_PREFIXES = new Set(["11", "30", "38", "40", "41", "50", "56", "60", "70", "80"]);
+const PDP_CONVERSION_UTILS = Object.freeze({
+  isValidPincode(value) {
+    return /^[1-9]\d{5}$/.test(String(value == null ? "" : value).trim());
+  },
+  estimateDelivery(pincode, today = new Date()) {
+    const normalized = String(pincode == null ? "" : pincode).trim();
+    if (!this.isValidPincode(normalized)) return null;
+    const days = PDP_FAST_DELIVERY_PREFIXES.has(normalized.slice(0, 2))
+      ? 1
+      : 2 + (Number(normalized[5]) % 3);
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    date.setDate(date.getDate() + days);
+    return { days, date };
+  },
+  calculateBundleTotals(items) {
+    return (Array.isArray(items) ? items : []).reduce((totals, item) => {
+      const price = Math.max(0, Number(item && item.price) || 0);
+      const listPrice = Math.max(price, Number(item && (item.listPrice || item.mrp)) || price);
+      totals.totalPrice += price;
+      totals.totalSavings += listPrice - price;
+      return totals;
+    }, { totalPrice: 0, totalSavings: 0 });
+  }
+});
+window.ElectroMart = window.ElectroMart || {};
+window.ElectroMart.PdpConversion = PDP_CONVERSION_UTILS;
+
 function escapeHtml(value) {
   return String(value || "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+function escapeAttribute(value) {
+  return escapeHtml(value).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 const EM_LIGHTNING_DEALS_MAP = {
@@ -2649,6 +2681,143 @@ function localizeSpec(spec, t) {
     .replace(/\bFast delivery options\b/gi, t.spec_fast_delivery || "Fast delivery options");
 }
 
+function getPdpTranslations() {
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+  return (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) || (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS.en) || {};
+}
+
+function renderPdpDeliveryEstimate(pincode) {
+  const input = document.getElementById("pdpDeliveryPincode");
+  const message = document.getElementById("pdpDeliveryEstimate");
+  const dateHighlight = document.getElementById("deliveryDateHighlight");
+  if (!message) return;
+
+  const t = getPdpTranslations();
+  const estimate = PDP_CONVERSION_UTILS.estimateDelivery(pincode);
+  if (!estimate) {
+    message.textContent = t.p91_enter_pincode || "Enter a valid Indian pincode to see an estimate.";
+    message.classList.remove("is-error");
+    if (input) input.setAttribute("aria-invalid", "false");
+    return;
+  }
+
+  const localeByLanguage = {
+    en: "en-IN", hi: "hi-IN", ta: "ta-IN", te: "te-IN", kn: "kn-IN",
+    ml: "ml-IN", bn: "bn-IN", mr: "mr-IN", ur: "ur-PK", pa: "pa-IN", gu: "gu-IN"
+  };
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+  const date = new Intl.DateTimeFormat(localeByLanguage[currentLang] || "en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long"
+  }).format(estimate.date);
+  const template = estimate.days === 1 ? t.p91_delivery_fast : t.p91_delivery_standard;
+  message.textContent = String(template || "FREE Delivery by {date}").replace("{date}", date).replace("{days}", String(estimate.days));
+  message.classList.remove("is-error");
+  if (input) input.setAttribute("aria-invalid", "false");
+  if (dateHighlight) dateHighlight.textContent = date;
+}
+
+function bindPdpDeliveryChecker() {
+  const form = document.getElementById("pdpDeliveryChecker");
+  const input = document.getElementById("pdpDeliveryPincode");
+  const message = document.getElementById("pdpDeliveryEstimate");
+  if (!form || !input || !message || form._pdpBound) return;
+  form._pdpBound = true;
+
+  const savedPincode = String(localStorage.getItem("electromart_delivery_pincode") || "").trim();
+  if (PDP_CONVERSION_UTILS.isValidPincode(savedPincode)) {
+    input.value = savedPincode;
+    renderPdpDeliveryEstimate(savedPincode);
+  }
+
+  input.addEventListener("input", () => {
+    const digitsOnly = String(input.value || "").replace(/\D/g, "").slice(0, 6);
+    if (input.value !== digitsOnly) input.value = digitsOnly;
+    if (message.classList.contains("is-error")) {
+      message.textContent = getPdpTranslations().p91_enter_pincode || "Enter a valid Indian pincode to see an estimate.";
+      message.classList.remove("is-error");
+      input.setAttribute("aria-invalid", "false");
+    }
+  });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const pincode = String(input.value || "").trim();
+    const t = getPdpTranslations();
+    if (!PDP_CONVERSION_UTILS.isValidPincode(pincode)) {
+      input.setAttribute("aria-invalid", "true");
+      message.textContent = t.p91_invalid_pincode || "Enter a valid 6-digit Indian pincode.";
+      message.classList.add("is-error");
+      return;
+    }
+
+    try {
+      localStorage.setItem("electromart_delivery_pincode", pincode);
+    } catch (error) {
+      input.setAttribute("aria-invalid", "true");
+      message.textContent = t.p91_save_pincode_error || "Your pincode could not be saved in this browser.";
+      message.classList.add("is-error");
+      return;
+    }
+    renderPdpDeliveryEstimate(pincode);
+    window.dispatchEvent(new CustomEvent("electromart:locationChanged", { detail: { postal: pincode } }));
+  });
+}
+
+function renderPdpFinanceModal(product) {
+  const body = document.getElementById("pdpEmiPlansBody");
+  const trigger = document.getElementById("pdpEmiTrigger");
+  const closeButton = document.getElementById("pdpFinanceModalClose");
+  if (!body || !trigger || !product) return;
+
+  const t = getPdpTranslations();
+  const triggerGroup = document.querySelector(".pdp-finance-triggers");
+  if (triggerGroup) triggerGroup.setAttribute("aria-label", t.p91_payment_offers || "Payment offers");
+  if (closeButton) closeButton.setAttribute("aria-label", t.p91_close || "Close dialog");
+  const price = Math.max(0, Number(product.price) || 0);
+  const lowestMonthly = Math.round(price / 12);
+  trigger.textContent = `${String(t.p91_emi_starts_at || "EMI starts at {amount}").replace("{amount}", money(lowestMonthly))} ${t.p91_per_month || "/mo"} — ${t.p91_view_plans || "View Plans"}`;
+  body.innerHTML = PDP_FINANCE_TENURES.map((months) => {
+    const noCostMonthly = Math.round(price / months);
+    const standardMonthly = calculatePdpEmi(price, PDP_EMI_ILLUSTRATIVE_RATE, months).installmentRounded;
+    return `<tr>
+      <th scope="row">${months} ${escapeHtml(t.p91_per_month || "months")}</th>
+      <td><span aria-label="${escapeAttribute(`${t.p91_emi_monthly || "Monthly instalment"}: ${money(noCostMonthly)} ${t.p91_per_month || "/mo"}`)}">${money(noCostMonthly)} ${escapeHtml(t.p91_per_month || "/mo")}</span></td>
+      <td><span aria-label="${escapeAttribute(`${t.p91_emi_monthly || "Monthly instalment"}: ${money(standardMonthly)} ${t.p91_per_month || "/mo"}`)}">${money(standardMonthly)} ${escapeHtml(t.p91_per_month || "/mo")}</span></td>
+    </tr>`;
+  }).join("");
+}
+
+function bindPdpFinanceDialog() {
+  const dialog = document.getElementById("pdpFinanceModal");
+  const emiTrigger = document.getElementById("pdpEmiTrigger");
+  const bankTrigger = document.getElementById("pdpBankOffersTrigger");
+  const closeButton = document.getElementById("pdpFinanceModalClose");
+  if (!dialog || !emiTrigger || !bankTrigger || !closeButton || dialog._pdpBound) return;
+  dialog._pdpBound = true;
+  let lastTrigger = emiTrigger;
+
+  const openDialog = (trigger) => {
+    lastTrigger = trigger;
+    renderPdpFinanceModal(window.currentLoadedProduct || currentProductRecord);
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+    trigger.setAttribute("aria-expanded", "true");
+  };
+  emiTrigger.addEventListener("click", () => openDialog(emiTrigger));
+  bankTrigger.addEventListener("click", () => openDialog(bankTrigger));
+  closeButton.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => {
+    emiTrigger.setAttribute("aria-expanded", "false");
+    bankTrigger.setAttribute("aria-expanded", "false");
+    lastTrigger.focus();
+  });
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog && typeof dialog.close === "function") dialog.close();
+  });
+}
+
 function renderFrequentlyBoughtTogether(product, t) {
   const container = document.getElementById("frequentlyBoughtContainer");
   if (!container) return;
@@ -2656,72 +2825,100 @@ function renderFrequentlyBoughtTogether(product, t) {
   const bundleRecommendations = typeof window.getBundleRecommendations === "function"
     ? window.getBundleRecommendations(product.id, { limit: 2, stockAware: true })
     : [];
-
-  const productLookup = new Map(allProducts.map((item) => [String(item.id), item]));
-  const normalizedCandidates = bundleRecommendations.length
+  const catalog = Array.isArray(window.EM_CATALOG) ? window.EM_CATALOG : allProducts;
+  const productLookup = new Map([...allProducts, ...catalog].map((item) => [String(item.id), item]));
+  const candidates = (bundleRecommendations.length
     ? bundleRecommendations.map((item) => productLookup.get(String(item.id)) || item)
-    : allProducts.filter((p) => String(p.id) !== String(product.id) && p.category === product.category);
+    : allProducts.filter((item) => item.category === product.category || item.category === "accessory"))
+    .filter((item, index, list) => {
+      const stock = Number(item.stock ?? item.inStock ?? 1);
+      return String(item.id) !== String(product.id)
+        && !list.slice(0, index).some((previous) => String(previous.id) === String(item.id))
+        && stock > 0
+        && Number(item.moq || 0) <= 1
+        && Number(item.price || 0) > 0;
+    })
+    .slice(0, 2);
 
-  const bundleItem = normalizedCandidates.length > 0 ? normalizedCandidates[0] : (allProducts.find((p) => String(p.id) !== String(product.id)) || null);
-  if (!bundleItem) {
+  if (!candidates.length) {
     container.hidden = true;
     return;
   }
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const mainTitle = (window.getLocalizedTitle ? window.getLocalizedTitle(product, currentLang) : product.name).trim();
-  const bundleItemTitle = (window.getLocalizedTitle ? window.getLocalizedTitle(bundleItem, currentLang) : bundleItem.name).trim();
-  const total = Number(product.price || 0) + Number(bundleItem.price || 0);
+  const bundleItems = [product, ...candidates];
+  const inputId = (index) => index === 0 ? "bundleCurrentCheckbox" : index === 1 ? "bundleAccCheckbox" : "bundleAccCheckbox2";
+  const currentItemLabel = t.p91_bundle_title || t.frequently_bought_together || "Frequently bought together";
   container.innerHTML = `
-    <h2>${t.frequently_bought_together || "Frequently bought together"}</h2>
-    <div class="bundle-flex" style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-top: 12px;">
-      <div class="bundle-images" style="display: flex; align-items: center; gap: 12px;">
-        <img src="${product.image}" alt="${escapeHtml(mainTitle)}" style="width: 90px; height: 90px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd;" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
-        <span style="font-size: 1.5rem; font-weight: bold; color: #555;">+</span>
-        <img src="${bundleItem.image}" alt="${escapeHtml(bundleItemTitle)}" style="width: 90px; height: 90px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd;" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
+    <h2>${escapeHtml(currentItemLabel)}</h2>
+    <div class="pdp-bundle-layout">
+      <div class="pdp-bundle-items" aria-label="${escapeAttribute(currentItemLabel)}">
+        ${bundleItems.map((bundleItem, index) => {
+          const bundleItemTitle = (window.getLocalizedTitle ? window.getLocalizedTitle(bundleItem, currentLang) : bundleItem.name).trim();
+          const title = index === 0 ? mainTitle : bundleItemTitle;
+          const titleMarkup = index === 0
+            ? `<span class="this-item-title">${escapeHtml(mainTitle)}</span>`
+            : `<span class="bundle-item-title">${escapeHtml(bundleItemTitle)}</span>`;
+          const image = normalizeImageUrl(bundleItem.image || (Array.isArray(bundleItem.images) ? bundleItem.images[0] : "")) || FALLBACK_IMAGE_URL;
+          const label = index === 0 ? (t.val_this_item || "This item") : (t.p91_bundle_accessory || "Accessory");
+          return `<label class="pdp-bundle-item" for="${inputId(index)}">
+            <input id="${inputId(index)}" type="checkbox" data-pdp-bundle value="${escapeAttribute(bundleItem.id)}" checked />
+            <img src="${escapeAttribute(image)}" alt="${escapeAttribute(title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="88" height="88" />
+            <span class="pdp-bundle-item__copy">
+              <strong>${escapeHtml(label)}</strong>
+              ${titleMarkup}
+              <span class="pdp-bundle-item__price">${money(bundleItem.price)}</span>
+            </span>
+          </label>`;
+        }).join("")}
       </div>
-      <div class="bundle-details" style="flex: 1; min-width: 250px;">
-        <p style="font-size: 1.05rem; margin-bottom: 8px;">
-          <strong>${t.cart_subtotal || "Total"}:</strong> <span id="bundleTotalPrice" style="color: #b12704; font-size: 1.25rem; font-weight: bold;">${money(total)}</span>
-        </p>
-        <div style="font-size: 0.9rem; color: #333; margin-bottom: 12px;">
-          <label style="display: block; margin-bottom: 4px;"><input type="checkbox" checked disabled /> <strong>${t.val_this_item || "This item:"}</strong> <span class="this-item-title">${escapeHtml(mainTitle)}</span> (${money(product.price)})</label>
-          <label style="display: block;"><input type="checkbox" id="bundleAccCheckbox" checked /> <span class="bundle-item-title">${escapeHtml(bundleItemTitle)}</span> (${money(bundleItem.price)})</label>
-        </div>
-        <button type="button" id="addBundleBtn" class="primary-btn amazon-btn-cart" style="background: #ffd814; border: 1px solid #fcd200; border-radius: 20px; padding: 8px 18px; font-weight: 600; cursor: pointer;">
-          ${t.add_both_to_cart || "Add both to Cart"}
-        </button>
+      <div class="pdp-bundle-summary">
+        <p><strong>${escapeHtml(t.p91_bundle_total || "Combined total")}</strong> <span id="bundleTotalPrice">${money(PDP_CONVERSION_UTILS.calculateBundleTotals(bundleItems).totalPrice)}</span></p>
+        <p><strong>${escapeHtml(t.p91_bundle_savings || "Total savings")}</strong> <span id="bundleSavings">${money(PDP_CONVERSION_UTILS.calculateBundleTotals(bundleItems).totalSavings)}</span></p>
+        <button type="button" id="addBundleBtn" class="amazon-btn-cart pdp-bundle-add">${escapeHtml(t.p91_bundle_add_all || t.add_both_to_cart || "Add All to Cart")}</button>
+        <p id="bundleStatus" class="pdp-bundle-status" role="status" aria-live="polite"></p>
       </div>
     </div>
   `;
   container.hidden = false;
 
-  const btn = document.getElementById("addBundleBtn");
-  const chk = document.getElementById("bundleAccCheckbox");
-  const totalEl = document.getElementById("bundleTotalPrice");
-
-  if (chk && totalEl) {
-    chk.addEventListener("change", () => {
-      const isChecked = chk.checked;
-      const currentTotal = isChecked ? (Number(product.price || 0) + Number(bundleItem.price || 0)) : Number(product.price || 0);
-      totalEl.textContent = money(currentTotal);
-      if (btn) {
-        btn.textContent = isChecked ? (t.add_both_to_cart || "Add both to Cart") : (t.add_to_cart || "Add to Cart");
-      }
-    });
-  }
-
+  const totalEl = container.querySelector("#bundleTotalPrice");
+  const savingsEl = container.querySelector("#bundleSavings");
+  const statusEl = container.querySelector("#bundleStatus");
+  const btn = container.querySelector("#addBundleBtn");
+  const getSelectedItems = () => {
+    const selectedIds = new Set(Array.from(container.querySelectorAll("[data-pdp-bundle]:checked"), (input) => String(input.value)));
+    return bundleItems.filter((item) => selectedIds.has(String(item.id)));
+  };
+  const updateBundleTotals = () => {
+    const selectedItems = getSelectedItems();
+    const totals = PDP_CONVERSION_UTILS.calculateBundleTotals(selectedItems);
+    if (totalEl) totalEl.textContent = money(totals.totalPrice);
+    if (savingsEl) savingsEl.textContent = money(totals.totalSavings);
+    if (btn) btn.disabled = selectedItems.length === 0;
+    if (statusEl && selectedItems.length) statusEl.textContent = "";
+  };
+  container.addEventListener("change", updateBundleTotals);
   if (btn) {
-    btn.onclick = () => {
-      addProductToCart(product.id, 1);
-      if (chk && chk.checked) {
-        addProductToCart(bundleItem.id, 1);
+    btn.addEventListener("click", () => {
+      const selectedItems = getSelectedItems();
+      if (!selectedItems.length) {
+        if (statusEl) statusEl.textContent = getPdpTranslations().p91_bundle_select_one || "Select at least one item.";
+        return;
       }
+      selectedItems.forEach((item) => {
+        cacheCatalogProduct(item);
+        addProductToCart(item.id, 1);
+      });
       syncCartCount();
-      btn.textContent = t.cart_success_added || "Added to Cart!";
-      setTimeout(() => {
-        btn.textContent = (chk && chk.checked) ? (t.add_both_to_cart || "Add both to Cart") : (t.add_to_cart || "Add to Cart");
+      btn.textContent = getPdpTranslations().p91_bundle_added || "Added to Cart";
+      if (statusEl) statusEl.textContent = getPdpTranslations().p91_bundle_added || "Added to Cart";
+      window.setTimeout(() => {
+        const translations = getPdpTranslations();
+        btn.textContent = translations.p91_bundle_add_all || translations.add_both_to_cart || "Add All to Cart";
       }, 2000);
-    };
+    });
   }
 }
 
@@ -4334,6 +4531,7 @@ function renderStarCharacters(rating) {
     productDealMeta.style.display = "none";
   }
   renderAmazonPrice(product, price, listPrice, discountPercent, t);
+  renderPdpFinanceModal(product);
   buyBoxMrp.textContent = listPrice > price ? `M.R.P.: ${money(listPrice)}` : "";
   buyBoxSavings.textContent = discountPercent > 0 ? `${t.you_save || "Save"} ${money(listPrice - price)} (${discountPercent}% off)` : "";
   productSegment.textContent = product.segment;
@@ -4377,6 +4575,10 @@ function renderStarCharacters(rating) {
     } catch (e) {
       deliveryDateHighlight.textContent = "Tomorrow";
     }
+  }
+  const deliveryPincodeInput = document.getElementById("pdpDeliveryPincode");
+  if (deliveryPincodeInput && PDP_CONVERSION_UTILS.isValidPincode(deliveryPincodeInput.value)) {
+    renderPdpDeliveryEstimate(deliveryPincodeInput.value);
   }
 
   const updateBuyboxLocation = (city, postal) => {
@@ -4935,6 +5137,8 @@ if (productVideo) {
 if (fullscreenViewer) {
   fullscreenViewer.addEventListener("click", (event) => {
     if (event.target === fullscreenViewer) {
+      bindPdpDeliveryChecker();
+      bindPdpFinanceDialog();
       closeFullscreenViewer();
     }
   });
@@ -5001,7 +5205,11 @@ window.addEventListener("languageChanged", () => {
   const currentProd = window.currentLoadedProduct || (typeof activeRenderedProduct !== "undefined" ? activeRenderedProduct : null);
   if (currentProd && typeof renderAmazonPrice === "function") {
     renderAmazonPrice(currentProd);
+    renderPdpFinanceModal(currentProd);
+    renderFrequentlyBoughtTogether(currentProd, getPdpTranslations());
   }
+  const deliveryPincodeInput = document.getElementById("pdpDeliveryPincode");
+  if (deliveryPincodeInput) renderPdpDeliveryEstimate(deliveryPincodeInput.value);
   if (typeof localizeBatterySpecs === "function") {
     localizeBatterySpecs();
   }

@@ -830,3 +830,10 @@
 - Phase 90 UI smoke diagnostics capture and report the profile PATCH response before checking its confirmation.
 - Browser order smoke now handles only explicit `ORDER_OTP_REQUIRED` responses by requesting a server-priced challenge and retrying with its challenge ID and simulated code.
 - Verification: JavaScript syntax checks — PASS; `node scratch/run_all_tests.js` — **116/116** suites and 35/35 deployment checks PASS; `npm --prefix backend run test:unit` — **310/310** PASS; `npm run smoke:baseline:verify` — **13/13** PASS; `npm --prefix backend run security:audit` — **12/12** PASS; `node scratch/test-brand-safety-and-legal-compliance.js` — PASS. Protected data hashes and `stash@{0}` remained unchanged.
+
+## Phase 91 — PDP Conversion Upgrade
+- Added a six-digit Indian pincode checker that validates input, persists valid pincodes under the shared delivery key, and displays an estimated delivery date.
+- Expanded Frequently Bought Together to show up to two catalog accessories with selectable items, localized names, combined price/savings, and a single Add All to Cart action.
+- Added an accessible native EMI/bank-offers dialog with 3-, 6-, 9-, and 12-month illustrative standard/no-cost estimates and issuer/offer disclosures.
+- Added Phase 91 translations for all 11 supported languages and registered `scratch/test-amazon-phase91.js` in the frontend suite.
+- Verification: changed JavaScript syntax checks — PASS; `node scratch/run_all_tests.js` — **117/117** suites and 35/35 deployment checks PASS; `npm --prefix backend run test:unit` — **310/310** PASS; `npm run smoke:baseline:verify` — **13/13** PASS; `npm --prefix backend run security:audit` — **12/12** PASS; `node scratch/test-brand-safety-and-legal-compliance.js` — PASS. The pre-existing local changes to protected database JSON files remain unstaged; `stash@{0}` remains intact.

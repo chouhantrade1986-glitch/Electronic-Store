@@ -94,6 +94,9 @@ if (!files.includes('test-amazon-phase89.js')) {
 if (!files.includes('test-phase90-api-smoke-otp.js')) {
   throw new Error('Phase 90 API smoke order-security contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase91.js')) {
+  throw new Error('Phase 91 PDP conversion contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;
