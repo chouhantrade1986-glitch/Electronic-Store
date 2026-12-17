@@ -63,21 +63,25 @@ assert.match(script, /p88_deal_ends_in/, "deal countdown must use its translated
 assert.match(script, /function productCard\(product\)[\s\S]*?product-limited-deal[\s\S]*?product-savings-pill/, "discounted product cards must render translated deal and savings pills");
 assert.match(script, /p88_save_percent[\s\S]*?discountPercent/, "savings pill must display the calculated discount percentage");
 
-assert.match(html, /id="homeSignInRecommendation"[^>]*hidden/, "personalized sign-in strip must start hidden to prevent an authenticated flash");
+assert.match(html, /id="homeSignInRecommendation"[^>]*class="[^"]*home-signin-recommendation[^"]*"/, "personalized sign-in strip must be present");
+assert.doesNotMatch(html.match(/<section[^>]*id="homeSignInRecommendation"[^>]*>/)?.[0] || "", /\shidden(?:\s|>)/, "personalized sign-in strip must be visible by default");
 assert.ok(
   html.indexOf('id="homeSignInRecommendation"') < html.indexOf('class="footer-top"'),
   "personalized sign-in strip must appear above the Back-to-Top bar"
 );
-assert.match(html, /href="auth\.html"[^>]*data-i18n="p88_sign_in"/, "sign-in CTA must link to auth.html");
-assert.match(html, /href="auth\.html\?mode=signup"[^>]*data-i18n="p88_start_here"/, "new-customer CTA must link to sign-up");
+assert.match(html, /href="login\.html"[^>]*data-i18n="p88_sign_in"/, "sign-in CTA must link to login.html");
+assert.match(html, /href="register\.html"[^>]*data-i18n="p88_start_here"/, "new-customer CTA must link to register.html");
 assert.match(script, /function syncHomeSignInRecommendation[\s\S]*?ElectroMartAuth\.readSession[\s\S]*?\.hidden\s*=/, "sign-in strip visibility must follow authenticated session state");
 assert.match(script, /electromart:auth-changed/, "sign-in strip must respond to same-tab authentication changes");
 assert.match(script, /addEventListener\(["']storage["']/, "sign-in strip must respond to cross-tab authentication changes");
 
 const countdownFunction = script.match(/function startHomeDealCountdown\(\) \{[\s\S]*?\n\}/);
+const countdownValue = {
+  textContent: "23:59:59"
+};
 const countdownElement = {
-  textContent: "",
   attributes: {},
+  querySelector: (selector) => selector === "[data-deal-countdown-value]" ? countdownValue : null,
   setAttribute(name, value) {
     this.attributes[name] = value;
   }
@@ -106,15 +110,15 @@ const startCountdown = new Function(
   `${countdownFunction[0]}; return startHomeDealCountdown;`
 )(countdownWindow, { getElementById: () => countdownElement }, () => "Deal ends in");
 startCountdown();
-assert.match(countdownElement.textContent, /^Deal ends in \d{2}:\d{2}:\d{2}$/, "countdown must show a live HH:MM:SS value");
+assert.match(countdownValue.textContent, /^\d{2}:\d{2}:\d{2}$/, "countdown must show a live HH:MM:SS value");
 assert.equal(countdownDelay, 1000, "countdown must refresh once per second");
-assert.equal(countdownElement.attributes["aria-label"], countdownElement.textContent, "countdown must expose its translated live value to assistive technology");
+assert.match(countdownElement.attributes["aria-label"], /^Deal ends in \d{2}:\d{2}:\d{2}$/, "countdown must expose its translated live value to assistive technology");
 countdownTick();
 countdownEvents.pagehide();
 assert.equal(clearedInterval, 17, "countdown interval must be cleared when leaving the page");
 
 const authFunction = script.match(/function syncHomeSignInRecommendation\(\) \{[\s\S]*?\n\}/);
-const signInStrip = { hidden: true };
+const signInStrip = { hidden: false };
 let authSession = { authenticated: true, expiresAt: Date.now() + 60000 };
 const syncRecommendation = new Function(
   "window",
@@ -129,6 +133,9 @@ assert.equal(signInStrip.hidden, false, "recommendation strip must appear for a 
 authSession = { authenticated: true, expiresAt: Date.now() - 1000 };
 syncRecommendation();
 assert.equal(signInStrip.hidden, false, "expired sessions must not hide the sign-in recommendation");
+authSession = { authenticated: true, expiresAt: "invalid" };
+syncRecommendation();
+assert.equal(signInStrip.hidden, false, "invalid session expiry must not hide the sign-in recommendation");
 
 for (const selector of [".home-category-shortcuts", ".home-category-shortcut", ".product-limited-deal", ".product-savings-pill", ".home-signin-recommendation"]) {
   assert.ok(theme.includes(selector), `amazon-theme.css must style ${selector}`);

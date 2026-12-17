@@ -638,7 +638,8 @@
 
     const addToCartText = dict.add_to_cart || "Add to Cart";
     const dealOfTheDayText = dict.deal_of_the_day || "Deal of the Day";
-    const limitedTimeDealText = dict.limited_time_deal || "Limited time deal";
+    const limitedTimeDealText = dict.limited_time_deal || dict.p88_limited_time_deal || "Limited time deal";
+    const savePercentText = dict.p88_save_percent || "Save {percent}%";
 
     // 1. Top Picks Grid
     const topPicksContainer = document.getElementById("homeTopPicksGrid");
@@ -680,8 +681,8 @@
               <div style="font-size: 0.75rem; color: #565959; margin-bottom: 0.5rem;">${d.claimed}% Claimed</div>
 
               <div style="display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.25rem;">
-                <span style="background: #cc0c39; color: white; padding: 2px 6px; border-radius: 2px; font-size: 0.8rem; font-weight: bold;">${d.discount}% off</span>
-                <span style="color: #cc0c39; font-size: 0.8rem; font-weight: 700;">${limitedTimeDealText}</span>
+                <span class="limited-time-deal-badge">${limitedTimeDealText}</span>
+                <span class="product-savings-pill">${savePercentText.replace("{percent}", String(d.discount))}</span>
               </div>
               <div style="display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.25rem;">
                 <span style="font-size: 1.25rem; font-weight: 700; color: #0f1111;">${moneyINR(d.price)}</span>

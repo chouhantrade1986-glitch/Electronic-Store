@@ -1684,9 +1684,12 @@ function homeShelfCardMarkup(product) {
   const listPrice = Number(product.listPrice || price);
   const rating = Number(product.rating || 0);
   const discountPercent = listPrice > price ? Math.round(((listPrice - price) / listPrice) * 100) : 0;
-  const badge = discountPercent > 0 ? `${discountPercent}% off` : "ElectroMart Pick";
   const addLabel = escapeHomeShelfText(t("add_to_cart") || "Add to Cart");
-  const limitedLabel = escapeHomeShelfText(t("limited_time_deal") || "Limited time deal");
+  const limitedLabel = escapeHomeShelfText(t("limited_time_deal") || t("p88_limited_time_deal") || "Limited time deal");
+  const saveLabel = escapeHomeShelfText(t("p88_save_percent") || "Save {percent}%").replace("{percent}", String(discountPercent));
+  const dealFlags = discountPercent > 0
+    ? `<div class="amz-shelf-deal-flags"><span class="limited-time-deal-badge">${limitedLabel}</span><span class="product-savings-pill">${saveLabel}</span></div>`
+    : `<span class="amz-shelf-deal-badge">ElectroMart Pick</span>`;
   const detailUrl = `product-detail.html?id=${encodeURIComponent(product.id)}`;
   const safeImage = escapeHomeShelfText(image);
   const jsTitle = String(title).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
@@ -1701,7 +1704,7 @@ function homeShelfCardMarkup(product) {
         <span>(${escapeHomeShelfText(Number(product.reviewCount || 0))})</span>
       </div>
       <div class="amz-shelf-price-row">
-        <span class="amz-shelf-deal-badge">${discountPercent > 0 ? badge : limitedLabel}</span>
+        ${dealFlags}
         <div class="amz-shelf-price"><sup>&#8377;</sup>${price.toLocaleString("en-IN")}</div>
         <div class="amz-shelf-mrp">M.R.P.: ${money(listPrice)}</div>
       </div>
@@ -2269,7 +2272,8 @@ function openQuickViewModal(productId) {
 
 function startHomeDealCountdown() {
   const timer = document.getElementById("liveDealTimer");
-  if (!timer) {
+  const timeValue = timer && timer.querySelector("[data-deal-countdown-value]");
+  if (!timer || !timeValue) {
     return;
   }
 
@@ -2282,7 +2286,7 @@ function startHomeDealCountdown() {
     const seconds = Math.floor((remaining % 60000) / 1000);
     const time = [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
     const label = t("p88_deal_ends_in") || "Deal ends in";
-    timer.textContent = `${label} ${time}`;
+    timeValue.textContent = time;
     timer.setAttribute("aria-label", `${label} ${time}`);
   };
 
@@ -2301,10 +2305,11 @@ function syncHomeSignInRecommendation() {
     ? window.ElectroMartAuth.readSession()
     : null;
   const expiresAt = session && session.expiresAt != null ? Number(session.expiresAt) : NaN;
+  const activeExpiry = !session || session.expiresAt == null || (Number.isFinite(expiresAt) && expiresAt > Date.now());
   const authenticated = Boolean(
     session
     && session.authenticated === true
-    && (session.expiresAt == null || !Number.isFinite(expiresAt) || expiresAt > Date.now())
+    && activeExpiry
   );
   strip.hidden = authenticated;
 }
@@ -2317,7 +2322,7 @@ function productCard(product) {
   const price = Number(product.price || 0);
   const discountPercent = listPrice > price ? Math.round(((listPrice - price) / listPrice) * 100) : 0;
   const dealFlags = discountPercent > 0
-    ? `<div class="product-deal-flags"><span class="product-limited-deal">${escapeHomeShelfText(t("p88_limited_time_deal") || "Limited time deal")}</span><span class="product-savings-pill">${escapeHomeShelfText(t("p88_save_percent") || "Save {percent}%").replace("{percent}", String(discountPercent))}</span></div>`
+    ? `<div class="product-deal-flags"><span class="product-limited-deal limited-time-deal-badge">${escapeHomeShelfText(t("p88_limited_time_deal") || "Limited time deal")}</span><span class="product-savings-pill">${escapeHomeShelfText(t("p88_save_percent") || "Save {percent}%").replace("{percent}", String(discountPercent))}</span></div>`
     : "";
   const bulkMeta = product.segment === "b2b" && product.moq
     ? `<p class="bulk-meta">${t("products.bulkMin")}: ${product.moq}</p>`
