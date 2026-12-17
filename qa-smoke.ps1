@@ -131,7 +131,7 @@ function Post-OrderWithOtp {
   catch {
     $orderError = $_
     $response = $orderError.Exception.Response
-    if (-not $response -or $response.StatusCode.value__ -ne 428) {
+    if (-not $response) {
       throw $orderError
     }
 
