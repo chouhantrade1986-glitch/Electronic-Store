@@ -10780,3 +10780,219 @@ html[dir="rtl"] .lang-flyout-menu {
   left: 0 !important;
   text-align: right !important;
 }
+
+.home-category-shortcuts {
+  max-width: 1480px;
+  margin: 18px auto 24px;
+  padding: 18px 20px;
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  box-shadow: 0 2px 7px rgba(15, 17, 17, 0.06);
+}
+
+.home-category-shortcuts h2 {
+  margin: 0 0 14px;
+  color: #0f1111;
+  font-size: 19px;
+}
+
+.home-category-shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-category-shortcut {
+  display: flex;
+  min-width: 0;
+  min-height: 92px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 8px;
+  color: #17212b;
+  background: #f7fafa;
+  border: 1px solid #e3e6e6;
+  border-radius: 8px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.home-category-shortcut svg {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  color: #007185;
+}
+
+.home-category-shortcut:hover {
+  background: #eaf5f7;
+  border-color: #9dcbd2;
+  transform: translateY(-2px);
+}
+
+.home-category-shortcut:focus-visible {
+  outline: 2px solid #007185;
+  outline-offset: 2px;
+}
+
+#liveDealTimer.countdown-timer {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin-top: 6px;
+  padding: 3px 10px;
+  color: #8b1232;
+  background: #fff1f3;
+  border: 1px solid #f3c6d0;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.product-card .product-deal-flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+
+.product-card .product-limited-deal {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 2px 7px;
+  color: #ffffff;
+  background: #cc0c39;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.product-card .product-savings-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 2px 8px;
+  color: #067d32;
+  background: #e9f6ec;
+  border: 1px solid #b8dfc0;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.product-card.has-limited-deal {
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.product-card.has-limited-deal:hover {
+  transform: translateY(-3px) !important;
+}
+
+.home-signin-recommendation {
+  display: flex;
+  max-width: 760px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 24px auto;
+  padding: 22px 24px;
+  color: #0f1111;
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(15, 17, 17, 0.08);
+  text-align: center;
+}
+
+.home-signin-recommendation[hidden] {
+  display: none !important;
+}
+
+.home-signin-recommendation h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.home-signin-recommendation-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-signin-primary {
+  display: inline-flex;
+  min-width: 160px;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 18px;
+  color: #0f1111;
+  background: linear-gradient(#ffd814, #f7ca00);
+  border: 1px solid #fcd200;
+  border-radius: 20px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.home-signin-recommendation-actions p {
+  margin: 0;
+  color: #565959;
+  font-size: 13px;
+}
+
+.home-signin-recommendation-actions p a {
+  color: #007185;
+  font-weight: 600;
+}
+
+@media (max-width: 960px) {
+  .home-category-shortcuts-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .home-category-shortcuts {
+    margin: 16px 12px 20px;
+    padding: 14px 12px;
+  }
+
+  .home-category-shortcuts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .home-category-shortcut {
+    min-height: 82px;
+    font-size: 14px;
+  }
+
+  .home-signin-recommendation {
+    flex-direction: column;
+    margin: 20px 12px;
+    padding: 18px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-category-shortcut,
+  .product-card.has-limited-deal {
+    transition: none;
+  }
+
+  .home-category-shortcut:hover,
+  .product-card.has-limited-deal:hover {
+    transform: none !important;
+  }
+}

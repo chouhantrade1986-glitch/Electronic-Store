@@ -2267,6 +2267,48 @@ function openQuickViewModal(productId) {
   document.body.classList.add("quick-view-open");
 }
 
+function startHomeDealCountdown() {
+  const timer = document.getElementById("liveDealTimer");
+  if (!timer) {
+    return;
+  }
+
+  const updateTimer = () => {
+    const now = new Date();
+    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const remaining = Math.max(0, endOfDay.getTime() - now.getTime());
+    const hours = Math.floor(remaining / 3600000);
+    const minutes = Math.floor((remaining % 3600000) / 60000);
+    const seconds = Math.floor((remaining % 60000) / 1000);
+    const time = [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
+    const label = t("p88_deal_ends_in") || "Deal ends in";
+    timer.textContent = `${label} ${time}`;
+    timer.setAttribute("aria-label", `${label} ${time}`);
+  };
+
+  updateTimer();
+  const intervalId = window.setInterval(updateTimer, 1000);
+  window.addEventListener("pagehide", () => window.clearInterval(intervalId), { once: true });
+}
+
+function syncHomeSignInRecommendation() {
+  const strip = document.getElementById("homeSignInRecommendation");
+  if (!strip) {
+    return;
+  }
+
+  const session = window.ElectroMartAuth && typeof window.ElectroMartAuth.readSession === "function"
+    ? window.ElectroMartAuth.readSession()
+    : null;
+  const expiresAt = session && session.expiresAt != null ? Number(session.expiresAt) : NaN;
+  const authenticated = Boolean(
+    session
+    && session.authenticated === true
+    && (session.expiresAt == null || !Number.isFinite(expiresAt) || expiresAt > Date.now())
+  );
+  strip.hidden = authenticated;
+}
+
 function productCard(product) {
   const detailUrl = `product-detail.html?id=${encodeURIComponent(product.id)}`;
   const image = normalizeImageUrl(product.image) || FALLBACK_IMAGE_URL;
@@ -2274,6 +2316,9 @@ function productCard(product) {
   const listPrice = Number(product.listPrice || product.price || 0);
   const price = Number(product.price || 0);
   const discountPercent = listPrice > price ? Math.round(((listPrice - price) / listPrice) * 100) : 0;
+  const dealFlags = discountPercent > 0
+    ? `<div class="product-deal-flags"><span class="product-limited-deal">${escapeHomeShelfText(t("p88_limited_time_deal") || "Limited time deal")}</span><span class="product-savings-pill">${escapeHomeShelfText(t("p88_save_percent") || "Save {percent}%").replace("{percent}", String(discountPercent))}</span></div>`
+    : "";
   const bulkMeta = product.segment === "b2b" && product.moq
     ? `<p class="bulk-meta">${t("products.bulkMin")}: ${product.moq}</p>`
     : "";
@@ -2283,12 +2328,13 @@ function productCard(product) {
     : "";
 
   return `
-    <article class="product-card">
+    <article class="product-card${discountPercent > 0 ? " has-limited-deal" : ""}">
       ${ribbon ? `<span class="card-ribbon">${ribbon}</span>` : ""}
       <a href="${detailUrl}" aria-label="Open ${product.name}">
         <img src="${image}" alt="${product.name}" loading="lazy" decoding="async" width="300" height="300">
       </a>
       <div class="content">
+        ${dealFlags}
         <h3><a href="${detailUrl}">${product.name}</a></h3>
         <div class="meta">
           <span class="price-stack">
@@ -3287,6 +3333,14 @@ document.querySelectorAll("#languageSelect, #footerLanguageSelect, .footer-langu
   sel.value = currentLang;
 });
 applyTranslations();
+startHomeDealCountdown();
+syncHomeSignInRecommendation();
+window.addEventListener("electromart:auth-changed", syncHomeSignInRecommendation);
+window.addEventListener("storage", (event) => {
+  if (!event.key || event.key === "electromart_auth_v1") {
+    syncHomeSignInRecommendation();
+  }
+});
 initLocationPicker();
 syncCartCount();
 renderHomeSurface();

@@ -85,6 +85,9 @@ if (!files.includes('test-amazon-phase85.js')) {
 if (!files.includes('test-amazon-phase86.js')) {
   throw new Error('Phase 86 resilient storefront and trust strip contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase88.js')) {
+  throw new Error('Phase 88 homepage UX and multilingual storefront contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

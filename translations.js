@@ -34228,3 +34228,191 @@ if (typeof window !== "undefined") {
   });
 }
 
+var PHASE88_HOME_UX_I18N = {
+  en: {
+    p88_quick_categories: "Shop by category",
+    p88_category_smartphones: "Smartphones",
+    p88_category_laptops: "Laptops",
+    p88_category_audio: "Audio",
+    p88_category_smart_tvs: "Smart TVs",
+    p88_category_printers: "Printers",
+    p88_category_gaming: "Gaming Gear",
+    p88_deal_ends_in: "Deal ends in",
+    p88_limited_time_deal: "Limited time deal",
+    p88_save_percent: "Save {percent}%",
+    p88_personalized_recommendations: "See personalized recommendations",
+    p88_sign_in: "Sign in",
+    p88_new_customer: "New customer?",
+    p88_start_here: "Start here."
+  },
+  hi: {
+    p88_quick_categories: "श्रेणी के अनुसार खरीदें",
+    p88_category_smartphones: "स्मार्टफ़ोन",
+    p88_category_laptops: "लैपटॉप",
+    p88_category_audio: "ऑडियो",
+    p88_category_smart_tvs: "स्मार्ट टीवी",
+    p88_category_printers: "प्रिंटर",
+    p88_category_gaming: "गेमिंग उपकरण",
+    p88_deal_ends_in: "डील समाप्त होने में",
+    p88_limited_time_deal: "सीमित समय का ऑफ़र",
+    p88_save_percent: "{percent}% बचाएँ",
+    p88_personalized_recommendations: "आपके लिए खास सुझाव देखें",
+    p88_sign_in: "साइन इन करें",
+    p88_new_customer: "नए ग्राहक?",
+    p88_start_here: "यहाँ शुरू करें।"
+  },
+  ta: {
+    p88_quick_categories: "வகையின்படி வாங்குங்கள்",
+    p88_category_smartphones: "ஸ்மார்ட்போன்கள்",
+    p88_category_laptops: "மடிக்கணினிகள்",
+    p88_category_audio: "ஆடியோ",
+    p88_category_smart_tvs: "ஸ்மார்ட் தொலைக்காட்சிகள்",
+    p88_category_printers: "அச்சுப்பொறிகள்",
+    p88_category_gaming: "கேமிங் சாதனங்கள்",
+    p88_deal_ends_in: "சலுகை முடிவதற்கு",
+    p88_limited_time_deal: "குறிப்பிட்ட நேரச் சலுகை",
+    p88_save_percent: "{percent}% சேமிக்கவும்",
+    p88_personalized_recommendations: "உங்களுக்கான பரிந்துரைகளைக் காண்க",
+    p88_sign_in: "உள்நுழைக",
+    p88_new_customer: "புதிய வாடிக்கையாளரா?",
+    p88_start_here: "இங்கே தொடங்குங்கள்."
+  },
+  te: {
+    p88_quick_categories: "వర్గం ప్రకారం షాపింగ్ చేయండి",
+    p88_category_smartphones: "స్మార్ట్‌ఫోన్‌లు",
+    p88_category_laptops: "ల్యాప్‌టాప్‌లు",
+    p88_category_audio: "ఆడియో",
+    p88_category_smart_tvs: "స్మార్ట్ టీవీలు",
+    p88_category_printers: "ప్రింటర్లు",
+    p88_category_gaming: "గేమింగ్ పరికరాలు",
+    p88_deal_ends_in: "ఆఫర్ ముగియడానికి",
+    p88_limited_time_deal: "పరిమిత కాల ఆఫర్",
+    p88_save_percent: "{percent}% ఆదా చేయండి",
+    p88_personalized_recommendations: "మీ కోసం ప్రత్యేక సిఫార్సులను చూడండి",
+    p88_sign_in: "సైన్ ఇన్ చేయండి",
+    p88_new_customer: "కొత్త కస్టమరా?",
+    p88_start_here: "ఇక్కడ ప్రారంభించండి."
+  },
+  kn: {
+    p88_quick_categories: "ವರ್ಗದ ಪ್ರಕಾರ ಖರೀದಿಸಿ",
+    p88_category_smartphones: "ಸ್ಮಾರ್ಟ್‌ಫೋನ್‌ಗಳು",
+    p88_category_laptops: "ಲ್ಯಾಪ್‌ಟಾಪ್‌ಗಳು",
+    p88_category_audio: "ಆಡಿಯೊ",
+    p88_category_smart_tvs: "ಸ್ಮಾರ್ಟ್ ಟಿವಿಗಳು",
+    p88_category_printers: "ಪ್ರಿಂಟರ್‌ಗಳು",
+    p88_category_gaming: "ಗೇಮಿಂಗ್ ಸಾಧನಗಳು",
+    p88_deal_ends_in: "ಆಫರ್ ಮುಗಿಯಲು",
+    p88_limited_time_deal: "ಸೀಮಿತ ಸಮಯದ ಆಫರ್",
+    p88_save_percent: "{percent}% ಉಳಿಸಿ",
+    p88_personalized_recommendations: "ನಿಮಗಾಗಿ ವೈಯಕ್ತಿಕ ಶಿಫಾರಸುಗಳನ್ನು ನೋಡಿ",
+    p88_sign_in: "ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    p88_new_customer: "ಹೊಸ ಗ್ರಾಹಕರೇ?",
+    p88_start_here: "ಇಲ್ಲಿ ಪ್ರಾರಂಭಿಸಿ."
+  },
+  ml: {
+    p88_quick_categories: "വിഭാഗം അനുസരിച്ച് വാങ്ങൂ",
+    p88_category_smartphones: "സ്മാർട്ട്‌ഫോണുകൾ",
+    p88_category_laptops: "ലാപ്‌ടോപ്പുകൾ",
+    p88_category_audio: "ഓഡിയോ",
+    p88_category_smart_tvs: "സ്മാർട്ട് ടിവികൾ",
+    p88_category_printers: "പ്രിന്ററുകൾ",
+    p88_category_gaming: "ഗെയിമിംഗ് ഉപകരണങ്ങൾ",
+    p88_deal_ends_in: "ഓഫർ അവസാനിക്കാൻ",
+    p88_limited_time_deal: "പരിമിത സമയ ഓഫർ",
+    p88_save_percent: "{percent}% ലാഭിക്കൂ",
+    p88_personalized_recommendations: "നിങ്ങൾക്കായുള്ള ശുപാർശകൾ കാണൂ",
+    p88_sign_in: "സൈൻ ഇൻ ചെയ്യൂ",
+    p88_new_customer: "പുതിയ ഉപഭോക്താവാണോ?",
+    p88_start_here: "ഇവിടെ തുടങ്ങൂ."
+  },
+  bn: {
+    p88_quick_categories: "বিভাগ অনুযায়ী কিনুন",
+    p88_category_smartphones: "স্মার্টফোন",
+    p88_category_laptops: "ল্যাপটপ",
+    p88_category_audio: "অডিও",
+    p88_category_smart_tvs: "স্মার্ট টিভি",
+    p88_category_printers: "প্রিন্টার",
+    p88_category_gaming: "গেমিং সরঞ্জাম",
+    p88_deal_ends_in: "অফার শেষ হতে বাকি",
+    p88_limited_time_deal: "সীমিত সময়ের অফার",
+    p88_save_percent: "{percent}% সাশ্রয় করুন",
+    p88_personalized_recommendations: "আপনার জন্য ব্যক্তিগত সুপারিশ দেখুন",
+    p88_sign_in: "সাইন ইন করুন",
+    p88_new_customer: "নতুন গ্রাহক?",
+    p88_start_here: "এখানে শুরু করুন।"
+  },
+  mr: {
+    p88_quick_categories: "श्रेणीनुसार खरेदी करा",
+    p88_category_smartphones: "स्मार्टफोन",
+    p88_category_laptops: "लॅपटॉप",
+    p88_category_audio: "ऑडिओ",
+    p88_category_smart_tvs: "स्मार्ट टीव्ही",
+    p88_category_printers: "प्रिंटर",
+    p88_category_gaming: "गेमिंग उपकरणे",
+    p88_deal_ends_in: "ऑफर संपण्यास",
+    p88_limited_time_deal: "मर्यादित वेळेची ऑफर",
+    p88_save_percent: "{percent}% वाचवा",
+    p88_personalized_recommendations: "तुमच्यासाठी खास शिफारसी पाहा",
+    p88_sign_in: "साइन इन करा",
+    p88_new_customer: "नवीन ग्राहक?",
+    p88_start_here: "येथे सुरुवात करा."
+  },
+  ur: {
+    p88_quick_categories: "زمرے کے مطابق خریداری کریں",
+    p88_category_smartphones: "اسمارٹ فونز",
+    p88_category_laptops: "لیپ ٹاپ",
+    p88_category_audio: "آڈیو",
+    p88_category_smart_tvs: "اسمارٹ ٹی وی",
+    p88_category_printers: "پرنٹرز",
+    p88_category_gaming: "گیمنگ آلات",
+    p88_deal_ends_in: "ڈیل ختم ہونے میں",
+    p88_limited_time_deal: "محدود وقت کی ڈیل",
+    p88_save_percent: "{percent}% بچائیں",
+    p88_personalized_recommendations: "آپ کے لیے ذاتی تجاویز دیکھیں",
+    p88_sign_in: "سائن اِن کریں",
+    p88_new_customer: "نئے گاہک ہیں؟",
+    p88_start_here: "یہاں سے شروع کریں۔"
+  },
+  pa: {
+    p88_quick_categories: "ਸ਼੍ਰੇਣੀ ਅਨੁਸਾਰ ਖਰੀਦੋ",
+    p88_category_smartphones: "ਸਮਾਰਟਫੋਨ",
+    p88_category_laptops: "ਲੈਪਟਾਪ",
+    p88_category_audio: "ਆਡੀਓ",
+    p88_category_smart_tvs: "ਸਮਾਰਟ ਟੀਵੀ",
+    p88_category_printers: "ਪ੍ਰਿੰਟਰ",
+    p88_category_gaming: "ਗੇਮਿੰਗ ਉਪਕਰਣ",
+    p88_deal_ends_in: "ਸੌਦਾ ਖਤਮ ਹੋਣ ਵਿੱਚ",
+    p88_limited_time_deal: "ਸੀਮਤ ਸਮੇਂ ਦਾ ਸੌਦਾ",
+    p88_save_percent: "{percent}% ਬਚਾਓ",
+    p88_personalized_recommendations: "ਤੁਹਾਡੇ ਲਈ ਨਿੱਜੀ ਸੁਝਾਅ ਵੇਖੋ",
+    p88_sign_in: "ਸਾਈਨ ਇਨ ਕਰੋ",
+    p88_new_customer: "ਨਵੇਂ ਗਾਹਕ ਹੋ?",
+    p88_start_here: "ਇੱਥੇ ਸ਼ੁਰੂ ਕਰੋ।"
+  },
+  gu: {
+    p88_quick_categories: "શ્રેણી પ્રમાણે ખરીદી કરો",
+    p88_category_smartphones: "સ્માર્ટફોન",
+    p88_category_laptops: "લેપટોપ",
+    p88_category_audio: "ઑડિયો",
+    p88_category_smart_tvs: "સ્માર્ટ ટીવી",
+    p88_category_printers: "પ્રિન્ટર",
+    p88_category_gaming: "ગેમિંગ ઉપકરણો",
+    p88_deal_ends_in: "ડિલ સમાપ્ત થવામાં",
+    p88_limited_time_deal: "મર્યાદિત સમયની ડિલ",
+    p88_save_percent: "{percent}% બચાવો",
+    p88_personalized_recommendations: "તમારા માટે ખાસ ભલામણો જુઓ",
+    p88_sign_in: "સાઇન ઇન કરો",
+    p88_new_customer: "નવા ગ્રાહક છો?",
+    p88_start_here: "અહીંથી શરૂ કરો."
+  }
+};
+
+if (typeof window !== "undefined") {
+  [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+    if (!dictionarySet) return;
+    Object.keys(PHASE88_HOME_UX_I18N).forEach((lang) => {
+      if (dictionarySet[lang]) Object.assign(dictionarySet[lang], PHASE88_HOME_UX_I18N[lang]);
+    });
+  });
+}
+

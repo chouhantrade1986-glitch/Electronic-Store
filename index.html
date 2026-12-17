@@ -179,6 +179,36 @@
           </div>
         </section>
 
+        <section class="home-category-shortcuts" aria-labelledby="homeCategoryShortcutsTitle">
+          <h2 id="homeCategoryShortcutsTitle" data-i18n="p88_quick_categories">Shop by category</h2>
+          <nav class="home-category-shortcuts-grid" aria-labelledby="homeCategoryShortcutsTitle">
+            <a class="home-category-shortcut" href="products.html?category=mobile">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2"></rect><path d="M10 18.5h4"></path></svg>
+              <span data-i18n="p88_category_smartphones">Smartphones</span>
+            </a>
+            <a class="home-category-shortcut" href="products.html?category=laptop">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="13" rx="1.5"></rect><path d="M2 20h20l-2-4H4l-2 4z"></path></svg>
+              <span data-i18n="p88_category_laptops">Laptops</span>
+            </a>
+            <a class="home-category-shortcut" href="products.html?category=audio">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v-2a8 8 0 0 1 16 0v2"></path><rect x="3" y="12" width="4" height="8" rx="2"></rect><rect x="17" y="12" width="4" height="8" rx="2"></rect></svg>
+              <span data-i18n="p88_category_audio">Audio</span>
+            </a>
+            <a class="home-category-shortcut" href="products.html?category=tv-%26-home-cinema">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="14" rx="1.5"></rect><path d="m9 22 3-4 3 4"></path></svg>
+              <span data-i18n="p88_category_smart_tvs">Smart TVs</span>
+            </a>
+            <a class="home-category-shortcut" href="products.html?category=printer">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V3h10v5"></path><rect x="4" y="8" width="16" height="10" rx="2"></rect><path d="M7 15h10v6H7zM17 11h.01"></path></svg>
+              <span data-i18n="p88_category_printers">Printers</span>
+            </a>
+            <a class="home-category-shortcut" href="products.html?category=accessory">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9h12a4 4 0 0 1 3.8 5l-1 3a2 2 0 0 1-3.4.8L15 15H9l-2.4 2.8a2 2 0 0 1-3.4-.8l-1-3A4 4 0 0 1 6 9z"></path><path d="M7 11v4m-2-2h4m7-1h.01m2 2h.01"></path></svg>
+              <span data-i18n="p88_category_gaming">Gaming Gear</span>
+            </a>
+          </nav>
+        </section>
+
         <!-- Category spotlight cards below the trust strip -->
         <section class="amz-hero-quad-grid" aria-label="Category spotlights">
           
@@ -394,7 +424,7 @@
               <div class="deal-kicker index-inline-style-074" data-i18n="deal_of_the_day">Deal of the Day</div>
               <div class="index-inline-style-075">
                 <h2 data-i18n="todays_hot_deals" class="index-inline-style-076">Today's Top Deals</h2>
-                <div id="liveDealTimer" class="countdown-timer"></div>
+                <div id="liveDealTimer" class="countdown-timer" role="timer" aria-live="off" aria-label="Deal ends in"></div>
               </div>
             </div>
             <div class="deal-strip-actions">
@@ -792,6 +822,13 @@
   </div>
 
   <footer class="site-footer">
+    <section id="homeSignInRecommendation" class="home-signin-recommendation" aria-labelledby="homeSignInRecommendationTitle" hidden>
+      <h2 id="homeSignInRecommendationTitle" data-i18n="p88_personalized_recommendations">See personalized recommendations</h2>
+      <div class="home-signin-recommendation-actions">
+        <a class="home-signin-primary" href="auth.html" data-i18n="p88_sign_in">Sign in</a>
+        <p><span data-i18n="p88_new_customer">New customer?</span> <a href="auth.html?mode=signup" data-i18n="p88_start_here">Start here.</a></p>
+      </div>
+    </section>
     <div class="footer-top" onclick="window.scrollTo({top: 0, behavior: 'smooth'});" role="button" aria-label="Back to top" tabindex="0">
       <a href="#top" id="backToTopHome" class="back-to-top-link" data-i18n="back_to_top" onclick="window.scrollTo({top: 0, behavior: 'smooth'}); return false;">Back to top</a>
     </div>
