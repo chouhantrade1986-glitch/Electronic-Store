@@ -828,4 +828,5 @@
 - Auth rate-limit buckets now include the first endpoint segment (`/api/auth/me`, `/api/auth/profile`, etc.). Per-route login, OTP, and phone-verification limits remain in place, and the general API limit still applies.
 - Extended the Phase 80 integration contract to exhaust `/me`'s budget and confirm a valid profile PATCH still succeeds while the exhausted endpoint remains rate-limited.
 - Phase 90 UI smoke diagnostics capture and report the profile PATCH response before checking its confirmation.
+- Browser order smoke now handles only explicit `ORDER_OTP_REQUIRED` responses by requesting a server-priced challenge and retrying with its challenge ID and simulated code.
 - Verification: JavaScript syntax checks — PASS; `node scratch/run_all_tests.js` — **116/116** suites and 35/35 deployment checks PASS; `npm --prefix backend run test:unit` — **310/310** PASS; `npm run smoke:baseline:verify` — **13/13** PASS; `npm --prefix backend run security:audit` — **12/12** PASS; `node scratch/test-brand-safety-and-legal-compliance.js` — PASS. Protected data hashes and `stash@{0}` remained unchanged.

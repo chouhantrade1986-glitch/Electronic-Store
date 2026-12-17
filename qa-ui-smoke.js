@@ -122,9 +122,56 @@ async function requestJson(pathname, options = {}) {
   const response = await fetch(`${API_BASE_URL}${pathname}`, options);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.message || `Request failed: ${response.status}`);
+    const error = new Error(data.message || `Request failed: ${response.status}`);
+    error.code = data.code;
+    error.orderTotal = data.orderTotal;
+    throw error;
   }
   return data;
+}
+
+async function requestOrderWithOtp(body, token) {
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`
+  };
+  const orderRequest = {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body)
+  };
+
+  try {
+    return await requestJson("/orders", orderRequest);
+  } catch (error) {
+    if (error.code !== "ORDER_OTP_REQUIRED") {
+      throw error;
+    }
+
+    const challenge = await requestJson("/orders/otp/request", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        purpose: "order",
+        orderTotal: error.orderTotal,
+        paymentMethod: body.paymentMethod,
+        channel: "whatsapp"
+      })
+    });
+    if (!challenge.challengeId || !challenge.otpPreview) {
+      throw new Error("Order smoke requires a transaction OTP challenge and simulated OTP preview.");
+    }
+
+    return requestJson("/orders", {
+      ...orderRequest,
+      body: JSON.stringify({
+        ...body,
+        orderOtpChallengeId: challenge.challengeId,
+        orderOtpCode: challenge.otpPreview,
+        otpChannel: challenge.channel
+      })
+    });
+  }
 }
 
 async function runTimedStep(stepName, runner) {
@@ -1271,23 +1318,20 @@ async function runInvoiceSmoke(browser, customerSession) {
 
 async function runOrdersSmoke(browser, customerSession, smokeProduct) {
   const smokeProductId = String(smokeProduct && smokeProduct.id ? smokeProduct.id : "1");
-  const order = await requestJson("/orders", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${customerSession.token}`
-    },
-    body: JSON.stringify({
-      items: [
-        {
-          productId: smokeProductId,
-          quantity: 1
-        }
-      ],
-      shippingAddress: "Browser Smoke Orders QA",
-      paymentMethod: "upi"
-    })
-  });
+  const orderPayload = {
+    items: [
+      {
+        productId: smokeProductId,
+        quantity: 1
+      }
+    ],
+    shippingAddress: "Browser Smoke Orders QA",
+    paymentMethod: "upi"
+  };
+  const order = await requestOrderWithOtp(
+    orderPayload,
+    customerSession.token
+  );
 
   return withSessionPage(browser, customerSession, async (page) => {
     const screenshotPath = artifactPath("qa-orders-browser.png");

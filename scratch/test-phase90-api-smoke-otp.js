@@ -34,5 +34,11 @@ assert.match(adminHelper[0], /otpCode\s*=/, "admin step-up retry must include th
 assert.match(smoke, /\$adminLogin\s*=\s*Invoke-AdminOtpLogin/, "admin checks must use a two-factor-verified session");
 assert.match(uiSmoke, /waitForResponse\([\s\S]*?\/auth\/profile[\s\S]*?method\(\) === "PATCH"/, "account smoke must wait for the real profile save response");
 assert.match(uiSmoke, /profileSaveResponse\.ok\(\)/, "account smoke must fail explicitly on unsuccessful profile updates");
+assert.match(uiSmoke, /async function requestOrderWithOtp\s*\(/, "browser order smoke must handle transaction OTP step-up");
+assert.match(uiSmoke, /requestOrderWithOtp\(\s*orderPayload,\s*customerSession\.token\s*\)/, "orders smoke must use the OTP-aware order helper");
+assert.match(uiSmoke, /error\.code\s*!==?\s*"ORDER_OTP_REQUIRED"/, "browser helper must retry only the explicit OTP-required response");
+assert.match(uiSmoke, /\/orders\/otp\/request/, "browser helper must request the transaction OTP challenge");
+assert.match(uiSmoke, /orderOtpChallengeId\s*:/, "browser retry must include the challenge identifier");
+assert.match(uiSmoke, /orderOtpCode\s*:/, "browser retry must include the simulated challenge code");
 
 console.log("Phase 90 API smoke order-security contract passed.");
