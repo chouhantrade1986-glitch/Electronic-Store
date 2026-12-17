@@ -84,6 +84,7 @@ assert.ok(/font-weight:\s*700/i.test(dealBadgeCss), "limited-time badge text mus
 const signInSection = html.match(/<section\b[^>]*id="homeSignInRecommendation"[^>]*>/);
 assert.ok(signInSection, "homepage must include the personalized sign-in recommendation");
 assert.doesNotMatch(signInSection[0], /\shidden(?:\s|>)/, "sign-in recommendation must not be hidden by default");
+assert.ok(html.indexOf(signInSection[0]) < html.indexOf('<footer class="site-footer">'), "sign-in recommendation must stay outside the replaceable universal footer");
 assert.ok(/\.home-signin-recommendation\s*\{[^}]*display:\s*flex/s.test(theme), "sign-in recommendation must render as a visible centered strip");
 assert.ok(/href="login\.html"[^>]*data-i18n="p88_sign_in"/.test(html), "sign-in recommendation must use the login page");
 assert.ok(/href="register\.html"[^>]*data-i18n="p88_start_here"/.test(html), "new customers must have a registration link");
