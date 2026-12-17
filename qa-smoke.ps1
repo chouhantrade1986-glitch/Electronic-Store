@@ -116,6 +116,31 @@ function Post-Json {
   }
 }
 
+function Get-ApiErrorPayload {
+  param(
+    [Parameter(Mandatory = $true)]
+    [System.Management.Automation.ErrorRecord]$ErrorRecord
+  )
+
+  $responseBody = [string]$ErrorRecord.ErrorDetails.Message
+  if ([string]::IsNullOrWhiteSpace($responseBody)) {
+    $response = $ErrorRecord.Exception.Response
+    if (-not $response) {
+      throw $ErrorRecord
+    }
+
+    $reader = New-Object System.IO.StreamReader($response.GetResponseStream())
+    $responseBody = $reader.ReadToEnd()
+  }
+
+  try {
+    return ($responseBody | ConvertFrom-Json -ErrorAction Stop)
+  }
+  catch {
+    throw $ErrorRecord
+  }
+}
+
 function Post-OrderWithOtp {
   param(
     [Parameter(Mandatory = $true)]
@@ -130,23 +155,7 @@ function Post-OrderWithOtp {
   }
   catch {
     $orderError = $_
-    $responseBody = [string]$orderError.ErrorDetails.Message
-    if ([string]::IsNullOrWhiteSpace($responseBody)) {
-      $response = $orderError.Exception.Response
-      if (-not $response) {
-        throw $orderError
-      }
-
-      $reader = New-Object System.IO.StreamReader($response.GetResponseStream())
-      $responseBody = $reader.ReadToEnd()
-    }
-
-    try {
-      $orderFailure = $responseBody | ConvertFrom-Json -ErrorAction Stop
-    }
-    catch {
-      throw $orderError
-    }
+    $orderFailure = Get-ApiErrorPayload -ErrorRecord $orderError
     if ([string]$orderFailure.code -ne "ORDER_OTP_REQUIRED") {
       throw $orderError
     }
@@ -235,6 +244,41 @@ function Invoke-OtpLogin {
     code = [string]$otpRequest.otpPreview
     emailOrMobile = $EmailOrMobile
     password = $Password
+  }
+}
+
+function Invoke-AdminOtpLogin {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$ApiBaseUrl,
+    [Parameter(Mandatory = $true)]
+    [string]$EmailOrMobile,
+    [Parameter(Mandatory = $true)]
+    [string]$Password
+  )
+
+  $loginBody = @{
+    emailOrMobile = $EmailOrMobile
+    password = $Password
+    otpChannel = "email"
+  }
+
+  try {
+    return Post-Json -Url ($ApiBaseUrl + "/auth/admin/login") -Body $loginBody
+  }
+  catch {
+    $loginError = $_
+    $challenge = Get-ApiErrorPayload -ErrorRecord $loginError
+    if ([string]$challenge.code -ne "ADMIN_2FA_REQUIRED") {
+      throw $loginError
+    }
+    if (-not $challenge.challengeId -or -not $challenge.otpPreview) {
+      throw "Admin smoke login requires a two-factor challenge and simulated OTP preview."
+    }
+
+    $loginBody.otpChallengeId = [string]$challenge.challengeId
+    $loginBody.otpCode = [string]$challenge.otpPreview
+    return Post-Json -Url ($ApiBaseUrl + "/auth/admin/login") -Body $loginBody
   }
 }
 
@@ -424,7 +468,7 @@ try {
     Get-PageCheck -Url ("http://127.0.0.1:5500/" + $_) -Page $_
   })
 
-  $adminLogin = Invoke-OtpLogin -ApiBaseUrl "http://127.0.0.1:4000/api" -EmailOrMobile "admin@electromart.com" -Password "Admin@123"
+  $adminLogin = Invoke-AdminOtpLogin -ApiBaseUrl "http://127.0.0.1:4000/api" -EmailOrMobile "admin@electromart.com" -Password "Admin@123"
   $customerLogin = Invoke-OtpLogin -ApiBaseUrl "http://127.0.0.1:4000/api" -EmailOrMobile "customer@electromart.com" -Password "Customer@123"
   $adminHeaders = @{ Authorization = "Bearer $($adminLogin.token)" }
   $customerHeaders = @{ Authorization = "Bearer $($customerLogin.token)" }
