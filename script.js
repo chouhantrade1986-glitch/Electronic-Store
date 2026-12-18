@@ -202,6 +202,9 @@ const quickViewAddBtn = document.getElementById("quickViewAddBtn");
 const quickViewWishlistBtn = document.getElementById("quickViewWishlistBtn");
 const quickViewDetailsLink = document.getElementById("quickViewDetailsLink");
 const searchSuggestions = document.getElementById("searchSuggestions");
+const usesSharedSearchAutocomplete = Boolean(
+  searchInput?.closest('form[data-shared-search="1"]')
+);
 const languageSelect = document.getElementById("languageSelect");
 const locationTrigger = document.getElementById("locationTrigger");
 const deliveryLocationText = document.getElementById("deliveryLocationText");
@@ -3075,21 +3078,27 @@ function filterProducts() {
   renderSegmentProducts(visibleProducts, b2cProductGrid, b2cResultMeta, "products.b2cListLabel");
 }
 
-searchForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const query = String(searchInput.value || "").trim();
-  const category = String(categoryFilter.value || "all").trim();
-  rememberSearchQuery(query);
-  window.location.href = buildProductsSearchUrl(query, category);
-});
+if (!usesSharedSearchAutocomplete) {
+  searchForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const query = String(searchInput.value || "").trim();
+    const category = String(categoryFilter.value || "all").trim();
+    rememberSearchQuery(query);
+    window.location.href = buildProductsSearchUrl(query, category);
+  });
+}
 
 searchInput.addEventListener("input", () => {
   filterProducts();
-  renderSearchSuggestions();
+  if (!usesSharedSearchAutocomplete) {
+    renderSearchSuggestions();
+  }
 });
-searchInput.addEventListener("focus", renderSearchSuggestions);
-searchInput.addEventListener("keydown", handleSearchSuggestionKeydown);
-if (searchSuggestions) {
+if (!usesSharedSearchAutocomplete) {
+  searchInput.addEventListener("focus", renderSearchSuggestions);
+  searchInput.addEventListener("keydown", handleSearchSuggestionKeydown);
+}
+if (searchSuggestions && !usesSharedSearchAutocomplete) {
   searchSuggestions.addEventListener("mousedown", (event) => {
     if (event.target.closest("[data-suggestion-type], [data-clear-search-history], [data-remove-history]")) {
       event.preventDefault();

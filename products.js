@@ -74,6 +74,9 @@ const qvFbtItemCount = document.getElementById("qvFbtItemCount");
 const qvFbtTotalAmount = document.getElementById("qvFbtTotalAmount");
 const qvFbtAddAll = document.getElementById("qvFbtAddAll");
 const searchSuggestions = document.getElementById("searchSuggestions");
+const usesSharedSearchAutocomplete = Boolean(
+  searchInput?.closest('form[data-shared-search="1"]')
+);
 
 let selectedMinRating = 0;
 let selectedMinDiscount = 0;
@@ -2988,7 +2991,7 @@ if (loadMoreBtn) {
   });
 }
 
-if (searchForm) {
+if (searchForm && !usesSharedSearchAutocomplete) {
   searchForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const activeCat = headerCategoryFilter?.value || searchCatalogSelect?.value || categoryFilter?.value || "all";
@@ -3022,11 +3025,15 @@ if (searchCatalogSelect) {
 }
 if (searchInput) {
   searchInput.addEventListener("input", () => {
-    renderSearchSuggestions();
+    if (!usesSharedSearchAutocomplete) {
+      renderSearchSuggestions();
+    }
     debounceFetch();
   });
-  searchInput.addEventListener("focus", renderSearchSuggestions);
-  searchInput.addEventListener("keydown", handleSearchSuggestionKeydown);
+  if (!usesSharedSearchAutocomplete) {
+    searchInput.addEventListener("focus", renderSearchSuggestions);
+    searchInput.addEventListener("keydown", handleSearchSuggestionKeydown);
+  }
 }
 
 // Also wire up the productSearch input from products.html
@@ -3045,7 +3052,7 @@ if (productSearchInput && productSearchBtn) {
     }
   });
 }
-if (searchSuggestions) {
+if (searchSuggestions && !usesSharedSearchAutocomplete) {
   searchSuggestions.addEventListener("mousedown", (event) => {
     if (event.target.closest("[data-suggestion-type], [data-clear-search-history]")) {
       event.preventDefault();

@@ -7,7 +7,9 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const sharedSearch = read("shared-search.js");
 const sharedSearchCss = read("shared-search.css");
 const productsHtml = read("products.html");
+const homeHtml = read("index.html");
 const productsJs = read("products.js");
+const scriptJs = read("script.js");
 const theme = read("amazon-theme.css");
 const translationsSource = read("translations.js");
 
@@ -46,6 +48,10 @@ assert.match(suggestionMarkup, /suggestion-category[^>]*>Laptops/);
 assert.match(suggestionMarkup, /₹4,999/);
 assert.match(sharedSearch, /bindSuggestionImageFallbacks/);
 assert.match(sharedSearchCss, /\.suggestion-thumb\.is-fallback::after/);
+assert.match(productsJs, /usesSharedSearchAutocomplete/);
+assert.match(scriptJs, /usesSharedSearchAutocomplete/);
+assert.match(productsJs, /searchSuggestions && !usesSharedSearchAutocomplete/);
+assert.match(scriptJs, /searchSuggestions && !usesSharedSearchAutocomplete/);
 for (const key of ["ArrowDown", "ArrowUp", "Escape", "Enter"]) {
   assert.ok(sharedSearch.includes(`"${key}"`), `shared search must retain ${key} keyboard navigation`);
 }
@@ -98,6 +104,8 @@ assert.match(productsJs, /event\.key === "Escape"[\s\S]*?setMobileFiltersOpen\(f
 assert.match(productsJs, /document\.activeElement === dialogTitle/);
 assert.match(productsJs, /params\.get\("q"\)/, "initial quick filtering must preserve existing q query support");
 assert.match(productsJs, /params\.get\("category"\)/, "initial quick filtering must preserve existing category query support");
+assert.match(productsHtml, /products\.js\?v=20261218b/);
+assert.match(homeHtml, /script\.js\?v=20261218b/);
 
 const marker = "var PHASE93_SEARCH_FILTERS_I18N = ";
 const start = translationsSource.indexOf(marker);
