@@ -192,6 +192,34 @@
     return inrFormatter.format(Number(value || 0));
   }
 
+  function getSearchTranslation(key, fallback, values = {}) {
+    const currentLang = String(
+      localStorage.getItem("electromart_lang_v1") ||
+      localStorage.getItem("electromart_lang") ||
+      "en"
+    ).toLowerCase();
+    const dictionaries = window.EM_TRANSLATIONS || window.TRANSLATIONS || {};
+    let translated = dictionaries[currentLang]?.[key] || fallback;
+    Object.entries(values).forEach(([name, value]) => {
+      translated = translated.replaceAll(`{${name}}`, String(value));
+    });
+    return translated;
+  }
+
+  function getLocalizedCategoryLabel(value) {
+    const keyByCategory = {
+      computer: "computers",
+      laptop: "laptops",
+      printer: "printers",
+      audio: "audio_headphones",
+      mobile: "mobiles",
+      accessory: "accessories"
+    };
+    const normalized = normalizeCategorySlug(value);
+    const key = keyByCategory[normalized];
+    return key ? getSearchTranslation(key, categoryLabel(value)) : categoryLabel(value);
+  }
+
   function escapeHtml(value) {
     return String(value || "")
       .replace(/&/g, "&amp;")
@@ -228,7 +256,7 @@
     if (item.type === "product" && item.image) {
       media = `
         <span class="suggestion-media suggestion-thumb" aria-hidden="true">
-          <img src="${escapeHtml(item.image)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='product-placeholder.svg';" decoding="async" width="300" height="300">
+          <img src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async" width="40" height="40">
         </span>
       `;
     } else if (item.type === "history") {
@@ -242,6 +270,12 @@
       : "";
     const meta = item.meta
       ? `<span class="suggestion-meta">${highlightQuery(item.meta, query)}</span>`
+      : "";
+    const productDetails = item.type === "product"
+      ? `<span class="suggestion-product-details">
+          ${item.ratingText ? `<span class="suggestion-rating" aria-label="${escapeHtml(item.ratingLabel || item.ratingText)}">★ ${escapeHtml(item.ratingText)}</span>` : ""}
+          ${item.categoryText ? `<span class="suggestion-category" aria-label="${escapeHtml(item.categoryLabel || item.categoryText)}">${escapeHtml(item.categoryText)}</span>` : ""}
+        </span>`
       : "";
     const trailingBits = [];
     if (item.priceText) {
@@ -266,6 +300,7 @@
           ${kicker}
           <span class="suggestion-label${item.type === "history" ? " suggestion-label--history" : ""}">${item.type === "scoped" ? item.label : highlightQuery(item.label, query)}</span>
           ${meta}
+          ${productDetails}
         </span>
         ${trailing}
       </button>
@@ -294,6 +329,15 @@
         <span>Press Search to see all results for "${escapeHtml(query)}".</span>
       </div>
     `;
+  }
+
+  function bindSuggestionImageFallbacks(host) {
+    host.querySelectorAll(".suggestion-thumb img").forEach((image) => {
+      image.addEventListener("error", () => {
+        image.hidden = true;
+        image.closest(".suggestion-thumb")?.classList.add("is-fallback");
+      }, { once: true });
+    });
   }
 
   function getCatalogProducts() {
@@ -775,15 +819,29 @@
           : (item.name || `Product #${item.id}`);
         const thumb = item.image || (Array.isArray(item.images) && item.images[0]) || "";
         const ratingNum = Number(item.rating || 0);
+        const ratingText = ratingNum > 0 ? ratingNum.toFixed(1) : "";
+        const categoryText = getLocalizedCategoryLabel(item.category || "");
         return {
           type: "product",
           value: String(item.id),
           label: String(title),
-          meta: `${item.brand || "ElectroMart"} | ${money(item.price)}`,
-          kicker: ratingNum > 0 ? `★ ${ratingNum.toFixed(1)}` : "",
+          meta: item.brand || "ElectroMart",
+          kicker: "",
           action: "View",
           image: normalizeImageUrl(thumb),
-          priceText: money(item.price)
+          priceText: money(item.price),
+          ratingText,
+          ratingLabel: getSearchTranslation(
+            "p93_search_rating_aria",
+            "Rated {rating} out of 5",
+            { rating: ratingText }
+          ),
+          categoryText,
+          categoryLabel: getSearchTranslation(
+            "p93_search_category_aria",
+            "Category: {category}",
+            { category: categoryText }
+          )
         };
       });
 
@@ -836,6 +894,7 @@
     }
 
     host.innerHTML = markup;
+    bindSuggestionImageFallbacks(host);
     host.hidden = false;
     prepareSuggestionAccessibility(input, host);
   }

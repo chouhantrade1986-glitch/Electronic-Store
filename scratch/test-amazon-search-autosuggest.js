@@ -18,7 +18,7 @@ assert(scriptJs.includes('window.EM_CATALOG'), 'script.js search should check wi
 assert(scriptJs.includes('window.EM_CATALOG_MAP'), 'script.js search should check window.EM_CATALOG_MAP');
 
 // 3. Check image fallback in suggestions
-assert(sharedSearchJs.includes("onerror=\"this.onerror=null;this.src='product-placeholder.svg';\""), 'shared-search.js should include image error fallback');
+assert(sharedSearchJs.includes('image.addEventListener("error"') && sharedSearchJs.includes('classList.add("is-fallback")'), 'shared-search.js should include image error fallback');
 assert(scriptJs.includes("onerror=\"this.onerror=null;this.src='product-placeholder.svg';\""), 'script.js should include image error fallback');
 
 // 4. Check multilingual title resolution

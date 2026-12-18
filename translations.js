@@ -34929,3 +34929,169 @@ if (typeof window !== "undefined") {
   });
 }
 
+var PHASE93_SEARCH_FILTERS_I18N = {
+  en: {
+    p93_quick_filters: "Quick filters",
+    p93_filter_today_deals: "Today's Deals",
+    p93_filter_rating_4: "4★ & Above",
+    p93_filter_under_5000: "Under ₹5,000",
+    p93_filter_under_25000: "Under ₹25,000",
+    p93_filter_in_stock: "In Stock Only",
+    p93_clear_filters: "Clear Filters",
+    p93_filters_sort: "Filters & Sort",
+    p93_apply_filters: "Apply Filters",
+    p93_close_filters: "Close filters",
+    p93_search_rating_aria: "Rated {rating} out of 5",
+    p93_search_category_aria: "Category: {category}"
+  },
+  hi: {
+    p93_quick_filters: "त्वरित फ़िल्टर",
+    p93_filter_today_deals: "आज के ऑफ़र",
+    p93_filter_rating_4: "4★ और अधिक",
+    p93_filter_under_5000: "₹5,000 से कम",
+    p93_filter_under_25000: "₹25,000 से कम",
+    p93_filter_in_stock: "केवल स्टॉक में",
+    p93_clear_filters: "फ़िल्टर साफ़ करें",
+    p93_filters_sort: "फ़िल्टर और क्रम",
+    p93_apply_filters: "फ़िल्टर लागू करें",
+    p93_close_filters: "फ़िल्टर बंद करें",
+    p93_search_rating_aria: "5 में से {rating} रेटिंग",
+    p93_search_category_aria: "श्रेणी: {category}"
+  },
+  ta: {
+    p93_quick_filters: "விரைவு வடிகட்டிகள்",
+    p93_filter_today_deals: "இன்றைய சலுகைகள்",
+    p93_filter_rating_4: "4★ மற்றும் அதற்கு மேல்",
+    p93_filter_under_5000: "₹5,000-க்கு கீழ்",
+    p93_filter_under_25000: "₹25,000-க்கு கீழ்",
+    p93_filter_in_stock: "கையிருப்பில் உள்ளவை மட்டும்",
+    p93_clear_filters: "வடிகட்டிகளை அழிக்கவும்",
+    p93_filters_sort: "வடிகட்டிகள் மற்றும் வரிசை",
+    p93_apply_filters: "வடிகட்டிகளைப் பயன்படுத்து",
+    p93_close_filters: "வடிகட்டிகளை மூடவும்",
+    p93_search_rating_aria: "5-இல் {rating} மதிப்பீடு",
+    p93_search_category_aria: "வகை: {category}"
+  },
+  te: {
+    p93_quick_filters: "త్వరిత ఫిల్టర్లు",
+    p93_filter_today_deals: "నేటి డీల్స్",
+    p93_filter_rating_4: "4★ మరియు అంతకంటే ఎక్కువ",
+    p93_filter_under_5000: "₹5,000 లోపు",
+    p93_filter_under_25000: "₹25,000 లోపు",
+    p93_filter_in_stock: "స్టాక్‌లో ఉన్నవి మాత్రమే",
+    p93_clear_filters: "ఫిల్టర్లను క్లియర్ చేయండి",
+    p93_filters_sort: "ఫిల్టర్లు మరియు క్రమం",
+    p93_apply_filters: "ఫిల్టర్లను వర్తింపజేయండి",
+    p93_close_filters: "ఫిల్టర్లను మూసివేయండి",
+    p93_search_rating_aria: "5లో {rating} రేటింగ్",
+    p93_search_category_aria: "వర్గం: {category}"
+  },
+  kn: {
+    p93_quick_filters: "ತ್ವರಿತ ಫಿಲ್ಟರ್‌ಗಳು",
+    p93_filter_today_deals: "ಇಂದಿನ ಡೀಲ್‌ಗಳು",
+    p93_filter_rating_4: "4★ ಮತ್ತು ಮೇಲ್ಪಟ್ಟು",
+    p93_filter_under_5000: "₹5,000 ಕ್ಕಿಂತ ಕಡಿಮೆ",
+    p93_filter_under_25000: "₹25,000 ಕ್ಕಿಂತ ಕಡಿಮೆ",
+    p93_filter_in_stock: "ಸ್ಟಾಕ್‌ನಲ್ಲಿರುವವು ಮಾತ್ರ",
+    p93_clear_filters: "ಫಿಲ್ಟರ್‌ಗಳನ್ನು ತೆರವುಗೊಳಿಸಿ",
+    p93_filters_sort: "ಫಿಲ್ಟರ್‌ಗಳು ಮತ್ತು ವಿಂಗಡಣೆ",
+    p93_apply_filters: "ಫಿಲ್ಟರ್‌ಗಳನ್ನು ಅನ್ವಯಿಸಿ",
+    p93_close_filters: "ಫಿಲ್ಟರ್‌ಗಳನ್ನು ಮುಚ್ಚಿ",
+    p93_search_rating_aria: "5ರಲ್ಲಿ {rating} ರೇಟಿಂಗ್",
+    p93_search_category_aria: "ವರ್ಗ: {category}"
+  },
+  ml: {
+    p93_quick_filters: "ദ്രുത ഫിൽട്ടറുകൾ",
+    p93_filter_today_deals: "ഇന്നത്തെ ഡീലുകൾ",
+    p93_filter_rating_4: "4★ ഉം അതിലധികവും",
+    p93_filter_under_5000: "₹5,000-ൽ താഴെ",
+    p93_filter_under_25000: "₹25,000-ൽ താഴെ",
+    p93_filter_in_stock: "സ്റ്റോക്കിലുള്ളവ മാത്രം",
+    p93_clear_filters: "ഫിൽട്ടറുകൾ മായ്ക്കുക",
+    p93_filters_sort: "ഫിൽട്ടറുകളും ക്രമീകരണവും",
+    p93_apply_filters: "ഫിൽട്ടറുകൾ പ്രയോഗിക്കുക",
+    p93_close_filters: "ഫിൽട്ടറുകൾ അടയ്ക്കുക",
+    p93_search_rating_aria: "5-ൽ {rating} റേറ്റിംഗ്",
+    p93_search_category_aria: "വിഭാഗം: {category}"
+  },
+  bn: {
+    p93_quick_filters: "দ্রুত ফিল্টার",
+    p93_filter_today_deals: "আজকের ডিল",
+    p93_filter_rating_4: "4★ ও তার বেশি",
+    p93_filter_under_5000: "₹5,000-এর কম",
+    p93_filter_under_25000: "₹25,000-এর কম",
+    p93_filter_in_stock: "শুধু স্টকে থাকা পণ্য",
+    p93_clear_filters: "ফিল্টার মুছুন",
+    p93_filters_sort: "ফিল্টার ও সাজান",
+    p93_apply_filters: "ফিল্টার প্রয়োগ করুন",
+    p93_close_filters: "ফিল্টার বন্ধ করুন",
+    p93_search_rating_aria: "5-এর মধ্যে {rating} রেটিং",
+    p93_search_category_aria: "বিভাগ: {category}"
+  },
+  mr: {
+    p93_quick_filters: "जलद फिल्टर्स",
+    p93_filter_today_deals: "आजचे डील्स",
+    p93_filter_rating_4: "4★ आणि त्याहून अधिक",
+    p93_filter_under_5000: "₹5,000 पेक्षा कमी",
+    p93_filter_under_25000: "₹25,000 पेक्षा कमी",
+    p93_filter_in_stock: "फक्त स्टॉकमधील",
+    p93_clear_filters: "फिल्टर्स साफ करा",
+    p93_filters_sort: "फिल्टर्स आणि क्रमवारी",
+    p93_apply_filters: "फिल्टर्स लागू करा",
+    p93_close_filters: "फिल्टर्स बंद करा",
+    p93_search_rating_aria: "5 पैकी {rating} रेटिंग",
+    p93_search_category_aria: "श्रेणी: {category}"
+  },
+  ur: {
+    p93_quick_filters: "فوری فلٹرز",
+    p93_filter_today_deals: "آج کی ڈیلز",
+    p93_filter_rating_4: "4★ یا اس سے زیادہ",
+    p93_filter_under_5000: "₹5,000 سے کم",
+    p93_filter_under_25000: "₹25,000 سے کم",
+    p93_filter_in_stock: "صرف اسٹاک میں موجود",
+    p93_clear_filters: "فلٹرز صاف کریں",
+    p93_filters_sort: "فلٹرز اور ترتیب",
+    p93_apply_filters: "فلٹرز لاگو کریں",
+    p93_close_filters: "فلٹرز بند کریں",
+    p93_search_rating_aria: "5 میں سے {rating} درجہ بندی",
+    p93_search_category_aria: "زمرہ: {category}"
+  },
+  pa: {
+    p93_quick_filters: "ਤੁਰੰਤ ਫਿਲਟਰ",
+    p93_filter_today_deals: "ਅੱਜ ਦੇ ਡੀਲ",
+    p93_filter_rating_4: "4★ ਅਤੇ ਇਸ ਤੋਂ ਵੱਧ",
+    p93_filter_under_5000: "₹5,000 ਤੋਂ ਘੱਟ",
+    p93_filter_under_25000: "₹25,000 ਤੋਂ ਘੱਟ",
+    p93_filter_in_stock: "ਸਿਰਫ਼ ਸਟਾਕ ਵਿੱਚ",
+    p93_clear_filters: "ਫਿਲਟਰ ਸਾਫ਼ ਕਰੋ",
+    p93_filters_sort: "ਫਿਲਟਰ ਅਤੇ ਕ੍ਰਮ",
+    p93_apply_filters: "ਫਿਲਟਰ ਲਾਗੂ ਕਰੋ",
+    p93_close_filters: "ਫਿਲਟਰ ਬੰਦ ਕਰੋ",
+    p93_search_rating_aria: "5 ਵਿੱਚੋਂ {rating} ਰੇਟਿੰਗ",
+    p93_search_category_aria: "ਸ਼੍ਰੇਣੀ: {category}"
+  },
+  gu: {
+    p93_quick_filters: "ઝડપી ફિલ્ટર્સ",
+    p93_filter_today_deals: "આજના ડીલ્સ",
+    p93_filter_rating_4: "4★ અને તેથી વધુ",
+    p93_filter_under_5000: "₹5,000થી ઓછું",
+    p93_filter_under_25000: "₹25,000થી ઓછું",
+    p93_filter_in_stock: "માત્ર સ્ટોકમાં ઉપલબ્ધ",
+    p93_clear_filters: "ફિલ્ટર્સ સાફ કરો",
+    p93_filters_sort: "ફિલ્ટર્સ અને ગોઠવણી",
+    p93_apply_filters: "ફિલ્ટર્સ લાગુ કરો",
+    p93_close_filters: "ફિલ્ટર્સ બંધ કરો",
+    p93_search_rating_aria: "5માંથી {rating} રેટિંગ",
+    p93_search_category_aria: "શ્રેણી: {category}"
+  }
+};
+
+if (typeof window !== "undefined") {
+  [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+    if (!dictionarySet) return;
+    Object.keys(PHASE93_SEARCH_FILTERS_I18N).forEach((lang) => {
+      if (dictionarySet[lang]) Object.assign(dictionarySet[lang], PHASE93_SEARCH_FILTERS_I18N[lang]);
+    });
+  });
+}
+

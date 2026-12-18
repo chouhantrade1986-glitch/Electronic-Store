@@ -26,8 +26,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=20260315c" />
-  <link rel="stylesheet" href="shared-search.css?v=20260314g" />
-  <link rel="stylesheet" href="amazon-theme.css?v=20260603a" />
+  <link rel="stylesheet" href="shared-search.css?v=20261218a" />
+  <link rel="stylesheet" href="amazon-theme.css?v=20261218a" />
   <link rel="stylesheet" href="products.css?v=20260607b" />
   <link rel="stylesheet" href="android-compat.css" />
 </head>
@@ -44,11 +44,21 @@
   </nav>
 
   <main class="products-main">
+    <button id="openMobileFilters" class="mobile-filters-trigger" type="button" aria-controls="productsFilterPanel" aria-expanded="false">
+      <span data-i18n="p93_filters_sort">Filters &amp; Sort</span>
+    </button>
+    <button id="mobileFiltersBackdrop" class="mobile-filters-backdrop" type="button" hidden>
+      <span class="products-filter-backdrop-label" data-i18n="p93_close_filters">Close filters</span>
+    </button>
     <div class="results-layout">
       <!-- Enhanced Filter Sidebar -->
-      <aside class="filters-panel refine-panel">
+      <aside id="productsFilterPanel" class="filters-panel refine-panel" aria-labelledby="productsFilterTitle">
         <div class="panel-head">
-          <h2 data-i18n="filter_by">Filters</h2>
+          <h2 id="productsFilterTitle" tabindex="-1" data-i18n="filter_by">Filters</h2>
+          <button id="closeMobileFilters" class="mobile-filters-close" type="button">
+            <span aria-hidden="true">&times;</span>
+            <span class="products-filter-close-label" data-i18n="p93_close_filters">Close filters</span>
+          </button>
           <button id="clearAllFilters" class="clear-filters-btn" style="font-size: 12px; color: #007185; background: none; border: none; cursor: pointer; text-decoration: underline;" data-i18n="clear_all">Clear all</button>
         </div>
         
@@ -254,6 +264,7 @@
             </div>
           </div>
         </div>
+        <button id="applyMobileFilters" class="mobile-filters-apply" type="button" data-i18n="p93_apply_filters">Apply Filters</button>
       </aside>
 
       <!-- Products Panel -->
@@ -261,7 +272,7 @@
         <div class="panel-head results-header">
           <div class="results-info">
             <h1>All Products</h1>
-            <p id="resultMeta">Loading products...</p>
+            <p id="resultMeta" aria-live="polite" aria-atomic="true">Loading products...</p>
           </div>
           
           <div class="sort-filter-row">
@@ -285,6 +296,20 @@
             </div>
           </div>
         </div>
+
+        <section class="quick-filters-toolbar" aria-labelledby="quickFiltersTitle">
+          <div class="quick-filters-heading">
+            <h2 id="quickFiltersTitle" data-i18n="p93_quick_filters">Quick filters</h2>
+            <button id="quickFiltersClear" class="quick-filter-chip quick-filter-chip--clear" type="button" data-i18n="p93_clear_filters" hidden>Clear Filters</button>
+          </div>
+          <div id="quickFiltersBar" class="quick-filters-bar" role="group" aria-labelledby="quickFiltersTitle">
+            <button id="quickFilterDeals" class="quick-filter-chip" type="button" data-quick-filter="deals" aria-pressed="false" data-i18n="p93_filter_today_deals">Today's Deals</button>
+            <button id="quickFilterRating" class="quick-filter-chip" type="button" data-quick-filter="rating-4" aria-pressed="false" data-i18n="p93_filter_rating_4">4★ &amp; Above</button>
+            <button id="quickFilterUnder5000" class="quick-filter-chip" type="button" data-quick-filter="price-under-5000" aria-pressed="false" data-i18n="p93_filter_under_5000">Under ₹5,000</button>
+            <button id="quickFilterUnder25000" class="quick-filter-chip" type="button" data-quick-filter="price-under-25000" aria-pressed="false" data-i18n="p93_filter_under_25000">Under ₹25,000</button>
+            <button id="quickFilterInStock" class="quick-filter-chip" type="button" data-quick-filter="in-stock" aria-pressed="false" data-i18n="p93_filter_in_stock">In Stock Only</button>
+          </div>
+        </section>
 
         <!-- View Toggle -->
         <div class="view-toggle" style="padding: 12px 16px; border-bottom: 1px solid #e7e7e7; display: flex; justify-content: space-between; align-items: center;">
@@ -469,10 +494,10 @@
   <script src="header.js"></script>
   <script src="menu-manager.js"></script>
   <script src="auth-state.js"></script>
-  <script src="shared-search.js?v=20260314g"></script>
+  <script src="shared-search.js?v=20261218a"></script>
   <script src="/api/config.js"></script>
   <script src="catalog-brands.js"></script>
-  <script src="products.js?v=20260607b"></script>
+  <script src="products.js?v=20261218a"></script>
   <script src="amazon-ui-enhancements.js"></script>
   <script src="footer.js"></script>
 </body>

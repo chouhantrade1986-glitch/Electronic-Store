@@ -36,6 +36,14 @@ const filterLiveStatus = document.getElementById("filterLiveStatus");
 const resultsFooter = document.getElementById("resultsFooter");
 const resultsWindowMeta = document.getElementById("resultsWindowMeta");
 const loadMoreBtn = document.getElementById("loadMoreBtn");
+const quickFiltersBar = document.getElementById("quickFiltersBar");
+const quickFilterButtons = Array.from(document.querySelectorAll("[data-quick-filter]"));
+const quickFiltersClear = document.getElementById("quickFiltersClear");
+const productsFilterPanel = document.getElementById("productsFilterPanel");
+const openMobileFiltersButton = document.getElementById("openMobileFilters");
+const applyMobileFiltersButton = document.getElementById("applyMobileFilters");
+const closeMobileFiltersButton = document.getElementById("closeMobileFilters");
+const mobileFiltersBackdrop = document.getElementById("mobileFiltersBackdrop");
 /* --- Quick View Drawer DOM refs --- */
 const qvDrawerOverlay = document.getElementById("qvDrawerOverlay");
 const qvDrawer = document.getElementById("qvDrawer");
@@ -846,6 +854,53 @@ function syncRatingChipUI() {
   ratingChips.forEach((chip) => {
     chip.classList.toggle("active", chip.getAttribute("data-rating") === String(selectedMinRating));
   });
+}
+
+function getActiveQuickFilterIds() {
+  return quickFilterButtons
+    .filter((button) => button.getAttribute("aria-pressed") === "true")
+    .map((button) => String(button.getAttribute("data-quick-filter") || ""));
+}
+
+function getQuickFilterLabel(filterId) {
+  const keys = {
+    deals: ["p93_filter_today_deals", "Today's Deals"],
+    "rating-4": ["p93_filter_rating_4", "4★ & Above"],
+    "price-under-5000": ["p93_filter_under_5000", "Under ₹5,000"],
+    "price-under-25000": ["p93_filter_under_25000", "Under ₹25,000"],
+    "in-stock": ["p93_filter_in_stock", "In Stock Only"]
+  };
+  const [key, fallback] = keys[filterId] || [];
+  if (!key) return "";
+  const lang = String(
+    localStorage.getItem("electromart_lang_v1") ||
+    localStorage.getItem("electromart_lang") ||
+    "en"
+  ).toLowerCase();
+  const dictionary = window.EM_TRANSLATIONS?.[lang] || window.TRANSLATIONS?.[lang] || {};
+  return dictionary[key] || fallback;
+}
+
+function hasActiveFilterCriteria() {
+  const state = getCurrentFilterState();
+  return state.hasAnyConstraints ||
+    selectedMinDiscount > 0 ||
+    getActiveQuickFilterIds().length > 0 ||
+    ["payOnDelivery", "freeDelivery", "nextDayDelivery", "inStockOnly"]
+      .some((id) => document.getElementById(id)?.checked) ||
+    Boolean(document.querySelector(".price-preset-btn.active"));
+}
+
+function syncQuickFilterChips() {
+  const activeFilters = new Set(getActiveQuickFilterIds());
+  quickFilterButtons.forEach((button) => {
+    const active = activeFilters.has(String(button.getAttribute("data-quick-filter") || ""));
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  if (quickFiltersClear) {
+    quickFiltersClear.hidden = !hasActiveFilterCriteria();
+  }
 }
 
 function showFilterChipFeedback(message) {
@@ -1719,6 +1774,17 @@ function renderActiveFilterMeta() {
       ariaLabel: "Remove Include Out of Stock filter"
     });
   }
+  getActiveQuickFilterIds().forEach((filterId) => {
+    const label = getQuickFilterLabel(filterId);
+    if (!label) return;
+    summaryBits.push(label);
+    chips.push({
+      action: "quick-filter",
+      value: filterId,
+      label,
+      ariaLabel: `Remove ${label} filter`
+    });
+  });
 
   const nextSummary = summaryBits.length ? `Filters: ${summaryBits.join(" | ")}` : "Filters: None";
   activeFilterMeta.textContent = nextSummary;
@@ -1814,16 +1880,24 @@ function getCurrentFilterState() {
       segment !== "all" ||
       selectedBrands.length > 0 ||
       selectedMinRating > 0 ||
+      selectedMinDiscount > 0 ||
+      getActiveQuickFilterIds().length > 0 ||
       priceFloor > minCap ||
-      priceCeil < maxCap,
+      priceCeil < maxCap ||
+      ["payOnDelivery", "freeDelivery", "nextDayDelivery", "inStockOnly"]
+        .some((id) => document.getElementById(id)?.checked),
     hasAnyConstraints:
       Boolean(query) ||
       category !== "all" ||
       segment !== "all" ||
       selectedBrands.length > 0 ||
       selectedMinRating > 0 ||
+      selectedMinDiscount > 0 ||
+      getActiveQuickFilterIds().length > 0 ||
       priceFloor > minCap ||
-      priceCeil < maxCap
+      priceCeil < maxCap ||
+      ["payOnDelivery", "freeDelivery", "nextDayDelivery", "inStockOnly"]
+        .some((id) => document.getElementById(id)?.checked)
   };
 }
 
@@ -1863,6 +1937,10 @@ function renderZeroResultsState() {
   if (state.hasNonDefaultFilters && (state.priceFloor > Number(minPriceRange.min || 0) || state.priceCeil < Number(maxPriceRange.max || 0))) {
     appliedTags.push(`Price: ${escapeSuggestionHtml(money(state.priceFloor))} - ${escapeSuggestionHtml(money(state.priceCeil))}`);
   }
+  getActiveQuickFilterIds().forEach((filterId) => {
+    const label = getQuickFilterLabel(filterId);
+    if (label) appliedTags.push(escapeSuggestionHtml(label));
+  });
 
   const actions = [
     state.query
@@ -2602,10 +2680,15 @@ function resetAllFilters() {
   if (nextDay) nextDay.checked = false;
   const inStockOnly = document.getElementById("inStockOnly");
   if (inStockOnly) inStockOnly.checked = false;
+  quickFilterButtons.forEach((button) => {
+    button.classList.remove("active");
+    button.setAttribute("aria-pressed", "false");
+  });
   syncRatingChipUI();
   getBrandFilters().forEach((checkbox) => {
     checkbox.checked = false;
   });
+  syncQuickFilterChips();
   syncDynamicCategoryUI();
   updatePriceLabels();
   visibleResultCount = PRODUCTS_INITIAL_RENDER_LIMIT;
@@ -2648,6 +2731,27 @@ function buildQueryParams() {
   }
 
   return { params, checkedBrands };
+}
+
+function filterProductsByQuickFilters(products, activeFilters) {
+  const filters = new Set(Array.isArray(activeFilters) ? activeFilters : []);
+  return (Array.isArray(products) ? products : []).filter((product) => {
+    const price = Number(product?.price);
+    const listPrice = Number(product?.listPrice ?? product?.mrp ?? product?.price);
+    const discounted = Number.isFinite(price) && Number.isFinite(listPrice) && listPrice > price;
+    const rating = Number(product?.rating);
+    const stock = Number(product?.stock);
+
+    return (!filters.has("deals") || discounted) &&
+      (!filters.has("rating-4") || (Number.isFinite(rating) && rating >= 4)) &&
+      (!filters.has("price-under-5000") || (Number.isFinite(price) && price <= 5000)) &&
+      (!filters.has("price-under-25000") || (Number.isFinite(price) && price <= 25000)) &&
+      (!filters.has("in-stock") || (Number.isFinite(stock) && stock > 0));
+  });
+}
+
+function applyQuickProductFilters(products) {
+  return filterProductsByQuickFilters(products, getActiveQuickFilterIds());
 }
 
 function applyClientFilters(sourceProducts) {
@@ -2695,6 +2799,7 @@ function applyClientFilters(sourceProducts) {
 
     return queryMatch && categoryMatch && segmentMatch && priceMatch && ratingMatch && brandMatch && discountMatch && stockMatch && codMatch && freeDeliveryMatch;
   });
+  items = applyQuickProductFilters(items);
 
   if (selectedSort === "price_asc") {
     items = items.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
@@ -2715,11 +2820,125 @@ function filterFallbackProducts() {
   return applyClientFilters(mergeProductsById(fallbackProducts, loadCatalogProductsList()));
 }
 
+function setupQuickFilters() {
+  if (quickFiltersBar) {
+    quickFiltersBar.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-quick-filter]");
+      if (!button || !quickFiltersBar.contains(button)) {
+        return;
+      }
+      const next = button.getAttribute("aria-pressed") !== "true";
+      button.setAttribute("aria-pressed", String(next));
+      currentPage = 1;
+      syncQuickFilterChips();
+      fetchProductsFromApi();
+    });
+  }
+  quickFiltersClear?.addEventListener("click", resetAllFilters);
+  syncQuickFilterChips();
+}
+
+function isMobileFilterViewport() {
+  return typeof window.matchMedia === "function"
+    ? window.matchMedia("(max-width: 768px)").matches
+    : window.innerWidth <= 768;
+}
+
+function syncMobileFiltersMode() {
+  if (!productsFilterPanel) return;
+  document.body.classList.add("products-enhanced-ready");
+  const isMobile = isMobileFilterViewport();
+  const isOpen = productsFilterPanel.classList.contains("is-mobile-open");
+
+  if (!isMobile) {
+    productsFilterPanel.classList.remove("is-mobile-open");
+    productsFilterPanel.removeAttribute("role");
+    productsFilterPanel.removeAttribute("aria-modal");
+    productsFilterPanel.removeAttribute("aria-hidden");
+    productsFilterPanel.removeAttribute("inert");
+    document.body.classList.remove("products-filters-open");
+    if (mobileFiltersBackdrop) mobileFiltersBackdrop.hidden = true;
+    openMobileFiltersButton?.setAttribute("aria-expanded", "false");
+    return;
+  }
+
+  if (isOpen) {
+    productsFilterPanel.setAttribute("role", "dialog");
+    productsFilterPanel.setAttribute("aria-modal", "true");
+    productsFilterPanel.setAttribute("aria-hidden", "false");
+    productsFilterPanel.removeAttribute("inert");
+    document.body.classList.add("products-filters-open");
+    if (mobileFiltersBackdrop) mobileFiltersBackdrop.hidden = false;
+    openMobileFiltersButton?.setAttribute("aria-expanded", "true");
+    return;
+  }
+
+  productsFilterPanel.removeAttribute("role");
+  productsFilterPanel.removeAttribute("aria-modal");
+  productsFilterPanel.setAttribute("aria-hidden", "true");
+  productsFilterPanel.setAttribute("inert", "");
+  document.body.classList.remove("products-filters-open");
+  if (mobileFiltersBackdrop) mobileFiltersBackdrop.hidden = true;
+  openMobileFiltersButton?.setAttribute("aria-expanded", "false");
+}
+
+function setMobileFiltersOpen(open) {
+  if (!productsFilterPanel || !isMobileFilterViewport()) return;
+  const wasOpen = productsFilterPanel.classList.contains("is-mobile-open");
+  productsFilterPanel.classList.toggle("is-mobile-open", Boolean(open));
+  syncMobileFiltersMode();
+
+  if (open) {
+    window.requestAnimationFrame(() => {
+      document.getElementById("productsFilterTitle")?.focus();
+    });
+  } else if (wasOpen) {
+    openMobileFiltersButton?.focus();
+  }
+}
+
+function setupMobileFiltersDrawer() {
+  if (!productsFilterPanel || !openMobileFiltersButton) return;
+  openMobileFiltersButton.addEventListener("click", () => setMobileFiltersOpen(true));
+  applyMobileFiltersButton?.addEventListener("click", () => setMobileFiltersOpen(false));
+  closeMobileFiltersButton?.addEventListener("click", () => setMobileFiltersOpen(false));
+  mobileFiltersBackdrop?.addEventListener("click", () => setMobileFiltersOpen(false));
+  productsFilterPanel.addEventListener("keydown", (event) => {
+    if (!productsFilterPanel.classList.contains("is-mobile-open")) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setMobileFiltersOpen(false);
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusable = Array.from(productsFilterPanel.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter((element) => !element.hidden && element.getClientRects().length > 0);
+    if (!focusable.length) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const dialogTitle = productsFilterPanel.querySelector("#productsFilterTitle");
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogTitle)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+  window.addEventListener("resize", syncMobileFiltersMode);
+  syncMobileFiltersMode();
+}
+
 async function fetchProductsFromApi() {
   const { params, checkedBrands } = buildQueryParams();
   const activeQuery = searchInput.value.trim();
   const fallbackSource = mergeProductsById(fallbackProducts, loadCatalogProductsList());
   visibleResultCount = PRODUCTS_INITIAL_RENDER_LIMIT;
+  syncQuickFilterChips();
   renderActiveFilterMeta();
   setLoadingState();
   syncDynamicCategoryUI();
@@ -2997,6 +3216,15 @@ if (clearAllEmpty && clearAllEmpty !== resetFiltersBtn) {
         if (stk) stk.checked = false;
         focusTarget = stk;
         feedbackMessage = "Removed Out of Stock filter.";
+      } else if (action === "quick-filter") {
+        const quickFilter = quickFilterButtons.find(
+          (button) => button.getAttribute("data-quick-filter") === value
+        );
+        if (quickFilter) {
+          quickFilter.setAttribute("aria-pressed", "false");
+          focusTarget = quickFilter;
+          feedbackMessage = `Removed ${getQuickFilterLabel(value)} filter.`;
+        }
       } else {
         return;
       }
@@ -3409,6 +3637,8 @@ function setupAmazonListingFilters() {
 
 closeQuickViewDrawer();
 setupAmazonListingFilters();
+setupQuickFilters();
+setupMobileFiltersDrawer();
 setupViewToggleAndPagination();
 syncCartCount();
 syncDynamicCategoryUI();

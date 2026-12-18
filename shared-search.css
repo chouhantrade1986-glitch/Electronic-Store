@@ -247,6 +247,22 @@ form[data-shared-search="1"] .suggestion-thumb img {
   object-fit: cover;
 }
 
+form[data-shared-search="1"] .suggestion-thumb.is-fallback {
+  border-color: #cbd5e1;
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+}
+
+form[data-shared-search="1"] .suggestion-thumb.is-fallback img {
+  display: none;
+}
+
+form[data-shared-search="1"] .suggestion-thumb.is-fallback::after {
+  content: "▣";
+  color: #475569;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
 form[data-shared-search="1"] .suggestion-icon {
   border-radius: 12px;
   background: linear-gradient(135deg, #fde68a 0%, #f8fafc 100%);
@@ -298,6 +314,43 @@ form[data-shared-search="1"] .suggestion-meta {
   line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+form[data-shared-search="1"] .suggestion-product-details {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+form[data-shared-search="1"] .suggestion-rating,
+form[data-shared-search="1"] .suggestion-category {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  max-width: 100%;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+form[data-shared-search="1"] .suggestion-rating {
+  border: 1px solid #f4d27a;
+  background: #fff8df;
+  color: #6b4c00;
+  font-variant-numeric: tabular-nums;
+}
+
+form[data-shared-search="1"] .suggestion-category {
+  overflow: hidden;
+  border: 1px solid #dbe4ef;
+  background: #f1f5f9;
+  color: #334155;
   text-overflow: ellipsis;
 }
 
