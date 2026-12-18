@@ -1,6 +1,6 @@
 ﻿{
     "baselineType":  "ui-visual",
-    "generatedAt":  "2026-12-18T02:12:04Z",
+    "generatedAt":  "2026-12-18T14:32:21Z",
     "sourceDir":  "C:\\Users\\Lenovo E530\\Documents\\GitHub\\Electronic-Store\\qa-reports\\ui",
     "destinationDir":  "C:\\Users\\Lenovo E530\\Documents\\GitHub\\Electronic-Store\\qa-baselines\\ui",
     "files":  [
@@ -51,8 +51,8 @@
                   },
                   {
                       "name":  "qa-phase52-coupons-hi-desktop.png",
-                      "bytes":  324957,
-                      "sha256":  "E407D536DAB9AC6FEEF547965AEE55BDCE4D77F418797FD18B350DF3230F034A"
+                      "bytes":  324328,
+                      "sha256":  "5CFCADD19BDE926CA8D8C61109663F8C1F5C8F7EEABCD2647045108421203373"
                   },
                   {
                       "name":  "qa-phase52-buy-again-hi-mobile.png",
@@ -61,8 +61,8 @@
                   },
                   {
                       "name":  "qa-phase52-buy-again-ur-desktop.png",
-                      "bytes":  228493,
-                      "sha256":  "2ED917381730ACE596ABEF65182105FD212B72D82E61338EDDD64BA0FB00A4F0"
+                      "bytes":  228516,
+                      "sha256":  "94465DABD440C7115DC5B1361FE2DD2DD955C8D7E45DE13FC53958BDBA48B599"
                   },
                   {
                       "name":  "qa-phase52-coupons-ur-mobile.png",
