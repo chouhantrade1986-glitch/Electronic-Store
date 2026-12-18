@@ -75,6 +75,7 @@ assert.deepEqual(
 for (const id of ["pdpDeliveryPincode", "pdpCheckDelivery", "pdpDeliveryEstimate", "pdpFinanceModal", "pdpEmiTrigger", "pdpBankOffersTrigger"]) {
   assert.ok(html.includes(`id="${id}"`), `product-detail.html must include #${id}`);
 }
+assert.match(html, /product-detail\.js\?v=20261218a/, "PDP must use a refreshed script URL so browsers do not reuse the pre-fix handler bundle");
 assert.match(html, /id="pdpDeliveryPincode"[^>]*maxlength="6"/, "delivery pincode input must cap input at six characters");
 assert.match(html, /id="pdpFinanceModal"[^>]*<dialog|<dialog[^>]*id="pdpFinanceModal"/, "finance details must use an accessible native dialog");
 assert.match(html, /aria-labelledby="pdpFinanceModalTitle"/, "finance dialog must have an accessible title");
