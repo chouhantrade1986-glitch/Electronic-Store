@@ -47,6 +47,10 @@ const {
   refundLoyaltyForCancelledOrder
 } = require("../lib/loyaltyLedger");
 const {
+  creditCoinsForDeliveredOrder,
+  refundCoinsForCancelledOrder
+} = require("../lib/coinsLedger");
+const {
   releaseInventoryForOrder,
   reReserveInventoryForOrder
 } = require("../lib/orderCommerce");
@@ -129,7 +133,7 @@ function asNumber(value) {
 
 function persistAdminMutation(db, collections) {
   if (isSqliteOrderPaymentQueriesEnabled()) {
-    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "loyaltyLedger"].includes(collection))) {
+    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "loyaltyLedger", "coinsLedger"].includes(collection))) {
       writeDb(db);
       return;
     }
@@ -1517,6 +1521,10 @@ router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
       const loyaltyCredit = status === "delivered"
         ? creditLoyaltyForDeliveredOrder(currentDb, currentOrder, { at })
         : null;
+      // Phase 99: 2% back in ElectroMart Coins once per delivered order.
+      const coinCredit = status === "delivered"
+        ? creditCoinsForDeliveredOrder(currentDb, currentOrder, { at })
+        : null;
 
       const notification = status !== previousStatus
         ? await dispatchOrderStatusNotification(currentDb, currentOrder, {
@@ -1555,7 +1563,8 @@ router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
         "orderNotifications",
         "adminAuditTrail",
         "users",
-        ...(loyaltyCredit && loyaltyCredit.credited ? ["loyaltyLedger"] : [])
+        ...(loyaltyCredit && loyaltyCredit.credited ? ["loyaltyLedger"] : []),
+        ...(coinCredit && coinCredit.credited ? ["coinsLedger"] : [])
       ]);
 
       return {
@@ -1570,6 +1579,14 @@ router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
               duplicate: Boolean(loyaltyCredit.duplicate),
               points: Number(loyaltyCredit.points || 0),
               balance: loyaltyCredit.balance !== undefined ? Number(loyaltyCredit.balance) : undefined
+            }
+          } : {}),
+          ...(coinCredit ? {
+            coins: {
+              credited: Boolean(coinCredit.credited),
+              duplicate: Boolean(coinCredit.duplicate),
+              coins: Number(coinCredit.coins || 0),
+              balance: coinCredit.balance !== undefined ? Number(coinCredit.balance) : undefined
             }
           } : {})
         }
@@ -1717,6 +1734,17 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
           at: new Date().toISOString()
         })
         : null;
+      // Phase 99: credit 2% Coins once on Delivered and refund once on cancel.
+      const coinCredit = currentPreviousStatus !== status && status === "delivered"
+        ? creditCoinsForDeliveredOrder(currentDb, currentOrder, {
+          at: new Date().toISOString()
+        })
+        : null;
+      const coinRefund = currentPreviousStatus !== "cancelled" && status === "cancelled"
+        ? refundCoinsForCancelledOrder(currentDb, currentOrder, {
+          at: new Date().toISOString()
+        })
+        : null;
 
       const notification = currentPreviousStatus !== status
         ? await dispatchOrderStatusNotification(currentDb, currentOrder, {
@@ -1778,7 +1806,9 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
         "giftCardRedemptions",
         "paymentSourceReservations",
         ...(loyaltyCredit && loyaltyCredit.credited ? ["loyaltyLedger"] : []),
-        ...(loyaltyRefund && loyaltyRefund.refunded ? ["loyaltyLedger"] : [])
+        ...(loyaltyRefund && loyaltyRefund.refunded ? ["loyaltyLedger"] : []),
+        ...(coinCredit && coinCredit.credited ? ["coinsLedger"] : []),
+        ...(coinRefund && coinRefund.refunded ? ["coinsLedger"] : [])
       ]);
       return {
         status: 200,
@@ -1795,6 +1825,17 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
           } : {}),
           ...(loyaltyRefund && loyaltyRefund.refunded
             ? { loyaltyRefund: { points: loyaltyRefund.points, balance: loyaltyRefund.balance } }
+            : {}),
+          ...(coinCredit ? {
+            coins: {
+              credited: Boolean(coinCredit.credited),
+              duplicate: Boolean(coinCredit.duplicate),
+              coins: Number(coinCredit.coins || 0),
+              balance: coinCredit.balance !== undefined ? Number(coinCredit.balance) : undefined
+            }
+          } : {}),
+          ...(coinRefund && coinRefund.refunded
+            ? { coinsRefund: { coins: coinRefund.coins, balance: coinRefund.balance } }
             : {})
         }
       };

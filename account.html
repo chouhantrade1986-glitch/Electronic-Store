@@ -338,6 +338,16 @@
             <span data-i18n="p85_loyalty_balance_pill">ElectroMart Loyalty Points</span>:
             <strong id="accountLoyaltyBalance">0</strong>
           </div>
+          <!-- Phase 99: ElectroMart Coins balance + transaction history -->
+          <div class="em-coins-pill" id="accountCoinsPill" role="status" aria-live="polite">
+            <span aria-hidden="true">&#129689;</span>
+            <span data-i18n="p99_coins_balance_pill">ElectroMart Coins</span>:
+            <strong id="accountCoinsBalance">0</strong>
+          </div>
+          <section class="em-coins-history-wrap" id="accountCoinsHistoryWrap" aria-labelledby="accountCoinsHistoryTitle" hidden>
+            <h4 id="accountCoinsHistoryTitle" data-i18n="p99_coins_history_title">ElectroMart Coins History</h4>
+            <ul id="accountCoinsHistory" class="em-coins-history-list"></ul>
+          </section>
           <div class="stat-grid">
             <div class="stat-card">
               <p>Total Orders</p>

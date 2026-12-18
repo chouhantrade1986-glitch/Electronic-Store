@@ -44,6 +44,7 @@ const exchangeRoutes = require("./routes/exchangeRoutes");
 const giftCardRoutes = require("./routes/giftCardRoutes");
 const corporateRoutes = require("./routes/corporateRoutes");
 const loyaltyRoutes = require("./routes/loyaltyRoutes");
+const coinsRoutes = require("./routes/coinsRoutes");
 const seoRoutes = require("./routes/seoRoutes");
 
 const PORT = process.env.PORT || 3000;
@@ -131,6 +132,7 @@ function createApp(options = {}) {
   app.use("/api/gift-cards", giftCardRoutes);
   app.use("/api/corporate", corporateRoutes);
   app.use("/api/loyalty", loyaltyRoutes);
+  app.use("/api/coins", coinsRoutes);
   app.use("/api/payments", paymentRoutes);
   app.use("/api/admin/analytics", adminAnalyticsRoutes);
   app.use("/api/admin", adminRoutes);

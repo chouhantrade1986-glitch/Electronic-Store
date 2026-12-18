@@ -642,10 +642,36 @@
             </div>
           </div>
           <div class="write-review-section">
-            <h4 style="margin: 16px 0 4px; font-size: 16px; font-weight: 700; color: #0f1111;">Review this product</h4>
+            <h4 style="margin: 16px 0 4px; font-size: 16px; font-weight: 700; color: #0f1111;" data-i18n="p99_write_review_title">Write a Review</h4>
             <p style="margin: 0 0 10px; font-size: 13px; color: #565959;">Share your thoughts with other customers</p>
-            <button type="button" class="amazon-btn-write-review" data-i18n="write_review_btn">Write a product review</button>
+            <button type="button" class="amazon-btn-write-review" data-i18n="write_review_btn" aria-controls="pdpWriteReviewForm" aria-expanded="false">Write a product review</button>
           </div>
+          <form id="pdpWriteReviewForm" class="pdp-write-review-form" aria-labelledby="pdpWriteReviewTitle" hidden novalidate>
+            <h4 id="pdpWriteReviewTitle" data-i18n="p99_write_review_title">Write a Review</h4>
+            <div class="pdp-review-field">
+              <label for="pdpReviewRating" data-i18n="p99_review_rating_label">Rating</label>
+              <select id="pdpReviewRating" name="rating" required>
+                <option value="5">5 ★</option>
+                <option value="4">4 ★</option>
+                <option value="3">3 ★</option>
+                <option value="2">2 ★</option>
+                <option value="1">1 ★</option>
+              </select>
+            </div>
+            <div class="pdp-review-field">
+              <label for="pdpReviewHeadline" data-i18n="p99_review_headline_label">Review headline</label>
+              <input id="pdpReviewHeadline" name="headline" type="text" maxlength="120" required data-i18n-placeholder="p99_review_headline_placeholder" placeholder="Summarize your experience" />
+            </div>
+            <div class="pdp-review-field">
+              <label for="pdpReviewText" data-i18n="p99_review_text_label">Your review</label>
+              <textarea id="pdpReviewText" name="text" rows="4" maxlength="5000" required data-i18n-placeholder="p99_review_text_placeholder" placeholder="What did you like or dislike? How was the product quality?"></textarea>
+            </div>
+            <div class="pdp-review-form-actions">
+              <button type="submit" id="pdpSubmitReviewBtn" class="amazon-btn-primary" data-i18n="p99_review_submit">Submit Review</button>
+              <button type="button" id="pdpCancelReviewBtn" class="amazon-secondary-btn" data-i18n="p99_review_cancel">Cancel</button>
+            </div>
+            <p id="pdpReviewFormStatus" class="pdp-review-form-status" role="status" aria-live="polite"></p>
+          </form>
         </div>
         <div class="amazon-review-right">
           <!-- Customer Images Gallery -->
@@ -657,13 +683,22 @@
             <div id="customerGalleryTrack" class="customer-gallery-track"></div>
           </div>
 
+          <!-- Phase 99: rating breakdown filter chips -->
+          <div id="reviewFilterChips" class="review-filter-chips" role="group" aria-label="Filter reviews">
+            <button type="button" class="review-filter-chip review-filter-chip-active" data-review-filter="all" aria-pressed="true" data-i18n="p99_review_filter_all">All</button>
+            <button type="button" class="review-filter-chip" data-review-filter="5" aria-pressed="false">5★</button>
+            <button type="button" class="review-filter-chip" data-review-filter="4" aria-pressed="false">4★</button>
+            <button type="button" class="review-filter-chip" data-review-filter="3" aria-pressed="false">3★</button>
+            <button type="button" class="review-filter-chip" data-review-filter="verified" aria-pressed="false" data-i18n="p99_review_filter_verified">Verified Buyers</button>
+          </div>
+
           <!-- Star Filter Pill Bar -->
           <div id="reviewFilterActiveBar" class="review-filter-active-bar" hidden>
             <span id="reviewFilterStatusText">Showing 5-star reviews</span>
             <button type="button" id="clearReviewFilterBtn" class="clear-review-filter-btn" data-i18n="review_clear_filter">Clear star filter</button>
           </div>
 
-          <div class="review-sort-row"><label for="reviewSort" data-i18n="review_sort_label">Sort reviews</label><select id="reviewSort"><option value="top" data-i18n="review_sort_top">Top Reviews</option><option value="recent" data-i18n="review_sort_recent">Most Recent</option><option value="highest" data-i18n="review_sort_highest">Highest Rated</option><option value="lowest" data-i18n="review_sort_lowest">Lowest Rated</option></select></div>
+          <div class="review-sort-row"><label for="reviewSort" data-i18n="review_sort_label">Sort reviews</label><select id="reviewSort"><option value="top" data-i18n="review_sort_top">Top Reviews</option><option value="recent" data-i18n="review_sort_recent">Most Recent</option><option value="highest" data-i18n="review_sort_highest">Highest Rated</option><option value="helpful" data-i18n="p99_sort_helpful">Most Helpful</option><option value="lowest" data-i18n="review_sort_lowest">Lowest Rated</option></select></div>
           <div id="customerReviewsList" class="customer-reviews-list"></div>
         </div>
       </div>

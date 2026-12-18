@@ -22,6 +22,7 @@
       const query = new URLSearchParams();
       if (options.sort) query.set("sort", options.sort);
       if (options.stars) query.set("stars", options.stars);
+      if (options.verified) query.set("verified", "true");
       return request(`/api/products/${encodeURIComponent(productId)}/reviews?${query}`);
     },
     async submit(productId, review) {
@@ -29,7 +30,11 @@
       if (!token) throw new Error("Sign in to submit a review.");
       return request(`/api/products/${encodeURIComponent(productId)}/reviews`, {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ rating: review.rating, headline: review.headline, text: review.text })
+        body: JSON.stringify({
+          rating: Number(review.rating),
+          headline: String(review.headline || "").trim().slice(0, 120),
+          text: String(review.text || "").trim().slice(0, 5000)
+        })
       });
     },
     async helpful(productId, reviewId) {

@@ -23,6 +23,13 @@ const {
   calculateMaxRedeemablePoints,
   validateLoyaltyRedemption
 } = require("./loyaltyLedger");
+const {
+  COINS_INSUFFICIENT_CODE,
+  COINS_REDEMPTION_LIMIT_CODE,
+  calculateCoinsDiscount,
+  calculateMaxRedeemableCoins,
+  validateCoinRedemption
+} = require("./coinsLedger");
 
 const PRICE_TAMPER_CODE = "PRICE_TAMPER_DETECTED";
 const INVALID_COUPON_CODE = "INVALID_COUPON";
@@ -30,6 +37,8 @@ const EXPRESS_DELIVERY_FEE = 99;
 const MONEY_TOLERANCE = 0.01;
 const LOYALTY_POINT_FIELDS = ["loyaltyPoints", "redeemLoyaltyPoints", "loyaltyPointsToRedeem", "pointsToRedeem"];
 const LOYALTY_DISCOUNT_FIELDS = ["loyaltyDiscount", "loyaltyRedemptionValue", "loyaltyPointsValue", "loyaltyDiscountAmount"];
+const COINS_REDEEM_FIELDS = ["coinsToRedeem", "redeemCoins", "electromartCoinsToRedeem", "coinsApplied"];
+const COINS_DISCOUNT_FIELDS = ["coinsDiscount", "coinDiscount", "coinsRedemptionValue"];
 
 const ITEM_PRICE_FIELDS = ["price", "unitPrice", "unit_price", "lineTotal", "line_total"];
 const ORDER_MONEY_FIELDS = {
@@ -269,7 +278,101 @@ function authorizeLoyaltyRedemption(db, params = {}) {
   return validateLoyaltyRedemption(db, params);
 }
 
+/**
+ * Phase 99 - ElectroMart Coins redemption integrity.
+ *
+ * The browser may ask to redeem a whole number of Coins. The server alone
+ * converts Coins into a rupee discount (1 Coin = Rs 1) and caps redemption at
+ * 10% of subtotal. Any non-integer/negative request or a client-claimed
+ * discount that disagrees with the server conversion is a tamper attempt.
+ */
+function assertCoinRedemptionIntegrity(params = {}) {
+  const body = params.body && typeof params.body === "object" ? params.body : {};
+  const mismatches = [];
+  const presentCoinValues = [];
+  let coins = 0;
+
+  COINS_REDEEM_FIELDS.forEach((field) => {
+    if (!Object.prototype.hasOwnProperty.call(body, field)) return;
+    const raw = body[field];
+    if (raw === undefined || raw === null || raw === "") return;
+    presentCoinValues.push({ field, raw });
+  });
+
+  if (presentCoinValues.length > 0) {
+    const first = Number(presentCoinValues[0].raw);
+    if (!Number.isFinite(first) || !Number.isInteger(first) || first < 0) {
+      mismatches.push({
+        scope: "order",
+        field: presentCoinValues[0].field,
+        clientValue: presentCoinValues[0].raw,
+        serverValue: 0
+      });
+    } else {
+      coins = first;
+    }
+  }
+
+  presentCoinValues.forEach(({ field, raw }) => {
+    const numeric = Number(raw);
+    if (!Number.isFinite(numeric) || !Number.isInteger(numeric) || numeric < 0 || numeric !== coins) {
+      if (!mismatches.some((entry) => entry.field === field)) {
+        mismatches.push({
+          scope: "order",
+          field,
+          clientValue: raw,
+          serverValue: coins
+        });
+      }
+    }
+  });
+
+  const serverDiscount = calculateCoinsDiscount(coins);
+  COINS_DISCOUNT_FIELDS.forEach((field) => {
+    if (!Object.prototype.hasOwnProperty.call(body, field)) return;
+    const raw = body[field];
+    if (raw === undefined || raw === null || raw === "") return;
+    const clientValue = toMoney(raw);
+    if (clientValue === null || amountsDiffer(clientValue, serverDiscount)) {
+      mismatches.push({
+        scope: "order",
+        field,
+        clientValue: raw,
+        serverValue: serverDiscount
+      });
+    }
+  });
+
+  if (mismatches.length > 0) {
+    return {
+      ok: false,
+      code: PRICE_TAMPER_CODE,
+      message: "The ElectroMart Coins or discount submitted with this order did not match ElectroMart server rules. Refresh your cart and try again.",
+      coins: 0,
+      discount: 0,
+      mismatches
+    };
+  }
+
+  return {
+    ok: true,
+    code: "",
+    message: "",
+    coins,
+    discount: serverDiscount,
+    mismatches: []
+  };
+}
+
+function authorizeCoinRedemption(db, params = {}) {
+  return validateCoinRedemption(db, params);
+}
+
 module.exports = {
+  COINS_DISCOUNT_FIELDS,
+  COINS_INSUFFICIENT_CODE,
+  COINS_REDEEM_FIELDS,
+  COINS_REDEMPTION_LIMIT_CODE,
   EXPRESS_DELIVERY_FEE,
   INVALID_COUPON_CODE,
   ITEM_PRICE_FIELDS,
@@ -283,11 +386,15 @@ module.exports = {
   PRICE_TAMPER_CODE,
   SERVER_ONLY_AMOUNT_FIELDS,
   amountsDiffer,
+  assertCoinRedemptionIntegrity,
   assertCouponIntegrity,
   assertLoyaltyRedemptionIntegrity,
   assertServerPricedOrder,
+  authorizeCoinRedemption,
   authorizeLoyaltyRedemption,
+  calculateCoinsDiscount,
   calculateLoyaltyDiscount,
+  calculateMaxRedeemableCoins,
   calculateMaxRedeemablePoints,
   normalizeCouponCode,
   resolveDeliverySpeed,

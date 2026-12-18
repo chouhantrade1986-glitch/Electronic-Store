@@ -2380,6 +2380,87 @@ async function loadLoyaltyBalance() {
 }
 
 loadLoyaltyBalance();
+
+function accountText(key, fallback) {
+  try {
+    const lang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+    const dict = (window.EM_TRANSLATIONS && (window.EM_TRANSLATIONS[lang] || window.EM_TRANSLATIONS.en)) || {};
+    return dict[key] || fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function renderCoinsHistory(entries) {
+  const wrap = document.getElementById("accountCoinsHistoryWrap");
+  const list = document.getElementById("accountCoinsHistory");
+  if (!wrap || !list) return;
+  if (!Array.isArray(entries) || entries.length === 0) {
+    wrap.hidden = false;
+    list.innerHTML = "";
+    const empty = document.createElement("li");
+    empty.className = "em-coins-history-item";
+    empty.textContent = accountText("p99_coins_no_history", "No ElectroMart Coins activity yet.");
+    list.appendChild(empty);
+    return;
+  }
+  wrap.hidden = false;
+  list.innerHTML = "";
+  entries.slice(0, 10).forEach((entry) => {
+    const item = document.createElement("li");
+    item.className = "em-coins-history-item";
+    const type = String(entry && entry.type || "");
+    const labelMap = {
+      earn: accountText("p99_coins_tx_earn", "Earned on order"),
+      redeem: accountText("p99_coins_tx_redeem", "Redeemed at checkout"),
+      refund: accountText("p99_coins_tx_refund", "Refunded for cancelled order")
+    };
+    const label = document.createElement("span");
+    const orderSuffix = entry && entry.orderId ? ` #${String(entry.orderId).slice(0, 8)}` : "";
+    const when = entry && entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : "";
+    label.textContent = `${labelMap[type] || accountText("p99_coins_balance_short", "ElectroMart Coins")}${orderSuffix}${when ? ` · ${when}` : ""}`;
+    const amount = document.createElement("span");
+    amount.className = "em-coins-history-amount";
+    const delta = Number(entry && entry.delta);
+    const coins = Math.abs(Number(entry && entry.coins) || (Number.isFinite(delta) ? delta : 0));
+    const sign = Number.isFinite(delta) && delta < 0 ? "-" : "+";
+    amount.textContent = `${sign}${coins} ${accountText("p99_coins_balance_short", "ElectroMart Coins")}`;
+    item.appendChild(label);
+    item.appendChild(amount);
+    list.appendChild(item);
+  });
+}
+
+async function loadCoinsBalance() {
+  const session = readSession();
+  const balanceEl = document.getElementById("accountCoinsBalance");
+  if (!balanceEl) {
+    return;
+  }
+  if (!session || !session.token) {
+    balanceEl.textContent = "0";
+    return;
+  }
+  try {
+    const response = await fetch(`${API_BASE_URL}/coins/balance`, {
+      headers: { Authorization: `Bearer ${session.token}` },
+      cache: "no-store"
+    });
+    const data = await response.json().catch(() => ({}));
+    const balance = Number(data.balance);
+    if (response.ok && Number.isFinite(balance) && balance >= 0) {
+      balanceEl.textContent = String(Math.floor(balance));
+      const entries = Array.isArray(data.recentTransactions)
+        ? data.recentTransactions
+        : (Array.isArray(data.history) ? data.history : (Array.isArray(data.transactions) ? data.transactions : []));
+      renderCoinsHistory(entries);
+    }
+  } catch (error) {
+    /* keep the subtle default pill when the API is unreachable */
+  }
+}
+
+loadCoinsBalance();
 loadNotificationPreferences();
 loadSecurityCenter();
 loadOrderNotifications();

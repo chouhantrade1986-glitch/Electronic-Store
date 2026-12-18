@@ -648,6 +648,96 @@ function renderServices(product, isInStock) {
 
 let activeReviewStarFilter = null;
 let activeReviewSort = "top";
+let activeReviewVerifiedOnly = false;
+const REVIEW_HELPFUL_STORAGE_KEY = "electromart_review_helpful_v1";
+const REVIEW_LOCAL_STORAGE_KEY = "electromart_reviews_v1";
+
+function sanitizeReviewInput(value, max) {
+  return String(value || "")
+    .replace(/<\s*(script|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/javascript\s*:/gi, "")
+    .replace(/\bon[a-z]+\s*=/gi, "")
+    .replace(/[<>]/g, "")
+    .replace(/\u0000/g, "")
+    .trim()
+    .slice(0, max);
+}
+
+function loadReviewHelpfulState() {
+  try {
+    const raw = localStorage.getItem(REVIEW_HELPFUL_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveReviewHelpfulState(state) {
+  try {
+    localStorage.setItem(REVIEW_HELPFUL_STORAGE_KEY, JSON.stringify(state || {}));
+  } catch (_) {}
+}
+
+function readLocalReviews() {
+  try {
+    const raw = localStorage.getItem(REVIEW_LOCAL_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveLocalReview(product, payload) {
+  const currentUser = (() => {
+    try {
+      const auth = JSON.parse(localStorage.getItem("electromart_auth_v1") || "{}");
+      return sanitizeReviewInput(auth.name || auth.fullName || auth.user?.name || "", 80) || "ElectroMart Customer";
+    } catch (_) {
+      return "ElectroMart Customer";
+    }
+  })();
+  const entry = {
+    id: "local_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
+    productId: String(product && product.id || ""),
+    reviewerName: currentUser,
+    rating: Number(payload.rating),
+    headline: sanitizeReviewInput(payload.headline, 120),
+    title: sanitizeReviewInput(payload.headline, 120),
+    text: sanitizeReviewInput(payload.text, 5000),
+    comment: sanitizeReviewInput(payload.text, 5000),
+    verifiedPurchase: false,
+    helpfulCount: 0,
+    createdAt: new Date().toISOString()
+  };
+  const list = readLocalReviews();
+  list.push(entry);
+  try {
+    localStorage.setItem(REVIEW_LOCAL_STORAGE_KEY, JSON.stringify(list));
+  } catch (_) {}
+  return entry;
+}
+
+function setReviewFilterChipStates() {
+  const chipList = typeof document.querySelectorAll === "function"
+    ? document.querySelectorAll("#reviewFilterChips .review-filter-chip")
+    : [];
+  if (!chipList || typeof chipList.forEach !== "function") return;
+  chipList.forEach((chip) => {
+    if (!chip || typeof chip.getAttribute !== "function") return;
+    if (!chip.classList || typeof chip.classList.toggle !== "function") return;
+    if (typeof chip.setAttribute !== "function") return;
+    const value = chip.getAttribute("data-review-filter");
+    const isAll = value === "all" && activeReviewStarFilter === null && !activeReviewVerifiedOnly;
+    const isVerified = value === "verified" && activeReviewVerifiedOnly;
+    const isStar = value !== "all" && value !== "verified" && activeReviewStarFilter === Number(value);
+    const active = isAll || isVerified || isStar;
+    chip.classList.toggle("review-filter-chip-active", active);
+    chip.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
 
 function renderReviewSummary(product, serverPayload = null, skipHydrate = false) {
   if (!reviewsBlock || !reviewHeadline || !reviewBars) {
@@ -657,9 +747,75 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
   const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : (window.EM_TRANSLATIONS ? window.EM_TRANSLATIONS.en : {});
 
   const writeReviewBtn = document.querySelector(".amazon-btn-write-review");
+  const writeReviewForm = document.getElementById("pdpWriteReviewForm");
+  const writeReviewStatus = document.getElementById("pdpReviewFormStatus");
+  const cancelReviewBtn = document.getElementById("pdpCancelReviewBtn");
+  const closeWriteReviewForm = () => {
+    if (writeReviewForm) writeReviewForm.hidden = true;
+    if (writeReviewBtn) writeReviewBtn.setAttribute("aria-expanded", "false");
+  };
   if (writeReviewBtn) {
     writeReviewBtn.onclick = () => {
-      window.location.href = `review.html?productId=${encodeURIComponent(product.id)}`;
+      if (writeReviewForm) {
+        writeReviewForm.hidden = !writeReviewForm.hidden;
+        writeReviewBtn.setAttribute("aria-expanded", writeReviewForm.hidden ? "false" : "true");
+        if (!writeReviewForm.hidden) {
+          const headlineField = document.getElementById("pdpReviewHeadline");
+          if (headlineField && typeof headlineField.focus === "function") headlineField.focus();
+        }
+      } else {
+        window.location.href = `review.html?productId=${encodeURIComponent(product.id)}`;
+      }
+    };
+  }
+  if (cancelReviewBtn && writeReviewForm) {
+    cancelReviewBtn.onclick = () => {
+      closeWriteReviewForm();
+      if (writeReviewStatus) writeReviewStatus.textContent = "";
+    };
+  }
+  if (writeReviewForm) {
+    writeReviewForm.onsubmit = async (event) => {
+      if (event && typeof event.preventDefault === "function") event.preventDefault();
+      const ratingField = document.getElementById("pdpReviewRating");
+      const headlineField = document.getElementById("pdpReviewHeadline");
+      const textField = document.getElementById("pdpReviewText");
+      const rating = Number(ratingField && ratingField.value);
+      const headline = sanitizeReviewInput(headlineField && headlineField.value, 120);
+      const text = sanitizeReviewInput(textField && textField.value, 5000);
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !headline || !text) {
+        if (writeReviewStatus) {
+          writeReviewStatus.textContent = t.p99_review_validation || "Select a rating and enter a headline and review.";
+        }
+        return;
+      }
+      const sanitized = { rating, headline, text };
+      let posted = false;
+      const token = window.ElectroMartAuth && typeof window.ElectroMartAuth.getToken === "function"
+        ? window.ElectroMartAuth.getToken()
+        : "";
+      if (token && window.ElectroMart?.Reviews) {
+        try {
+          await window.ElectroMart.Reviews.submit(product.id, sanitized);
+          posted = true;
+        } catch (_) {
+          posted = false;
+        }
+      }
+      if (ratingField) ratingField.value = "5";
+      if (headlineField) headlineField.value = "";
+      if (textField) textField.value = "";
+      closeWriteReviewForm();
+      if (posted) {
+        if (writeReviewStatus) writeReviewStatus.textContent = t.p99_review_submitted || "Thanks! Your review has been posted.";
+        await refreshServerReviews(product);
+      } else {
+        saveLocalReview(product, sanitized);
+        activeReviewStarFilter = null;
+        activeReviewVerifiedOnly = false;
+        renderReviewSummary(product, null, true);
+        if (writeReviewStatus) writeReviewStatus.textContent = t.p99_review_saved_local || "Review saved on this device.";
+      }
     };
   }
 
@@ -699,8 +855,9 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
 
   const defaultReviews = [
     {
+      id: "sample_review_1",
       author: "Rahul S.",
-      verified: false,
+      verified: true,
       stars: "★★★★★",
       ratingNum: 5,
       title: t.val_top_review_title || "Excellent quality and fast delivery",
@@ -710,8 +867,9 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
       images: []
     },
     {
+      id: "sample_review_2",
       author: "Priya Sharma",
-      verified: false,
+      verified: true,
       stars: "★★★★★",
       ratingNum: 5,
       title: currentLang === "hi" ? "बेहतरीन प्रदर्शन और असली वारंटी" : "Top notch performance and genuine warranty",
@@ -721,6 +879,7 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
       images: []
     },
     {
+      id: "sample_review_3",
       author: "Vikram Malhotra",
       verified: false,
       stars: "★★★★☆",
@@ -827,22 +986,46 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
 
     let displayReviews = allReviews;
     if (activeReviewStarFilter !== null) {
-      displayReviews = allReviews.filter(r => r.ratingNum === activeReviewStarFilter);
+      displayReviews = displayReviews.filter(r => r.ratingNum === activeReviewStarFilter);
+    }
+    if (activeReviewVerifiedOnly) {
+      displayReviews = displayReviews.filter(r => r.verified === true);
+    }
+    if (activeReviewStarFilter !== null || activeReviewVerifiedOnly) {
       if (filterActiveBar && filterStatusText) {
         filterActiveBar.hidden = false;
-        filterStatusText.textContent = `${t.filter_by_star_prefix || "Showing"} ${activeReviewStarFilter} ${starWord} (${displayReviews.length})`;
+        filterStatusText.textContent = activeReviewVerifiedOnly
+          ? (t.p99_review_filter_verified_status || "Showing verified buyer reviews ({count})").replace("{count}", String(displayReviews.length))
+          : `${t.filter_by_star_prefix || "Showing"} ${activeReviewStarFilter} ${starWord} (${displayReviews.length})`;
       }
     } else {
       if (filterActiveBar) filterActiveBar.hidden = true;
     }
 
-    if (displayReviews.length === 0) {
-      reviewsList.innerHTML = `<p style="padding: 20px 0; color: #565959;">No reviews found for this filter.</p>`;
+    const sortedReviews = displayReviews.slice();
+    if (activeReviewSort === "recent") {
+      sortedReviews.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    } else if (activeReviewSort === "highest") {
+      sortedReviews.sort((a, b) => b.ratingNum - a.ratingNum || b.helpfulCount - a.helpfulCount);
+    } else if (activeReviewSort === "lowest") {
+      sortedReviews.sort((a, b) => a.ratingNum - b.ratingNum || b.helpfulCount - a.helpfulCount);
+    } else {
+      sortedReviews.sort((a, b) => b.helpfulCount - a.helpfulCount);
+    }
+
+    if (sortedReviews.length === 0) {
+      reviewsList.innerHTML = `<p style="padding: 20px 0; color: #565959;">${escapeHtml(t.p99_review_no_match || "No reviews found for this filter.")}</p>`;
       return;
     }
 
-    reviewsList.innerHTML = displayReviews.map((rev, idx) => `
-      <article class="amazon-review-item sample-review-item">
+    const helpfulState = loadReviewHelpfulState();
+    reviewsList.innerHTML = sortedReviews.map((rev, idx) => {
+      const voteKey = `${product && product.id ? product.id : ""}:${rev.id || ("sample-" + idx)}`;
+      const voteEntry = helpfulState[voteKey] || null;
+      const voted = Boolean(voteEntry && voteEntry.voted);
+      const shownHelpful = Number(rev.helpfulCount || 0) + (voteEntry && voteEntry.localIncrement ? 1 : 0);
+      return `
+      <article class="amazon-review-item sample-review-item" data-review-key="${escapeAttribute(voteKey)}">
         <div class="review-author-row">
           <div class="review-avatar">${escapeHtml(rev.author.charAt(0))}</div>
           <span class="review-author-name">${escapeHtml(rev.author)}</span>
@@ -852,7 +1035,7 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
           <strong class="review-title-bold">${escapeHtml(rev.title)}</strong>
         </div>
         <div class="review-date-muted">${escapeHtml(rev.date)}</div>
-        <div class="review-verified-badge" ${rev.verified ? "" : "hidden"}>
+        <div class="review-verified-badge verified-purchase-badge" ${rev.verified ? "" : "hidden"}>
           <span>${escapeHtml(t.verified_purchase || "Verified Purchase")}</span>
         </div>
         <p class="review-body-text">${escapeHtml(rev.body)}</p>
@@ -862,28 +1045,50 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
           </div>
         ` : ""}
         <div class="review-helpful-action">
-        <button type="button" class="helpful-pill-btn" id="helpfulBtn_${idx}" data-review-id="${escapeHtml(rev.id || "")}">
-            ${t.helpful_button || "Helpful"} (<span class="helpful-count">${rev.helpfulCount}</span>)
+        <button type="button" class="helpful-pill-btn${voted ? " voted" : ""}" id="helpfulBtn_${idx}" data-review-id="${escapeAttribute(rev.id || "")}" data-vote-key="${escapeAttribute(voteKey)}" aria-pressed="${voted ? "true" : "false"}">
+            ${escapeHtml(t.helpful_button || "Helpful")} (<span class="helpful-count">${shownHelpful}</span>)
           </button>
           <span class="report-abuse-link">Report</span>
         </div>
       </article>
-    `).join("");
+    `;
+    }).join("");
 
     reviewsList.querySelectorAll(".helpful-pill-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        if (btn._voted) return;
-        btn._voted = true;
+        if (btn.dataset.voted === "true") return;
+        const voteKey = btn.dataset.voteKey || "";
+        const reviewId = btn.dataset.reviewId || "";
         const countSpan = btn.querySelector(".helpful-count");
-        if (countSpan) {
-          let nextCount = Number(countSpan.textContent) + 1;
-          const reviewId = btn.dataset.reviewId;
-          if (reviewId && window.ElectroMart?.Reviews) {
-            try { nextCount = (await window.ElectroMart.Reviews.helpful(product.id, reviewId)).helpfulCount; } catch (_) {}
-          }
-          countSpan.textContent = String(nextCount);
+        if (!voteKey) return;
+        const state = loadReviewHelpfulState();
+        if (state[voteKey] && state[voteKey].voted) {
+          btn.dataset.voted = "true";
+          return;
         }
+        btn.dataset.voted = "true";
+        let serverUpdated = false;
+        if (reviewId && window.ElectroMart?.Reviews) {
+          try {
+            const result = await window.ElectroMart.Reviews.helpful(product.id, reviewId);
+            if (result && Number.isFinite(Number(result.helpfulCount))) {
+              if (countSpan) countSpan.textContent = String(Number(result.helpfulCount));
+              serverUpdated = true;
+            }
+          } catch (_) {
+            serverUpdated = false;
+          }
+        }
+        if (!serverUpdated) {
+          const current = countSpan ? Number(countSpan.textContent) || 0 : 0;
+          if (countSpan) countSpan.textContent = String(current + 1);
+          state[voteKey] = { voted: true, localIncrement: true };
+        } else {
+          state[voteKey] = { voted: true, localIncrement: false };
+        }
+        saveReviewHelpfulState(state);
         btn.classList.add("voted");
+        btn.setAttribute("aria-pressed", "true");
       });
     });
   }
@@ -896,6 +1101,32 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
         activeReviewStarFilter = null;
       } else {
         activeReviewStarFilter = star;
+        activeReviewVerifiedOnly = false;
+      }
+      refreshServerReviews(product);
+    });
+  });
+
+  // Phase 99: rating breakdown filter chips (All, 5★, 4★, 3★, Verified Buyers)
+  const rawFilterChips = typeof document.querySelectorAll === "function"
+    ? document.querySelectorAll("#reviewFilterChips .review-filter-chip")
+    : [];
+  const filterChips = rawFilterChips && typeof rawFilterChips.filter === "function"
+    ? rawFilterChips.filter((chip) => chip && typeof chip.addEventListener === "function" && typeof chip.getAttribute === "function")
+    : [];
+  filterChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const filter = chip.getAttribute("data-review-filter");
+      if (filter === "all") {
+        activeReviewStarFilter = null;
+        activeReviewVerifiedOnly = false;
+      } else if (filter === "verified") {
+        activeReviewStarFilter = null;
+        activeReviewVerifiedOnly = !activeReviewVerifiedOnly;
+      } else {
+        const star = Number(filter);
+        activeReviewVerifiedOnly = false;
+        activeReviewStarFilter = activeReviewStarFilter === star ? null : star;
       }
       refreshServerReviews(product);
     });
@@ -904,24 +1135,29 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
   if (clearFilterBtn) {
     clearFilterBtn.onclick = () => {
       activeReviewStarFilter = null;
+      activeReviewVerifiedOnly = false;
       refreshServerReviews(product);
     };
   }
 
   const sortSelect = document.getElementById("reviewSort");
-  if (sortSelect) sortSelect.onchange = () => {
-    activeReviewSort = sortSelect.value;
-    refreshServerReviews(product);
-  };
+  if (sortSelect) {
+    if (sortSelect.value !== activeReviewSort) sortSelect.value = activeReviewSort;
+    sortSelect.onchange = () => {
+      activeReviewSort = sortSelect.value;
+      refreshServerReviews(product);
+    };
+  }
 
+  setReviewFilterChipStates();
   renderFilteredReviews();
   reviewsBlock.hidden = false;
   if (!skipHydrate) refreshServerReviews(product);
 }
 
 function refreshServerReviews(product) {
-  if (!product || !window.ElectroMart?.Reviews) return;
-  window.ElectroMart.Reviews.list(product.id, { stars: activeReviewStarFilter, sort: activeReviewSort })
+  if (!product || !window.ElectroMart?.Reviews) return Promise.resolve();
+  return window.ElectroMart.Reviews.list(product.id, { stars: activeReviewStarFilter, sort: activeReviewSort, verified: activeReviewVerifiedOnly })
     .then(payload => {
       renderReviewSummary(product, payload, true);
       const rating = Math.max(0, Math.min(5, Number(payload.summary && payload.summary.average || 0)));
@@ -1001,8 +1237,13 @@ function renderQa(product, apiPayload = null, skipApi = false) {
           <span>${escapeHtml(item.q)}</span>
         </div>
         ${Array.isArray(item.answers) && item.answers.length
-          ? item.answers.map(answer => `<div class="qa-a-row"><span class="qa-a-badge">${t.qa_a_prefix || "A:"}</span><span>${escapeHtml(answer.answer)}</span><small>${escapeHtml(answer.answererName || "ElectroMart Customer")}</small></div>`).join("")
-          : item.a ? `<div class="qa-a-row"><span class="qa-a-badge">${t.qa_a_prefix || "A:"}</span><span>${escapeHtml(item.a)}</span></div>` : `<div class="qa-a-row qa-unanswered"><span>${escapeHtml(t.qa_no_answer_yet || "No answer yet. Share what you know.")}</span></div>`}
+          ? item.answers.map(answer => {
+              const answerBadge = answer.verifiedSeller === true
+                ? `<span class="qa-answer-badge qa-verified-seller-badge">${escapeHtml(t.p99_qa_verified_seller || "Verified Seller")}</span>`
+                : `<span class="qa-answer-badge qa-community-badge">${escapeHtml(t.p99_qa_community_answer || "Community Answer")}</span>`;
+              return `<div class="qa-a-row"><span class="qa-a-badge">${t.qa_a_prefix || "A:"}</span><span>${escapeHtml(answer.answer)}</span>${answerBadge}<small>${escapeHtml(answer.answererName || "ElectroMart Customer")}</small></div>`;
+            }).join("")
+          : item.a ? `<div class="qa-a-row"><span class="qa-a-badge">${t.qa_a_prefix || "A:"}</span><span>${escapeHtml(item.a)}</span><span class="qa-answer-badge qa-verified-seller-badge">${escapeHtml(t.p99_qa_verified_seller || "Verified Seller")}</span></div>` : `<div class="qa-a-row qa-unanswered"><span>${escapeHtml(t.qa_no_answer_yet || "No answer yet. Share what you know.")}</span></div>`}
         <div class="qa-vote-row">
           <span>${t.qa_helpful_prompt || "Was this question helpful?"}</span>
           <button type="button" class="qa-vote-btn qa-vote-up" data-qa-id="${item.id || idx}" data-api-backed="${Array.isArray(apiPayload && apiPayload.questions) ? "true" : "false"}">
@@ -1065,10 +1306,14 @@ function renderQa(product, apiPayload = null, skipApi = false) {
         renderQaItems(allQa);
         return;
       }
-      const filtered = allQa.filter(item => 
-        (item.q && item.q.toLowerCase().includes(query)) || 
-        (item.a && item.a.toLowerCase().includes(query))
-      );
+      const filtered = allQa.filter(item => {
+        const answersText = Array.isArray(item.answers)
+          ? item.answers.map(answer => `${answer.answer || ""} ${answer.answererName || ""}`).join(" ")
+          : "";
+        return (item.q && item.q.toLowerCase().includes(query))
+          || (item.a && item.a.toLowerCase().includes(query))
+          || answersText.toLowerCase().includes(query);
+      });
       renderQaItems(filtered);
     };
   }
@@ -1108,8 +1353,11 @@ function renderQa(product, apiPayload = null, skipApi = false) {
   if (askForm) {
     askForm.onsubmit = async (e) => {
       e.preventDefault();
-      const questionText = askInput ? askInput.value.trim() : "";
-      if (!questionText) return;
+      const questionText = sanitizeReviewInput(askInput ? askInput.value : "", 1200);
+      if (questionText.length < 8) {
+        alert(t.p99_qa_question_too_short || "Enter a question with at least 8 characters.");
+        return;
+      }
 
       if (!window.ElectroMart?.Reviews || !window.ElectroMartAuth?.getToken()) {
         alert(t.qa_signin_required || "Sign in to post a question.");
@@ -1131,7 +1379,8 @@ function renderQa(product, apiPayload = null, skipApi = false) {
   qaList.querySelectorAll(".qa-answer-form").forEach(form => form.addEventListener("submit", async event => {
     event.preventDefault();
     if (!window.ElectroMart?.Reviews || !window.ElectroMartAuth?.getToken()) { alert(t.qa_signin_required || "Sign in to post an answer."); return; }
-    const answer = String(new FormData(form).get("answer") || "").trim();
+    const answer = sanitizeReviewInput(String(new FormData(form).get("answer") || ""), 2000);
+    if (answer.length < 2) { alert(t.p99_qa_answer_too_short || "Enter an answer."); return; }
     try {
       await window.ElectroMart.Reviews.submitAnswer(product.id, form.dataset.qaId, answer);
       renderQa(product, await window.ElectroMart.Reviews.questions(product.id), true);

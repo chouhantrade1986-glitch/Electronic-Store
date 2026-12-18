@@ -429,6 +429,27 @@
           <p id="loyaltyRedeemMessage" class="em-loyalty-message" role="status" aria-live="polite"></p>
         </div>
 
+        <!-- Phase 99: ElectroMart Coins balance + redemption alongside promo coupons -->
+        <div class="em-coins-box" id="checkoutCoinsBox">
+          <div class="em-coins-box-head">
+            <span class="em-coins-pill" id="coinsBalancePill">
+              <span aria-hidden="true">&#129689;</span>
+              <span data-i18n="p99_coins_balance_pill">ElectroMart Coins</span>:
+              <strong id="coinsBalanceValue">0</strong>
+            </span>
+            <label class="em-coins-toggle" for="redeemCoinsToggle">
+              <input type="checkbox" id="redeemCoinsToggle" aria-controls="coinsInputRow" />
+              <span data-i18n="p99_redeem_coins_toggle">Redeem ElectroMart Coins</span>
+            </label>
+          </div>
+          <div class="em-coins-input-row" id="coinsInputRow" hidden>
+            <label for="coinsRedeemInput" data-i18n="p99_coins_input_label">Coins to redeem</label>
+            <input type="number" id="coinsRedeemInput" min="0" step="1" value="0" inputmode="numeric" />
+            <span id="coinsMaxHint" class="em-coins-hint"></span>
+          </div>
+          <p id="coinsRedeemMessage" class="em-coins-message" role="status" aria-live="polite"></p>
+        </div>
+
         <div class="amz-instrument-chips-wrap">
           <p class="amz-instrument-chips-title" data-i18n="p61_instruments_title">Applied payment instruments</p>
           <div id="checkoutInstrumentChips" class="amz-instrument-chips" aria-live="polite">
@@ -442,6 +463,7 @@
         <p id="discountRow" hidden><span>Discount:</span> <strong id="discountValue">&#8377;0</strong></p>
         <p id="checkoutExchangeDiscountRow" class="checkout-exchange-discount-row" hidden><span data-i18n="exchange_discount">Exchange Discount:</span> <strong id="checkoutExchangeDiscountValue" style="color: #007600;">-₹0</strong></p>
         <p id="loyaltyDiscountRow" class="em-loyalty-discount-row" hidden><span data-i18n="p85_loyalty_discount_label">Loyalty Points Discount:</span> <strong id="loyaltyDiscountValue" style="color: #b45309;">-&#8377;0</strong></p>
+        <p id="coinsDiscountRow" class="em-coins-discount-row" hidden><span data-i18n="p99_coins_discount_label">ElectroMart Coins Discount:</span> <strong id="coinsDiscountValue" style="color: #b45309;">-&#8377;0</strong></p>
         <p><span data-i18n="items">Items:</span> <strong id="summaryItems">0</strong></p>
         <p><span id="checkoutSubtotalLabel" data-i18n="cart_subtotal">Subtotal (Excl. Tax):</span> <strong id="subtotalValue">₹0</strong></p>
         <p><span data-i18n="shipping">Shipping:</span> <strong id="shippingValue">₹0</strong></p>

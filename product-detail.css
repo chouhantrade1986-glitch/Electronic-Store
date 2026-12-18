@@ -2878,3 +2878,118 @@ a {
   }
 }
 
+/* Phase 99: rating breakdown chips, inline write-review form, verified badges */
+.review-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+
+.review-filter-chip {
+  border: 1px solid #d5d9d9;
+  background: #fff;
+  color: #0f1111;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.review-filter-chip:hover {
+  background: #f7fafa;
+}
+
+.review-filter-chip-active,
+.review-filter-chip[aria-pressed="true"] {
+  border-color: #007185;
+  background: #e7f4f6;
+  color: #0f1111;
+}
+
+.pdp-write-review-form {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #e3e6e6;
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+.pdp-write-review-form[hidden] {
+  display: none;
+}
+
+.pdp-write-review-form h4 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: #0f1111;
+}
+
+.pdp-review-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.pdp-review-field label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.pdp-review-field input,
+.pdp-review-field select,
+.pdp-review-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #a6a6a6;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  color: #0f1111;
+}
+
+.pdp-review-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pdp-review-form-status {
+  min-height: 1.2em;
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: #007600;
+}
+
+.review-verified-badge.verified-purchase-badge {
+  color: #007600;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.qa-answer-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.qa-verified-seller-badge {
+  background: #e7f4f6;
+  color: #005f6b;
+  border: 1px solid #9fd4dd;
+}
+
+.qa-community-badge {
+  background: #f3f4f6;
+  color: #374151;
+  border: 1px solid #d1d5db;
+}
+

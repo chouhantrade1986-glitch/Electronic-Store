@@ -30,6 +30,7 @@ const NO_STORE_PREFIXES = [
   "/api/exchange",
   "/api/corporate",
   "/api/loyalty",
+  "/api/coins",
   "/api/gift-cards",
   "/api/health",
   "/api/metrics",

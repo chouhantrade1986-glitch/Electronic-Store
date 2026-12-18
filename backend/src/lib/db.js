@@ -272,6 +272,11 @@ function ensureSeedData() {
     db.loyaltyLedger = [];
   }
 
+  // Phase 99: append-only ElectroMart Coins ledger (separate from loyalty).
+  if (!Array.isArray(db.coinsLedger)) {
+    db.coinsLedger = [];
+  }
+
   ensureAfterSalesCollections(db);
 
   if (!db.payments) {

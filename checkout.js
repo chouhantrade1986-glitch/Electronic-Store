@@ -459,6 +459,90 @@ function renderLoyaltyUi(breakdownOverride) {
   }
 }
 
+// Phase 99: ElectroMart Coins redemption (1 Coin = Rs 1, capped at 10% of subtotal)
+function getMaxRedeemableCoins(subtotal) {
+  const safeSubtotal = Math.max(0, Number(subtotal) || 0);
+  const capBySubtotal = Math.floor((safeSubtotal * COINS_MAX_REDEMPTION_SUBTOTAL_SHARE) / COINS_INR_PER_COIN);
+  return Math.max(0, Math.min(Math.floor(Math.max(0, coinsBalance)), capBySubtotal));
+}
+
+function getEffectiveCoins(subtotal) {
+  if (!redeemCoinsEnabled) {
+    coinsApplied = 0;
+    return 0;
+  }
+  const maxCoins = getMaxRedeemableCoins(subtotal);
+  const requested = Math.max(0, Math.floor(Number(coinsApplied) || 0));
+  const effective = Math.max(0, Math.min(requested, maxCoins));
+  if (effective !== coinsApplied) {
+    coinsApplied = effective;
+  }
+  return effective;
+}
+
+async function fetchAuthoritativeCoinsBalance(token) {
+  if (!apiAvailable || !token) {
+    return;
+  }
+  const apiBaseUrl = await resolveApiBaseUrl();
+  const response = await fetch(`${apiBaseUrl}/coins/balance`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store"
+  });
+  const data = await response.json().catch(() => ({}));
+  const balance = Number(data.balance);
+  if (!response.ok || !Number.isFinite(balance) || balance < 0) {
+    throw new Error(data.message || "Unable to load your ElectroMart Coins balance.");
+  }
+  coinsBalance = Math.floor(balance);
+  coinsBalanceLoaded = true;
+  renderCoinsUi();
+}
+
+function renderCoinsUi(breakdownOverride) {
+  const breakdown = breakdownOverride || getPricingBreakdown(currentCheckoutRows);
+  const maxCoins = getMaxRedeemableCoins(breakdown.subtotal);
+  const applied = Number(breakdown.coins || 0);
+  if (coinsBalanceValue) {
+    coinsBalanceValue.textContent = String(Math.max(0, Math.floor(coinsBalance)));
+  }
+  if (redeemCoinsToggle) {
+    redeemCoinsToggle.checked = Boolean(redeemCoinsEnabled);
+    redeemCoinsToggle.disabled = !coinsBalanceLoaded || (maxCoins <= 0 && applied <= 0);
+    redeemCoinsToggle.setAttribute("aria-checked", redeemCoinsToggle.checked ? "true" : "false");
+  }
+  if (coinsInputRow) {
+    coinsInputRow.hidden = !redeemCoinsEnabled;
+  }
+  if (coinsRedeemInput) {
+    coinsRedeemInput.max = String(maxCoins);
+    coinsRedeemInput.disabled = !coinsBalanceLoaded || maxCoins <= 0;
+    if (document.activeElement !== coinsRedeemInput || String(coinsRedeemInput.value) !== String(applied)) {
+      coinsRedeemInput.value = String(applied);
+    }
+  }
+  if (coinsMaxHint) {
+    coinsMaxHint.textContent = checkoutT("p99_coins_max_hint", "Up to {x} Coins (10% of subtotal)")
+      .replace("{x}", String(maxCoins));
+  }
+  if (coinsRedeemMessage) {
+    if (applied > 0) {
+      coinsRedeemMessage.textContent = checkoutT("p99_coins_applied_msg", "{x} ElectroMart Coins applied. You save {y}.")
+        .replace("{x}", String(applied))
+        .replace("{y}", money(applied * COINS_INR_PER_COIN));
+    } else if (!coinsBalanceLoaded) {
+      coinsRedeemMessage.textContent = checkoutT("p99_coins_unavailable_msg", "ElectroMart Coins are temporarily unavailable.");
+    } else if (coinsBalance <= 0) {
+      coinsRedeemMessage.textContent = checkoutT("p99_coins_no_balance_msg", "Earn 2% back in ElectroMart Coins on delivered orders.");
+    } else if (maxCoins <= 0) {
+      coinsRedeemMessage.textContent = checkoutT("p99_coins_earn_note", "Earn 2% back in ElectroMart Coins on delivered orders. 1 Coin = \u20B91.");
+    } else {
+      coinsRedeemMessage.textContent = checkoutT("p99_coins_max_msg", "You can redeem up to {x} Coins (10% of the order subtotal).")
+        .replace("{x}", String(maxCoins));
+    }
+  }
+}
+
 const upiDetails = document.getElementById("upiDetails");
 const cardDetails = document.getElementById("cardDetails");
 const netbankingDetails = document.getElementById("netbankingDetails");
@@ -492,6 +576,17 @@ const applyLoyaltyBtn = document.getElementById("applyLoyaltyBtn");
 const loyaltyRedeemMessage = document.getElementById("loyaltyRedeemMessage");
 const loyaltyDiscountRow = document.getElementById("loyaltyDiscountRow");
 const loyaltyDiscountValue = document.getElementById("loyaltyDiscountValue");
+// Phase 99: ElectroMart Coins widget + summary row
+const checkoutCoinsBox = document.getElementById("checkoutCoinsBox");
+const coinsBalancePill = document.getElementById("coinsBalancePill");
+const coinsBalanceValue = document.getElementById("coinsBalanceValue");
+const redeemCoinsToggle = document.getElementById("redeemCoinsToggle");
+const coinsInputRow = document.getElementById("coinsInputRow");
+const coinsRedeemInput = document.getElementById("coinsRedeemInput");
+const coinsMaxHint = document.getElementById("coinsMaxHint");
+const coinsRedeemMessage = document.getElementById("coinsRedeemMessage");
+const coinsDiscountRow = document.getElementById("coinsDiscountRow");
+const coinsDiscountValue = document.getElementById("coinsDiscountValue");
 const deliverySlotSelect = document.getElementById("deliverySlotSelect");
 const deliverySlotHelp = document.getElementById("deliverySlotHelp");
 const reservationMessage = document.getElementById("reservationMessage");
@@ -521,6 +616,13 @@ const LOYALTY_INR_PER_POINT = 1;
 let loyaltyBalance = 0;
 let loyaltyPointsApplied = 0;
 let loyaltyBalanceLoaded = false;
+// Phase 99: server-authoritative ElectroMart Coins balance and redemption
+const COINS_MAX_REDEMPTION_SUBTOTAL_SHARE = 0.10;
+const COINS_INR_PER_COIN = 1;
+let coinsBalance = 0;
+let coinsApplied = 0;
+let coinsBalanceLoaded = false;
+let redeemCoinsEnabled = false;
 const fallbackCatalogImage = "https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=900&q=80";
 const COUPONS = {
   SAVE10: {
@@ -1704,7 +1806,10 @@ function getPricingBreakdown(rows) {
   const loyaltyPoints = getEffectiveLoyaltyPoints(roundedSubtotal);
   const loyaltyDiscount = Math.round((loyaltyPoints * LOYALTY_INR_PER_POINT) * 100) / 100;
   const totalBeforeLoyalty = Math.max(0, Math.round((roundedSubtotal + shipping + roundedTax - roundedDiscount - totalExchangeDiscount) * 100) / 100);
-  const total = Math.max(0, Math.round((totalBeforeLoyalty - loyaltyDiscount) * 100) / 100);
+  const coins = getEffectiveCoins(roundedSubtotal);
+  const coinsDiscount = Math.round((coins * COINS_INR_PER_COIN) * 100) / 100;
+  const totalBeforeCoins = Math.max(0, Math.round((totalBeforeLoyalty - loyaltyDiscount) * 100) / 100);
+  const total = Math.max(0, Math.round((totalBeforeCoins - coinsDiscount) * 100) / 100);
 
   const rates = Object.keys(gstBreakdownByRate);
   let gstLabelSuffix = "18%";
@@ -1726,6 +1831,9 @@ function getPricingBreakdown(rows) {
     loyaltyPoints,
     loyaltyDiscount,
     maxLoyaltyPoints: getMaxRedeemableLoyaltyPoints(roundedSubtotal),
+    coins,
+    coinsDiscount,
+    maxCoins: getMaxRedeemableCoins(roundedSubtotal),
     gstBreakdownByRate,
     gstLabelSuffix
   };
@@ -1831,7 +1939,13 @@ function renderSummary(rows) {
     loyaltyDiscountRow.hidden = !showLoyalty;
     loyaltyDiscountValue.textContent = `-${money(breakdown.loyaltyDiscount || 0)}`;
   }
+  if (coinsDiscountRow && coinsDiscountValue) {
+    const showCoins = Number(breakdown.coinsDiscount || 0) > 0;
+    coinsDiscountRow.hidden = !showCoins;
+    coinsDiscountValue.textContent = `-${money(breakdown.coinsDiscount || 0)}`;
+  }
   renderLoyaltyUi(breakdown);
+  renderCoinsUi(breakdown);
   if (removeCouponBtn) {
     removeCouponBtn.hidden = !coupon.code;
   }
@@ -2500,6 +2614,7 @@ async function handlePlaceOrder() {
     useWalletBalance: Boolean((checkoutUseWalletBalance && checkoutUseWalletBalance.checked) || paymentMethod === "wallet"),
     couponCode: pricing.coupon.code || undefined,
     loyaltyPointsToRedeem: Number(pricing.loyaltyPoints || 0),
+    coinsToRedeem: Number(pricing.coins || 0),
     deliverySlot,
     deliverySpeed: getDeliverySpeed(),
     reservationUntil: reservation.hasLowStock ? reservation.reservationUntil.toISOString() : "",
@@ -2613,6 +2728,11 @@ async function handlePlaceOrder() {
       loyaltyBalance = Math.max(0, loyaltyBalance - Number(pricing.loyaltyPoints));
     }
     loyaltyPointsApplied = 0;
+    if (Number(pricing.coins || 0) > 0) {
+      coinsBalance = Math.max(0, coinsBalance - Number(pricing.coins));
+    }
+    coinsApplied = 0;
+    redeemCoinsEnabled = false;
     saveCartMap({});
     clearCouponState();
     clearCheckoutIdempotencyKey();
@@ -3075,6 +3195,15 @@ async function initCheckout() {
         loyaltyRedeemMessage.textContent = checkoutT("p85_loyalty_unavailable_msg", "Loyalty points are temporarily unavailable.");
       }
     }
+    try {
+      await fetchAuthoritativeCoinsBalance(session.token);
+    } catch (error) {
+      coinsBalance = 0;
+      coinsBalanceLoaded = false;
+      if (coinsRedeemMessage) {
+        coinsRedeemMessage.textContent = checkoutT("p99_coins_unavailable_msg", "ElectroMart Coins are temporarily unavailable.");
+      }
+    }
   }
   await fetchPaymentGatewayConfig();
 
@@ -3104,6 +3233,39 @@ if (applyLoyaltyBtn) {
     loyaltyPointsApplied = Number(breakdown.loyaltyPoints || 0) > 0 ? 0 : maxPoints;
     renderSummary(rows);
   });
+}
+
+if (redeemCoinsToggle) {
+  redeemCoinsToggle.addEventListener("change", () => {
+    if (!coinsBalanceLoaded) {
+      redeemCoinsEnabled = false;
+      if (coinsRedeemMessage) {
+        coinsRedeemMessage.textContent = checkoutT("p99_coins_unavailable_msg", "ElectroMart Coins are temporarily unavailable.");
+      }
+      renderSummary(typeof getCartRows === "function" ? getCartRows() : currentCheckoutRows);
+      return;
+    }
+    const rows = typeof getCartRows === "function" ? getCartRows() : currentCheckoutRows;
+    const breakdown = getPricingBreakdown(rows);
+    const maxCoins = getMaxRedeemableCoins(breakdown.subtotal);
+    redeemCoinsEnabled = Boolean(redeemCoinsToggle.checked);
+    coinsApplied = redeemCoinsEnabled ? maxCoins : 0;
+    renderSummary(rows);
+  });
+}
+
+if (coinsRedeemInput) {
+  const syncCoinInput = () => {
+    const rows = typeof getCartRows === "function" ? getCartRows() : currentCheckoutRows;
+    const breakdown = getPricingBreakdown(rows);
+    const maxCoins = getMaxRedeemableCoins(breakdown.subtotal);
+    const parsed = Math.floor(Number(coinsRedeemInput.value) || 0);
+    if (parsed > 0) redeemCoinsEnabled = true;
+    coinsApplied = Math.max(0, Math.min(parsed, maxCoins));
+    renderSummary(rows);
+  };
+  coinsRedeemInput.addEventListener("input", syncCoinInput);
+  coinsRedeemInput.addEventListener("change", syncCoinInput);
 }
 
 paymentMethodEls.forEach((element) => {

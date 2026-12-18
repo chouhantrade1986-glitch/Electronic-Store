@@ -73,9 +73,11 @@ const {
 } = require("../lib/afterSalesCases");
 const { logError, logInfo } = require("../lib/logger");
 const {
+  assertCoinRedemptionIntegrity,
   assertCouponIntegrity,
   assertLoyaltyRedemptionIntegrity,
   assertServerPricedOrder,
+  authorizeCoinRedemption,
   authorizeLoyaltyRedemption,
   resolveDeliverySpeed,
   resolveExpressDeliveryFee
@@ -85,6 +87,10 @@ const {
   redeemLoyaltyPointsForOrder,
   refundLoyaltyForCancelledOrder
 } = require("../lib/loyaltyLedger");
+const {
+  redeemCoinsForOrder,
+  refundCoinsForCancelledOrder
+} = require("../lib/coinsLedger");
 const {
   consumeCouponUsage,
   listCouponRecords,
@@ -121,7 +127,7 @@ function createHttpError(status, message, code) {
 
 function persistOrderRouteMutation(db, collections) {
   if (isSqliteOrderPaymentQueriesEnabled()) {
-    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "corporateInvoices", "loyaltyLedger"].includes(collection))) {
+    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "corporateInvoices", "loyaltyLedger", "coinsLedger"].includes(collection))) {
       writeDb(db);
       return;
     }
@@ -144,7 +150,8 @@ function buildOrderRequestFingerprint({
   corporateDetails,
   fulfillment = "delivery",
   pickupStoreCode = "",
-  deliverySpeed = "standard"
+  deliverySpeed = "standard",
+  coinsToRedeem = 0
 }) {
   const payload = {
     items: items.map((item) => ({
@@ -174,6 +181,7 @@ function buildOrderRequestFingerprint({
     fulfillment: String(fulfillment || "delivery"),
     pickupStoreCode: String(pickupStoreCode || ""),
     deliverySpeed: String(deliverySpeed || "standard"),
+    coinsToRedeem: Number(coinsToRedeem || 0),
     exchangeDiscount: 0,
     exchangeDetails: [],
     ...(exchangeQuoteIds.length ? { exchangeQuoteIds: [...exchangeQuoteIds].sort() } : {})
@@ -407,6 +415,9 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     return res.status(400).json({ message: "Gift card purchases cannot be paid with another gift card." });
   }
   const orderItems = giftCardPurchase.items;
+  const requestedCoins = Number(
+    (req.body && (req.body.coinsToRedeem ?? req.body.redeemCoins ?? req.body.coinsApplied ?? req.body.electromartCoinsToRedeem)) || 0
+  );
   const requestFingerprint = buildOrderRequestFingerprint({
     items: orderItems,
     shippingAddress: effectiveShippingAddress,
@@ -420,7 +431,8 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     corporateDetails: corporateOrder.details,
     fulfillment,
     pickupStoreCode: pickupStore ? pickupStore.code : "",
-    deliverySpeed
+    deliverySpeed,
+    coinsToRedeem: requestedCoins
   });
   if (idempotencyKey) {
     const existingOrder = (Array.isArray(db.orders) ? db.orders : []).find((item) =>
@@ -505,6 +517,47 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     pricing.total = Math.max(
       0,
       Math.round((Number(pricing.total || 0) - Number(loyaltyRedemption.discount || 0)) * 100) / 100
+    );
+  }
+  // Phase 99: ElectroMart Coins redemption (1 Coin = Rs 1, 10% subtotal cap)
+  // is validated against the append-only Coins ledger after loyalty points.
+  const coinsIntegrity = assertCoinRedemptionIntegrity({ body: req.body || {} });
+  if (!coinsIntegrity.ok) {
+    logInfo("order_coins_tamper_rejected", {
+      userId: req.user.id,
+      mismatches: coinsIntegrity.mismatches
+    }, {
+      requestId: req.requestId
+    });
+    return res.status(400).json({
+      code: coinsIntegrity.code,
+      message: coinsIntegrity.message,
+      mismatches: coinsIntegrity.mismatches
+    });
+  }
+  let coinRedemption = { ok: true, coins: 0, discount: 0 };
+  if (coinsIntegrity.coins > 0) {
+    coinRedemption = authorizeCoinRedemption(db, {
+      userId: req.user.id,
+      coins: coinsIntegrity.coins,
+      subtotal: pricing.subtotal
+    });
+    if (!coinRedemption.ok) {
+      return res.status(coinRedemption.status || 400).json({
+        code: coinRedemption.code,
+        message: coinRedemption.message,
+        ...(coinRedemption.balance !== undefined ? { balance: coinRedemption.balance } : {}),
+        ...(coinRedemption.shortfall !== undefined ? { shortfall: coinRedemption.shortfall } : {}),
+        ...(coinRedemption.maxRedeemableCoins !== undefined
+          ? { maxRedeemableCoins: coinRedemption.maxRedeemableCoins }
+          : {})
+      });
+    }
+    pricing.coinsRedeemed = coinRedemption.coins;
+    pricing.coinsDiscount = coinRedemption.discount;
+    pricing.total = Math.max(
+      0,
+      Math.round((Number(pricing.total || 0) - Number(coinRedemption.discount || 0)) * 100) / 100
     );
   }
   const priceIntegrity = assertServerPricedOrder({ body: req.body || {}, pricing });
@@ -684,6 +737,8 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     discount: pricing.discount,
     loyaltyPointsRedeemed: Number(loyaltyRedemption.points || 0),
     loyaltyDiscount: Number(loyaltyRedemption.discount || 0),
+    coinsRedeemed: Number(coinRedemption.coins || 0),
+    coinsDiscount: Number(coinRedemption.discount || 0),
     deliverySlot,
     reservationUntil: effectiveReservationUntil,
     paymentStatus: "pending",
@@ -834,6 +889,25 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     loyaltyLedgerEntry = loyaltyDebit.entry || null;
     order.loyaltyBalanceAfter = Number(loyaltyDebit.balanceAfter || 0);
   }
+  // Phase 99: deduct redeemed ElectroMart Coins atomically from the Coins ledger.
+  let coinLedgerEntry = null;
+  if (Number(coinRedemption.coins || 0) > 0) {
+    const coinDebit = redeemCoinsForOrder(db, {
+      userId: req.user.id,
+      orderId: order.id,
+      coins: coinRedemption.coins,
+      subtotal: pricing.subtotal,
+      at: createdAt
+    });
+    if (!coinDebit.ok) {
+      return res.status(coinDebit.status || 400).json({
+        code: coinDebit.code || "INSUFFICIENT_COINS",
+        message: coinDebit.message || "Unable to redeem ElectroMart Coins for this order."
+      });
+    }
+    coinLedgerEntry = coinDebit.entry || null;
+    order.coinsBalanceAfter = Number(coinDebit.balanceAfter || 0);
+  }
   // Phase 82: only a persisted order redeems a promo code.
   const couponConsumption = pricing.couponCode
     ? consumeCouponUsage(db, pricing.couponCode, { orderId: order.id, at: createdAt })
@@ -873,6 +947,7 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     ...(pickupOtpDelivery ? ["orderOtpChallenges"] : []),
     ...(couponConsumption && couponConsumption.ok ? ["coupons"] : []),
     ...(loyaltyLedgerEntry ? ["loyaltyLedger"] : []),
+    ...(coinLedgerEntry ? ["coinsLedger"] : []),
     ...(paymentSources.reservationId ? ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations"] : [])
   ]);
   logInfo("order_created", {
@@ -1417,6 +1492,9 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
       const loyaltyRefund = refundLoyaltyForCancelledOrder(currentDb, currentOrder, {
         at: cancelledAt
       });
+      const coinRefund = refundCoinsForCancelledOrder(currentDb, currentOrder, {
+        at: cancelledAt
+      });
       const notification = await dispatchOrderStatusNotification(currentDb, currentOrder, {
         eventKey: "cancelled",
         triggeredBy: "order-cancel",
@@ -1435,7 +1513,8 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
         "orderOtpChallenges",
         "trustScoreEvents",
         "trustScoreProfiles",
-        "loyaltyLedger"
+        "loyaltyLedger",
+        "coinsLedger"
       ]);
       return {
         status: 200,
@@ -1448,6 +1527,9 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
           paymentUpdate,
           ...(loyaltyRefund && loyaltyRefund.refunded
             ? { loyaltyRefund: { points: loyaltyRefund.points, balance: loyaltyRefund.balance } }
+            : {}),
+          ...(coinRefund && coinRefund.refunded
+            ? { coinsRefund: { coins: coinRefund.coins, balance: coinRefund.balance } }
             : {})
         }
       };

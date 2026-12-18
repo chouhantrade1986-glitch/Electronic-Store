@@ -380,3 +380,145 @@ button {
   color: #7c2d12;
   line-height: 1.35;
 }
+
+/* Phase 99: ElectroMart Coins balance, redemption and history */
+.em-coins-box {
+  border: 1px solid #f1d18a;
+  background: #fffbeb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.em-coins-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.em-coins-pill,
+.em-coins-pill strong {
+  color: #92400e;
+}
+
+.em-coins-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.em-coins-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #92400e;
+  cursor: pointer;
+}
+
+.em-coins-toggle input:disabled {
+  cursor: not-allowed;
+}
+
+.em-coins-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.em-coins-input-row[hidden] {
+  display: none;
+}
+
+.em-coins-input-row label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #78350f;
+}
+
+.em-coins-input-row input {
+  width: 96px;
+  padding: 6px 8px;
+  border: 1px solid #d6b25e;
+  border-radius: 6px;
+  background: #fff;
+  color: #0f1111;
+}
+
+.em-coins-hint {
+  font-size: 0.74rem;
+  color: #92400e;
+}
+
+.em-coins-message {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  color: #78350f;
+  line-height: 1.35;
+}
+
+.em-coins-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  border: 1px solid #f1d18a;
+  border-radius: 999px;
+  background: #fffbeb;
+}
+
+.em-coins-history-wrap {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #f1d18a;
+  border-radius: 8px;
+  background: #fffdf5;
+}
+
+.em-coins-history-wrap[hidden] {
+  display: none;
+}
+
+.em-coins-history-wrap h4 {
+  margin: 0 0 6px;
+  font-size: 0.88rem;
+  color: #92400e;
+}
+
+.em-coins-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.em-coins-history-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: #4b5563;
+  border-bottom: 1px dashed #f1d18a;
+  padding-bottom: 6px;
+}
+
+.em-coins-history-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.em-coins-history-amount {
+  font-weight: 700;
+  color: #92400e;
+}
