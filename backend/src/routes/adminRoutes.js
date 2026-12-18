@@ -3,9 +3,21 @@ const { readDb, writeDb, withWriteLock } = require("../lib/db");
 const { requireAdmin, requireAdminTwoFactorSession, requireAuth } = require("../middleware/authMiddleware");
 const {
   createCouponRecord,
+  deleteCouponRecord,
   listCouponRecords,
   updateCouponRecord
 } = require("../lib/couponEngine");
+const {
+  applyBulkUpdate,
+  buildInventoryAlerts,
+  validateBulkUpdatePayload
+} = require("../lib/inventoryAutomation");
+const {
+  createBannerRecord,
+  deleteBannerRecord,
+  listBannerRecords,
+  updateBannerRecord
+} = require("../lib/promoBanners");
 const { classifyStockState, validateStockUpdate } = require("../lib/sellerAnalytics");
 const catalogCache = require("../lib/catalogCache");
 const { isDriveConfigured, parseDataUrl, uploadBufferToDrive } = require("../lib/googleDrive");
@@ -392,6 +404,152 @@ router.patch("/coupons/:code", requireAdminTwoFactorSession, piiEncryption, asyn
     });
   }
   return res.json({ ok: true, coupon: result.coupon });
+});
+
+router.delete("/coupons/:code", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
+  const code = String(req.params.code || "").trim();
+  const result = await withWriteLock(async () => {
+    const db = readDb();
+    const deleted = deleteCouponRecord(db, code);
+    if (!deleted.ok) {
+      return deleted;
+    }
+    recordAdminAudit(db, req, {
+      category: "coupons",
+      actionKey: "coupon_deleted",
+      actionLabel: "Promo code deleted",
+      entityType: "coupon",
+      entityId: deleted.deletedCode,
+      summary: `Deleted promo ${deleted.deletedCode}.`,
+      details: {
+        code: deleted.deletedCode,
+        discountType: deleted.coupon && deleted.coupon.discountType,
+        discountValue: deleted.coupon && deleted.coupon.discountValue
+      }
+    });
+    writeDb(db);
+    return deleted;
+  });
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      ...(result.code ? { code: result.code } : {}),
+      message: result.message || "Unable to delete this promo code."
+    });
+  }
+  return res.json({ ok: true, deletedCode: result.deletedCode });
+});
+
+router.get("/banners", requireAdminTwoFactorSession, (req, res) => {
+  const db = readDb();
+  const banners = listBannerRecords(db);
+  return res.json({
+    ok: true,
+    count: banners.length,
+    banners
+  });
+});
+
+router.post("/banners", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
+  const result = await withWriteLock(async () => {
+    const db = readDb();
+    const created = createBannerRecord(db, req.body || {});
+    if (!created.ok) {
+      return created;
+    }
+    recordAdminAudit(db, req, {
+      category: "storefront",
+      actionKey: "banner_created",
+      actionLabel: "Promo banner created",
+      entityType: "banner",
+      entityId: created.banner.id,
+      summary: `Created promo banner "${created.banner.title}" (active=${created.banner.active}).`,
+      details: {
+        bannerId: created.banner.id,
+        title: created.banner.title,
+        badge: created.banner.badge,
+        ctaLink: created.banner.ctaLink,
+        active: created.banner.active
+      }
+    });
+    writeDb(db);
+    return created;
+  });
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      ...(result.code ? { code: result.code } : {}),
+      ...(result.errors ? { errors: result.errors } : {}),
+      message: result.message || "Unable to create this banner."
+    });
+  }
+  return res.status(result.status || 201).json({ ok: true, banner: result.banner });
+});
+
+router.patch("/banners/:id", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
+  const bannerId = String(req.params.id || "").trim();
+  const result = await withWriteLock(async () => {
+    const db = readDb();
+    const updated = updateBannerRecord(db, bannerId, req.body || {});
+    if (!updated.ok) {
+      return updated;
+    }
+    recordAdminAudit(db, req, {
+      category: "storefront",
+      actionKey: "banner_updated",
+      actionLabel: "Promo banner updated",
+      entityType: "banner",
+      entityId: updated.banner.id,
+      summary: `Updated promo banner "${updated.banner.title}" (active=${updated.banner.active}).`,
+      details: {
+        bannerId: updated.banner.id,
+        title: updated.banner.title,
+        badge: updated.banner.badge,
+        ctaLink: updated.banner.ctaLink,
+        active: updated.banner.active
+      }
+    });
+    writeDb(db);
+    return updated;
+  });
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      ...(result.code ? { code: result.code } : {}),
+      ...(result.errors ? { errors: result.errors } : {}),
+      message: result.message || "Unable to update this banner."
+    });
+  }
+  return res.json({ ok: true, banner: result.banner });
+});
+
+router.delete("/banners/:id", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
+  const bannerId = String(req.params.id || "").trim();
+  const result = await withWriteLock(async () => {
+    const db = readDb();
+    const deleted = deleteBannerRecord(db, bannerId);
+    if (!deleted.ok) {
+      return deleted;
+    }
+    recordAdminAudit(db, req, {
+      category: "storefront",
+      actionKey: "banner_deleted",
+      actionLabel: "Promo banner deleted",
+      entityType: "banner",
+      entityId: deleted.deletedId,
+      summary: `Deleted promo banner "${deleted.banner ? deleted.banner.title : deleted.deletedId}".`,
+      details: {
+        bannerId: deleted.deletedId,
+        title: deleted.banner ? deleted.banner.title : ""
+      }
+    });
+    writeDb(db);
+    return deleted;
+  });
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      ...(result.code ? { code: result.code } : {}),
+      message: result.message || "Unable to delete this banner."
+    });
+  }
+  return res.json({ ok: true, deletedId: result.deletedId });
 });
 
 router.get("/dashboard", (req, res) => {
@@ -941,6 +1099,97 @@ router.patch("/inventory-settings", piiEncryption, (req, res) => {
   });
   writeDb(db);
   return res.json(nextSettings);
+});
+
+/**
+ * Phase 95 - Seller Central Alert Center feed.
+ * Admin-only (session guard is enforced by the router) and never cached so a
+ * restock or threshold change is reflected immediately. Respects the
+ * configurable default/category low-stock thresholds.
+ */
+router.get("/inventory/alerts", (req, res) => {
+  const db = readDb();
+  const productSource = isSqliteProductQueriesEnabled() ? listSqliteProducts({ status: "all" }) : db.products;
+  const settings = normalizeInventorySettings(db.inventorySettings, productSource);
+  const alerts = buildInventoryAlerts(productSource, settings);
+  return res.json({
+    ok: true,
+    generatedAt: new Date().toISOString(),
+    threshold: alerts.threshold,
+    restockTarget: alerts.restockTarget,
+    categoryThresholds: alerts.categoryThresholds,
+    counts: alerts.counts,
+    alerts: alerts.alerts,
+    lowStock: alerts.lowStock,
+    outOfStock: alerts.outOfStock,
+    healthy: alerts.healthy
+  });
+});
+
+/**
+ * Phase 95 - bulk catalogue editor endpoint.
+ * 2FA-gated, validates every operation before touching a product, writes one
+ * audit entry with the targeted product ids and invalidates the public
+ * catalog cache once.
+ */
+router.post("/products/bulk-update", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
+  const result = await withWriteLock(async () => {
+    const db = readDb();
+    const validation = validateBulkUpdatePayload(req.body || {});
+    if (!validation.ok) {
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_BULK_UPDATE",
+        errors: validation.errors,
+        message: validation.errors[0]
+      };
+    }
+    const applied = applyBulkUpdate(Array.isArray(db.products) ? db.products : [], validation);
+    if (!applied.ok) {
+      return applied;
+    }
+    recordAdminAudit(db, req, {
+      category: "catalog",
+      actionKey: "products_bulk_updated",
+      actionLabel: "Products bulk updated",
+      entityType: "product_bulk",
+      entityId: validation.ids.slice(0, 3).join(","),
+      targetIds: validation.ids,
+      summary: `Bulk updated ${applied.updatedCount} product(s).`,
+      details: {
+        productIds: validation.ids,
+        updatedCount: applied.updatedCount,
+        ...(validation.price ? { price: validation.price } : {}),
+        ...(validation.discountPercent !== undefined ? { discountPercent: validation.discountPercent } : {}),
+        ...(validation.stock ? { stock: validation.stock } : {})
+      }
+    });
+    writeDb(db);
+    const invalidatedEntries = catalogCache.invalidate("admin-products-bulk-update");
+    return {
+      ok: true,
+      status: 200,
+      updatedCount: applied.updatedCount,
+      cacheInvalidatedEntries: invalidatedEntries,
+      changes: applied.changes
+    };
+  });
+
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      ...(result.code ? { code: result.code } : {}),
+      ...(result.errors ? { errors: result.errors } : {}),
+      ...(result.missingIds ? { missingIds: result.missingIds } : {}),
+      message: result.message || "Unable to apply this bulk update."
+    });
+  }
+  return res.json({
+    ok: true,
+    updatedCount: result.updatedCount,
+    cacheInvalidatedEntries: result.cacheInvalidatedEntries,
+    changes: result.changes
+  });
 });
 
 /**

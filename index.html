@@ -509,56 +509,6 @@
           </div>
         </section>
 
-        <script>
-          (function() {
-            const slides = document.querySelectorAll('.hero-slide');
-            const prevBtn = document.querySelector('.hero-prev');
-            const nextBtn = document.querySelector('.hero-next');
-            const indicators = document.getElementById('heroIndicators');
-            let current = 0;
-            let timer = null;
-
-            // Create indicators
-            function renderIndicators() {
-              indicators.innerHTML = '';
-              slides.forEach((_, i) => {
-                const dot = document.createElement('span');
-                dot.className = 'dot' + (i === current ? ' active' : '');
-                dot.addEventListener('click', () => { showSlide(i); stopAuto(); startAuto(); });
-                indicators.appendChild(dot);
-              });
-            }
-
-            function showSlide(idx) {
-              slides.forEach((slide, i) => {
-                slide.classList.toggle('active', i === idx);
-                if (i === idx) {
-                  slide.classList.add('fade-in');
-                } else {
-                  slide.classList.remove('fade-in');
-                }
-              });
-              current = idx;
-              renderIndicators();
-            }
-            function nextSlide() {
-              showSlide((current + 1) % slides.length);
-            }
-            function prevSlide() {
-              showSlide((current - 1 + slides.length) % slides.length);
-            }
-            function startAuto() {
-              timer = setInterval(nextSlide, 4000);
-            }
-            function stopAuto() {
-              clearInterval(timer);
-            }
-            prevBtn.addEventListener('click', () => { prevSlide(); stopAuto(); startAuto(); });
-            nextBtn.addEventListener('click', () => { nextSlide(); stopAuto(); startAuto(); });
-            showSlide(0);
-            startAuto();
-          })();
-        </script>
         <!-- Hero/Banner Section End -->
 
         <script>
@@ -915,6 +865,7 @@
   <script src="homepage-products.js?v=20261217a"></script>
   <script src="script.js?v=20261218b"></script>
   <script src="recommendations.js"></script>
+  <script src="promo-banners.js?v=20261218a"></script>
 <script src="app.js?v=20261216a"></script>
 
   <script src="footer.js"></script>

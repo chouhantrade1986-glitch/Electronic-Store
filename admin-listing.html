@@ -102,9 +102,10 @@
         </div>
       </div>
 
-      <table class="amz-seller-table">
+      <table class="amz-seller-table" id="catalogTable">
         <thead>
           <tr>
+            <th class="em-bulk-select-cell"><input type="checkbox" id="selectAllCatalogRows" aria-label="Select all products on this page" /></th>
             <th>Product</th>
             <th>SKU / ID</th>
             <th>Category</th>
@@ -127,6 +128,46 @@
           <button type="button" class="amz-btn-secondary" id="prevPageBtn" disabled>« Previous</button>
           <button type="button" class="amz-btn-secondary" id="nextPageBtn">Next »</button>
         </div>
+      </div>
+    </section>
+
+    <!-- Phase 95: Sticky Bulk Editor -->
+    <section class="em-bulk-bar" id="bulkActionBar" data-em-bulk-editor="phase95" hidden aria-label="Bulk product editor">
+      <div class="em-bulk-bar-head">
+        <strong><span id="bulkSelectedCount">0</span> <span data-i18n="p95_bulk_selected">selected</span></strong>
+        <button type="button" class="amz-btn-secondary" id="bulkClearSelectionBtn" data-i18n="p95_bulk_clear">Clear selection</button>
+      </div>
+      <div class="em-bulk-fields">
+        <div class="amz-form-group">
+          <label for="bulkPriceMode" data-i18n="p95_bulk_price_mode">Price adjustment</label>
+          <div class="em-bulk-inline">
+            <select id="bulkPriceMode" aria-label="Price adjustment mode">
+              <option value="none" data-i18n="p95_bulk_no_change">No change</option>
+              <option value="percent" data-i18n="p95_bulk_percent">Percent (%)</option>
+              <option value="flat" data-i18n="p95_bulk_flat">Flat (&#8377;)</option>
+            </select>
+            <input type="number" id="bulkPriceValue" step="0.01" placeholder="e.g. -10 or 500" aria-label="Price adjustment value" />
+          </div>
+        </div>
+        <div class="amz-form-group">
+          <label for="bulkDiscountPercent" data-i18n="p95_bulk_discount">Discount %</label>
+          <input type="number" id="bulkDiscountPercent" min="0" max="100" step="0.01" placeholder="Leave blank to keep" aria-label="Discount percentage" />
+        </div>
+        <div class="amz-form-group">
+          <label for="bulkStockMode" data-i18n="p95_bulk_stock_mode">Stock update</label>
+          <div class="em-bulk-inline">
+            <select id="bulkStockMode" aria-label="Stock update mode">
+              <option value="none" data-i18n="p95_bulk_no_change">No change</option>
+              <option value="set" data-i18n="p95_bulk_stock_set">Set to</option>
+              <option value="increment" data-i18n="p95_bulk_stock_increment">Increase by</option>
+            </select>
+            <input type="number" id="bulkStockValue" min="0" step="1" placeholder="Units" aria-label="Stock units" />
+          </div>
+        </div>
+      </div>
+      <div class="em-bulk-footer">
+        <div class="em-bulk-preview" id="bulkPreview" aria-live="polite" data-i18n="p95_bulk_preview">Live preview</div>
+        <button type="button" class="amz-btn-primary em-bulk-apply-btn" id="bulkApplyBtn" data-i18n="p95_bulk_apply">Apply bulk update</button>
       </div>
     </section>
   </main>

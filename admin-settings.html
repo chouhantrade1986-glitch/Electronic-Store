@@ -20,7 +20,7 @@
   <meta name="twitter:description" content="ElectroMart Seller Central — Store Settings: shop genuine electronics on ElectroMart with transparent INR pricing, secure payments, fast delivery across India and expert support." />
   <meta name="twitter:url" content="https://electromart.in/admin-settings.html" />
   <meta name="twitter:image" content="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
-  <link rel="stylesheet" href="admin-dashboard.css?v=20260412a" />
+  <link rel="stylesheet" href="admin-dashboard.css?v=20261218a" />
 </head>
 <body>
   <div id="sellerHeaderContainer"></div>
@@ -89,27 +89,31 @@
       </section>
     </div>
 
-    <!-- Active Promo Codes & Vouchers -->
-    <section class="amz-seller-table-wrap">
+    <!-- Phase 95: Promo Coupon Manager -->
+    <section class="amz-seller-table-wrap" id="couponManagerSection" data-em-coupon-manager="phase95" aria-labelledby="couponManagerHeading">
       <div class="amz-table-toolbar">
         <div>
-          <h2 style="margin: 0; font-size: 1.15rem; font-weight: 700;">Active Store Vouchers & Promo Codes</h2>
-          <small style="color: var(--subtle);">Discount coupons redeemable on checkout</small>
+          <h2 id="couponManagerHeading" style="margin: 0; font-size: 1.15rem; font-weight: 700;" data-i18n="p95_coupon_manager_title">Active Store Vouchers & Promo Codes</h2>
+          <small style="color: var(--subtle);" data-i18n="p95_coupon_manager_subtitle">Discount coupons redeemable on checkout</small>
+          <div class="em-manager-toolbar-meta" id="couponManagerMeta" data-i18n="p95_loading">Loading promo coupons.</div>
         </div>
         <button type="button" class="amz-btn-primary" id="openAddCouponBtn">
-          <span>➕ Create Voucher</span>
+          <span data-i18n="p95_coupon_create">➕ Create Voucher</span>
         </button>
       </div>
+
+      <p class="em-manager-locked" id="couponManagerLocked" hidden data-i18n="p95_coupon_locked">Sign in with your 6-digit code to manage promo coupons.</p>
 
       <table class="amz-seller-table">
         <thead>
           <tr>
-            <th>Coupon Code</th>
-            <th>Discount Value</th>
-            <th>Min Cart Amount</th>
-            <th>Valid Across</th>
-            <th>Status</th>
-            <th>Action</th>
+            <th data-i18n="p95_coupon_code">Coupon Code</th>
+            <th data-i18n="p95_coupon_value">Discount Value</th>
+            <th data-i18n="p95_coupon_min_order">Min Cart Amount</th>
+            <th data-i18n="p95_coupon_max_cap">Max Discount Cap</th>
+            <th data-i18n="p95_coupon_expiry">Expires</th>
+            <th data-i18n="p95_coupon_status">Status</th>
+            <th data-i18n="p95_coupon_actions">Action</th>
           </tr>
         </thead>
         <tbody id="couponsTableBody">
@@ -117,41 +121,145 @@
         </tbody>
       </table>
     </section>
+
+    <!-- Phase 95: Storefront Promo Banner Manager -->
+    <section class="amz-seller-table-wrap" id="bannerManagerSection" data-em-banner-manager="phase95" aria-labelledby="bannerManagerHeading">
+      <div class="amz-table-toolbar">
+        <div>
+          <h2 id="bannerManagerHeading" style="margin: 0; font-size: 1.15rem; font-weight: 700;" data-i18n="p95_banner_manager_title">Storefront Promo Banners</h2>
+          <small style="color: var(--subtle);" data-i18n="p95_banner_manager_subtitle">Manage the rotating hero campaigns shown on the ElectroMart homepage</small>
+          <div class="em-manager-toolbar-meta" id="bannerManagerMeta" data-i18n="p95_loading">Loading promo banners.</div>
+        </div>
+        <button type="button" class="amz-btn-primary" id="openAddBannerBtn">
+          <span data-i18n="p95_banner_create">➕ Create Banner</span>
+        </button>
+      </div>
+
+      <p class="em-manager-locked" id="bannerManagerLocked" hidden data-i18n="p95_banner_locked">Sign in with your 6-digit code to manage storefront banners.</p>
+
+      <table class="amz-seller-table">
+        <thead>
+          <tr>
+            <th data-i18n="p95_banner_title">Banner</th>
+            <th data-i18n="p95_banner_subtitle">Subtitle</th>
+            <th data-i18n="p95_banner_badge">Badge</th>
+            <th data-i18n="p95_banner_cta">Call To Action</th>
+            <th data-i18n="p95_banner_status">Status</th>
+            <th data-i18n="p95_banner_actions">Action</th>
+          </tr>
+        </thead>
+        <tbody id="bannersTableBody">
+          <!-- Injected via JavaScript -->
+        </tbody>
+      </table>
+    </section>
   </main>
 
-  <!-- Add Coupon Modal -->
+  <!-- Phase 95: Add Coupon Modal -->
   <div class="amz-modal-overlay" id="addCouponModal" hidden>
     <div class="amz-modal" role="dialog" aria-modal="true" aria-labelledby="couponModalTitle">
       <div class="amz-modal-header">
-        <h3 id="couponModalTitle">Create Promotional Voucher</h3>
+        <h3 id="couponModalTitle" data-i18n="p95_coupon_modal_title">Create Promotional Voucher</h3>
         <button type="button" class="modal-close-btn" id="closeCouponModalBtn" aria-label="Close">✕</button>
       </div>
       <div class="amz-modal-body">
+        <input type="hidden" id="editCouponCode" value="" />
         <div class="amz-form-group">
-          <label for="newCouponCode">Coupon Code (Uppercase) *</label>
+          <label for="newCouponCode" data-i18n="p95_coupon_code_label">Coupon Code (Uppercase) *</label>
           <input type="text" id="newCouponCode" placeholder="e.g. FESTIVE15" required style="text-transform: uppercase;" />
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
           <div class="amz-form-group">
-            <label for="newCouponDiscount">Discount Value (₹ or %) *</label>
-            <input type="text" id="newCouponDiscount" placeholder="10% or 500" required />
+            <label for="newCouponDiscountType" data-i18n="p95_coupon_type">Discount Type</label>
+            <select id="newCouponDiscountType">
+              <option value="percent" data-i18n="p95_coupon_percent">Percentage (%)</option>
+              <option value="flat" data-i18n="p95_coupon_flat">Flat Amount (₹)</option>
+            </select>
           </div>
           <div class="amz-form-group">
-            <label for="newCouponMinOrder">Min Order Value (₹) *</label>
-            <input type="number" id="newCouponMinOrder" placeholder="1999" required />
+            <label for="newCouponDiscount" data-i18n="p95_coupon_value_label">Discount Value (₹ or %) *</label>
+            <input type="number" id="newCouponDiscount" min="0" step="0.01" placeholder="10 or 500" required />
           </div>
+          <div class="amz-form-group">
+            <label for="newCouponMinOrder" data-i18n="p95_coupon_min_order_label">Min Order Value (₹) *</label>
+            <input type="number" id="newCouponMinOrder" min="0" step="1" placeholder="1999" required />
+          </div>
+          <div class="amz-form-group">
+            <label for="newCouponMaxCap" data-i18n="p95_coupon_max_cap_label">Max Discount Cap (₹)</label>
+            <input type="number" id="newCouponMaxCap" min="0" step="1" placeholder="Optional" />
+          </div>
+          <div class="amz-form-group">
+            <label for="newCouponExpiresAt" data-i18n="p95_coupon_expiry_label">Expiry Date</label>
+            <input type="date" id="newCouponExpiresAt" />
+          </div>
+          <div class="amz-form-group">
+            <label for="newCouponUsageLimit" data-i18n="p95_coupon_usage_limit">Usage Limit</label>
+            <input type="number" id="newCouponUsageLimit" min="0" step="1" placeholder="Unlimited" />
+          </div>
+        </div>
+        <div class="amz-form-group">
+          <label for="newCouponActive" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="newCouponActive" checked style="width: 16px; height: 16px;" />
+            <span data-i18n="p95_coupon_active_label">Coupon is active and redeemable at checkout</span>
+          </label>
         </div>
       </div>
       <div class="amz-modal-footer">
-        <button type="button" class="amz-btn-secondary" id="cancelCouponModalBtn">Cancel</button>
-        <button type="button" class="amz-btn-primary" id="saveCouponBtn">Create Coupon</button>
+        <button type="button" class="amz-btn-secondary" id="cancelCouponModalBtn" data-i18n="p95_cancel">Cancel</button>
+        <button type="button" class="amz-btn-primary" id="saveCouponBtn" data-i18n="p95_coupon_save">Create Coupon</button>
       </div>
     </div>
   </div>
 
-  <script src="translations.js?v=20260412a"></script>
+  <!-- Phase 95: Add / Edit Banner Modal -->
+  <div class="amz-modal-overlay" id="bannerModal" hidden>
+    <div class="amz-modal" role="dialog" aria-modal="true" aria-labelledby="bannerModalTitle">
+      <div class="amz-modal-header">
+        <h3 id="bannerModalTitle" data-i18n="p95_banner_modal_title">Create Storefront Banner</h3>
+        <button type="button" class="modal-close-btn" id="closeBannerModalBtn" aria-label="Close">✕</button>
+      </div>
+      <div class="amz-modal-body">
+        <input type="hidden" id="editBannerId" value="" />
+        <div class="amz-form-group">
+          <label for="newBannerTitle" data-i18n="p95_banner_title_label">Banner Title *</label>
+          <input type="text" id="newBannerTitle" maxlength="120" placeholder="e.g. Great ElectroMart Festival" required />
+        </div>
+        <div class="amz-form-group">
+          <label for="newBannerSubtitle" data-i18n="p95_banner_subtitle_label">Subtitle / Offer Copy</label>
+          <textarea id="newBannerSubtitle" rows="2" maxlength="240" placeholder="Up to 70% off on laptops and audio"></textarea>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+          <div class="amz-form-group">
+            <label for="newBannerBadge" data-i18n="p95_banner_badge_label">Badge</label>
+            <input type="text" id="newBannerBadge" maxlength="48" placeholder="Festival Sale" />
+          </div>
+          <div class="amz-form-group">
+            <label for="newBannerCtaLabel" data-i18n="p95_banner_cta_label">CTA Label</label>
+            <input type="text" id="newBannerCtaLabel" maxlength="60" placeholder="Shop Deals" />
+          </div>
+        </div>
+        <div class="amz-form-group">
+          <label for="newBannerCtaLink" data-i18n="p95_banner_cta_link">CTA Link</label>
+          <input type="text" id="newBannerCtaLink" maxlength="500" placeholder="products.html?category=laptop" />
+          <small style="color: var(--subtle); font-size: 0.78rem;" data-i18n="p95_banner_safe_link_hint">Use an ElectroMart relative page or a secure https:// link.</small>
+        </div>
+        <div class="amz-form-group">
+          <label for="newBannerActive" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="newBannerActive" checked style="width: 16px; height: 16px;" />
+            <span data-i18n="p95_banner_active_label">Banner is active on the storefront homepage</span>
+          </label>
+        </div>
+      </div>
+      <div class="amz-modal-footer">
+        <button type="button" class="amz-btn-secondary" id="cancelBannerModalBtn" data-i18n="p95_cancel">Cancel</button>
+        <button type="button" class="amz-btn-primary" id="saveBannerBtn" data-i18n="p95_banner_save">Save Banner</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="translations.js?v=20261218a"></script>
   <script src="/api/config.js"></script>
   <script src="admin-shared.js?v=20260412a"></script>
-  <script src="admin-settings.js?v=20260412a"></script>
+  <script src="admin-settings.js?v=20261218a"></script>
 </body>
 </html>

@@ -43,6 +43,28 @@ const LOCK_BYPASS_RULES = [
     pattern: /^\/api\/admin\/coupons\/[^/]+\/?$/i
   },
   {
+    method: "DELETE",
+    pattern: /^\/api\/admin\/coupons\/[^/]+\/?$/i
+  },
+  {
+    // Phase 95: bulk catalogue updates take the write lock inside the handler.
+    method: "POST",
+    pattern: /^\/api\/admin\/products\/bulk-update\/?$/i
+  },
+  {
+    // Phase 95: promo banner CRUD takes the write lock inside the handler.
+    method: "POST",
+    pattern: /^\/api\/admin\/banners\/?$/i
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/api\/admin\/banners\/[^/]+\/?$/i
+  },
+  {
+    method: "DELETE",
+    pattern: /^\/api\/admin\/banners\/[^/]+\/?$/i
+  },
+  {
     method: "PATCH",
     pattern: /^\/api\/orders\/[^/]+\/cancel\/?$/i
   },

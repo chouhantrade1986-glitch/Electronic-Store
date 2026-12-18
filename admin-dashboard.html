@@ -97,6 +97,64 @@
       <p class="em-insights-locked" id="emInsightsLocked" hidden data-i18n="p83_locked_2fa">Sign in with your 6-digit code to unlock live insights.</p>
     </section>
 
+    <!-- Phase 95: Inventory Health summary & Alert Center -->
+    <section class="em-inventory-health" id="emInventoryHealthPanel" data-em-inventory="phase95" aria-labelledby="emInventoryHealthHeading">
+      <div class="em-inventory-health-head">
+        <div>
+          <h2 id="emInventoryHealthHeading" data-i18n="p95_inventory_health_title">Inventory Health</h2>
+          <p data-i18n="p95_inventory_health_subtitle">Live stock distribution across your ElectroMart catalog.</p>
+        </div>
+        <div class="em-inventory-health-meta">
+          <span data-i18n="p95_threshold">Low-stock threshold</span>:
+          <strong id="emInventoryThresholdValue">5</strong>
+        </div>
+      </div>
+      <div class="em-inventory-health-grid">
+        <article class="em-inventory-stat healthy">
+          <span data-i18n="p95_healthy">Healthy</span>
+          <strong id="emInventoryHealthyCount">0</strong>
+        </article>
+        <article class="em-inventory-stat low">
+          <span data-i18n="p95_low_stock">Low stock</span>
+          <strong id="emInventoryLowCount">0</strong>
+        </article>
+        <article class="em-inventory-stat out">
+          <span data-i18n="p95_out_of_stock">Out of stock</span>
+          <strong id="emInventoryOutCount">0</strong>
+        </article>
+        <article class="em-inventory-stat total">
+          <span data-i18n="p95_total_products">Total products</span>
+          <strong id="emInventoryTotalCount">0</strong>
+        </article>
+      </div>
+      <div class="em-inventory-health-bar" role="img" aria-label="Inventory health distribution">
+        <span class="em-inventory-segment healthy" id="emInventoryHealthyBar"></span>
+        <span class="em-inventory-segment low" id="emInventoryLowBar"></span>
+        <span class="em-inventory-segment out" id="emInventoryOutBar"></span>
+      </div>
+    </section>
+
+    <section class="em-alert-center" id="emAlertCenter" data-em-alert-center="phase95" aria-labelledby="emAlertCenterHeading">
+      <div class="em-alert-center-head">
+        <div>
+          <h2 id="emAlertCenterHeading" data-i18n="p95_alert_center_title">Alert Center</h2>
+          <p data-i18n="p95_alert_center_subtitle">Restock out-of-stock and low-stock products in one click.</p>
+        </div>
+        <div class="em-alert-center-actions">
+          <span class="em-alert-meta" id="emAlertMeta" data-i18n="p95_loading">Loading inventory alerts.</span>
+          <button type="button" class="amz-btn-secondary" id="emAlertRefresh" data-i18n="p95_refresh">Refresh</button>
+        </div>
+      </div>
+      <p class="em-alert-locked" id="emAlertLocked" hidden data-i18n="p95_alerts_locked">Sign in with your 6-digit code to unlock the inventory Alert Center.</p>
+      <div class="em-alert-filters" role="group" aria-label="Inventory alert filters">
+        <button type="button" class="em-alert-chip active" id="emAlertFilterAll" data-alert-filter="all" aria-pressed="true" data-i18n="p95_filter_all">All</button>
+        <button type="button" class="em-alert-chip" id="emAlertFilterLow" data-alert-filter="low" aria-pressed="false" data-i18n="p95_filter_low">Low Stock</button>
+        <button type="button" class="em-alert-chip" id="emAlertFilterOut" data-alert-filter="out" aria-pressed="false" data-i18n="p95_filter_out">Out of Stock</button>
+      </div>
+      <ul class="em-alert-list" id="emAlertList"></ul>
+      <p class="em-alert-empty" id="emAlertEmpty" hidden data-i18n="p95_alerts_empty">All products are healthy.</p>
+    </section>
+
     <!-- Executive KPI Grid -->
     <section class="amz-kpi-grid" aria-label="Key Performance Indicators">
       <article class="amz-kpi-card highlight">

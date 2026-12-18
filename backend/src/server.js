@@ -35,6 +35,7 @@ const productReviewRoutes = require("./routes/productReviewRoutes");
 const productQuestionRoutes = require("./routes/productQuestionRoutes");
 const orderRoutes = require("./routes/orderRoutes");
 const couponRoutes = require("./routes/couponRoutes");
+const bannerRoutes = require("./routes/bannerRoutes");
 const invoiceRoutes = require("./routes/invoiceRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const adminRoutes = require("./routes/adminRoutes");
@@ -124,6 +125,7 @@ function createApp(options = {}) {
   app.use("/api/products", productQuestionRoutes);
   app.use("/api/orders", orderRoutes);
   app.use("/api/coupons", couponRoutes);
+  app.use("/api/banners", bannerRoutes);
   app.use("/api/invoices", invoiceRoutes);
   app.use("/api/exchange", exchangeRoutes);
   app.use("/api/gift-cards", giftCardRoutes);

@@ -106,6 +106,9 @@ if (!files.includes('test-amazon-phase93.js')) {
 if (!files.includes('test-amazon-phase94.js')) {
   throw new Error('Phase 94 order tracking, GST invoice, and return wizard contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase95.js')) {
+  throw new Error('Phase 95 admin inventory automation, bulk editor, and coupon/banner manager contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

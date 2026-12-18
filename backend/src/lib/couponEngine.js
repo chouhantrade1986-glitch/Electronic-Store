@@ -620,6 +620,30 @@ function updateCouponRecord(db, codeOrId, patch = {}, options = {}) {
   return { ok: true, status: 200, coupon: publicCouponView(next), record: next };
 }
 
+function deleteCouponRecord(db, codeOrId, options = {}) {
+  const target = normalizeCouponCode(codeOrId);
+  if (!target) {
+    return { ok: false, status: 400, code: "INVALID_COUPON", message: "A promo code is required." };
+  }
+  const collection = ensureSeededCouponCollection(db, String(options.now || new Date().toISOString()));
+  const index = collection.findIndex((coupon) => {
+    const record = normalizeCouponRecord(coupon);
+    return record.code === target || String(record.id) === String(codeOrId);
+  });
+  if (index === -1) {
+    return { ok: false, status: 404, code: "COUPON_NOT_FOUND", message: `${target} was not found.` };
+  }
+  const [removed] = collection.splice(index, 1);
+  const record = normalizeCouponRecord(removed);
+  return {
+    ok: true,
+    status: 200,
+    deletedCode: record.code,
+    coupon: publicCouponView(record),
+    record
+  };
+}
+
 function consumeCouponUsage(db, code, meta = {}) {
   const normalized = normalizeCouponCode(code);
   if (!normalized) return { ok: false, reason: "empty" };
@@ -665,6 +689,7 @@ module.exports = {
   consumeCouponUsage,
   couponAmountsDiffer,
   createCouponRecord,
+  deleteCouponRecord,
   ensureCouponCollection,
   ensureSeededCouponCollection,
   evaluateCouponAgainstList,
