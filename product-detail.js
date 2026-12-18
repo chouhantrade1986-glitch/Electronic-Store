@@ -3671,6 +3671,13 @@ function renderPdpEMICallout(product) {
   if (!callout || !product) return;
 
   const price = Number(product.price) || 0;
+  if (typeof window.renderPdpEmiCalculator === "function") {
+    try {
+      window.renderPdpEmiCalculator(product);
+    } catch (error) {
+      // The interactive EMI calculator is progressive enhancement.
+    }
+  }
   const offerRow = document.getElementById("pdpEMIOfferRow");
   const eligible = price > 0 && isPdpProductEmiEligible(product);
 

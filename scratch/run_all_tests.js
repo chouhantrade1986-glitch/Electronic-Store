@@ -112,6 +112,9 @@ if (!files.includes('test-amazon-phase95.js')) {
 if (!files.includes('test-amazon-phase96.js')) {
   throw new Error('Phase 96 performance, SEO, PWA polish and 11-language final QA contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase97.js')) {
+  throw new Error('Phase 97 product comparison drawer and interactive EMI calculator contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

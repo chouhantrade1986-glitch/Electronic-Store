@@ -2619,3 +2619,262 @@ a {
   text-decoration: underline;
 }
 
+/* Phase 97: Interactive EMI & Savings Calculator */
+.pdp-emi-calculator {
+  margin: 12px 0 14px;
+  padding: 13px 14px;
+  border: 1px solid #ddd0f5;
+  border-left: 4px solid #7c3aed;
+  border-radius: 4px 10px 10px 4px;
+  background: linear-gradient(135deg, #ffffff 0%, #f7f3ff 100%);
+  color: #2e1a52;
+  font-size: 12px;
+}
+
+.pdp-emi-calculator[hidden] {
+  display: none !important;
+}
+
+.pdp-emi-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.pdp-emi-calc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pdp-emi-calc-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.pdp-emi-calc-icon {
+  flex: 0 0 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #7c3aed;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.pdp-emi-calc-title {
+  margin: 0;
+  color: #3b1d74;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.pdp-emi-calc-sub {
+  margin: 2px 0 0;
+  color: #5d4a7a;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.pdp-emi-calc-hub-link {
+  color: #5b21b6;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pdp-emi-calc-hub-link:hover,
+.pdp-emi-calc-hub-link:focus-visible {
+  text-decoration: underline;
+}
+
+.pdp-emi-calc-tenures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 11px 0 10px;
+}
+
+.pdp-emi-tenure-btn {
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 1px solid #d7c6f2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #4c2a86;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.pdp-emi-tenure-btn:hover,
+.pdp-emi-tenure-btn:focus-visible {
+  border-color: #7c3aed;
+  background: #f3ebff;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.16);
+}
+
+.pdp-emi-tenure-btn.is-active,
+.pdp-emi-tenure-btn[aria-pressed="true"] {
+  border-color: #6d28d9;
+  background: #6d28d9;
+  color: #ffffff;
+}
+
+.pdp-emi-calc-previews {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pdp-emi-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid #e2d8f7;
+  border-radius: 9px;
+  background: #ffffff;
+}
+
+.pdp-emi-plan--nocost {
+  border-color: #bfe8cf;
+  background: #f6fdf8;
+}
+
+.pdp-emi-plan-label {
+  color: #5d4a7a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.pdp-emi-plan--nocost .pdp-emi-plan-label {
+  color: #0b6b35;
+}
+
+.pdp-emi-plan-monthly {
+  color: #1f1140;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.pdp-emi-plan-sub {
+  color: #5d4a7a;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.pdp-emi-plan-sub strong {
+  color: #2e1a52;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdp-emi-calc-savings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 9px;
+  padding: 8px 10px;
+  border: 1px solid #bfe8cf;
+  border-radius: 8px;
+  background: #f2fbf5;
+}
+
+.pdp-emi-savings-label {
+  color: #166534;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pdp-emi-savings-value {
+  color: #0b6b35;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdp-emi-savings-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.pdp-emi-calc-selected {
+  margin: 7px 0 0;
+  color: #6e608a;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.pdp-emi-calc-ineligible {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.pdp-emi-calc-note {
+  margin: 8px 0 0;
+  color: #6e608a;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+@media (max-width: 420px) {
+  .pdp-emi-calc-previews {
+    grid-template-columns: 1fr;
+  }
+
+  .pdp-emi-calc-hub-link {
+    white-space: normal;
+  }
+
+  .pdp-emi-tenure-btn {
+    flex: 1 1 calc(33.333% - 6px);
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pdp-emi-tenure-btn {
+    transition: none;
+  }
+}
+

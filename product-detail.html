@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="shared-search.css?v=20261218a" />
   <link rel="stylesheet" href="amazon-theme.css?v=20260411a" />
   <link rel="stylesheet" href="reviews.css" />
+  <link rel="stylesheet" href="compare-drawer.css?v=20261218a" />
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="msapplication-TileColor" content="#0f172a" />
@@ -459,6 +460,53 @@
             <span class="pdp-emi-note" data-i18n="emi_pdp_manage_label">A zero-cost plan moves the cost from interest into a processing fee rather than removing it. Confirm the rate and the fee in your sanction letter.</span>
           </p>
           <a id="pdpEMIHubLink" href="emi.html" class="pdp-emi-link" data-i18n="emi_pdp_cta">Open the EMI &amp; BNPL Hub ›</a>
+        </section>
+
+        <!-- Phase 97: Interactive EMI &amp; Savings Calculator -->
+        <section id="pdpEmiCalculator" class="pdp-emi-calculator" hidden aria-live="polite" data-tenure="9">
+          <div class="pdp-emi-calc-head">
+            <div class="pdp-emi-calc-heading">
+              <span class="pdp-emi-calc-icon" aria-hidden="true">₹</span>
+              <div>
+                <h3 class="pdp-emi-calc-title" data-i18n="p97_emi_title">EMI &amp; Savings Calculator</h3>
+                <p class="pdp-emi-calc-sub" data-i18n="p97_emi_subtitle">Choose a tenure to preview your monthly instalment and savings.</p>
+              </div>
+            </div>
+            <a class="pdp-emi-calc-hub-link" href="emi.html" data-i18n="p97_emi_hub_link">View all EMI plans ›</a>
+          </div>
+          <div class="pdp-emi-calc-tenures" role="group" aria-labelledby="pdpEmiTenureGroupLabel">
+            <span id="pdpEmiTenureGroupLabel" class="pdp-emi-sr-only" data-i18n="p97_emi_tenure_group">Select EMI tenure</span>
+            <button type="button" class="pdp-emi-tenure-btn" data-emi-tenure="3" aria-pressed="false">3 months</button>
+            <button type="button" class="pdp-emi-tenure-btn" data-emi-tenure="6" aria-pressed="false">6 months</button>
+            <button type="button" class="pdp-emi-tenure-btn is-active" data-emi-tenure="9" aria-pressed="true">9 months</button>
+            <button type="button" class="pdp-emi-tenure-btn" data-emi-tenure="12" aria-pressed="false">12 months</button>
+            <button type="button" class="pdp-emi-tenure-btn" data-emi-tenure="18" aria-pressed="false">18 months</button>
+            <button type="button" class="pdp-emi-tenure-btn" data-emi-tenure="24" aria-pressed="false">24 months</button>
+          </div>
+          <div id="pdpEmiResults">
+            <div class="pdp-emi-calc-previews">
+              <div class="pdp-emi-plan pdp-emi-plan--nocost">
+                <span class="pdp-emi-plan-label" data-i18n="p97_emi_no_cost">No-Cost EMI</span>
+                <strong class="pdp-emi-plan-monthly" id="pdpEmiNoCostMonthly">—</strong>
+                <span class="pdp-emi-plan-sub"><span data-i18n="p97_emi_total">Total payable</span>: <strong id="pdpEmiNoCostTotal">—</strong></span>
+              </div>
+              <div class="pdp-emi-plan pdp-emi-plan--standard">
+                <span class="pdp-emi-plan-label" data-i18n="p97_emi_standard">Standard EMI</span>
+                <strong class="pdp-emi-plan-monthly" id="pdpEmiStandardMonthly">—</strong>
+                <span class="pdp-emi-plan-sub"><span data-i18n="p97_emi_total">Total payable</span>: <strong id="pdpEmiStandardTotal">—</strong></span>
+                <span class="pdp-emi-plan-sub"><span data-i18n="p97_emi_interest">Interest payable</span>: <strong id="pdpEmiInterest">—</strong></span>
+              </div>
+            </div>
+            <div class="pdp-emi-calc-savings" id="pdpEmiSavingsRow">
+              <span class="pdp-emi-savings-label" data-i18n="p97_emi_mrp_savings_label">Instant M.R.P. savings</span>
+              <strong class="pdp-emi-savings-value" id="pdpEmiMrpSavings">—</strong>
+              <span class="pdp-emi-savings-badge" id="pdpEmiSavingsPercent"></span>
+            </div>
+            <p class="pdp-emi-calc-selected" id="pdpEmiSelectedTenure"></p>
+          </div>
+          <p class="pdp-emi-calc-ineligible" id="pdpEmiEligibilityNote" hidden data-i18n="p97_emi_ineligible">EMI plans are available on products priced between ₹10,000 and ₹1,00,00,000.</p>
+          <p class="pdp-emi-calc-note" id="pdpEmiRateNote"></p>
+          <p class="pdp-emi-sr-only" id="pdpEmiResultStatus" role="status" aria-live="polite"></p>
         </section>
 
         <!-- Phase 29: Virtual Workspace Studio CTA Link -->
@@ -923,7 +971,9 @@
   <script src="renewed.js"></script>
   <script src="warranty.js" defer></script>
   <script src="recommendations.js" defer></script>
+  <script src="pdp-emi-calculator.js?v=20261218a"></script>
   <script src="product-detail.js?v=20261218a"></script>
+  <script src="compare-drawer.js?v=20261218a" defer></script>
   <script src="footer.js"></script>
   <script src="pwa.js?v=20261218a" defer></script>
 </body>
