@@ -115,6 +115,9 @@ if (!files.includes('test-amazon-phase96.js')) {
 if (!files.includes('test-amazon-phase97.js')) {
   throw new Error('Phase 97 product comparison drawer and interactive EMI calculator contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase98.js')) {
+  throw new Error('Phase 98 custom PC builder and frequently bought together contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

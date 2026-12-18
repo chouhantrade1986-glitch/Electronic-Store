@@ -11265,6 +11265,17 @@ html[dir="rtl"] .lang-flyout-menu {
   color: #b12704;
 }
 
+.pdp-fbt-heading h2 {
+  margin-bottom: 4px;
+}
+
+.pdp-bundle-subtitle {
+  margin: 0 0 10px;
+  color: #565959;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
 .pdp-bundle-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);

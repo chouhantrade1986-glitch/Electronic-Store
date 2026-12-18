@@ -2823,22 +2823,44 @@ function renderFrequentlyBoughtTogether(product, t) {
   if (!container) return;
 
   const bundleRecommendations = typeof window.getBundleRecommendations === "function"
-    ? window.getBundleRecommendations(product.id, { limit: 2, stockAware: true })
+    ? window.getBundleRecommendations(product.id, { limit: 8, stockAware: true })
     : [];
   const catalog = Array.isArray(window.EM_CATALOG) ? window.EM_CATALOG : allProducts;
   const productLookup = new Map([...allProducts, ...catalog].map((item) => [String(item.id), item]));
-  const candidates = (bundleRecommendations.length
-    ? bundleRecommendations.map((item) => productLookup.get(String(item.id)) || item)
-    : allProducts.filter((item) => item.category === product.category || item.category === "accessory"))
-    .filter((item, index, list) => {
-      const stock = Number(item.stock ?? item.inStock ?? 1);
-      return String(item.id) !== String(product.id)
-        && !list.slice(0, index).some((previous) => String(previous.id) === String(item.id))
-        && stock > 0
-        && Number(item.moq || 0) <= 1
-        && Number(item.price || 0) > 0;
-    })
-    .slice(0, 2);
+  const accessorySignal = /\b(accessory|accessories|cable|charger|case|cover|mouse|keyboard|headphone|earphone|speaker|power\s*bank|adapter|hub|stand|bag|sleeve|guard|cleaner)\b/i;
+  const targetCategory = String(product.category || "").toLowerCase();
+  const rankCandidate = (item) => {
+    if (!item) return -100;
+    const category = String(item.category || "").toLowerCase();
+    const name = String(item.name || item.title || "");
+    let score = 0;
+    if (/accessor|computer-accessories/i.test(category)) score += 8;
+    if (accessorySignal.test(`${name} ${category}`)) score += 4;
+    if (category && category !== targetCategory) score += 2;
+    if (Number(item.stock ?? item.inStock ?? 1) > 0) score += 3;
+    if (Number(item.moq || 0) <= 1) score += 1;
+    if (Number(item.rating || 0) >= 4) score += 1;
+    return score;
+  };
+  const candidatePool = [
+    ...bundleRecommendations.map((item) => productLookup.get(String(item.id)) || item),
+    ...catalog,
+    ...allProducts
+  ];
+  const seenCandidateIds = new Set([String(product.id)]);
+  const candidates = [];
+  for (const item of candidatePool) {
+    if (candidates.length >= 14) break;
+    if (!item || seenCandidateIds.has(String(item.id))) continue;
+    const stock = Number(item.stock ?? item.inStock ?? 1);
+    if (stock <= 0 || Number(item.moq || 0) > 1 || Number(item.price || 0) <= 0) continue;
+    seenCandidateIds.add(String(item.id));
+    candidates.push(Object.assign({}, item, { _fbtScore: rankCandidate(item) }));
+  }
+  candidates.sort((a, b) => Number(b._fbtScore || 0) - Number(a._fbtScore || 0));
+  const selectedCandidates = candidates.slice(0, 2);
+  candidates.length = 0;
+  candidates.push(...selectedCandidates);
 
   if (!candidates.length) {
     container.hidden = true;
@@ -2849,11 +2871,16 @@ function renderFrequentlyBoughtTogether(product, t) {
   const mainTitle = (window.getLocalizedTitle ? window.getLocalizedTitle(product, currentLang) : product.name).trim();
   const bundleItems = [product, ...candidates];
   const inputId = (index) => index === 0 ? "bundleCurrentCheckbox" : index === 1 ? "bundleAccCheckbox" : "bundleAccCheckbox2";
-  const currentItemLabel = t.p91_bundle_title || t.frequently_bought_together || "Frequently bought together";
+  const currentItemLabel = t.p98_fbt_title || t.p91_bundle_title || t.frequently_bought_together || "Frequently Bought Together";
+  const bundleSubtitle = t.p98_fbt_subtitle || "";
+  const addSelectedLabel = t.p98_fbt_add_selected || t.p91_bundle_add_all || t.add_both_to_cart || "Add Selected Bundle to Cart";
   container.innerHTML = `
-    <h2>${escapeHtml(currentItemLabel)}</h2>
-    <div class="pdp-bundle-layout">
-      <div class="pdp-bundle-items" aria-label="${escapeAttribute(currentItemLabel)}">
+    <div class="pdp-fbt-heading">
+      <h2 data-i18n="p98_fbt_title">${escapeHtml(currentItemLabel)}</h2>
+      ${bundleSubtitle ? `<p class="pdp-bundle-subtitle" data-i18n="p98_fbt_subtitle">${escapeHtml(bundleSubtitle)}</p>` : ""}
+    </div>
+    <div class="pdp-bundle-layout" data-p98-fbt-bundle>
+      <div class="pdp-bundle-items" role="group" aria-label="${escapeAttribute(t.p98_fbt_bundle_label || currentItemLabel)}">
         ${bundleItems.map((bundleItem, index) => {
           const bundleItemTitle = (window.getLocalizedTitle ? window.getLocalizedTitle(bundleItem, currentLang) : bundleItem.name).trim();
           const title = index === 0 ? mainTitle : bundleItemTitle;
@@ -2861,7 +2888,7 @@ function renderFrequentlyBoughtTogether(product, t) {
             ? `<span class="this-item-title">${escapeHtml(mainTitle)}</span>`
             : `<span class="bundle-item-title">${escapeHtml(bundleItemTitle)}</span>`;
           const image = normalizeImageUrl(bundleItem.image || (Array.isArray(bundleItem.images) ? bundleItem.images[0] : "")) || FALLBACK_IMAGE_URL;
-          const label = index === 0 ? (t.val_this_item || "This item") : (t.p91_bundle_accessory || "Accessory");
+          const label = index === 0 ? (t.p98_fbt_this_item || t.val_this_item || "This item") : (t.p98_fbt_accessory || t.p91_bundle_accessory || "Accessory");
           return `<label class="pdp-bundle-item" for="${inputId(index)}">
             <input id="${inputId(index)}" type="checkbox" data-pdp-bundle value="${escapeAttribute(bundleItem.id)}" checked />
             <img src="${escapeAttribute(image)}" alt="${escapeAttribute(title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="88" height="88" />
@@ -2874,9 +2901,10 @@ function renderFrequentlyBoughtTogether(product, t) {
         }).join("")}
       </div>
       <div class="pdp-bundle-summary">
-        <p><strong>${escapeHtml(t.p91_bundle_total || "Combined total")}</strong> <span id="bundleTotalPrice">${money(PDP_CONVERSION_UTILS.calculateBundleTotals(bundleItems).totalPrice)}</span></p>
-        <p><strong>${escapeHtml(t.p91_bundle_savings || "Total savings")}</strong> <span id="bundleSavings">${money(PDP_CONVERSION_UTILS.calculateBundleTotals(bundleItems).totalSavings)}</span></p>
-        <button type="button" id="addBundleBtn" class="amazon-btn-cart pdp-bundle-add">${escapeHtml(t.p91_bundle_add_all || t.add_both_to_cart || "Add All to Cart")}</button>
+        <p><strong>${escapeHtml(t.p98_fbt_selected_total || t.p91_bundle_total || "Combined total")}</strong> <span id="bundleTotalPrice">${money(PDP_CONVERSION_UTILS.calculateBundleTotals(bundleItems).totalPrice)}</span></p>
+        <p><strong>${escapeHtml(t.p98_fbt_total_savings || t.p91_bundle_savings || "Total savings")}</strong> <span id="bundleSavings">${money(PDP_CONVERSION_UTILS.calculateBundleTotals(bundleItems).totalSavings)}</span></p>
+        <button type="button" id="addBundleBtn" class="amazon-btn-cart pdp-bundle-add" data-i18n="p98_fbt_add_selected">${escapeHtml(addSelectedLabel)}</button>
+        <p class="pdp-bundle-savings-note">${escapeHtml(t.p98_fbt_subtitle || "")}</p>
         <p id="bundleStatus" class="pdp-bundle-status" role="status" aria-live="polite"></p>
       </div>
     </div>
@@ -2904,7 +2932,7 @@ function renderFrequentlyBoughtTogether(product, t) {
     btn.addEventListener("click", () => {
       const selectedItems = getSelectedItems();
       if (!selectedItems.length) {
-        if (statusEl) statusEl.textContent = getPdpTranslations().p91_bundle_select_one || "Select at least one item.";
+        if (statusEl) statusEl.textContent = getPdpTranslations().p98_fbt_select_one || getPdpTranslations().p91_bundle_select_one || "Select at least one item.";
         return;
       }
       selectedItems.forEach((item) => {
@@ -2912,11 +2940,11 @@ function renderFrequentlyBoughtTogether(product, t) {
         addProductToCart(item.id, 1);
       });
       syncCartCount();
-      btn.textContent = getPdpTranslations().p91_bundle_added || "Added to Cart";
-      if (statusEl) statusEl.textContent = getPdpTranslations().p91_bundle_added || "Added to Cart";
+      btn.textContent = getPdpTranslations().p98_fbt_added || getPdpTranslations().p91_bundle_added || "Added to Cart";
+      if (statusEl) statusEl.textContent = getPdpTranslations().p98_fbt_added || getPdpTranslations().p91_bundle_added || "Added to Cart";
       window.setTimeout(() => {
         const translations = getPdpTranslations();
-        btn.textContent = translations.p91_bundle_add_all || translations.add_both_to_cart || "Add All to Cart";
+        btn.textContent = translations.p98_fbt_add_selected || translations.p91_bundle_add_all || translations.add_both_to_cart || "Add Selected Bundle to Cart";
       }, 2000);
     });
   }
