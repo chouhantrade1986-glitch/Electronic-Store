@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script src="i18n-direction-bootstrap.js?v=20261218a"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ElectroMart Privacy & Data Rights</title>
@@ -40,6 +41,11 @@
     .privacy-note { padding: 14px; border-left: 4px solid #e77600; background: #fff8e7; }
     @media (max-width: 700px) { .privacy-grid { grid-template-columns: 1fr; } }
   </style>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="msapplication-TileColor" content="#0f172a" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="pwa.css?v=20261218a" />
 </head>
 <body>
   <div id="headerContainer"></div>
@@ -135,5 +141,6 @@
     })();
   </script>
   <script src="footer.js"></script>
+  <script src="pwa.js?v=20261218a" defer></script>
 </body>
 </html>

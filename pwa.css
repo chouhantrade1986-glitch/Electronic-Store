@@ -1,0 +1,92 @@
+/* ==========================================================================
+   ElectroMart — Phase 96 PWA install banner
+   ========================================================================== */
+.em-pwa-banner {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0f172a 0%, #0b6e8a 100%);
+  color: #ffffff;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28);
+  font-family: Barlow, "Segoe UI", Arial, sans-serif;
+}
+.em-pwa-banner__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.em-pwa-banner__title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.em-pwa-banner__desc {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.84);
+}
+.em-pwa-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.em-pwa-banner__install,
+.em-pwa-banner__dismiss {
+  border-radius: 8px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.em-pwa-banner__install {
+  border: 1px solid #febd69;
+  background: #febd69;
+  color: #111827;
+}
+.em-pwa-banner__dismiss {
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  background: transparent;
+  color: #ffffff;
+}
+.em-pwa-banner__install:focus-visible,
+.em-pwa-banner__dismiss:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+html[dir="rtl"] .em-pwa-banner {
+  direction: rtl;
+}
+@media (max-width: 600px) {
+  .em-pwa-banner {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .em-pwa-banner__actions {
+    justify-content: flex-end;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .em-pwa-banner,
+  .em-pwa-banner__install,
+  .em-pwa-banner__dismiss {
+    transition: none;
+  }
+}
