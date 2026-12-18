@@ -93,7 +93,7 @@ const requiredScripts = [
   'src="header.js"',
   'src="menu-manager.js"',
   'src="auth-state.js"',
-  'src="checkout.js"'
+  'src="checkout.js?v=20261220a"'
 ];
 for (const script of requiredScripts) {
   assert(checkoutHtml.includes(script), `checkout.html includes script ${script}`);

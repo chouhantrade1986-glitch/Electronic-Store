@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="checkout.css" />
   <link rel="stylesheet" href="shared-search.css?v=20260314g" />
 
-  <link rel="stylesheet" href="amazon-theme.css?v=20260411a" />
+  <link rel="stylesheet" href="amazon-theme.css?v=20261220a" />
   <link rel="stylesheet" href="electromart-pay.css?v=20260909a" />
   <script src="android-compat.js?v=20260410a"></script>
 </head>
@@ -394,6 +394,7 @@
             <input id="couponInput" type="text" placeholder="SAVE10" data-i18n-placeholder="p82_promo_placeholder" />
             <button id="applyCouponBtn" type="button" data-i18n="p82_apply">Apply</button>
           </div>
+          <button id="viewAvailableCouponsBtn" class="amz-coupon-picker-btn" type="button" aria-haspopup="dialog" aria-controls="availableCouponsDialog" data-i18n="p92_view_coupons">View Available Coupons</button>
           <p id="couponMessage" class="coupon-message"></p>
           <div id="clippedCouponsBox" class="clipped-coupons-box" style="margin-top: 8px;" hidden>
             <span class="clipped-coupons-title" data-i18n="clipped_coupons_available" style="font-size: 0.82rem; font-weight: 600; color: #007600;">Clipped Coupons Available:</span>
@@ -401,6 +402,14 @@
           </div>
           <button id="removeCouponBtn" type="button" class="remove-coupon-btn" hidden data-i18n="p82_remove_coupon">Remove coupon</button>
         </div>
+
+        <dialog id="availableCouponsDialog" class="amz-coupon-dialog" aria-labelledby="availableCouponsTitle">
+          <div class="amz-coupon-dialog-head">
+            <h2 id="availableCouponsTitle" data-i18n="p92_available_coupons">Available Coupons</h2>
+            <button id="closeAvailableCouponsBtn" class="amz-coupon-dialog-close" type="button"><span aria-hidden="true">×</span><span class="sr-only" data-i18n="p92_close_dialog">Close dialog</span></button>
+          </div>
+          <div id="availableCouponsList" class="amz-coupon-list" aria-live="polite" aria-busy="false"></div>
+        </dialog>
 
         <!-- Phase 85: loyalty points balance pill + 1-click redemption -->
         <div class="em-loyalty-box" id="checkoutLoyaltyBox">
@@ -466,7 +475,7 @@
   <script src="shared-search.js?v=20260314g"></script>
   <script src="/api/config.js"></script>
   <script src="warranty.js"></script>
-  <script src="checkout.js"></script>
+  <script src="checkout.js?v=20261220a"></script>
   <script src="footer.js"></script>
 </body>
 </html>

@@ -3,6 +3,29 @@ const CATALOG_STORAGE_KEY = "electromart_catalog_v1";
 const COUPON_STORAGE_KEY = "electromart_coupon_v1";
 const DELIVERY_SLOT_STORAGE_KEY = "electromart_delivery_slot_v1";
 const EXCHANGE_IMEI_SESSION_PREFIX = "electromart_exchange_imei_v1:";
+const FREE_DELIVERY_THRESHOLD = 999;
+const CART_FAST_DELIVERY_PREFIXES = new Set(["11", "30", "38", "40", "41", "50", "56", "60", "70", "80"]);
+
+function calculateFreeDeliveryProgress(subtotal) {
+  const safeSubtotal = Math.max(0, Number(subtotal) || 0);
+  return {
+    threshold: FREE_DELIVERY_THRESHOLD,
+    remaining: Math.max(0, FREE_DELIVERY_THRESHOLD - safeSubtotal),
+    percent: Math.min(100, Math.round((safeSubtotal / FREE_DELIVERY_THRESHOLD) * 100)),
+    qualifies: safeSubtotal >= FREE_DELIVERY_THRESHOLD
+  };
+}
+
+function estimateCartDeliveryDate(pincode, today = new Date()) {
+  const normalized = String(pincode == null ? "" : pincode).trim();
+  if (!/^[1-9]\d{5}$/.test(normalized)) return null;
+  const days = CART_FAST_DELIVERY_PREFIXES.has(normalized.slice(0, 2))
+    ? 1
+    : 2 + (Number(normalized[5]) % 3);
+  const date = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  date.setDate(date.getDate() + days);
+  return { days, date };
+}
 
 function resolveRenewedTaxProfile(product) {
   const searchable = `${product.category || ""} ${product.name || ""}`.toLowerCase();
@@ -83,6 +106,10 @@ const couponInput = document.getElementById("couponInput");
 const applyCouponBtn = document.getElementById("applyCouponBtn");
 const couponMessage = document.getElementById("couponMessage");
 const removeCouponBtn = document.getElementById("removeCouponBtn");
+const viewAvailableCouponsBtn = document.getElementById("viewAvailableCouponsBtn");
+const availableCouponsDialog = document.getElementById("availableCouponsDialog");
+const availableCouponsList = document.getElementById("availableCouponsList");
+const closeAvailableCouponsBtn = document.getElementById("closeAvailableCouponsBtn");
 const discountRow = document.getElementById("discountRow");
 const discountValue = document.getElementById("discountValue");
 const cartDeliveryEstimate = document.getElementById("cartDeliveryEstimate");
@@ -658,6 +685,109 @@ async function requestServerCouponValidation(code, rows, shipping) {
   }
 }
 
+async function requestAvailableCoupons() {
+    const response = await fetch(`${resolveCartApiBaseUrl()}/coupons`, {
+      headers: { Accept: "application/json" }
+    });
+    if (!response.ok) {
+      throw new Error(`Available coupons request failed with status ${response.status}.`);
+    }
+    const data = await response.json();
+    if (!data || !Array.isArray(data.coupons)) {
+      throw new Error("Available coupons response was invalid.");
+    }
+    const now = Date.now();
+    return data.coupons.filter((coupon) => {
+      if (!coupon || coupon.active === false || !String(coupon.code || "").trim()) return false;
+      const expiresAt = coupon.expiresAt ? Date.parse(coupon.expiresAt) : NaN;
+      const usageLimit = Number(coupon.usageLimit);
+      return (!Number.isFinite(expiresAt) || expiresAt > now)
+        && (!Number.isFinite(usageLimit) || usageLimit <= 0 || Number(coupon.usedCount || 0) < usageLimit);
+    });
+  }
+
+function renderAvailableCoupons(coupons) {
+    if (!availableCouponsList) return;
+    availableCouponsList.replaceChildren();
+    const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+    const t = window.EM_TRANSLATIONS?.[currentLang] || window.EM_TRANSLATIONS?.en || {};
+    const subtotal = getPricingBreakdown(getCartRows()).subtotal;
+
+    if (!coupons.length) {
+      const emptyMessage = document.createElement("p");
+      emptyMessage.className = "amz-coupon-list-message";
+      emptyMessage.textContent = t.p92_coupon_empty || "No active coupons are available right now.";
+      availableCouponsList.appendChild(emptyMessage);
+      return;
+    }
+
+    coupons.forEach((coupon) => {
+      const minAmount = Math.max(0, Number(coupon.minOrderAmount ?? coupon.minSubtotal) || 0);
+      const eligible = subtotal >= minAmount;
+      const option = document.createElement("article");
+      option.className = "amz-coupon-option";
+      const code = document.createElement("strong");
+      code.className = "amz-coupon-option-code";
+      code.textContent = String(coupon.code || "").trim().toUpperCase();
+      const description = document.createElement("p");
+      description.className = "amz-coupon-option-description";
+      description.textContent = String(coupon.description || coupon.label || "");
+      option.append(code, description);
+
+      if (!eligible) {
+        const note = document.createElement("p");
+        note.className = "amz-coupon-option-note";
+        note.textContent = (t.p92_coupon_minimum || "Add {amount} more to use this offer.")
+          .replace("{amount}", money(minAmount - subtotal));
+        option.appendChild(note);
+      }
+
+      const applyButton = document.createElement("button");
+      applyButton.className = "amz-coupon-option-apply";
+      applyButton.type = "button";
+      applyButton.textContent = t.p92_coupon_apply || "Apply";
+      applyButton.disabled = !eligible;
+      applyButton.setAttribute("aria-label", `${t.p92_coupon_apply || "Apply"} ${code.textContent}`);
+      applyButton.addEventListener("click", () => {
+        if (couponInput) couponInput.value = code.textContent;
+        if (availableCouponsDialog && typeof availableCouponsDialog.close === "function") {
+          availableCouponsDialog.close();
+        }
+        if (applyCouponBtn) applyCouponBtn.click();
+      });
+      option.appendChild(applyButton);
+      availableCouponsList.appendChild(option);
+    });
+  }
+
+async function openAvailableCoupons() {
+    if (!availableCouponsDialog || !availableCouponsList) return;
+    if (typeof availableCouponsDialog.showModal === "function") {
+      if (!availableCouponsDialog.open) availableCouponsDialog.showModal();
+    } else {
+      availableCouponsDialog.setAttribute("open", "");
+    }
+    const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+    const t = window.EM_TRANSLATIONS?.[currentLang] || window.EM_TRANSLATIONS?.en || {};
+    availableCouponsList.setAttribute("aria-busy", "true");
+    availableCouponsList.innerHTML = "";
+    const loadingMessage = document.createElement("p");
+    loadingMessage.className = "amz-coupon-list-message";
+    loadingMessage.textContent = t.p92_coupon_loading || "Loading active coupons…";
+    availableCouponsList.appendChild(loadingMessage);
+    try {
+      renderAvailableCoupons(await requestAvailableCoupons());
+    } catch (error) {
+      const errorMessage = document.createElement("p");
+      errorMessage.className = "amz-coupon-list-message error";
+      errorMessage.setAttribute("role", "alert");
+      errorMessage.textContent = t.p92_coupon_load_error || "Available coupons could not be loaded. Please try again.";
+      availableCouponsList.replaceChildren(errorMessage);
+    } finally {
+      availableCouponsList.setAttribute("aria-busy", "false");
+    }
+}
+
 function resolveCouponWithServerState(couponState, baseCoupon, subtotal, shipping) {
   if (!couponState || !couponState.code) return baseCoupon;
   const normalized = normalizeCouponCode(couponState.code);
@@ -811,6 +941,19 @@ function cartItemCard(row, currentLang) {
   const removeLabel = translations.delete || "Remove";
   const decreaseLabel = translations.p61_qty_decrease || "Decrease quantity";
   const increaseLabel = translations.p61_qty_increase || "Increase quantity";
+  const stockValue = Number(row.stock);
+  const outOfStock = Number.isFinite(stockValue) && stockValue <= 0;
+  const stockLabel = outOfStock
+    ? (translations.p92_out_of_stock || "Out of stock")
+    : (translations.p92_in_stock || translations.in_stock || "In Stock");
+  const savedPincode = String(localStorage.getItem("electromart_delivery_pincode") || "").trim();
+  const deliveryEstimate = estimateCartDeliveryDate(savedPincode);
+  const deliveryDate = deliveryEstimate
+    ? new Intl.DateTimeFormat(`${currentLang}-IN`, { day: "numeric", month: "short" }).format(deliveryEstimate.date)
+    : "";
+  const deliveryLabel = deliveryEstimate
+    ? (translations.p92_delivery_estimate || "Estimated delivery by {date}").replace("{date}", deliveryDate)
+    : (translations.p92_delivery_estimate_at_checkout || "Delivery estimate available at checkout");
 
   // Qty options up to max(10, row.quantity)
   const maxOptions = Math.max(10, row.quantity);
@@ -831,7 +974,8 @@ function cartItemCard(row, currentLang) {
         <h3 class="item-title">
           <a href="product-detail.html?id=${encodeURIComponent(row.id)}">${title}</a>
         </h3>
-        <p class="item-stock" data-i18n="in_stock">In Stock</p>
+        <p class="item-stock" data-i18n="${outOfStock ? "p92_out_of_stock" : "p92_in_stock"}">${stockLabel}</p>
+        <p class="cart-item-delivery">${deliveryLabel}</p>
         <div class="amz-prime-delivery-tag">
           <strong>Prime</strong> <span>Eligible for FREE Shipping</span>
         </div>
@@ -1049,12 +1193,12 @@ function renderCart() {
   const fdProgressText = document.getElementById("fdProgressText");
   const summaryFdQualifier = document.getElementById("summaryFdQualifier");
 
-  const FD_THRESHOLD = 499;
+  const deliveryProgress = calculateFreeDeliveryProgress(subtotal);
   if (freeDeliveryBar) {
     if (rows.length === 0) {
       freeDeliveryBar.hidden = true;
       if (summaryFdQualifier) summaryFdQualifier.hidden = true;
-    } else if (isPrimeActive() || subtotal >= FD_THRESHOLD) {
+    } else if (isPrimeActive() || deliveryProgress.qualifies) {
       freeDeliveryBar.hidden = false;
       if (fdQualifiedMsg) {
         fdQualifiedMsg.hidden = false;
@@ -1070,14 +1214,12 @@ function renderCart() {
       if (fdUnqualifiedMsg) fdUnqualifiedMsg.hidden = false;
       if (summaryFdQualifier) summaryFdQualifier.hidden = true;
 
-      const diff = FD_THRESHOLD - subtotal;
-      const progressPercent = Math.min(100, Math.round((subtotal / FD_THRESHOLD) * 100));
       if (fdProgressBar) {
-        fdProgressBar.style.width = `${progressPercent}%`;
+        fdProgressBar.style.width = `${deliveryProgress.percent}%`;
       }
       if (fdProgressText) {
         const template = t.add_more_for_free_delivery || "Add items worth ₹{amount} more for FREE Delivery.";
-        fdProgressText.innerHTML = template.replace("{amount}", diff.toLocaleString("en-IN"));
+        fdProgressText.innerHTML = template.replace("{amount}", deliveryProgress.remaining.toLocaleString("en-IN"));
       }
     }
   }
@@ -1471,6 +1613,17 @@ if (applyCouponBtn) {
   });
 }
 
+if (viewAvailableCouponsBtn) {
+  viewAvailableCouponsBtn.addEventListener("click", openAvailableCoupons);
+}
+
+if (closeAvailableCouponsBtn && availableCouponsDialog) {
+  closeAvailableCouponsBtn.addEventListener("click", () => availableCouponsDialog.close());
+  availableCouponsDialog.addEventListener("click", (event) => {
+    if (event.target === availableCouponsDialog) availableCouponsDialog.close();
+  });
+}
+
 if (removeCouponBtn) {
   removeCouponBtn.addEventListener("click", () => {
     clearCouponState();
@@ -1481,7 +1634,7 @@ if (removeCouponBtn) {
 // Re-render cart when Prime status changes in any tab or custom event
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("storage", (e) => {
-    if (e.key === CART_STORAGE_KEY || e.key === null || e.key === "electromart_prime_status_v1") {
+    if (e.key === CART_STORAGE_KEY || e.key === null || e.key === "electromart_prime_status_v1" || e.key === "electromart_delivery_pincode" || e.key === "electromart_lang_v1" || e.key === "electromart_lang") {
       renderCart();
     }
   });

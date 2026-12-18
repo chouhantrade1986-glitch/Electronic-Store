@@ -34763,3 +34763,169 @@ if (typeof window !== "undefined") {
   });
 }
 
+var PHASE92_CART_CONVERSION_I18N = {
+  en: {
+    p92_view_coupons: "View available coupons",
+    p92_available_coupons: "Available coupons",
+    p92_coupon_empty: "No active coupons are available right now.",
+    p92_coupon_loading: "Loading active coupons…",
+    p92_coupon_load_error: "Available coupons could not be loaded. Please try again.",
+    p92_coupon_apply: "Apply",
+    p92_coupon_minimum: "Add {amount} more to use this offer.",
+    p92_in_stock: "In Stock",
+    p92_out_of_stock: "Out of stock",
+    p92_delivery_estimate: "Estimated delivery by {date}",
+    p92_delivery_estimate_at_checkout: "Delivery estimate available at checkout",
+    p92_close_dialog: "Close dialog"
+  },
+  hi: {
+    p92_view_coupons: "उपलब्ध कूपन देखें",
+    p92_available_coupons: "उपलब्ध कूपन",
+    p92_coupon_empty: "अभी कोई सक्रिय कूपन उपलब्ध नहीं है।",
+    p92_coupon_loading: "सक्रिय कूपन लोड हो रहे हैं…",
+    p92_coupon_load_error: "उपलब्ध कूपन लोड नहीं हो सके। कृपया फिर से प्रयास करें।",
+    p92_coupon_apply: "लागू करें",
+    p92_coupon_minimum: "इस ऑफ़र के लिए ₹{amount} और जोड़ें।",
+    p92_in_stock: "स्टॉक में उपलब्ध",
+    p92_out_of_stock: "स्टॉक में नहीं",
+    p92_delivery_estimate: "{date} तक डिलीवरी का अनुमान",
+    p92_delivery_estimate_at_checkout: "चेकआउट पर डिलीवरी का अनुमान देखें",
+    p92_close_dialog: "डायलॉग बंद करें"
+  },
+  ta: {
+    p92_view_coupons: "கிடைக்கும் கூப்பன்களைப் பார்க்கவும்",
+    p92_available_coupons: "கிடைக்கும் கூப்பன்கள்",
+    p92_coupon_empty: "தற்போது செயலில் உள்ள கூப்பன்கள் எதுவும் இல்லை.",
+    p92_coupon_loading: "செயலில் உள்ள கூப்பன்கள் ஏற்றப்படுகின்றன…",
+    p92_coupon_load_error: "கிடைக்கும் கூப்பன்களை ஏற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    p92_coupon_apply: "பயன்படுத்து",
+    p92_coupon_minimum: "இந்தச் சலுகையைப் பயன்படுத்த மேலும் ₹{amount} சேர்க்கவும்.",
+    p92_in_stock: "கையிருப்பில் உள்ளது",
+    p92_out_of_stock: "கையிருப்பில் இல்லை",
+    p92_delivery_estimate: "{date}க்குள் டெலிவரி மதிப்பீடு",
+    p92_delivery_estimate_at_checkout: "செக்அவுட்டில் டெலிவரி மதிப்பீட்டைப் பார்க்கவும்",
+    p92_close_dialog: "உரையாடலை மூடவும்"
+  },
+  te: {
+    p92_view_coupons: "అందుబాటులో ఉన్న కూపన్‌లను చూడండి",
+    p92_available_coupons: "అందుబాటులో ఉన్న కూపన్‌లు",
+    p92_coupon_empty: "ప్రస్తుతం యాక్టివ్ కూపన్‌లు అందుబాటులో లేవు.",
+    p92_coupon_loading: "యాక్టివ్ కూపన్‌లు లోడ్ అవుతున్నాయి…",
+    p92_coupon_load_error: "అందుబాటులో ఉన్న కూపన్‌లను లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
+    p92_coupon_apply: "వర్తింపజేయండి",
+    p92_coupon_minimum: "ఈ ఆఫర్ కోసం మరో ₹{amount} జోడించండి.",
+    p92_in_stock: "స్టాక్‌లో ఉంది",
+    p92_out_of_stock: "స్టాక్‌లో లేదు",
+    p92_delivery_estimate: "{date} నాటికి డెలివరీ అంచనా",
+    p92_delivery_estimate_at_checkout: "చెక్‌అవుట్‌లో డెలివరీ అంచనాను చూడండి",
+    p92_close_dialog: "డైలాగ్‌ను మూసివేయండి"
+  },
+  kn: {
+    p92_view_coupons: "ಲಭ್ಯವಿರುವ ಕೂಪನ್‌ಗಳನ್ನು ನೋಡಿ",
+    p92_available_coupons: "ಲಭ್ಯವಿರುವ ಕೂಪನ್‌ಗಳು",
+    p92_coupon_empty: "ಈಗ ಯಾವುದೇ ಸಕ್ರಿಯ ಕೂಪನ್‌ಗಳು ಲಭ್ಯವಿಲ್ಲ.",
+    p92_coupon_loading: "ಸಕ್ರಿಯ ಕೂಪನ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…",
+    p92_coupon_load_error: "ಲಭ್ಯವಿರುವ ಕೂಪನ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    p92_coupon_apply: "ಅನ್ವಯಿಸಿ",
+    p92_coupon_minimum: "ಈ ಆಫರ್ ಬಳಸಲು ಇನ್ನೂ ₹{amount} ಸೇರಿಸಿ.",
+    p92_in_stock: "ಸ್ಟಾಕ್‌ನಲ್ಲಿ ಲಭ್ಯವಿದೆ",
+    p92_out_of_stock: "ಸ್ಟಾಕ್‌ನಲ್ಲಿ ಇಲ್ಲ",
+    p92_delivery_estimate: "{date}ರೊಳಗೆ ವಿತರಣೆಯ ಅಂದಾಜು",
+    p92_delivery_estimate_at_checkout: "ಚೆಕ್‌ಔಟ್‌ನಲ್ಲಿ ವಿತರಣೆಯ ಅಂದಾಜು ನೋಡಿ",
+    p92_close_dialog: "ಸಂವಾದವನ್ನು ಮುಚ್ಚಿ"
+  },
+  ml: {
+    p92_view_coupons: "ലഭ്യമായ കൂപ്പണുകൾ കാണുക",
+    p92_available_coupons: "ലഭ്യമായ കൂപ്പണുകൾ",
+    p92_coupon_empty: "ഇപ്പോൾ സജീവമായ കൂപ്പണുകളൊന്നും ലഭ്യമല്ല.",
+    p92_coupon_loading: "സജീവ കൂപ്പണുകൾ ലോഡ് ചെയ്യുന്നു…",
+    p92_coupon_load_error: "ലഭ്യമായ കൂപ്പണുകൾ ലോഡ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.",
+    p92_coupon_apply: "പ്രയോഗിക്കുക",
+    p92_coupon_minimum: "ഈ ഓഫർ ഉപയോഗിക്കാൻ ₹{amount} കൂടി ചേർക്കുക.",
+    p92_in_stock: "സ്റ്റോക്കുണ്ട്",
+    p92_out_of_stock: "സ്റ്റോക്കില്ല",
+    p92_delivery_estimate: "{date}-നകം ഡെലിവറി പ്രതീക്ഷിക്കുന്നു",
+    p92_delivery_estimate_at_checkout: "ചെക്ക്ഔട്ടിൽ ഡെലിവറി സമയം കാണുക",
+    p92_close_dialog: "ഡയലോഗ് അടയ്ക്കുക"
+  },
+  bn: {
+    p92_view_coupons: "উপলভ্য কুপন দেখুন",
+    p92_available_coupons: "উপলভ্য কুপন",
+    p92_coupon_empty: "এই মুহূর্তে কোনো সক্রিয় কুপন উপলভ্য নেই।",
+    p92_coupon_loading: "সক্রিয় কুপন লোড হচ্ছে…",
+    p92_coupon_load_error: "উপলভ্য কুপন লোড করা যায়নি। আবার চেষ্টা করুন।",
+    p92_coupon_apply: "প্রয়োগ করুন",
+    p92_coupon_minimum: "এই অফারটি ব্যবহার করতে আরও ₹{amount} যোগ করুন।",
+    p92_in_stock: "স্টকে আছে",
+    p92_out_of_stock: "স্টকে নেই",
+    p92_delivery_estimate: "{date}-এর মধ্যে ডেলিভারির সম্ভাব্য সময়",
+    p92_delivery_estimate_at_checkout: "চেকআউটে ডেলিভারির সময় দেখুন",
+    p92_close_dialog: "ডায়ালগ বন্ধ করুন"
+  },
+  mr: {
+    p92_view_coupons: "उपलब्ध कूपन पाहा",
+    p92_available_coupons: "उपलब्ध कूपन",
+    p92_coupon_empty: "सध्या कोणतेही सक्रिय कूपन उपलब्ध नाही.",
+    p92_coupon_loading: "सक्रिय कूपन लोड होत आहेत…",
+    p92_coupon_load_error: "उपलब्ध कूपन लोड करता आले नाहीत. पुन्हा प्रयत्न करा.",
+    p92_coupon_apply: "लागू करा",
+    p92_coupon_minimum: "ही ऑफर वापरण्यासाठी आणखी ₹{amount} जोडा.",
+    p92_in_stock: "स्टॉकमध्ये उपलब्ध",
+    p92_out_of_stock: "स्टॉकमध्ये नाही",
+    p92_delivery_estimate: "{date} पर्यंत डिलिव्हरीचा अंदाज",
+    p92_delivery_estimate_at_checkout: "चेकआउटवर डिलिव्हरीचा अंदाज पाहा",
+    p92_close_dialog: "डायलॉग बंद करा"
+  },
+  ur: {
+    p92_view_coupons: "دستیاب کوپن دیکھیں",
+    p92_available_coupons: "دستیاب کوپن",
+    p92_coupon_empty: "اس وقت کوئی فعال کوپن دستیاب نہیں ہے۔",
+    p92_coupon_loading: "فعال کوپن لوڈ ہو رہے ہیں…",
+    p92_coupon_load_error: "دستیاب کوپن لوڈ نہیں ہو سکے۔ دوبارہ کوشش کریں۔",
+    p92_coupon_apply: "لاگو کریں",
+    p92_coupon_minimum: "اس پیشکش کے لیے مزید ₹{amount} شامل کریں۔",
+    p92_in_stock: "اسٹاک میں دستیاب",
+    p92_out_of_stock: "اسٹاک میں نہیں",
+    p92_delivery_estimate: "{date} تک ترسیل کا اندازہ",
+    p92_delivery_estimate_at_checkout: "چیک آؤٹ پر ترسیل کا اندازہ دیکھیں",
+    p92_close_dialog: "ڈائیلاگ بند کریں"
+  },
+  pa: {
+    p92_view_coupons: "ਉਪਲਬਧ ਕੂਪਨ ਵੇਖੋ",
+    p92_available_coupons: "ਉਪਲਬਧ ਕੂਪਨ",
+    p92_coupon_empty: "ਇਸ ਵੇਲੇ ਕੋਈ ਸਰਗਰਮ ਕੂਪਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",
+    p92_coupon_loading: "ਸਰਗਰਮ ਕੂਪਨ ਲੋਡ ਹੋ ਰਹੇ ਹਨ…",
+    p92_coupon_load_error: "ਉਪਲਬਧ ਕੂਪਨ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੇ। ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    p92_coupon_apply: "ਲਾਗੂ ਕਰੋ",
+    p92_coupon_minimum: "ਇਸ ਪੇਸ਼ਕਸ਼ ਲਈ ਹੋਰ ₹{amount} ਜੋੜੋ।",
+    p92_in_stock: "ਸਟਾਕ ਵਿੱਚ ਉਪਲਬਧ",
+    p92_out_of_stock: "ਸਟਾਕ ਵਿੱਚ ਨਹੀਂ",
+    p92_delivery_estimate: "{date} ਤੱਕ ਡਿਲੀਵਰੀ ਦਾ ਅੰਦਾਜ਼ਾ",
+    p92_delivery_estimate_at_checkout: "ਚੈਕਆਉਟ 'ਤੇ ਡਿਲੀਵਰੀ ਦਾ ਅੰਦਾਜ਼ਾ ਵੇਖੋ",
+    p92_close_dialog: "ਡਾਇਲਾਗ ਬੰਦ ਕਰੋ"
+  },
+  gu: {
+    p92_view_coupons: "ઉપલબ્ધ કૂપન જુઓ",
+    p92_available_coupons: "ઉપલબ્ધ કૂપન",
+    p92_coupon_empty: "હાલમાં કોઈ સક્રિય કૂપન ઉપલબ્ધ નથી.",
+    p92_coupon_loading: "સક્રિય કૂપન લોડ થઈ રહ્યાં છે…",
+    p92_coupon_load_error: "ઉપલબ્ધ કૂપન લોડ થઈ શક્યાં નથી. ફરી પ્રયાસ કરો.",
+    p92_coupon_apply: "લાગુ કરો",
+    p92_coupon_minimum: "આ ઑફર માટે વધુ ₹{amount} ઉમેરો.",
+    p92_in_stock: "સ્ટોકમાં ઉપલબ્ધ",
+    p92_out_of_stock: "સ્ટોકમાં નથી",
+    p92_delivery_estimate: "{date} સુધી ડિલિવરીનો અંદાજ",
+    p92_delivery_estimate_at_checkout: "ચેકઆઉટ પર ડિલિવરીનો અંદાજ જુઓ",
+    p92_close_dialog: "ડાયલોગ બંધ કરો"
+  }
+};
+
+if (typeof window !== "undefined") {
+  [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+    if (!dictionarySet) return;
+    Object.keys(PHASE92_CART_CONVERSION_I18N).forEach((lang) => {
+      if (dictionarySet[lang]) Object.assign(dictionarySet[lang], PHASE92_CART_CONVERSION_I18N[lang]);
+    });
+  });
+}
+

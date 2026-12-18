@@ -3392,6 +3392,7 @@ body:has(.cart-main) {
   font-size: 14px !important;
   line-height: 1.4 !important;
   color: #0f1111 !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 .amz-fd-text strong {
@@ -3417,6 +3418,146 @@ body:has(.cart-main) {
   height: 100% !important;
   border-radius: 999px !important;
   transition: width 0.3s ease !important;
+}
+
+.amz-coupon-picker-btn {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: #007185;
+  padding: 2px 0;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.amz-coupon-picker-btn:hover,
+.amz-coupon-picker-btn:focus-visible {
+  color: #c7511f;
+}
+
+.amz-coupon-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(80vh, 640px);
+  padding: 0;
+  border: 1px solid #d5d9d9;
+  border-radius: 12px;
+  color: #0f1111;
+  background: #ffffff;
+  box-shadow: 0 16px 48px rgba(15, 17, 17, 0.24);
+}
+
+.amz-coupon-dialog::backdrop {
+  background: rgba(15, 17, 17, 0.48);
+}
+
+.amz-coupon-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid #e7e7e7;
+}
+
+.amz-coupon-dialog-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.amz-coupon-dialog-close {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d5d9d9;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #0f1111;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.amz-coupon-list {
+  display: grid;
+  gap: 10px;
+  max-height: calc(80vh - 70px);
+  overflow-y: auto;
+  padding: 16px 18px;
+}
+
+.amz-coupon-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 12px;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.amz-coupon-option-code {
+  color: #067d62;
+  font-weight: 700;
+}
+
+.amz-coupon-option-description,
+.amz-coupon-option-note {
+  grid-column: 1;
+  margin: 0;
+  color: #565959;
+  font-size: 0.85rem;
+}
+
+.amz-coupon-option-note {
+  color: #92400e;
+}
+
+.amz-coupon-option-apply {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid #fcd200;
+  border-radius: 18px;
+  background: #ffd814;
+  color: #0f1111;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.amz-coupon-option-apply:disabled {
+  border-color: #d5d9d9;
+  background: #f0f2f2;
+  color: #687078;
+  cursor: not-allowed;
+}
+
+.amz-coupon-list-message {
+  margin: 0;
+  color: #565959;
+  line-height: 1.5;
+}
+
+.amz-coupon-list-message.error {
+  color: #b91c1c;
+}
+
+.cart-item-delivery {
+  display: inline-flex;
+  align-self: flex-start;
+  margin: 2px 0;
+  padding: 3px 7px;
+  border: 1px solid #cfe7d6;
+  border-radius: 5px;
+  background: #f0fdf4;
+  color: #067d62;
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 /* --- Cart Listing Main Container --- */

@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="cart.css" />
   <link rel="stylesheet" href="shared-search.css?v=20260314g" />
 
-  <link rel="stylesheet" href="amazon-theme.css?v=20260411a" />
+  <link rel="stylesheet" href="amazon-theme.css?v=20261220a" />
   <script src="android-compat.js?v=20260410a"></script>
 </head>
 <body class="cart-page">
@@ -39,7 +39,7 @@
   <main class="cart-main">
     <div class="cart-left-col">
       <!-- Amazon India Free Delivery Qualifier Bar -->
-      <div id="freeDeliveryBar" class="amz-free-delivery-bar" hidden>
+      <div id="freeDeliveryBar" class="amz-free-delivery-bar" role="status" aria-live="polite" hidden>
         <div class="amz-fd-qualified" id="fdQualifiedMsg" hidden>
           <svg class="amz-fd-check-icon" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
@@ -134,9 +134,18 @@
           <input id="couponInput" type="text" placeholder="SAVE10" data-i18n-placeholder="p82_promo_placeholder" />
           <button id="applyCouponBtn" type="button" data-i18n="p82_apply">Apply</button>
         </div>
+        <button id="viewAvailableCouponsBtn" class="amz-coupon-picker-btn" type="button" aria-haspopup="dialog" aria-controls="availableCouponsDialog" data-i18n="p92_view_coupons">View Available Coupons</button>
         <p id="couponMessage" class="coupon-message"></p>
         <button id="removeCouponBtn" type="button" class="remove-coupon-btn" hidden data-i18n="p82_remove_coupon">Remove coupon</button>
       </div>
+
+      <dialog id="availableCouponsDialog" class="amz-coupon-dialog" aria-labelledby="availableCouponsTitle">
+        <div class="amz-coupon-dialog-head">
+          <h2 id="availableCouponsTitle" data-i18n="p92_available_coupons">Available Coupons</h2>
+          <button id="closeAvailableCouponsBtn" class="amz-coupon-dialog-close" type="button"><span aria-hidden="true">×</span><span class="sr-only" data-i18n="p92_close_dialog">Close dialog</span></button>
+        </div>
+        <div id="availableCouponsList" class="amz-coupon-list" aria-live="polite" aria-busy="false"></div>
+      </dialog>
 
       <div id="orderSummaryBlock" class="amz-order-summary-block">
         <hr />
@@ -200,7 +209,7 @@
   <script src="auth-state.js"></script>
   <script src="shared-search.js?v=20260314g"></script>
   <script src="warranty.js"></script>
-  <script src="cart.js"></script>
+  <script src="cart.js?v=20261220a"></script>
   <script src="footer.js"></script>
 </body>
 </html>

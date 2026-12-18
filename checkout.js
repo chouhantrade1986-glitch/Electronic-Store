@@ -478,6 +478,10 @@ const couponInput = document.getElementById("couponInput");
 const applyCouponBtn = document.getElementById("applyCouponBtn");
 const couponMessage = document.getElementById("couponMessage");
 const removeCouponBtn = document.getElementById("removeCouponBtn");
+const viewAvailableCouponsBtn = document.getElementById("viewAvailableCouponsBtn");
+const availableCouponsDialog = document.getElementById("availableCouponsDialog");
+const availableCouponsList = document.getElementById("availableCouponsList");
+const closeAvailableCouponsBtn = document.getElementById("closeAvailableCouponsBtn");
 const discountRow = document.getElementById("discountRow");
 const discountValue = document.getElementById("discountValue");
 // Phase 85: loyalty points widget + summary row
@@ -1280,6 +1284,110 @@ async function requestServerCouponValidation(code, rows, shipping) {
   } catch (error) {
     return null;
   }
+}
+
+async function requestAvailableCoupons() {
+    const apiBase = await resolveApiBaseUrl();
+    const response = await fetch(`${apiBase}/coupons`, {
+      headers: { Accept: "application/json" }
+    });
+    if (!response.ok) {
+      throw new Error(`Available coupons request failed with status ${response.status}.`);
+    }
+    const data = await response.json();
+    if (!data || !Array.isArray(data.coupons)) {
+      throw new Error("Available coupons response was invalid.");
+    }
+    const now = Date.now();
+    return data.coupons.filter((coupon) => {
+      if (!coupon || coupon.active === false || !String(coupon.code || "").trim()) return false;
+      const expiresAt = coupon.expiresAt ? Date.parse(coupon.expiresAt) : NaN;
+      const usageLimit = Number(coupon.usageLimit);
+      return (!Number.isFinite(expiresAt) || expiresAt > now)
+        && (!Number.isFinite(usageLimit) || usageLimit <= 0 || Number(coupon.usedCount || 0) < usageLimit);
+    });
+  }
+
+function renderAvailableCoupons(coupons) {
+    if (!availableCouponsList) return;
+    availableCouponsList.replaceChildren();
+    const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+    const t = window.EM_TRANSLATIONS?.[currentLang] || window.EM_TRANSLATIONS?.en || {};
+    const subtotal = currentCheckoutRows.reduce((sum, row) => sum + Number(row.price || 0) * Number(row.quantity || 0), 0);
+
+    if (!coupons.length) {
+      const emptyMessage = document.createElement("p");
+      emptyMessage.className = "amz-coupon-list-message";
+      emptyMessage.textContent = t.p92_coupon_empty || "No active coupons are available right now.";
+      availableCouponsList.appendChild(emptyMessage);
+      return;
+    }
+
+    coupons.forEach((coupon) => {
+      const minAmount = Math.max(0, Number(coupon.minOrderAmount ?? coupon.minSubtotal) || 0);
+      const eligible = subtotal >= minAmount;
+      const option = document.createElement("article");
+      option.className = "amz-coupon-option";
+      const code = document.createElement("strong");
+      code.className = "amz-coupon-option-code";
+      code.textContent = String(coupon.code || "").trim().toUpperCase();
+      const description = document.createElement("p");
+      description.className = "amz-coupon-option-description";
+      description.textContent = String(coupon.description || coupon.label || "");
+      option.append(code, description);
+
+      if (!eligible) {
+        const note = document.createElement("p");
+        note.className = "amz-coupon-option-note";
+        note.textContent = (t.p92_coupon_minimum || "Add {amount} more to use this offer.")
+          .replace("{amount}", money(minAmount - subtotal));
+        option.appendChild(note);
+      }
+
+      const applyButton = document.createElement("button");
+      applyButton.className = "amz-coupon-option-apply";
+      applyButton.type = "button";
+      applyButton.textContent = t.p92_coupon_apply || "Apply";
+      applyButton.disabled = !eligible;
+      applyButton.setAttribute("aria-label", `${t.p92_coupon_apply || "Apply"} ${code.textContent}`);
+      applyButton.addEventListener("click", () => {
+        if (couponInput) couponInput.value = code.textContent;
+        if (availableCouponsDialog && typeof availableCouponsDialog.close === "function") {
+          availableCouponsDialog.close();
+        }
+        if (applyCouponBtn) applyCouponBtn.click();
+      });
+      option.appendChild(applyButton);
+      availableCouponsList.appendChild(option);
+    });
+  }
+
+async function openAvailableCoupons() {
+    if (!availableCouponsDialog || !availableCouponsList) return;
+    if (typeof availableCouponsDialog.showModal === "function") {
+      if (!availableCouponsDialog.open) availableCouponsDialog.showModal();
+    } else {
+      availableCouponsDialog.setAttribute("open", "");
+    }
+    const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+    const t = window.EM_TRANSLATIONS?.[currentLang] || window.EM_TRANSLATIONS?.en || {};
+    availableCouponsList.setAttribute("aria-busy", "true");
+    availableCouponsList.innerHTML = "";
+    const loadingMessage = document.createElement("p");
+    loadingMessage.className = "amz-coupon-list-message";
+    loadingMessage.textContent = t.p92_coupon_loading || "Loading active coupons…";
+    availableCouponsList.appendChild(loadingMessage);
+    try {
+      renderAvailableCoupons(await requestAvailableCoupons());
+    } catch (error) {
+      const errorMessage = document.createElement("p");
+      errorMessage.className = "amz-coupon-list-message error";
+      errorMessage.setAttribute("role", "alert");
+      errorMessage.textContent = t.p92_coupon_load_error || "Available coupons could not be loaded. Please try again.";
+      availableCouponsList.replaceChildren(errorMessage);
+    } finally {
+      availableCouponsList.setAttribute("aria-busy", "false");
+    }
 }
 
 function resolveCouponWithServerState(couponState, baseCoupon, subtotal, shipping) {
@@ -3097,6 +3205,17 @@ if (applyCouponBtn) {
     } finally {
       applyCouponBtn.disabled = false;
     }
+  });
+}
+
+if (viewAvailableCouponsBtn) {
+  viewAvailableCouponsBtn.addEventListener("click", openAvailableCoupons);
+}
+
+if (closeAvailableCouponsBtn && availableCouponsDialog) {
+  closeAvailableCouponsBtn.addEventListener("click", () => availableCouponsDialog.close());
+  availableCouponsDialog.addEventListener("click", (event) => {
+    if (event.target === availableCouponsDialog) availableCouponsDialog.close();
   });
 }
 
