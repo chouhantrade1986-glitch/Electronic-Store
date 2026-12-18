@@ -1,6 +1,6 @@
 ﻿{
     "baselineType":  "ui-visual",
-    "generatedAt":  "2026-12-17T19:31:33Z",
+    "generatedAt":  "2026-12-18T02:12:04Z",
     "sourceDir":  "C:\\Users\\Lenovo E530\\Documents\\GitHub\\Electronic-Store\\qa-reports\\ui",
     "destinationDir":  "C:\\Users\\Lenovo E530\\Documents\\GitHub\\Electronic-Store\\qa-baselines\\ui",
     "files":  [
@@ -36,8 +36,8 @@
                   },
                   {
                       "name":  "qa-phase52-pdp-reviews.png",
-                      "bytes":  440024,
-                      "sha256":  "59D3A1A80F592C59AD68426EC29BAE6FF26CDDDA22308BA896AB18FFF279AEA7"
+                      "bytes":  464198,
+                      "sha256":  "24F02C295920BBE3C066F7BBF80865E75D00B537A92088DAE68297164856EF17"
                   },
                   {
                       "name":  "qa-phase52-coupons.png",
