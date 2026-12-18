@@ -68,28 +68,77 @@ test("updateAfterSalesCase enforces type-specific statuses", () => {
   assert.ok(caseItem.timeline.length >= 1);
 });
 
-test("canCustomerRequestAfterSalesForOrder only allows paid or authorized non-cancelled orders", () => {
+test("canCustomerRequestAfterSalesForOrder enforces the seven-day delivered-order return window", () => {
+  const now = new Date("2026-12-18T12:00:00.000Z");
   assert.equal(canCustomerRequestAfterSalesForOrder({
-    id: "paid-order",
-    status: "processing",
-    paymentStatus: "paid"
-  }), true);
-
-  assert.equal(canCustomerRequestAfterSalesForOrder({
-    id: "cod-order",
+    id: "recent-delivered-order",
     status: "delivered",
-    paymentStatus: "authorized"
-  }), true);
+    paymentStatus: "paid",
+    deliveredAt: "2026-12-12T12:00:00.000Z"
+  }, now), true);
 
   assert.equal(canCustomerRequestAfterSalesForOrder({
-    id: "pending-order",
+    id: "last-day-order",
+    status: "delivered",
+    paymentStatus: "authorized",
+    deliveredAt: "2026-12-11T12:00:00.000Z"
+  }, now), true);
+
+  assert.equal(canCustomerRequestAfterSalesForOrder({
+    id: "expired-delivered-order",
+    status: "delivered",
+    paymentStatus: "paid",
+    deliveredAt: "2026-12-11T11:59:59.999Z"
+  }, now), false);
+
+  assert.equal(canCustomerRequestAfterSalesForOrder({
+    id: "not-yet-delivered-order",
     status: "processing",
-    paymentStatus: "pending"
-  }), false);
+    paymentStatus: "paid",
+    createdAt: "2026-12-18T11:00:00.000Z"
+  }, now), false);
+
+  assert.equal(canCustomerRequestAfterSalesForOrder({
+    id: "undated-delivered-order",
+    status: "delivered",
+    paymentStatus: "paid"
+  }, now), false);
+
+  assert.equal(canCustomerRequestAfterSalesForOrder({
+    id: "future-delivered-order",
+    status: "delivered",
+    paymentStatus: "paid",
+    deliveredAt: "2026-12-19T12:00:00.000Z"
+  }, now), false);
+
+  assert.equal(canCustomerRequestAfterSalesForOrder({
+    id: "unpaid-delivered-order",
+    status: "delivered",
+    paymentStatus: "pending",
+    deliveredAt: "2026-12-17T12:00:00.000Z"
+  }, now), false);
 
   assert.equal(canCustomerRequestAfterSalesForOrder({
     id: "cancelled-order",
     status: "cancelled",
-    paymentStatus: "paid"
-  }), false);
+    paymentStatus: "paid",
+    deliveredAt: "2026-12-17T12:00:00.000Z"
+  }, now), false);
+});
+
+test("legacy delivered orders use their order timestamp as a bounded return-window fallback", () => {
+  const now = new Date("2026-12-18T12:00:00.000Z");
+  assert.equal(canCustomerRequestAfterSalesForOrder({
+    id: "recent-legacy-order",
+    status: "delivered",
+    paymentStatus: "paid",
+    createdAt: "2026-12-17T12:00:00.000Z"
+  }, now), true);
+
+  assert.equal(canCustomerRequestAfterSalesForOrder({
+    id: "old-legacy-order",
+    status: "delivered",
+    paymentStatus: "paid",
+    createdAt: "2026-12-01T12:00:00.000Z"
+  }, now), false);
 });

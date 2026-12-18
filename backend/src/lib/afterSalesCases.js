@@ -164,14 +164,48 @@ function isFinalAfterSalesStatus(status) {
   return FINAL_AFTER_SALES_STATUSES.has(String(status || "").trim().toLowerCase());
 }
 
-function canCustomerRequestAfterSalesForOrder(order) {
+function resolveDeliveredWindowTimestamp(order) {
+  const source = order && typeof order === "object" ? order : {};
+  if (source.deliveredAt) {
+    return source.deliveredAt;
+  }
+  const trackingEvents = Array.isArray(source.trackingEvents) ? source.trackingEvents : [];
+  const deliveredTrackingEvent = trackingEvents.find(
+    (entry) => String(entry && entry.status || "").trim().toLowerCase() === "delivered" && (entry.at || entry.timestamp)
+  );
+  if (deliveredTrackingEvent) {
+    return deliveredTrackingEvent.at || deliveredTrackingEvent.timestamp;
+  }
+  const statusHistory = Array.isArray(source.statusHistory) ? source.statusHistory : [];
+  const deliveredHistoryEvent = statusHistory.find(
+    (entry) => String(entry && entry.status || "").trim().toLowerCase() === "delivered" && (entry.at || entry.timestamp)
+  );
+  if (deliveredHistoryEvent) {
+    return deliveredHistoryEvent.at || deliveredHistoryEvent.timestamp;
+  }
+  return source.createdAt || source.orderedAt || "";
+}
+
+function canCustomerRequestAfterSalesForOrder(order, now = new Date()) {
   const source = order && typeof order === "object" ? order : {};
   const status = String(source.status || "").trim().toLowerCase();
   const paymentStatus = String(source.paymentStatus || "").trim().toLowerCase();
-  if (!source.id || status === "cancelled") {
+  if (!source.id || status !== "delivered") {
     return false;
   }
-  return paymentStatus === "paid" || paymentStatus === "authorized";
+  if (paymentStatus !== "paid" && paymentStatus !== "authorized") {
+    return false;
+  }
+  const anchorRaw = resolveDeliveredWindowTimestamp(source);
+  const anchorMs = Date.parse(String(anchorRaw || ""));
+  const nowMs = now instanceof Date ? now.getTime() : Date.parse(String(now || ""));
+  if (!Number.isFinite(anchorMs) || !Number.isFinite(nowMs)) {
+    return false;
+  }
+  if (anchorMs > nowMs) {
+    return false;
+  }
+  return (nowMs - anchorMs) <= (7 * 24 * 60 * 60 * 1000);
 }
 
 function getOpenAfterSalesCaseForOrder(db, orderId) {

@@ -518,6 +518,15 @@ function formatAmountInWords(amount) {
   return `Rupees ${rupeeWords} and ${numberToWordsUnder1000(paise)} Paise Only`;
 }
 
+function calculateInvoiceTaxSplit(taxAmount, sameState) {
+  const numericTax = Number(taxAmount || 0);
+  if (sameState) {
+    const half = numericTax / 2;
+    return { cgstAmount: half, sgstAmount: half, igstAmount: 0 };
+  }
+  return { cgstAmount: 0, sgstAmount: 0, igstAmount: numericTax };
+}
+
 function render(order) {
   const profile = readProfile() || {};
   const session = readSession() || {};
@@ -634,9 +643,11 @@ function render(order) {
     const cgstRate = sameState ? (itemRate / 2) : 0;
     const sgstRate = sameState ? (itemRate / 2) : 0;
     const igstRate = sameState ? 0 : itemRate;
-    const cgstAmt = sameState ? itemTax / 2 : 0;
-    const sgstAmt = sameState ? itemTax / 2 : 0;
-    const igstAmt = sameState ? 0 : itemTax;
+    const {
+      cgstAmount: cgstAmt,
+      sgstAmount: sgstAmt,
+      igstAmount: igstAmt
+    } = calculateInvoiceTaxSplit(itemTax, sameState);
     totalCgst += cgstAmt;
     totalSgst += sgstAmt;
     totalIgst += igstAmt;

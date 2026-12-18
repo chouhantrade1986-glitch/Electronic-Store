@@ -1244,6 +1244,9 @@ router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
       } else {
         currentOrder.statusHistory = withNormalizedOrderStatusHistory(currentOrder).statusHistory;
       }
+      if (status === "delivered" && !currentOrder.deliveredAt) {
+        currentOrder.deliveredAt = at;
+      }
 
       const event = buildTrackingEvent({
         status,
@@ -1427,6 +1430,9 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
         currentOrder.statusHistory = appendOrderStatusEvent(currentOrder, status);
       } else {
         currentOrder.statusHistory = withNormalizedOrderStatusHistory(currentOrder).statusHistory;
+      }
+      if (status === "delivered" && !currentOrder.deliveredAt) {
+        currentOrder.deliveredAt = new Date().toISOString();
       }
 
       if (currentPreviousStatus !== "cancelled" && status === "cancelled") {

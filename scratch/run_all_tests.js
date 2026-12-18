@@ -103,6 +103,9 @@ if (!files.includes('test-amazon-phase92.js')) {
 if (!files.includes('test-amazon-phase93.js')) {
   throw new Error('Phase 93 visual search and product quick-filter contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase94.js')) {
+  throw new Error('Phase 94 order tracking, GST invoice, and return wizard contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

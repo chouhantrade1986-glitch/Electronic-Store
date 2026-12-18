@@ -1,4 +1,4 @@
-﻿.orders-main {
+.orders-main {
   width: min(1200px, 95vw);
   margin: 22px auto 30px;
 }
@@ -1139,6 +1139,236 @@ html[dir="rtl"] .orders-main .order-actions {
   margin-top: 14px;
 }
 
+.p94-order-stepper {
+  margin: 12px 18px 4px;
+  padding: 12px 14px;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  background: #f8fafb;
+}
+
+.p94-order-stepper.is-detailed {
+  margin: 0 0 16px;
+}
+
+.p94-stepper-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.p94-stepper-title {
+  font-size: 13px;
+  color: #0f1111;
+}
+
+.p94-stepper-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.p94-stepper-status.is-cancelled {
+  background: #fce8e6;
+  color: #b12704;
+  border: 1px solid #f5c2c7;
+}
+
+.p94-stepper-status.is-returned {
+  background: #e6f4ea;
+  color: #067d62;
+  border: 1px solid #b7dfcc;
+}
+
+.p94-stepper-track {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.p94-step-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #565959;
+  position: relative;
+}
+
+.p94-step-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid #cbd2d9;
+  background: #ffffff;
+  color: #565959;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.p94-step-item.is-done {
+  color: #0f1111;
+  font-weight: 600;
+}
+
+.p94-step-item.is-done .p94-step-dot {
+  border-color: #067d62;
+  background: #067d62;
+  color: #ffffff;
+}
+
+.p94-step-item.is-current .p94-step-dot {
+  box-shadow: 0 0 0 3px rgba(6, 125, 98, 0.2);
+}
+
+.p94-step-item.is-cancelled .p94-step-dot {
+  border-color: #f5c2c7;
+  color: #b12704;
+}
+
+.p94-stepper-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #d5d9d9;
+  font-size: 12px;
+  color: #565959;
+}
+
+.p94-stepper-meta code {
+  background: #eef3f4;
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: #0f1111;
+}
+
+.p94-return-open {
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f1111;
+  cursor: pointer;
+}
+
+.p94-return-open:hover {
+  background: #f7fafa;
+  border-color: #007185;
+}
+
+dialog.p94-return-dialog {
+  border: 1px solid #d5d9d9;
+  border-radius: 10px;
+  padding: 18px 20px;
+  width: min(520px, calc(100vw - 24px));
+  max-width: 100%;
+  box-shadow: 0 18px 40px rgba(15, 17, 17, 0.25);
+  background: #ffffff;
+  color: #0f1111;
+}
+
+dialog.p94-return-dialog::backdrop {
+  background: rgba(15, 17, 17, 0.55);
+}
+
+.p94-return-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.p94-return-dialog-head h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+.p94-return-window-note {
+  margin: 0;
+  font-size: 12px;
+  color: #067d62;
+  font-weight: 600;
+}
+
+.p94-return-form {
+  display: grid;
+  gap: 12px;
+}
+
+.p94-return-field {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.p94-return-label {
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.p94-return-type-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.p94-radio-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  cursor: pointer;
+  background: #f8fafb;
+}
+
+.p94-return-form select,
+.p94-return-form input[type="text"],
+.p94-return-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #888c8c;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.p94-return-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  color: #33383b;
+}
+
+.p94-return-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
 @media (max-width: 640px) {
   .p81-courier-grid {
     grid-template-columns: 1fr;
@@ -1147,5 +1377,19 @@ html[dir="rtl"] .orders-main .order-actions {
   .p81-progress-steps {
     grid-template-columns: repeat(5, minmax(46px, 1fr));
     overflow-x: auto;
+  }
+
+  .p94-order-stepper {
+    margin: 10px 12px 4px;
+    padding: 10px;
+  }
+
+  .p94-stepper-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 6px;
+  }
+
+  .p94-return-type-options {
+    grid-template-columns: 1fr;
   }
 }

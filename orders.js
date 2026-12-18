@@ -107,6 +107,26 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+function refreshOrderTranslations() {
+  let lang = "en";
+  try {
+    lang = String(
+      localStorage.getItem("electromart_lang_v1")
+      || localStorage.getItem("electromart_lang")
+      || "en"
+    ).trim().toLowerCase() || "en";
+  } catch (error) {
+    lang = "en";
+  }
+  if (window.EM_I18N && typeof window.EM_I18N.updateAllTranslations === "function") {
+    window.EM_I18N.updateAllTranslations();
+  } else if (typeof window.applyTranslations === "function") {
+    window.applyTranslations(lang);
+  } else if (typeof window.applyFullPageTranslation === "function") {
+    window.applyFullPageTranslation(lang);
+  }
+}
+
 function normalizeAfterSalesCaseView(item) {
   const source = item && typeof item === "object" ? item : {};
   const timeline = Array.isArray(source.timeline) ? source.timeline : [];
@@ -1029,7 +1049,7 @@ async function resumePendingPayment(orderId) {
 async function submitAfterSalesRequest(orderId, form) {
   const session = getSessionOrRedirect();
   if (!session) {
-    return;
+    return false;
   }
   const order = orders.find((item) => item.id === orderId);
   if (!order) {
@@ -1038,7 +1058,7 @@ async function submitAfterSalesRequest(orderId, form) {
       message: "Order not found. Refresh the page and try again.",
       tone: "error"
     });
-    return;
+    return false;
   }
   if (!order.canRequestAfterSales) {
     showOrderToast({
@@ -1047,11 +1067,12 @@ async function submitAfterSalesRequest(orderId, form) {
       tone: "warning"
     });
     await fetchOrders();
-    return;
+    return false;
   }
 
   const formData = new FormData(form);
   const submitButton = form.querySelector("button[type='submit']");
+  const originalSubmitLabel = submitButton ? submitButton.textContent : "";
   if (submitButton) {
     submitButton.disabled = true;
     submitButton.textContent = "Submitting...";
@@ -1087,7 +1108,7 @@ async function submitAfterSalesRequest(orderId, form) {
         message: "Return verification was not completed because no OTP was entered.",
         tone: "warning"
       });
-      return;
+      return false;
     }
     payload.returnOtpChallengeId = String(otpResult.challengeId || "");
     payload.returnOtpCode = String(returnOtp).trim();
@@ -1100,16 +1121,18 @@ async function submitAfterSalesRequest(orderId, form) {
       message: `${String(result.message || "Your request has been submitted.").trim()} ${buildAfterSalesOutcomeText(result)}`.trim(),
       tone: "success"
     });
+    return true;
   } catch (error) {
     showOrderToast({
       title: "Request failed",
       message: error.message || "Unable to submit your request.",
       tone: "error"
     });
+    return false;
   } finally {
     if (submitButton) {
       submitButton.disabled = false;
-      submitButton.textContent = "Submit Request";
+      submitButton.textContent = originalSubmitLabel || "Submit Request";
     }
   }
 }
@@ -1274,6 +1297,208 @@ const P81_PROGRESS_PERCENT = {
   delivered: 100,
   cancelled: 0
 };
+
+const P94_ORDER_STEPS = [
+  { key: "processing", label: "Ordered", i18nKey: "p94_step_ordered" },
+  { key: "packed", label: "Packed", i18nKey: "p94_step_packed" },
+  { key: "shipped", label: "Shipped", i18nKey: "p94_step_shipped" },
+  { key: "out_for_delivery", label: "Out for delivery", i18nKey: "p94_step_out_for_delivery" },
+  { key: "delivered", label: "Delivered", i18nKey: "p94_step_delivered" }
+];
+
+function getP94ShipmentState(order) {
+  const source = order && typeof order === "object" ? order : {};
+  const rawStatusText = String(source.status || "").trim().toLowerCase();
+  const normalized = normalizeShipmentStatusKey(source.shipmentStatus || rawStatusText || "processing");
+  const cancelled = normalized === "cancelled";
+  const cases = Array.isArray(source.afterSalesCases) ? source.afterSalesCases : [];
+  const returned = Boolean(
+    source.returnInitiated
+    || rawStatusText === "return_initiated"
+    || rawStatusText === "pickup_scheduled"
+    || cases.some((entry) => {
+      const type = String(entry && entry.type || "").toLowerCase();
+      const status = String(entry && entry.status || "").toLowerCase();
+      return ["return", "exchange", "refund"].includes(type) && status !== "rejected" && status !== "cancelled";
+    })
+  );
+  const resolvedKey = normalized || (returned ? "delivered" : "processing");
+  const stepIndex = P94_ORDER_STEPS.findIndex((step) => step.key === resolvedKey);
+  return {
+    status: resolvedKey,
+    activeIndex: cancelled ? -1 : (stepIndex >= 0 ? stepIndex : 0),
+    cancelled,
+    returned
+  };
+}
+
+function renderP94ShipmentStepper(order, options = {}) {
+  const compact = Boolean(options && options.compact);
+  const state = getP94ShipmentState(order);
+  const courierName = order.courierName || order.courier || (order.tracking && order.tracking.carrier) || "ElectroMart Logistics";
+  const trackingNumber = order.trackingNumber || order.awb || (order.tracking && order.tracking.trackingId) || `EM-${String(order.id || "0000").slice(-8).toUpperCase()}`;
+  const etaText = state.cancelled
+    ? "Cancelled"
+    : (order.estimatedDelivery || (order.tracking && order.tracking.eta) || (state.activeIndex >= 4 ? "Delivered" : "Within 2-4 business days"));
+
+  const statusTag = state.cancelled
+    ? `<span class="p94-stepper-status is-cancelled" data-i18n="p94_status_cancelled">Cancelled</span>`
+    : (state.returned
+      ? `<span class="p94-stepper-status is-returned" data-i18n="p94_status_returned">Return / Replacement Initiated</span>`
+      : "");
+
+  const stepsHtml = P94_ORDER_STEPS.map((step, index) => {
+    const isCompleted = !state.cancelled && index <= state.activeIndex;
+    const isCurrent = !state.cancelled && index === state.activeIndex;
+    const cls = state.cancelled
+      ? "p94-step-item is-cancelled"
+      : `p94-step-item${isCompleted ? " is-done" : ""}${isCurrent ? " is-current" : ""}`;
+    return `
+      <li class="${cls}">
+        <span class="p94-step-dot" aria-hidden="true">${isCompleted ? "&#10003;" : index + 1}</span>
+        <span class="p94-step-label" data-i18n="${step.i18nKey}">${escapeHtml(step.label)}</span>
+      </li>
+    `;
+  }).join("");
+
+  return `
+    <section class="p94-order-stepper ${compact ? "is-compact" : "is-detailed"}" aria-label="Order tracking timeline">
+      <div class="p94-stepper-head">
+        <strong class="p94-stepper-title" data-i18n="p94_order_tracking">Order Tracking Timeline</strong>
+        ${statusTag}
+      </div>
+      <ol class="p94-stepper-track">${stepsHtml}</ol>
+      <div class="p94-stepper-meta">
+        <span><span data-i18n="p94_courier">Courier</span>: <strong>${escapeHtml(courierName)}</strong></span>
+        <span><span data-i18n="p94_tracking_number">Tracking #</span>: <code>${escapeHtml(trackingNumber)}</code></span>
+        <span><span data-i18n="p94_estimated_delivery">Est. Delivery</span>: <strong>${escapeHtml(etaText)}</strong></span>
+      </div>
+    </section>
+  `;
+}
+
+function ensureP94ReturnDialog() {
+  let dialog = document.querySelector("dialog.p94-return-dialog");
+  if (dialog) {
+    return dialog;
+  }
+  const host = document.createElement("div");
+  host.innerHTML = `
+    <dialog class="p94-return-dialog" aria-labelledby="p94ReturnDialogTitle">
+      <div class="p94-return-dialog-head">
+        <div>
+          <h3 id="p94ReturnDialogTitle" data-i18n="p94_return_title">7-Day Return / Replacement Wizard</h3>
+          <p class="p94-return-window-note" data-i18n="p94_return_window">Eligible within 7 days of delivery with Open-Box serial &amp; seal verification.</p>
+        </div>
+        <button type="button" class="p94-return-close" aria-label="Close">&times;</button>
+      </div>
+      <form class="p94-return-form" data-order-id="">
+        <input type="hidden" name="refundAmount" value="">
+        <div class="p94-return-field">
+          <span class="p94-return-label" data-i18n="p94_request_type">Request Type</span>
+          <div class="p94-return-type-options">
+            <label class="p94-radio-card">
+              <input type="radio" name="type" value="exchange" checked>
+              <span data-i18n="p94_replacement">Replacement</span>
+            </label>
+            <label class="p94-radio-card">
+              <input type="radio" name="type" value="return">
+              <span data-i18n="p94_refund_return">Return &amp; Refund</span>
+            </label>
+          </div>
+        </div>
+        <label class="p94-return-field">
+          <span class="p94-return-label" data-i18n="p94_reason">Reason</span>
+          <select name="reason" required>
+            <option value="defective" data-i18n="p94_reason_defective">Defective or not working</option>
+            <option value="damaged" data-i18n="p94_reason_damaged">Damaged package or hardware</option>
+            <option value="wrong_item" data-i18n="p94_reason_wrong_item">Wrong item delivered</option>
+            <option value="not_as_described" data-i18n="p94_reason_performance">Performance or specification issue</option>
+          </select>
+        </label>
+        <label class="p94-return-field">
+          <span class="p94-return-label" data-i18n="p94_serial_number">Serial Number / IMEI</span>
+          <input type="text" name="serialNumber" required placeholder="Enter device Serial / IMEI">
+        </label>
+        <label class="p94-return-field">
+          <span class="p94-return-label" data-i18n="p94_comment">Additional Details</span>
+          <textarea name="note" rows="3" required placeholder="Describe the issue in detail..."></textarea>
+        </label>
+        <label class="p94-return-checkbox">
+          <input type="checkbox" name="sealIntact" value="true" checked>
+          <span data-i18n="p94_seal_intact">Original box, accessories, and packaging are intact</span>
+        </label>
+        <label class="p94-return-checkbox">
+          <input type="checkbox" name="tamperSealAccepted" value="true" required>
+          <span data-i18n="p94_return_declaration">I confirm the ElectroMart Open-Box serial &amp; tamper seal matches my delivered order.</span>
+        </label>
+        <div class="p94-return-actions">
+          <button type="button" class="p94-return-close secondary-pill-btn" data-i18n="p94_close">Close</button>
+          <button type="submit" class="primary" data-i18n="p94_submit_request">Submit Request</button>
+        </div>
+      </form>
+    </dialog>
+  `;
+  dialog = host.firstElementChild;
+  document.body.appendChild(dialog);
+
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog || event.target.closest(".p94-return-close")) {
+      if (typeof dialog.close === "function") {
+        dialog.close();
+      } else {
+        dialog.removeAttribute("open");
+      }
+    }
+  });
+
+  const wizardForm = dialog.querySelector(".p94-return-form");
+  if (wizardForm) {
+    wizardForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const targetOrderId = String(wizardForm.getAttribute("data-order-id") || "").trim();
+      if (!targetOrderId) {
+        return;
+      }
+      const submitted = await submitAfterSalesRequest(targetOrderId, wizardForm);
+      if (submitted) {
+        if (typeof dialog.close === "function") {
+          dialog.close();
+        } else {
+          dialog.removeAttribute("open");
+        }
+      }
+    });
+  }
+  return dialog;
+}
+
+function openP94ReturnDialog(orderId) {
+  const order = orders.find((item) => item.id === orderId);
+  if (!order) {
+    return;
+  }
+  const dialog = ensureP94ReturnDialog();
+  const form = dialog.querySelector(".p94-return-form");
+  if (form) {
+    form.reset();
+    form.setAttribute("data-order-id", order.id);
+    const refundInput = form.querySelector("input[name='refundAmount']");
+    if (refundInput) {
+      refundInput.value = String(order.total || 0);
+    }
+    const sealInput = form.querySelector("input[name='sealIntact']");
+    if (sealInput) {
+      sealInput.checked = true;
+    }
+  }
+  refreshOrderTranslations();
+  if (typeof dialog.showModal === "function") {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "open");
+  }
+}
 
 function normalizeShipmentStatusKey(value) {
   const raw = String(value || "").trim().toLowerCase();
@@ -1848,6 +2073,8 @@ function openOrderDetailsModal(orderId) {
       </div>
     </div>
 
+    ${renderP94ShipmentStepper(order)}
+
     <div class="amz-modal-grid">
       <div class="amz-modal-section">
         <h4 data-i18n="order_items_label">Items in this order</h4>
@@ -1904,7 +2131,7 @@ function openOrderDetailsModal(orderId) {
   `;
 
   modal.removeAttribute("hidden");
-  window.EM_I18N?.updateAllTranslations?.() || window.applyTranslations?.();
+  refreshOrderTranslations();
 }
 
 function closeOrderDetailsModal() {
@@ -2039,6 +2266,7 @@ function orderCard(order) {
         <div class="order-actions">
           ${canResumePayment ? `<button type="button" class="primary resume-payment-btn" data-id="${order.id}">Resume Payment</button>` : ""}
           <a href="tracking.html?orderId=${encodeURIComponent(order.id)}" class="primary track-btn" data-id="${order.id}" data-i18n="track_package">Track package</a>
+          ${order.canRequestAfterSales && isDelivered ? `<button type="button" class="p94-return-open" data-order-id="${escapeHtml(order.id)}" data-i18n="p94_return_action">Return / Replace (7-Day)</button>` : ""}
           <a href="returns.html?orderId=${encodeURIComponent(order.id)}" class="after-sales-btn" data-id="${order.id}" data-i18n="return_or_replace">${isReturnInitiated ? "Return / Replacement Details" : (order.afterSalesCases && order.afterSalesCases.length ? "View Request" : "Return or replace items")}</a>
           ${canCancelOrder ? `<button type="button" class="cancel-order-btn" data-id="${order.id}" data-i18n="cancel_order">Cancel Order</button>` : ""}
           <button type="button" class="secondary-pill-btn write-review-btn" data-id="${order.id}" data-product-id="${escapeHtml(firstProductId)}" data-i18n="write_review">Write a product review</button>
@@ -2047,6 +2275,7 @@ function orderCard(order) {
           ${hasProtectionPlan ? `<a href="warranty.html?orderId=${encodeURIComponent(order.id)}" class="secondary-pill-btn" data-i18n="warranty_certificate">Download Warranty Certificate</a><a href="warranty.html?orderId=${encodeURIComponent(order.id)}#claimWizardForm" class="secondary-pill-btn" data-i18n="claim_protection">Claim Protection</a>` : ""}
         </div>
       </div>
+      ${renderP94ShipmentStepper(order, { compact: true })}
       ${trackingPanel(order)}
       ${afterSalesPanel(order)}
     </article>
@@ -2109,13 +2338,13 @@ function renderOrders(list) {
       </div>
     `;
     ordersMeta.textContent = "Showing 0 orders";
-    window.EM_I18N?.updateAllTranslations?.() || window.applyTranslations?.();
+    refreshOrderTranslations();
     return;
   }
 
   ordersGrid.innerHTML = list.map(orderCard).join("");
   ordersMeta.textContent = `Showing ${list.length} orders`;
-  window.EM_I18N?.updateAllTranslations?.() || window.applyTranslations?.();
+  refreshOrderTranslations();
 }
 
 function filterOrders() {
@@ -2309,6 +2538,15 @@ ordersGrid.addEventListener("click", async (event) => {
     const orderId = String(p81InvoiceBtn.getAttribute("data-order-id") || "").trim();
     if (orderId) {
       window.open(`invoice.html?orderId=${encodeURIComponent(orderId)}&print=1`, "_blank", "noopener");
+    }
+    return;
+  }
+
+  const p94ReturnBtn = event.target.closest(".p94-return-open");
+  if (p94ReturnBtn) {
+    const orderId = String(p94ReturnBtn.getAttribute("data-order-id") || "").trim();
+    if (orderId) {
+      openP94ReturnDialog(orderId);
     }
     return;
   }
