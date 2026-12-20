@@ -8,6 +8,8 @@
  *   5. Hardened PIN estimator (header, PDP, checkout) with ETA/COD/Express badges.
  *   6. Payment gateway readiness checks + idempotency guard + split validation.
  *   7. All 40 Phase 100 labels localized across 11 languages, brand-pure.
+ *   8. Phase 100.1 hotfix: 800px tablet search bar/predictive listbox stay
+ *      >= 240px wide and fresh-session PDP defaults to English (lang="en").
  */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -372,7 +374,18 @@ for (const lang of LANGS) {
 assert.notEqual(dictionaries.hi.p100_search_products, dictionaries.en.p100_search_products, "Hindi labels must be localized");
 assert.notEqual(dictionaries.ur.p100_currency_quick_link, dictionaries.en.p100_currency_quick_link, "Urdu labels must be localized");
 
-/* 8. Brand safety and security hygiene in new code */
+/* 8. Phase 100.1 hotfix contracts */
+for (const [label, css] of [["amazon-theme.css", themeCss], ["shared-search.css", sharedSearchCss]]) {
+  assert.match(css, /@media \(min-width:\s*601px\) and \(max-width:\s*900px\)[\s\S]*?\.search-stack[\s\S]*?flex:\s*1 1 100%\s*!important/, `${label} must keep the tablet search on its own full-width row`);
+  assert.match(css, /@media \(min-width:\s*601px\) and \(max-width:\s*900px\)[\s\S]*?form\[data-shared-search="1"\][\s\S]*?min-width:\s*min\(100%,\s*260px\)\s*!important/, `${label} must give the tablet search bar a >=260px minimum width`);
+}
+assert.ok(!/localStorage\.getItem\("electromart_lang"\)\s*\|\|\s*"hi"/.test(pdpJs), "product-detail.js must default missing language preference to English");
+assert.match(pdpJs, /document\.addEventListener\("DOMContentLoaded",[\s\S]*?localStorage\.getItem\("electromart_lang_v1"\)\s*\|\|\s*localStorage\.getItem\("electromart_lang"\)\s*\|\|\s*"en"/, "product-detail.js DOMContentLoaded must fall back to en");
+for (const file of ["products-data.js", "review.js", "translations.js"]) {
+  assert.ok(!/localStorage\.getItem\("electromart_lang"\)\s*\|\|\s*"hi"/.test(read(file)), `${file} must default missing language preference to English`);
+}
+
+/* 9. Brand safety and security hygiene in new code */
 const forbiddenSnippets = [
   /fetch\([^)]*db\.json/,
   /localStorage\.setItem\([^)]*db\.json/,
@@ -385,4 +398,95 @@ for (const [file, src] of [["shared-search.js", sharedSearch], ["header.js", hea
   }
 }
 
-console.log("Phase 100 flagship search, save-for-later, tracking, PIN and gateway contract passed.");
+async function runPhase1001RuntimeAssertions() {
+  const { chromium } = require("playwright");
+  const { createStaticServer } = require("../qa-static-server");
+  const server = createStaticServer({ root });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const prepareContext = async (viewport) => {
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    await page.route("**/*", (route) => {
+      const type = route.request().resourceType();
+      if (type === "font" || type === "image") {
+        return route.abort();
+      }
+      return route.continue();
+    });
+    await page.route("**/api/**", (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: [], products: [], questions: [], reviews: [], summary: { average: 0, count: 0, histogram: [] } })
+    }));
+    return { context, page };
+  };
+  try {
+    const { context, page } = await prepareContext({ width: 800, height: 600 });
+    await page.goto(`${baseUrl}/index.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
+    await page.waitForSelector("#searchInput", { timeout: 15000 });
+    await page.waitForFunction(() => {
+      const input = document.getElementById("searchInput");
+      const form = input && input.closest("form");
+      return Boolean(form && form.getBoundingClientRect().width >= 240);
+    }, { timeout: 15000 });
+    await page.evaluate(() => {
+      const input = document.getElementById("searchInput");
+      input.focus();
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, "gaming");
+      input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: "gaming" }));
+    });
+    await page.waitForSelector(".search-suggestions:not([hidden])[role=\"listbox\"] [data-suggestion-type]", { timeout: 15000 });
+    const searchLayout = await page.evaluate(() => {
+      const input = document.getElementById("searchInput");
+      const form = input.closest("form");
+      const listbox = document.querySelector(".search-suggestions[role=\"listbox\"]");
+      return {
+        formWidth: form.getBoundingClientRect().width,
+        inputWidth: input.getBoundingClientRect().width,
+        listboxWidth: listbox.getBoundingClientRect().width,
+        expanded: input.getAttribute("aria-expanded")
+      };
+    });
+    assert.ok(searchLayout.formWidth >= 240, `800px search form must be >= 240px wide (got ${searchLayout.formWidth})`);
+    assert.ok(searchLayout.inputWidth >= 240, `800px search input must be >= 240px wide (got ${searchLayout.inputWidth})`);
+    assert.ok(searchLayout.listboxWidth >= 240, `800px predictive listbox must be >= 240px wide (got ${searchLayout.listboxWidth})`);
+    assert.equal(searchLayout.expanded, "true", "predictive search input must report aria-expanded=true");
+    await context.close();
+
+    const pdpSession = await prepareContext({ width: 1280, height: 900 });
+    await pdpSession.page.goto(`${baseUrl}/product-detail.html?id=1`, { waitUntil: "domcontentloaded", timeout: 30000 });
+    await pdpSession.page.waitForFunction(() => document.documentElement.lang === "en", { timeout: 15000 });
+    const freshPdp = await pdpSession.page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      dir: document.documentElement.dir,
+      storedV1: localStorage.getItem("electromart_lang_v1"),
+      stored: localStorage.getItem("electromart_lang")
+    }));
+    assert.equal(freshPdp.lang, "en", "fresh-session PDP must default to lang=en");
+    assert.equal(freshPdp.dir, "ltr", "fresh-session PDP must default to ltr");
+    assert.equal(freshPdp.storedV1, null, "fresh-session PDP must not invent a stored language preference");
+    await pdpSession.page.evaluate(() => {
+      localStorage.setItem("electromart_lang_v1", "ur");
+      localStorage.setItem("electromart_lang", "ur");
+    });
+    await pdpSession.page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+    await pdpSession.page.waitForFunction(() => document.documentElement.lang === "ur" && document.documentElement.dir === "rtl", { timeout: 15000 });
+    assert.equal(await pdpSession.page.evaluate(() => document.documentElement.lang), "ur", "explicit Urdu preference must be preserved on PDP");
+    await pdpSession.context.close();
+  } finally {
+    await browser.close().catch(() => {});
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+runPhase1001RuntimeAssertions()
+  .then(() => {
+    console.log("Phase 100 flagship search, save-for-later, tracking, PIN, gateway and Phase 100.1 responsive/locale contract passed.");
+  })
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });

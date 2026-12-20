@@ -2392,6 +2392,73 @@ body.dark-mode .dept-menu-divider {
   }
 }
 
+/* Phase 100.1: keep the header search bar usable on tablet widths (601px-900px).
+   The desktop nowrap row shrank the search stack/form to ~2px at 768-800px, which
+   also collapsed the predictive listbox. Wrap the search onto its own full-width
+   row (matching the mobile pattern) so both input and listbox stay >= 260px. */
+@media (min-width: 601px) and (max-width: 900px) {
+  .site-header .top-nav,
+  .site-header .top-nav.shared-search-ready,
+  .top-nav {
+    flex-wrap: wrap !important;
+    row-gap: 6px !important;
+    column-gap: 4px !important;
+    padding: 6px 10px !important;
+    min-height: 52px !important;
+    box-sizing: border-box !important;
+  }
+
+  .site-header .top-nav .search-stack,
+  .top-nav .search-stack,
+  .search-stack,
+  .search-bar-wrapper {
+    order: 10 !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: min(100%, 260px) !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+
+  .site-header .top-nav form[data-shared-search="1"],
+  .site-header .top-nav.shared-search-ready form[data-shared-search="1"],
+  .top-nav form.search-form,
+  .search-form,
+  form[data-shared-search="1"] {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: min(100%, 260px) !important;
+    max-width: 100% !important;
+  }
+
+  .site-header .top-nav form[data-shared-search="1"] .search-suggestions {
+    min-width: min(100%, 260px) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  #headerContainer {
+    min-height: 128px !important;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 780px) {
+  .top-nav .nav-actions .orders-link {
+    display: none !important;
+  }
+
+  .top-nav .nav-actions .cart-text,
+  .top-nav .nav-actions .lang-text,
+  .top-nav .nav-actions .nav-arrow {
+    display: none !important;
+  }
+
+  .top-nav .nav-actions .account-link strong {
+    display: none !important;
+  }
+}
+
 @media (max-width: 768px) {
   .dept-close-btn {
     display: none !important;

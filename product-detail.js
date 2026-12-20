@@ -449,7 +449,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
 
 function renderAmazonPrice(product, priceVal, listPriceVal, discountVal, trans) {
   if (!product) return;
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const t = trans || ((window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : {});
   
   const price = priceVal != null ? Number(priceVal) : Number(product.price || 0);
@@ -583,7 +583,7 @@ function renderOffers(price, listPrice, category) {
   if (!offersBlock || !offersGrid) {
     return;
   }
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : {};
   const savings = Math.max(0, Number(listPrice) - Number(price));
   const offers = [
@@ -634,7 +634,7 @@ function renderServices(product, isInStock) {
   if (!servicesBlock || !serviceDeliveryText || !serviceReturnText || !serviceWarrantyText || !serviceSellerText) {
     return;
   }
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : {};
   const categoryFamily = getProductCategoryFamily(product);
 
@@ -763,7 +763,7 @@ function renderReviewSummary(product, serverPayload = null, skipHydrate = false)
   if (!reviewsBlock || !reviewHeadline || !reviewBars) {
     return;
   }
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : (window.EM_TRANSLATIONS ? window.EM_TRANSLATIONS.en : {});
 
   const writeReviewBtn = document.querySelector(".amazon-btn-write-review");
@@ -1201,7 +1201,7 @@ function renderQa(product, apiPayload = null, skipApi = false) {
   if (!qaBlock || !qaList) {
     return;
   }
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : (window.EM_TRANSLATIONS ? window.EM_TRANSLATIONS.en : {});
 
   // Server questions are authoritative. Cached local questions are a clean offline fallback.
@@ -1906,7 +1906,7 @@ function syncWishlistButton(productId) {
   if (!targetWishlistBtn) {
     return;
   }
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : {};
   const active = isWishlisted(productId);
   targetWishlistBtn.classList.toggle("active", active);
@@ -2957,7 +2957,7 @@ function renderRelatedProducts(items) {
     relatedBlock.hidden = true;
     return;
   }
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   relatedGrid.innerHTML = items.map((item) => {
     const locTitle = (window.getLocalizedTitle ? window.getLocalizedTitle(item, currentLang) : (item.title || item.name || "")).trim();
     return `
@@ -3050,7 +3050,7 @@ function renderAplusBrandContent(product) {
   const block = document.getElementById("aplusBrandBlock");
   if (!block || !product) return;
   const normalized = normalizeProductView(product);
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const t = getPdpTranslations();
   const brand = asCleanText(normalized.brand, "ElectroMart");
   const displayName = (window.getLocalizedTitle ? window.getLocalizedTitle(normalized, currentLang) : (normalized.title || normalized.name)) || normalized.name || "ElectroMart Product";
@@ -3276,7 +3276,7 @@ window.selectSimilarProducts = selectSimilarProducts;
 window.renderCompareSimilarItems = renderCompareSimilarItems;
 
 function renderProductInfoTable(product, stockCount, categoryFamily, price, listPrice) {
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : (window.EM_TRANSLATIONS ? window.EM_TRANSLATIONS.en : {});
 
   const statusUpper = String(product.status || "active").toUpperCase();
@@ -4164,7 +4164,7 @@ function renderPdpLoyaltyCallout(product) {
   const tierLabelEl = document.getElementById("pdpLoyaltyTierLabel");
   if (tierLabelEl) {
     const translated = window.EM_TRANSLATIONS;
-    const language = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi";
+    const language = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en";
     const dictionary = (translated && (translated[language] || translated.en)) || {};
     const key = PDP_LOYALTY_TIER_LABEL_KEY[tier] || PDP_LOYALTY_TIER_LABEL_KEY.bronze;
     const label = dictionary[key] || (tier.charAt(0).toUpperCase() + tier.slice(1));
@@ -4177,7 +4177,7 @@ function renderPdpLoyaltyCallout(product) {
   const noteEl = document.querySelector("#pdpLoyaltyEarnRow .pdp-loyalty-note");
   if (noteEl && translatedHasKey("loyalty_pdp_earn_note")) {
     const translated = window.EM_TRANSLATIONS;
-    const language = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi";
+    const language = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en";
     const dictionary = (translated && (translated[language] || translated.en)) || {};
     const template = dictionary.loyalty_pdp_earn_note || "Worth ₹{value} as store credit once redeemed at the flat rate of 100 points to ₹1. Your tier multiplies the purchase rate.";
     noteEl.textContent = template
@@ -4191,7 +4191,7 @@ function renderPdpLoyaltyCallout(product) {
 function translatedHasKey(key) {
   try {
     const translated = window.EM_TRANSLATIONS;
-    const language = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi";
+    const language = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en";
     const dictionary = (translated && (translated[language] || translated.en)) || {};
     return Boolean(dictionary[key]);
   } catch (error) {
@@ -4334,7 +4334,7 @@ function renderPdpSubscriptionCallout(product) {
     let label = `Tier ${resolved.tier}`;
     try {
       const translated = window.EM_TRANSLATIONS;
-      const language = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi";
+      const language = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en";
       const dictionary = (translated && (translated[language] || translated.en)) || {};
       const template = dictionary.subscriptions_tier_display;
       if (template) label = template.replace("{tier}", String(resolved.tier));
@@ -4444,7 +4444,7 @@ function renderPdpEMICallout(product) {
     let label = `over ${PDP_EMI_DEFAULT_TENURE} months`;
     try {
       const translated = window.EM_TRANSLATIONS;
-      const language = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi";
+      const language = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en";
       const dictionary = (translated && (translated[language] || translated.en)) || {};
       const template = dictionary.emi_tenure_months;
       if (template) label = template.replace("{count}", String(PDP_EMI_DEFAULT_TENURE));
@@ -4883,7 +4883,7 @@ window.openExchangeModal = openExchangeModal;
 // ==========================================
 function renderPdpRenewedAlternative(product, currentPrice) {
   if (!product) return;
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : (window.EM_TRANSLATIONS ? window.EM_TRANSLATIONS.en : {});
 
   const params = new URLSearchParams(window.location.search);
@@ -5065,7 +5065,7 @@ window.renderProtectionAddon = renderProtectionAddon;
 
 let activeRenderedProduct = null;
 function renderProductHeader(product) {
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const localizedTitle = (window.getLocalizedTitle ? window.getLocalizedTitle(product, currentLang) : (product.title || product.name || "")).trim();
   const titleEl = document.getElementById("productName") || document.getElementById("productTitle") || document.querySelector("h2.product-title") || document.querySelector("h1.product-title");
   if (titleEl) titleEl.textContent = localizedTitle;
@@ -5220,7 +5220,7 @@ function buildProductSeoPayload(product, localizedTitle, localizedDesc) {
 
 function applyProductSeo(product, options = {}) {
   if (!product) return null;
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const localizedTitle = options.localizedTitle
     || (window.getLocalizedTitle ? window.getLocalizedTitle(product, currentLang) : (product.title || product.name || ""));
   const localizedDesc = options.localizedDesc
@@ -5305,7 +5305,7 @@ window.renderPdpVariants = renderPdpVariants;
 function renderProduct(product) {
   product = normalizeProductView(product);
   activeRenderedProduct = product;
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : (window.EM_TRANSLATIONS ? window.EM_TRANSLATIONS.en : {});
   currentProductRecord = product;
   cacheCatalogProduct(product);
@@ -5623,7 +5623,7 @@ function renderProduct(product) {
 }
 
 function localizeBatterySpecs() {
-  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   if (currentLang !== "hi") return;
   const specTranslations = [
     { en: /Capacity:\s*/gi, hi: "क्षमता: " },
@@ -5841,7 +5841,7 @@ addToCartBtn.addEventListener("click", () => {
     }
     addProductToCart(productId, addQty);
 
-    const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+    const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
     const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : {};
     const origText = addToCartBtn.textContent;
     addToCartBtn.classList.add("btn-added");
@@ -6023,7 +6023,7 @@ window.renderProductDetailPage = function(prod) {
 
 // 1. Global Language State Auto-Read on Page Load
 document.addEventListener("DOMContentLoaded", () => {
-  const currentLang = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi";
+  const currentLang = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en";
   if (typeof applyFullPageTranslation === "function") {
     applyFullPageTranslation(currentLang);
   }
