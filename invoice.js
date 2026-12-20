@@ -58,6 +58,8 @@ const discountRow = document.getElementById("discountRow");
 const discountValue = document.getElementById("discountValue");
 const couponRow = document.getElementById("couponRow");
 const couponCodeValue = document.getElementById("couponCodeValue");
+const coinsRow = document.getElementById("coinsRow");
+const coinsValue = document.getElementById("coinsValue");
 const gstRateValue = document.getElementById("gstRateValue");
 const cgstValue = document.getElementById("cgstValue");
 const sgstValue = document.getElementById("sgstValue");
@@ -354,6 +356,8 @@ function normalizeOrder(order) {
     tax,
     discount,
     couponCode,
+    coinsRedeemed: Number(order.coinsRedeemed || 0),
+    coinsDiscount: Number(order.coinsDiscount || 0),
     total
   };
 }
@@ -683,6 +687,13 @@ function render(order) {
   if (couponRow && couponCodeValue) {
     couponRow.hidden = !order.couponCode;
     couponCodeValue.textContent = order.couponCode || "-";
+  }
+  if (coinsRow && coinsValue) {
+    const coinsRedeemed = Number(order.coinsRedeemed || 0);
+    const coinsDiscount = Number(order.coinsDiscount || 0);
+    coinsRow.hidden = coinsDiscount <= 0 && coinsRedeemed <= 0;
+    const coinSuffix = coinsRedeemed > 0 ? ` (${coinsRedeemed.toLocaleString("en-IN")} Coins)` : "";
+    coinsValue.textContent = coinsDiscount > 0 ? `-${money(coinsDiscount)}${coinSuffix}` : coinSuffix.trim();
   }
   gstRateValue.textContent = gstRateLabel;
   cgstValue.textContent = money(totalCgst);

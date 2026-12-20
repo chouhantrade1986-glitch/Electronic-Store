@@ -3394,7 +3394,7 @@ if (deliverySlotSelect) {
 
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("storage", (e) => {
-    if (e.key === CART_STORAGE_KEY || e.key === null) {
+    if (e.key === CART_STORAGE_KEY || e.key === null || e.key === "electromart_protection_selection_v1") {
       refreshCheckoutState();
     }
     if (e.key === PAY_BALANCE_KEY) {
@@ -3413,6 +3413,11 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
 
   window.addEventListener("electromart_prime_updated", () => {
     renderSummary(currentCheckoutRows);
+  });
+
+  window.addEventListener("protection:updated", () => {
+    const rows = refreshCheckoutState();
+    currentCheckoutRows = rows;
   });
 }
 

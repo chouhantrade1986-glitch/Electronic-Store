@@ -124,6 +124,9 @@ if (!files.includes('test-amazon-phase99.js')) {
 if (!files.includes('test-amazon-phase98.5.js')) {
   throw new Error('Phase 98.5 unified PDP architecture and duplicate-style cleanup contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase99-extended.js')) {
+  throw new Error('Phase 99 extended A+, Compare Similar, Protection Plan and Exchange Estimate contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

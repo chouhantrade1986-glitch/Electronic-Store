@@ -1634,12 +1634,16 @@ if (removeCouponBtn) {
 // Re-render cart when Prime status changes in any tab or custom event
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("storage", (e) => {
-    if (e.key === CART_STORAGE_KEY || e.key === null || e.key === "electromart_prime_status_v1" || e.key === "electromart_delivery_pincode" || e.key === "electromart_lang_v1" || e.key === "electromart_lang") {
+    if (e.key === CART_STORAGE_KEY || e.key === null || e.key === "electromart_prime_status_v1" || e.key === "electromart_delivery_pincode" || e.key === "electromart_protection_selection_v1" || e.key === "electromart_lang_v1" || e.key === "electromart_lang") {
       renderCart();
     }
   });
 
   window.addEventListener("electromart_prime_updated", () => {
+    renderCart();
+  });
+
+  window.addEventListener("protection:updated", () => {
     renderCart();
   });
 }

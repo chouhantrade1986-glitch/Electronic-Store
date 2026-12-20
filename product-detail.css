@@ -3938,3 +3938,409 @@ html[dir="rtl"] .detail-info-table td {
   }
 }
 
+/* ==========================================================================
+   Phase 99 extended — A+ Brand Content, Compare Similar, Protection Plan &
+   Exchange Estimate
+   ========================================================================== */
+.pdp-exchange-estimate-panel {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  background: #f7fafa;
+  display: grid;
+  gap: 6px;
+}
+
+.pdp-exchange-estimate-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #565959;
+}
+
+.pdp-exchange-estimate-row strong {
+  color: #0f1111;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.pdp-exchange-estimate-row--total {
+  padding-top: 6px;
+  border-top: 1px solid #d5d9d9;
+  color: #0f1111;
+}
+
+.pdp-exchange-estimate-row--total strong {
+  color: #067d62;
+  font-size: 13px;
+}
+
+.protection-toggle {
+  margin: 2px 0 4px;
+  padding: 8px 10px;
+  border: 1px solid #b7d8d5;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.protection-toggle strong {
+  color: #00635f;
+  font-size: 13px;
+}
+
+.protection-plan-choices {
+  margin: 4px 0 2px 10px;
+  padding-left: 10px;
+  border-left: 2px solid #b7d8d5;
+}
+
+.pdp-aplus-brand {
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+  border-radius: 10px;
+  padding: 20px;
+  margin: 16px 0;
+}
+
+.pdp-aplus-brand__banner {
+  padding: 18px 20px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0f2b46 0%, #135b6b 100%);
+  color: #ffffff;
+  margin-bottom: 16px;
+}
+
+.pdp-aplus-brand__kicker {
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #ffd814;
+  margin-bottom: 6px;
+}
+
+.pdp-aplus-brand__banner h2 {
+  margin: 0 0 8px;
+  font-size: 1.35rem;
+  color: #ffffff;
+}
+
+.pdp-aplus-brand__story {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #e6f2f5;
+  overflow-wrap: anywhere;
+}
+
+.pdp-aplus-brand__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pdp-aplus-brand__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pdp-aplus-brand__section-title {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.pdp-aplus-brand__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.pdp-aplus-spec-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid #e3e6e6;
+  border-radius: 10px;
+  background: #f9fbfb;
+  min-width: 0;
+}
+
+.pdp-aplus-spec-card__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #e7f4f6;
+  color: #00635f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pdp-aplus-spec-card strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f1111;
+  overflow-wrap: anywhere;
+}
+
+.pdp-aplus-spec-card p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #565959;
+  overflow-wrap: anywhere;
+}
+
+.pdp-aplus-spec-card--warranty {
+  background: #f0fdf4;
+  border-color: #a7f3d0;
+}
+
+.pdp-aplus-spec-card--assurance {
+  background: #fff8e6;
+  border-color: #f3d27a;
+}
+
+.pdp-compare-similar {
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+  border-radius: 10px;
+  padding: 20px;
+  margin: 16px 0;
+}
+
+.pdp-compare-similar__head {
+  margin-bottom: 14px;
+}
+
+.pdp-compare-similar__head h2 {
+  margin: 0 0 4px;
+  font-size: 1.2rem;
+  color: #0f1111;
+}
+
+.pdp-compare-similar__head p {
+  margin: 0;
+  font-size: 13px;
+  color: #565959;
+}
+
+.pdp-compare-similar__table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.pdp-compare-similar-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+  color: #0f1111;
+}
+
+.pdp-compare-similar-table th,
+.pdp-compare-similar-table td {
+  border: 1px solid #e3e6e6;
+  padding: 10px;
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.pdp-compare-similar-table thead th {
+  background: #f7fafa;
+}
+
+.pdp-compare-similar-table tbody th {
+  width: 120px;
+  background: #fafafa;
+  font-size: 12px;
+  color: #565959;
+  font-weight: 700;
+}
+
+.pdp-compare-feature-col {
+  width: 120px;
+}
+
+.pdp-compare-product-col {
+  width: 22%;
+}
+
+.pdp-compare-product-col.is-current,
+.pdp-compare-similar-table td.is-current {
+  background: #f3fbfa;
+}
+
+.pdp-compare-product-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pdp-compare-current-tag {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #00635f;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pdp-compare-product-head img {
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  border: 1px solid #e7e7e7;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.pdp-compare-product-link {
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: #007185;
+}
+
+.pdp-compare-product-link:hover {
+  color: #c7511f;
+  text-decoration: underline;
+}
+
+.pdp-compare-product-brand {
+  font-size: 11px;
+  color: #565959;
+}
+
+.pdp-compare-rating {
+  color: #b12704;
+  font-weight: 700;
+}
+
+.pdp-compare-price {
+  display: block;
+  font-size: 14px;
+  color: #0f1111;
+}
+
+.pdp-compare-mrp {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 11px;
+  color: #565959;
+  text-decoration: line-through;
+}
+
+.pdp-compare-discount {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #067d62;
+}
+
+.pdp-compare-spec-list {
+  margin: 0;
+  padding-left: 16px;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.pdp-compare-warranty {
+  font-size: 12px;
+  color: #0f1111;
+}
+
+.pdp-compare-add-btn {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #fcd200;
+  border-radius: 16px;
+  background: #ffd814;
+  color: #0f1111;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.pdp-compare-add-btn:hover:not(:disabled) {
+  background: #f7ca00;
+  border-color: #f2c200;
+}
+
+.pdp-compare-add-btn:disabled {
+  background: #e7e7e7;
+  border-color: #d5d9d9;
+  color: #565959;
+  cursor: not-allowed;
+}
+
+.pdp-compare-add-btn.is-added {
+  background: #007600;
+  border-color: #006000;
+  color: #ffffff;
+}
+
+html[dir="rtl"] .pdp-exchange-estimate-row strong,
+html[dir="rtl"] .pdp-compare-similar-table th,
+html[dir="rtl"] .pdp-compare-similar-table td {
+  text-align: right;
+}
+
+html[dir="rtl"] .pdp-compare-spec-list {
+  padding-left: 0;
+  padding-right: 16px;
+}
+
+@media (max-width: 640px) {
+  .pdp-aplus-brand,
+  .pdp-compare-similar {
+    padding: 14px;
+  }
+
+  .pdp-aplus-brand__banner {
+    padding: 14px;
+  }
+
+  .pdp-aplus-brand__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pdp-compare-similar-table {
+    min-width: 640px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pdp-compare-add-btn {
+    transition: none;
+  }
+}
+

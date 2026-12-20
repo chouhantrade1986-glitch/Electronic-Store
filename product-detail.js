@@ -3000,8 +3000,269 @@ async function hydrateRelatedProducts(product) {
   if (!remoteCandidates.length) {
     return;
   }
-  renderRelatedProducts(buildRelatedProducts(product, mergeProductListsById(remoteCandidates, localCandidates)));
+  const mergedRemote = mergeProductListsById(remoteCandidates, localCandidates);
+  renderRelatedProducts(buildRelatedProducts(product, mergedRemote));
+  renderCompareSimilarItems(product, mergedRemote);
 }
+
+/* ==========================================================================
+   Phase 99 extended — From the Manufacturer A+ Content & Compare Similar
+   ========================================================================== */
+function getPdpExchangeConditionTier(condition) {
+  const source = condition && typeof condition === "object"
+    ? condition
+    : (typeof condition === "string" ? { label: condition } : {});
+  if (source.label) return asCleanText(source.label.value || source.label, "Good");
+  const power = String(source.power || "yes").toLowerCase();
+  const screen = String(source.screen || "flawless").toLowerCase();
+  const body = String(source.body || "flawless").toLowerCase();
+  if (power !== "yes") return "Fair - Needs Repair";
+  if (screen === "flawless" && body === "flawless") return "Excellent";
+  if (screen === "minor" && body === "flawless") return "Very Good";
+  if (screen === "heavy" || screen === "cracked" || body === "heavy") return "Fair";
+  return "Good";
+}
+
+function getPdpWarrantySummary(product, t) {
+  const explicit = asCleanText(product && (product.warrantyDuration || product.warrantySummary || product.warranty));
+  if (explicit) return explicit;
+  const specs = Array.isArray(product && product.specs)
+    ? product.specs
+    : (Array.isArray(product && product.aboutSpecs) ? product.aboutSpecs : []);
+  const warrantySpec = specs.find((item) => /warranty/i.test(String(item || "")));
+  if (warrantySpec) return String(warrantySpec).replace(/^[-•\s]+/, "").trim();
+  if (product && product.isRenewed) return (t && t.p99x_warranty_renewed) || "6 Months ElectroMart Warranty";
+  return (t && t.p99x_warranty_default) || "1-Year Manufacturer Warranty";
+}
+
+function renderAplusBrandContent(product) {
+  const block = document.getElementById("aplusBrandBlock");
+  if (!block || !product) return;
+  const normalized = normalizeProductView(product);
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
+  const t = getPdpTranslations();
+  const brand = asCleanText(normalized.brand, "ElectroMart");
+  const displayName = (window.getLocalizedTitle ? window.getLocalizedTitle(normalized, currentLang) : (normalized.title || normalized.name)) || normalized.name || "ElectroMart Product";
+  const family = getProductCategoryFamily(normalized);
+  const specSource = Array.isArray(normalized.specs) && normalized.specs.length
+    ? normalized.specs
+    : (Array.isArray(specMap[family]) ? specMap[family] : []);
+  const highlights = specSource.map((item) => asCleanText(item)).filter(Boolean).slice(0, 3);
+  const specCards = highlights.length ? highlights : ["ElectroMart Quality Assured", "Fast Delivery", "GST Invoice Available"];
+  const warranty = getPdpWarrantySummary(normalized, t);
+  const storyTemplate = t.p99x_aplus_story || "{brand} {name} is engineered for reliable everyday performance and backed by ElectroMart quality checks.";
+  const story = String(storyTemplate).replace("{brand}", brand).replace("{name}", displayName);
+  const fromLabel = t.p99x_aplus_from_manufacturer || "From the Manufacturer";
+  const titleLabel = t.p99x_aplus_title || "A+ Brand Highlights";
+  const specTitle = t.p99x_aplus_specs_title || "Engineered highlights";
+  const warrantyTitle = t.p99x_aplus_warranty_title || "Warranty & Support";
+  const assuranceTitle = t.p99x_aplus_assurance_title || "ElectroMart Assurance";
+  const assuranceText = t.p99x_aplus_assurance_text || "Genuine product with GST invoice and easy returns.";
+  const categoryLabel = (window.getLocalizedCategory ? window.getLocalizedCategory(family, currentLang) : "") || formatCategoryLabel(family);
+
+  block.innerHTML = `
+    <div class="pdp-aplus-brand__banner">
+      <span class="pdp-aplus-brand__kicker" data-i18n="p99x_aplus_from_manufacturer">${escapeHtml(fromLabel)}</span>
+      <h2 id="aplusBrandTitle" data-i18n="p99x_aplus_title">${escapeHtml(titleLabel)}</h2>
+      <p class="pdp-aplus-brand__story" data-i18n="p99x_aplus_story" data-i18n-brand="${escapeAttribute(brand)}" data-i18n-name="${escapeAttribute(displayName)}">${escapeHtml(story)}</p>
+      <div class="pdp-aplus-brand__badges">
+        <span class="pdp-aplus-brand__badge">${escapeHtml(brand)}</span>
+        <span class="pdp-aplus-brand__badge">${escapeHtml(categoryLabel)}</span>
+        <span class="pdp-aplus-brand__badge">${escapeHtml(warranty)}</span>
+      </div>
+    </div>
+    <div class="pdp-aplus-brand__grid">
+      <h3 class="pdp-aplus-brand__section-title">${escapeHtml(specTitle)}</h3>
+      <div class="pdp-aplus-brand__cards">
+        ${specCards.map((highlight, index) => `
+          <article class="pdp-aplus-spec-card">
+            <span class="pdp-aplus-spec-card__num">${String(index + 1).padStart(2, "0")}</span>
+            <strong>${escapeHtml(highlight)}</strong>
+            <p>${escapeHtml(displayName)} · ${escapeHtml(brand)}</p>
+          </article>
+        `).join("")}
+        <article class="pdp-aplus-spec-card pdp-aplus-spec-card--warranty">
+          <span class="pdp-aplus-spec-card__num">✓</span>
+          <strong>${escapeHtml(warrantyTitle)}</strong>
+          <p>${escapeHtml(warranty)}</p>
+        </article>
+        <article class="pdp-aplus-spec-card pdp-aplus-spec-card--assurance">
+          <span class="pdp-aplus-spec-card__num">★</span>
+          <strong>${escapeHtml(assuranceTitle)}</strong>
+          <p>${escapeHtml(assuranceText)}</p>
+        </article>
+      </div>
+    </div>
+  `;
+  block.hidden = false;
+}
+window.renderAplusBrandContent = renderAplusBrandContent;
+
+function getSimilarCandidatePool(extraCandidates) {
+  const lists = [Array.isArray(extraCandidates) ? extraCandidates : [], Object.values(loadCatalogMap()), allProducts];
+  if (Array.isArray(window.EM_CATALOG) && window.EM_CATALOG.length) {
+    lists.push(window.EM_CATALOG);
+  }
+  return mergeProductListsById(...lists);
+}
+
+function selectSimilarProducts(product, candidates) {
+  const current = normalizeProductView(product);
+  const pool = mergeProductListsById(Array.isArray(candidates) ? candidates : [])
+    .filter((item) => String(item.id) !== String(current.id) && String(item.status || "active").toLowerCase() === "active");
+  const currentCategory = String(current.category || "").toLowerCase();
+  const currentFamily = getProductCategoryFamily(current);
+  const sameCategory = pool.filter((item) => currentCategory && String(item.category || "").toLowerCase() === currentCategory);
+  const sameFamily = pool.filter((item) => getProductCategoryFamily(item) === currentFamily);
+  const primaryPool = sameCategory.length >= 3
+    ? sameCategory
+    : (sameFamily.length >= 3
+      ? sameFamily
+      : (sameCategory.length ? sameCategory : (sameFamily.length ? sameFamily : pool)));
+  const primaryIds = new Set(primaryPool.map((item) => String(item.id)));
+  const remaining = pool.filter((item) => !primaryIds.has(String(item.id)));
+  const currentPrice = Number(current.price || 0);
+  const scoreProduct = (item) => {
+    let score = 0;
+    if (currentCategory && String(item.category || "").toLowerCase() === currentCategory) score += 100;
+    if (getProductCategoryFamily(item) === currentFamily) score += 50;
+    if (item.brand && item.brand === current.brand) score += 10;
+    if (Number(item.stock || 0) > 0) score += 3;
+    score += Math.max(0, Number(item.rating || 0));
+    if (currentPrice > 0) {
+      const delta = Math.abs(Number(item.price || 0) - currentPrice) / currentPrice;
+      score += Math.max(0, 4 - delta * 2);
+    }
+    return score;
+  };
+  return [...primaryPool, ...remaining]
+    .map((item) => ({ item, score: scoreProduct(item) }))
+    .sort((left, right) => right.score - left.score
+      || Number(right.item.rating || 0) - Number(left.item.rating || 0)
+      || String(left.item.id).localeCompare(String(right.item.id)))
+    .slice(0, 3)
+    .map((entry) => entry.item);
+}
+
+function renderCompareSimilarItems(product, candidates) {
+  const block = document.getElementById("compareSimilarBlock");
+  const table = document.getElementById("compareSimilarTable");
+  if (!block || !table || !product) return;
+  const normalized = normalizeProductView(product);
+  const t = getPdpTranslations();
+  const candidatePool = Array.isArray(candidates) && candidates.length
+    ? mergeProductListsById(candidates)
+    : getSimilarCandidatePool();
+  const similarItems = selectSimilarProducts(normalized, candidatePool);
+  if (!similarItems.length) {
+    table.innerHTML = "";
+    block.hidden = true;
+    return;
+  }
+  const columns = [normalized, ...similarItems];
+  const featureHeader = t.p99x_compare_feature_col || "Feature";
+  const ratingLabel = t.p99x_compare_rating || "Rating";
+  const priceLabel = t.p99x_compare_price || "Price";
+  const specsLabel = t.p99x_compare_key_specs || "Key specs";
+  const warrantyLabel = t.p99x_compare_warranty || "Warranty";
+  const cartLabel = t.p99x_compare_add_to_cart || t.add_to_cart || "Add to Cart";
+  const addedLabel = t.p99x_compare_added || "✓ Added";
+  const outOfStockLabel = t.p99x_compare_out_of_stock || t.out_of_stock || "Out of Stock";
+  const thisItemLabel = t.p99x_compare_this_item || "This item";
+
+  const specsFor = (item) => {
+    const family = getProductCategoryFamily(item);
+    const source = Array.isArray(item.specs) && item.specs.length
+      ? item.specs
+      : (Array.isArray(specMap[family]) ? specMap[family] : []);
+    return source.map((entry) => asCleanText(entry)).filter(Boolean).slice(0, 3);
+  };
+
+  const headerCells = columns.map((item, index) => {
+    const title = (window.getLocalizedTitle ? window.getLocalizedTitle(item, "en") : "") || item.title || item.name || "Product";
+    const currentClass = index === 0 ? " is-current" : "";
+    const badge = index === 0 ? `<span class="pdp-compare-current-tag">${escapeHtml(thisItemLabel)}</span>` : "";
+    return `
+      <th scope="col" class="pdp-compare-product-col${currentClass}">
+        <div class="pdp-compare-product-head">
+          ${badge}
+          <img src="${escapeAttribute(normalizeImageUrl(item.image) || FALLBACK_IMAGE_URL)}" alt="${escapeAttribute(title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="88" height="88">
+          <a href="product-detail.html?id=${encodeURIComponent(item.id)}" class="pdp-compare-product-link">${escapeHtml(title)}</a>
+          <small class="pdp-compare-product-brand">${escapeHtml(asCleanText(item.brand, "ElectroMart"))}</small>
+        </div>
+      </th>
+    `;
+  }).join("");
+
+  const ratingRow = columns.map((item, index) => {
+    const rating = Number(item.rating || 0);
+    const reviewCount = Math.max(0, Math.floor(Number(item.reviewCount || 0)));
+    return `<td class="${index === 0 ? "is-current" : ""}"><span class="pdp-compare-rating">★ ${rating.toFixed(1)}</span>${reviewCount ? ` <small>(${reviewCount.toLocaleString("en-IN")})</small>` : ""}</td>`;
+  }).join("");
+
+  const priceRow = columns.map((item, index) => {
+    const price = Number(item.price || 0);
+    const listPrice = Math.max(price, Number(item.listPrice || price));
+    const discount = listPrice > price && listPrice > 0 ? Math.round(((listPrice - price) / listPrice) * 100) : 0;
+    return `
+      <td class="${index === 0 ? "is-current" : ""}">
+        <strong class="pdp-compare-price">${money(price)}</strong>
+        ${listPrice > price ? `<small class="pdp-compare-mrp">${money(listPrice)}</small>${discount > 0 ? `<span class="pdp-compare-discount">${discount}% off</span>` : ""}` : ""}
+      </td>
+    `;
+  }).join("");
+
+  const specsRow = columns.map((item, index) => {
+    const specs = specsFor(item);
+    return `<td class="${index === 0 ? "is-current" : ""}"><ul class="pdp-compare-spec-list">${specs.map((spec) => `<li>${escapeHtml(spec)}</li>`).join("")}</ul></td>`;
+  }).join("");
+
+  const warrantyRow = columns.map((item, index) => {
+    return `<td class="${index === 0 ? "is-current" : ""}"><span class="pdp-compare-warranty">${escapeHtml(getPdpWarrantySummary(item, t))}</span></td>`;
+  }).join("");
+
+  const cartRow = columns.map((item, index) => {
+    const inStock = Number(item.stock) > 0;
+    const label = inStock ? cartLabel : outOfStockLabel;
+    return `
+      <td class="${index === 0 ? "is-current" : ""}">
+        <button type="button" class="pdp-compare-add-btn" data-compare-add-id="${escapeAttribute(item.id)}" ${inStock ? "" : "disabled"} aria-label="${escapeAttribute(`${label}: ${item.name || "Product"}`)}">${escapeHtml(label)}</button>
+      </td>
+    `;
+  }).join("");
+
+  table.innerHTML = `
+    <thead>
+      <tr>
+        <th scope="col" class="pdp-compare-feature-col">${escapeHtml(featureHeader)}</th>
+        ${headerCells}
+      </tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">${escapeHtml(ratingLabel)}</th>${ratingRow}</tr>
+      <tr><th scope="row">${escapeHtml(priceLabel)}</th>${priceRow}</tr>
+      <tr><th scope="row">${escapeHtml(specsLabel)}</th>${specsRow}</tr>
+      <tr><th scope="row">${escapeHtml(warrantyLabel)}</th>${warrantyRow}</tr>
+      <tr><th scope="row">${escapeHtml(cartLabel)}</th>${cartRow}</tr>
+    </tbody>
+  `;
+  table.querySelectorAll("[data-compare-add-id]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.disabled) return;
+      const targetId = String(button.getAttribute("data-compare-add-id") || "").trim();
+      if (!targetId) return;
+      addProductToCart(targetId, 1);
+      button.textContent = addedLabel;
+      button.classList.add("is-added");
+      if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("cart:updated"));
+      }
+    });
+  });
+  block.hidden = false;
+}
+window.selectSimilarProducts = selectSimilarProducts;
+window.renderCompareSimilarItems = renderCompareSimilarItems;
 
 function renderProductInfoTable(product, stockCount, categoryFamily, price, listPrice) {
   const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
@@ -4359,6 +4620,11 @@ function openExchangeModal(product, currentPrice) {
 
       applyBtn.disabled = true;
       try {
+        const condition = {
+          power: document.querySelector('input[name="modalDiagPower"]:checked')?.value || "yes",
+          screen: screenSelect ? screenSelect.value : "flawless",
+          body: bodySelect ? bodySelect.value : "flawless"
+        };
         const response = await fetch(`${API_BASE_URL}/exchange/quote`, {
           method: "POST",
           headers: {
@@ -4370,11 +4636,7 @@ function openExchangeModal(product, currentPrice) {
             category: q.category,
             brand: q.brand,
             modelName: q.model.name,
-            condition: {
-              power: document.querySelector('input[name="modalDiagPower"]:checked')?.value || "yes",
-              screen: screenSelect ? screenSelect.value : "flawless",
-              body: bodySelect ? bodySelect.value : "flawless"
-            }
+            condition
           })
         });
         const quote = await response.json().catch(() => ({}));
@@ -4391,6 +4653,8 @@ function openExchangeModal(product, currentPrice) {
           category: q.category,
           brand: q.brand,
           modelName: q.model.name,
+          condition,
+          conditionTier: getPdpExchangeConditionTier(condition),
           timestamp: new Date().toISOString()
         };
         localStorage.setItem(PDP_EXCHANGE_STORAGE_KEY, JSON.stringify(exCart));
@@ -4439,6 +4703,10 @@ function renderPdpExchangeWidget(product, currentPrice) {
   const btnCheckPincode = document.getElementById("btnCheckExchangePincode");
   const pincodeMsg = document.getElementById("pdpExchangePincodeMsg");
   const buyBoxPriceEl = document.getElementById("buyBoxPrice");
+  const estimateBrandEl = document.getElementById("pdpExchangeEstimateBrand");
+  const estimateConditionEl = document.getElementById("pdpExchangeEstimateCondition");
+  const estimateValueEl = document.getElementById("pdpExchangeEstimateValue");
+  const estimateEffectiveEl = document.getElementById("pdpExchangeEffectivePrice");
 
   if (priceNoExchangeEl) priceNoExchangeEl.textContent = money(currentPrice);
   const maxDiscount = Math.min(25000, Math.max(2000, Math.round(currentPrice * 0.45)));
@@ -4456,6 +4724,20 @@ function renderPdpExchangeWidget(product, currentPrice) {
     buyBoxPriceEl.innerHTML = `<span style="text-decoration: line-through; color: #565959; font-size: 0.82em; margin-right: 6px;">${money(currentPrice)}</span><span style="color: #067d62; font-weight: 700;">${money(effectivePrice)}</span>`;
   }
 
+  function renderExchangeEstimate(ex) {
+    const discount = ex ? Math.max(0, Number(ex.discountAmount || 0)) : 0;
+    if (estimateBrandEl) estimateBrandEl.textContent = ex ? (ex.brand || "ElectroMart") : "--";
+    if (estimateConditionEl) {
+      estimateConditionEl.textContent = ex
+        ? (ex.conditionTier || getPdpExchangeConditionTier(ex.condition))
+        : "--";
+    }
+    if (estimateValueEl) estimateValueEl.textContent = ex ? `-${money(discount)}` : "--";
+    if (estimateEffectiveEl) {
+      estimateEffectiveEl.textContent = ex ? money(Math.max(0, currentPrice - discount)) : "--";
+    }
+  }
+
   function restoreNormalPrice() {
     if (!buyBoxPriceEl) return;
     buyBoxPriceEl.textContent = money(currentPrice);
@@ -4470,6 +4752,7 @@ function renderPdpExchangeWidget(product, currentPrice) {
     if (appliedNameEl) appliedNameEl.textContent = currentEx.modelName || "Exchange Device";
     if (appliedSavingsEl) appliedSavingsEl.textContent = "-₹" + Number(currentEx.discountAmount).toLocaleString("en-IN");
     applyDiscountedPrice(Number(currentEx.discountAmount));
+    renderExchangeEstimate(currentEx);
   } else {
     if (noExchangeRadio) noExchangeRadio.checked = true;
     if (withExchangeRadio) withExchangeRadio.checked = false;
@@ -4477,6 +4760,7 @@ function renderPdpExchangeWidget(product, currentPrice) {
     if (unselectedState) unselectedState.style.display = "block";
     if (selectedCard) selectedCard.style.display = "none";
     restoreNormalPrice();
+    renderExchangeEstimate(null);
   }
 
   if (noExchangeRadio && !noExchangeRadio._bound) {
@@ -4492,6 +4776,7 @@ function renderPdpExchangeWidget(product, currentPrice) {
         if (unselectedState) unselectedState.style.display = "block";
         if (selectedCard) selectedCard.style.display = "none";
         restoreNormalPrice();
+        renderExchangeEstimate(null);
       }
     });
   }
@@ -4505,7 +4790,9 @@ function renderPdpExchangeWidget(product, currentPrice) {
         try { c = JSON.parse(localStorage.getItem(PDP_EXCHANGE_STORAGE_KEY) || "{}"); } catch (e) {}
         if (c[String(product.id)]) {
           applyDiscountedPrice(Number(c[String(product.id)].discountAmount));
+          renderExchangeEstimate(c[String(product.id)]);
         } else {
+          renderExchangeEstimate(null);
           openExchangeModal(product, currentPrice);
         }
       }
@@ -4547,6 +4834,7 @@ function renderPdpExchangeWidget(product, currentPrice) {
       if (unselectedState) unselectedState.style.display = "block";
       if (selectedCard) selectedCard.style.display = "none";
       restoreNormalPrice();
+      renderExchangeEstimate(null);
     };
   }
 }
@@ -4668,32 +4956,74 @@ function renderProtectionAddon(product) {
   }
 
   const plans = Array.isArray(window.ELECTROMART_PROTECTION_PLANS) ? window.ELECTROMART_PROTECTION_PLANS : [];
+  if (!plans.length) {
+    widget.hidden = true;
+    widget.innerHTML = "";
+    return;
+  }
   const selected = typeof window.getSelectedProtection === "function" ? window.getSelectedProtection(product.id) : null;
+  const activePlan = selected && plans.some((plan) => plan.id === selected.id) ? selected : null;
   widget.hidden = false;
+  widget.dataset.productId = String(product.id);
   widget.innerHTML = `
-    <h3 id="protectionPlanTitle">ElectroMart Protect / ElectroMart Care</h3>
-    <p class="protection-plan-help">Add eligible one-year device protection. Plan charges are shown separately with 18% GST.</p>
-    <label class="protection-option"><input type="radio" name="protectionPlan" value="none" ${selected ? "" : "checked"} /> No protection</label>
-    ${plans.map((plan) => `
-      <label class="protection-option"><input type="radio" name="protectionPlan" value="${plan.id}" ${selected && selected.id === plan.id ? "checked" : ""} />
-        <span><strong>${plan.shortName}</strong><small> +${money(plan.price)} + 18% GST</small></span>
-      </label>
-    `).join("")}
+    <h3 id="protectionPlanTitle" data-i18n="p99x_protection_title">ElectroMart Protect / ElectroMart Care</h3>
+    <p class="protection-plan-help" data-i18n="p99x_protection_help">Add eligible one-year device protection. Plan charges are shown separately with 18% GST.</p>
+    <label class="protection-option protection-toggle">
+      <input type="checkbox" id="protectionPlanCheckbox" ${activePlan ? "checked" : ""} aria-controls="protectionPlanChoices" aria-expanded="${activePlan ? "true" : "false"}" />
+      <span>
+        <strong data-i18n="p99x_protection_add_label">Add a Protection Plan</strong>
+        <small data-i18n="p99x_protection_add_hint">Extended warranty or accidental damage coverage, billed with 18% GST.</small>
+      </span>
+    </label>
+    <div id="protectionPlanChoices" class="protection-plan-choices" ${activePlan ? "" : "hidden"}>
+      ${plans.map((plan) => `
+        <label class="protection-option">
+          <input type="radio" name="protectionPlan" value="${escapeAttribute(plan.id)}" ${activePlan && activePlan.id === plan.id ? "checked" : ""} />
+          <span><strong>${escapeHtml(plan.shortName)}</strong><small> +${money(plan.price)} + 18% GST</small></span>
+        </label>
+      `).join("")}
+    </div>
   `;
+  const checkbox = widget.querySelector("#protectionPlanCheckbox");
+  const choices = widget.querySelector("#protectionPlanChoices");
+  if (checkbox) {
+    checkbox.addEventListener("change", () => {
+      if (typeof window.setSelectedProtection !== "function") return;
+      if (checkbox.checked) {
+        const currentChoice = widget.querySelector("input[name='protectionPlan']:checked");
+        const planId = currentChoice ? currentChoice.value : (plans[0] && plans[0].id);
+        window.setSelectedProtection(product.id, planId);
+      } else {
+        window.setSelectedProtection(product.id, null);
+      }
+    });
+  }
   widget.querySelectorAll("input[name='protectionPlan']").forEach((input) => {
     input.addEventListener("change", () => {
-      if (input.value === "none") {
-        window.setSelectedProtection(product.id, null);
-      } else {
+      if (typeof window.setSelectedProtection !== "function") return;
+      if (input.checked) {
         window.setSelectedProtection(product.id, input.value);
       }
     });
   });
-  window.addEventListener("protection:updated", () => {
-    if (window.currentLoadedProduct && String(window.currentLoadedProduct.id) === String(product.id)) {
-      renderProtectionAddon(window.currentLoadedProduct);
+  if (choices) {
+    choices.hidden = !activePlan;
+  }
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function" && !window._pdpProtectionUpdatedBound) {
+  window._pdpProtectionUpdatedBound = true;
+  window.addEventListener("protection:updated", (event) => {
+    const widget = document.getElementById("protectionPlanWidget");
+    if (!widget || widget.hidden) return;
+    const targetId = String(widget.dataset.productId || "");
+    const detail = event && event.detail ? event.detail : {};
+    if (detail.productId && targetId && String(detail.productId) !== targetId) return;
+    const current = window.currentLoadedProduct;
+    if (current && String(current.id) === targetId) {
+      renderProtectionAddon(current);
     }
-  }, { once: true });
+  });
 }
 window.renderProtectionAddon = renderProtectionAddon;
 
@@ -5158,6 +5488,8 @@ function renderProduct(product) {
   renderServices(product, isInStock);
   renderReviewSummary(product);
   renderQa(product);
+  renderAplusBrandContent(product);
+  renderCompareSimilarItems(product);
   renderPdpExchangeWidget(product, price);
   renderPdpRenewedAlternative(product, price);
   renderProtectionAddon(product);

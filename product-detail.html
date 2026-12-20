@@ -199,6 +199,10 @@
 
         <!-- Phase 30: PDP Instant Exchange Offer Selector -->
         <div class="pdp-exchange-selector-card" id="pdpExchangeSelectorCard">
+          <div class="pdp-exchange-card-head">
+            <strong class="pdp-exchange-card-title" data-i18n="p99x_exchange_selector_title">Exchange Your Old Device</strong>
+            <span class="pdp-exchange-card-subtitle" data-i18n="p99x_exchange_selector_subtitle">Get an instant exchange discount on this device.</span>
+          </div>
           <div class="exchange-radio-option" id="pdpOptionWithoutExchange">
             <label class="exchange-radio-label">
               <input type="radio" name="pdpExchangeChoice" value="without" checked id="pdpOptNoExchange" />
@@ -250,6 +254,25 @@
                     <button type="button" id="btnChangeExchangeDevice" class="applied-link-btn" data-i18n="pdp_exchange_change">Change</button>
                     <span>|</span>
                     <button type="button" id="btnRemoveExchangeDevice" class="applied-link-btn applied-remove" data-i18n="pdp_exchange_remove">Remove</button>
+                  </div>
+                </div>
+                <!-- Phase 99 extended: inline brand, condition tier and effective price estimate -->
+                <div id="pdpExchangeEstimatePanel" class="pdp-exchange-estimate-panel" aria-live="polite">
+                  <div class="pdp-exchange-estimate-row">
+                    <span data-i18n="p99x_exchange_brand_label">Brand</span>
+                    <strong id="pdpExchangeEstimateBrand">--</strong>
+                  </div>
+                  <div class="pdp-exchange-estimate-row">
+                    <span data-i18n="p99x_exchange_condition_label">Condition tier</span>
+                    <strong id="pdpExchangeEstimateCondition">--</strong>
+                  </div>
+                  <div class="pdp-exchange-estimate-row">
+                    <span data-i18n="p99x_exchange_estimate_label">Estimated exchange discount</span>
+                    <strong id="pdpExchangeEstimateValue">--</strong>
+                  </div>
+                  <div class="pdp-exchange-estimate-row pdp-exchange-estimate-row--total">
+                    <span data-i18n="p99x_exchange_effective_label">Effective price</span>
+                    <strong id="pdpExchangeEffectivePrice">--</strong>
                   </div>
                 </div>
               </div>
@@ -604,6 +627,20 @@
         </section>
       </aside>
       <section id="frequentlyBoughtContainer" class="detail-card frequently-bought-card" hidden></section>
+      </div>
+    </section>
+
+    <!-- Phase 99 extended: From the Manufacturer / A+ Brand Highlights -->
+    <section id="aplusBrandBlock" class="detail-card pdp-aplus-brand" aria-labelledby="aplusBrandTitle" hidden></section>
+
+    <!-- Phase 99 extended: Compare with Similar Items -->
+    <section id="compareSimilarBlock" class="detail-card pdp-compare-similar" aria-labelledby="compareSimilarTitle" hidden>
+      <div class="pdp-compare-similar__head">
+        <h2 id="compareSimilarTitle" data-i18n="p99x_compare_title">Compare with Similar Items</h2>
+        <p data-i18n="p99x_compare_subtitle">Compare this product with similar items in the same category.</p>
+      </div>
+      <div id="compareSimilarTableWrap" class="pdp-compare-similar__table-wrap">
+        <table id="compareSimilarTable" class="pdp-compare-similar-table"></table>
       </div>
     </section>
 
