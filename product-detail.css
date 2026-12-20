@@ -4344,3 +4344,25 @@ html[dir="rtl"] .pdp-compare-spec-list {
   }
 }
 
+/* Phase 100: PDP delivery serviceability badges */
+.pdp-delivery-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.pdp-delivery-badges:empty {
+  display: none;
+}
+
+.pdp-delivery-badges .p100-pin-badge {
+  font-size: 11px;
+  padding: 3px 9px;
+}
+
+html[dir="rtl"] .pdp-delivery-badges {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+

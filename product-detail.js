@@ -315,7 +315,7 @@ let apiCatalogProducts = [];
 let catalogProductsFetchPromise = null;
 const FALLBACK_IMAGE_URL = "./product-placeholder.svg";
 const PDP_FINANCE_TENURES = [3, 6, 9, 12];
-const PDP_FAST_DELIVERY_PREFIXES = new Set(["11", "30", "38", "40", "41", "50", "56", "60", "70", "80"]);
+const PDP_FAST_DELIVERY_PREFIXES = new Set(["11", "30", "38", "40", "41", "50", "56", "60", "80"]);
 const PDP_CONVERSION_UTILS = Object.freeze({
   isValidPincode(value) {
     return /^[1-9]\d{5}$/.test(String(value == null ? "" : value).trim());
@@ -329,6 +329,17 @@ const PDP_CONVERSION_UTILS = Object.freeze({
     const date = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     date.setDate(date.getDate() + days);
     return { days, date };
+  },
+  getDeliveryServiceability(pincode, today = new Date()) {
+    const normalized = String(pincode == null ? "" : pincode).trim();
+    if (!this.isValidPincode(normalized)) {
+      return { valid: false, serviceable: false, days: 0, date: null, expressEligible: false, codEligible: false };
+    }
+    const expressEligible = PDP_FAST_DELIVERY_PREFIXES.has(normalized.slice(0, 2));
+    const days = expressEligible ? 1 : 2 + (Number(normalized[5]) % 3);
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    date.setDate(date.getDate() + days);
+    return { valid: true, serviceable: true, days, date, expressEligible, codEligible: true };
   },
   calculateBundleTotals(items) {
     return (Array.isArray(items) ? items : []).reduce((totals, item) => {
@@ -3354,6 +3365,7 @@ function getPdpTranslations() {
 function renderPdpDeliveryEstimate(pincode) {
   const input = document.getElementById("pdpDeliveryPincode");
   const message = document.getElementById("pdpDeliveryEstimate");
+  const badges = document.getElementById("pdpDeliveryBadges");
   const dateHighlight = document.getElementById("deliveryDateHighlight");
   if (!message) return;
 
@@ -3362,6 +3374,7 @@ function renderPdpDeliveryEstimate(pincode) {
   if (!estimate) {
     message.textContent = t.p91_enter_pincode || "Enter a valid Indian pincode to see an estimate.";
     message.classList.remove("is-error");
+    if (badges) badges.innerHTML = "";
     if (input) input.setAttribute("aria-invalid", "false");
     return;
   }
@@ -3381,6 +3394,27 @@ function renderPdpDeliveryEstimate(pincode) {
   message.classList.remove("is-error");
   if (input) input.setAttribute("aria-invalid", "false");
   if (dateHighlight) dateHighlight.textContent = date;
+
+  if (badges) {
+    const serviceability = PDP_CONVERSION_UTILS.getDeliveryServiceability(pincode);
+    if (!serviceability.serviceable) {
+      badges.innerHTML = `<span class="p100-pin-badge">${escapeHtml(t.p100_pin_invalid || "Not serviceable at this PIN code")}</span>`;
+    } else {
+      const labels = [
+        t.p100_pin_serviceable || "Serviceable to your PIN code",
+        String(t.p100_pin_eta || "Estimated delivery by {date}").replace("{date}", date),
+        serviceability.expressEligible
+          ? (t.p100_pin_express_eligible || "Express delivery eligible")
+          : (t.p100_pin_express_standard || "Standard delivery"),
+        serviceability.codEligible
+          ? (t.p100_pin_cod_eligible || "Cash on Delivery available")
+          : (t.p100_pin_cod_unavailable || "Cash on Delivery unavailable")
+      ];
+      badges.innerHTML = labels
+        .map((label) => `<span class="p100-pin-badge">${escapeHtml(label)}</span>`)
+        .join("");
+    }
+  }
 }
 
 function bindPdpDeliveryChecker() {
@@ -3414,6 +3448,8 @@ function bindPdpDeliveryChecker() {
       input.setAttribute("aria-invalid", "true");
       message.textContent = t.p91_invalid_pincode || "Enter a valid 6-digit Indian pincode.";
       message.classList.add("is-error");
+      const badges = document.getElementById("pdpDeliveryBadges");
+      if (badges) badges.innerHTML = "";
       return;
     }
 

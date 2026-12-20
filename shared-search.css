@@ -571,5 +571,58 @@ form[data-shared-search="1"] .suggestion-empty strong {
   }
 }
 
+/* Phase 100: predictive search trending + footer polish */
+.suggestion-footer {
+  padding: 4px 0 2px;
+  border-top: 1px solid #e7e7e7;
+  margin-top: 2px;
+  background: #ffffff;
+}
+
+.suggestion-item--see-all {
+  font-weight: 700;
+}
+
+.suggestion-trending {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  background: #fff3e0;
+  border-radius: 50%;
+}
+
+.suggestion-item--trending .suggestion-label {
+  font-weight: 600;
+}
+
+.suggestion-item--category .suggestion-meta {
+  color: #565959;
+}
+
+html[dir="rtl"] .suggestion-item {
+  text-align: right;
+  direction: rtl;
+}
+
+html[dir="rtl"] .suggestion-copy {
+  text-align: right;
+}
+
+html[dir="rtl"] .suggestion-group-head {
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suggestion-item,
+  .suggestion-group,
+  .suggestion-remove-btn,
+  .suggestion-clear {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 
 

@@ -93,7 +93,9 @@
             <label>Full name<input id="fullName" type="text" placeholder="Enter full name" /></label>
             <label>Mobile number<input id="mobileNo" type="tel" placeholder="Enter mobile number" /></label>
             <label>Email<input id="emailId" type="email" placeholder="Enter email" /></label>
-            <label>PIN code<input id="pinCode" type="text" placeholder="110001" /></label>
+            <label>PIN code<input id="pinCode" type="text" inputmode="numeric" maxlength="6" placeholder="110001" aria-describedby="pinCodeError checkoutPinBadges" /></label>
+            <span id="pinCodeError" class="checkout-pin-error" role="alert" hidden></span>
+            <div id="checkoutPinBadges" class="checkout-pin-badges" role="status" aria-live="polite"></div>
             <label class="full-width">Address line<input id="addressLine" type="text" placeholder="House no, street, area" /></label>
             <label>City<input id="cityName" type="text" placeholder="New Delhi" /></label>
             <label>State<input id="stateName" type="text" placeholder="Delhi" /></label>
@@ -259,6 +261,7 @@
               <p id="gatewayDescription">After you review your order, Razorpay Checkout will open for payment.</p>
             </div>
           </div>
+          <div id="gatewayReadinessStatus" class="p100-gateway-readiness" role="status" aria-live="polite"></div>
           <button type="button" id="usePaymentBtn" class="amz-btn-primary" style="margin-top: 1rem;" data-i18n="use_this_payment">Use this payment method</button>
         </div>
       </section>

@@ -1332,6 +1332,29 @@ function getP94ShipmentState(order) {
   };
 }
 
+function p100OrdersT(key, fallback, vars) {
+  let text = "";
+  try {
+    const lang = String(
+      localStorage.getItem("electromart_lang_v1")
+      || localStorage.getItem("electromart_lang")
+      || "en"
+    ).trim().toLowerCase() || "en";
+    const dict = window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[lang];
+    text = dict && dict[key] ? dict[key] : "";
+    if (!text && window.EM_TRANSLATIONS && window.EM_TRANSLATIONS.en && window.EM_TRANSLATIONS.en[key]) {
+      text = window.EM_TRANSLATIONS.en[key];
+    }
+  } catch (error) {}
+  if (!text) text = fallback || key;
+  if (vars) {
+    Object.keys(vars).forEach((name) => {
+      text = String(text).replace(new RegExp("\\{" + name + "\\}", "g"), String(vars[name]));
+    });
+  }
+  return text;
+}
+
 function renderP94ShipmentStepper(order, options = {}) {
   const compact = Boolean(options && options.compact);
   const state = getP94ShipmentState(order);
@@ -1340,6 +1363,10 @@ function renderP94ShipmentStepper(order, options = {}) {
   const etaText = state.cancelled
     ? "Cancelled"
     : (order.estimatedDelivery || (order.tracking && order.tracking.eta) || (state.activeIndex >= 4 ? "Delivered" : "Within 2-4 business days"));
+  const deliveredDate = order.deliveredAt || order.date || etaText;
+  const etaWindowText = !state.cancelled && state.activeIndex >= 4
+    ? p100OrdersT("p100_order_delivered_on", "Delivered on {date}", { date: deliveredDate })
+    : p100OrdersT("p100_order_eta_window", "Estimated delivery window: {eta}", { eta: etaText });
 
   const statusTag = state.cancelled
     ? `<span class="p94-stepper-status is-cancelled" data-i18n="p94_status_cancelled">Cancelled</span>`
@@ -1372,6 +1399,11 @@ function renderP94ShipmentStepper(order, options = {}) {
         <span><span data-i18n="p94_courier">Courier</span>: <strong>${escapeHtml(courierName)}</strong></span>
         <span><span data-i18n="p94_tracking_number">Tracking #</span>: <code>${escapeHtml(trackingNumber)}</code></span>
         <span><span data-i18n="p94_estimated_delivery">Est. Delivery</span>: <strong>${escapeHtml(etaText)}</strong></span>
+      </div>
+      <div class="p100-stepper-badges">
+        <span class="p100-courier-badge">${escapeHtml(p100OrdersT("p100_courier_badge", "Courier"))}: ${escapeHtml(courierName)}</span>
+        <span class="p100-awb-badge">${escapeHtml(p100OrdersT("p100_awb_badge", "AWB"))}: ${escapeHtml(trackingNumber)}</span>
+        <span class="p100-eta-window">${escapeHtml(etaWindowText)}</span>
       </div>
     </section>
   `;
@@ -2198,6 +2230,14 @@ function orderCard(order) {
   const recipientName = order.shippingAddress?.fullName || (typeof order.shippingAddress === "string" ? order.shippingAddress : (readSession()?.user?.name || "Customer"));
   const firstProductId = order.productId || (Array.isArray(order.items) && order.items[0]?.productId) || "";
   const hasProtectionPlan = Array.isArray(order.items) && order.items.some((item) => item && item.protectionPlan);
+  const p100QuickActions = `
+    <div class="p100-quick-actions" role="group" aria-label="${escapeHtml(p100OrdersT("p100_quick_actions", "Quick actions"))}">
+      <span class="p100-quick-actions-label">${escapeHtml(p100OrdersT("p100_quick_actions", "Quick actions"))}</span>
+      <a href="invoice.html?orderId=${encodeURIComponent(order.id)}&print=1" class="p100-gst-invoice" target="_blank" rel="noopener">${escapeHtml(p100OrdersT("p100_gst_invoice", "GST Invoice"))}</a>
+      ${order.canRequestAfterSales && isDelivered ? `<button type="button" class="p100-return-trigger" data-order-id="${escapeHtml(order.id)}">${escapeHtml(p100OrdersT("p100_return_replace", "Return / Replace"))}</button>` : ""}
+      <a href="tracking.html?orderId=${encodeURIComponent(order.id)}" class="p100-track-link" aria-label="${escapeHtml(p100OrdersT("p100_order_tracking_aria", "Track order {orderId}", { orderId: order.id }))}">${escapeHtml(p100OrdersT("track_package", "Track package"))}</a>
+    </div>
+  `;
 
   return `
     <article class="order-card" data-order-id="${order.id}">
@@ -2275,6 +2315,7 @@ function orderCard(order) {
           ${hasProtectionPlan ? `<a href="warranty.html?orderId=${encodeURIComponent(order.id)}" class="secondary-pill-btn" data-i18n="warranty_certificate">Download Warranty Certificate</a><a href="warranty.html?orderId=${encodeURIComponent(order.id)}#claimWizardForm" class="secondary-pill-btn" data-i18n="claim_protection">Claim Protection</a>` : ""}
         </div>
       </div>
+      ${p100QuickActions}
       ${renderP94ShipmentStepper(order, { compact: true })}
       ${trackingPanel(order)}
       ${afterSalesPanel(order)}
@@ -2538,6 +2579,15 @@ ordersGrid.addEventListener("click", async (event) => {
     const orderId = String(p81InvoiceBtn.getAttribute("data-order-id") || "").trim();
     if (orderId) {
       window.open(`invoice.html?orderId=${encodeURIComponent(orderId)}&print=1`, "_blank", "noopener");
+    }
+    return;
+  }
+
+  const p100ReturnBtn = event.target.closest(".p100-return-trigger");
+  if (p100ReturnBtn) {
+    const orderId = String(p100ReturnBtn.getAttribute("data-order-id") || "").trim();
+    if (orderId) {
+      openP94ReturnDialog(orderId);
     }
     return;
   }

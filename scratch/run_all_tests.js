@@ -127,6 +127,9 @@ if (!files.includes('test-amazon-phase98.5.js')) {
 if (!files.includes('test-amazon-phase99-extended.js')) {
   throw new Error('Phase 99 extended A+, Compare Similar, Protection Plan and Exchange Estimate contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase100.js')) {
+  throw new Error('Phase 100 final milestone flagship search, save-for-later, live tracking, PIN estimator and gateway readiness contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

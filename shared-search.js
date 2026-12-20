@@ -17,6 +17,14 @@
     maximumFractionDigits: 2
   });
   const DEFAULT_CATALOG_ORDER = ["computer", "laptop", "components", "printer", "audio", "mobile"];
+  const P100_TRENDING_QUERIES = [
+    "gaming laptop",
+    "wireless headphones",
+    "smartphones under 20000",
+    "mechanical keyboard",
+    "4k smart tv",
+    "smartwatch"
+  ];
 
   let fetchedCatalog = false;
   let fetchPromise = null;
@@ -261,6 +269,8 @@
       `;
     } else if (item.type === "history") {
       media = `<span class="suggestion-media suggestion-clock" aria-hidden="true">🕒</span>`;
+    } else if (item.type === "trending") {
+      media = `<span class="suggestion-media suggestion-icon suggestion-trending" aria-hidden="true">🔥</span>`;
     } else {
       media = `<span class="suggestion-media suggestion-icon suggestion-icon--${escapeHtml(item.type)}" aria-hidden="true">🔍</span>`;
     }
@@ -285,7 +295,9 @@
       trailingBits.push(`<span class="suggestion-action">${escapeHtml(item.action)}</span>`);
     }
     if (item.type === "history") {
-      trailingBits.push(`<span class="suggestion-remove-btn" role="button" tabindex="0" title="Delete from search history" aria-label="Delete ${escapeHtml(item.value)} from search history" data-remove-history="${escapeHtml(item.value)}">&times;</span>`);
+      const removeTitle = escapeHtml(item.removeTitle || "Delete from search history");
+      const removeAria = escapeHtml(item.removeAria || `Delete ${item.value} from search history`);
+      trailingBits.push(`<span class="suggestion-remove-btn" role="button" tabindex="0" title="${removeTitle}" aria-label="${removeAria}" data-remove-history="${escapeHtml(item.value)}">&times;</span>`);
     }
     const trailing = trailingBits.length
       ? `<span class="suggestion-trailing">${trailingBits.join("")}</span>`
@@ -311,11 +323,12 @@
     if (!items.length) {
       return "";
     }
+    const hasHistory = items.some((item) => item && item.type === "history");
     return `
       <section class="suggestion-group">
         <div class="suggestion-group-head">
           <p class="suggestion-group-label">${escapeHtml(title)}</p>
-          ${title === "Recent Searches" ? '<button class="suggestion-clear" type="button" data-clear-search-history="1">Clear</button>' : ""}
+          ${hasHistory ? `<button class="suggestion-clear" type="button" data-clear-search-history="1" aria-label="${escapeHtml(getSearchTranslation("p100_clear_search", "Clear search"))}">${escapeHtml(getSearchTranslation("p100_clear", "Clear"))}</button>` : ""}
         </div>
         ${items.map((item) => renderSuggestionItem(item, query)).join("")}
       </section>
@@ -323,10 +336,16 @@
   }
 
   function renderSuggestionEmptyState(query) {
+    const title = getSearchTranslation("p100_search_empty_title", "No direct matches yet");
+    const description = getSearchTranslation(
+      "p100_search_empty_desc",
+      'Press Search to see all results for "{query}".',
+      { query }
+    );
     return `
       <div class="suggestion-empty">
-        <strong>No direct matches yet</strong>
-        <span>Press Search to see all results for "${escapeHtml(query)}".</span>
+        <strong>${escapeHtml(title)}</strong>
+        <span>${escapeHtml(description)}</span>
       </div>
     `;
   }
@@ -448,7 +467,7 @@
       clearBtn = document.createElement("button");
       clearBtn.className = "search-clear-btn";
       clearBtn.type = "button";
-      clearBtn.setAttribute("aria-label", "Clear search");
+      clearBtn.setAttribute("aria-label", getSearchTranslation("p100_clear_search", "Clear search"));
       clearBtn.innerHTML = "&times;";
       if (!input.value.trim()) {
         clearBtn.setAttribute("hidden", "");
@@ -562,10 +581,10 @@
       input.setAttribute("name", "q");
     }
     if (!input.getAttribute("placeholder")) {
-      input.setAttribute("placeholder", "Search products");
+      input.setAttribute("placeholder", getSearchTranslation("p100_search_placeholder", "Search products"));
     }
     if (!input.getAttribute("aria-label")) {
-      input.setAttribute("aria-label", "Search products");
+      input.setAttribute("aria-label", getSearchTranslation("p100_search_aria", "Search products"));
     }
 
     ensureInputWrap(form, input);
@@ -707,6 +726,9 @@
       input.id = `shared-search-input-${Math.random().toString(36).slice(2, 8)}`;
     }
     host.setAttribute("data-search-input-id", input.id);
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-haspopup", "listbox");
     input.setAttribute("aria-controls", host.id || "sharedSearchSuggestions");
     input.setAttribute("aria-expanded", host.hidden ? "false" : "true");
     Array.from(host.querySelectorAll("[data-suggestion-type]")).forEach((item, index) => {
@@ -722,29 +744,94 @@
     saveSearchHistory([]);
   }
 
+  function buildTrendingSuggestions() {
+    return P100_TRENDING_QUERIES.slice(0, 6).map((term) => ({
+      type: "trending",
+      value: term,
+      label: term,
+      meta: "",
+      kicker: "",
+      action: getSearchTranslation("p100_view", "View")
+    }));
+  }
+
+  function buildCategorySuggestions(query) {
+    const cleanQuery = String(query || "").trim().toLowerCase();
+    return ["all", ...DEFAULT_CATALOG_ORDER]
+      .map((category) => ({
+        category,
+        label: category === "all"
+          ? getSearchTranslation("all", "All Categories")
+          : getLocalizedCategoryLabel(category)
+      }))
+      .filter(({ category, label }) => {
+        if (!cleanQuery) {
+          return category !== "all";
+        }
+        return category !== "all" && (
+          category.includes(cleanQuery)
+          || String(label).toLowerCase().includes(cleanQuery)
+          || categoryLabel(category).toLowerCase().includes(cleanQuery)
+        );
+      })
+      .slice(0, 4)
+      .map(({ category, label }) => ({
+        type: "category",
+        value: category,
+        label,
+        meta: getSearchTranslation(
+          "p100_search_in_category",
+          "Search in {category}",
+          { category: label }
+        ),
+        kicker: "",
+        action: getSearchTranslation("p100_view", "View")
+      }));
+  }
+
   function renderSuggestions(input, host) {
     if (!host) {
       return;
     }
-    const query = String(input.value || "").trim().toLowerCase();
+    const rawQuery = String(input.value || "").trim();
+    const query = rawQuery.toLowerCase();
     if (!query) {
-      const recent = loadSearchHistory();
-      if (!recent.length) {
+      const historyItems = loadSearchHistory().slice(0, 4).map((item) => ({
+        type: "history",
+        value: item,
+        label: item,
+        meta: "",
+        kicker: "",
+        action: "",
+        removeTitle: getSearchTranslation("p100_clear_search", "Clear search"),
+        removeAria: getSearchTranslation(
+          "p100_remove_history_aria",
+          "Delete {value} from search history",
+          { value: item }
+        )
+      }));
+      const emptyQueryMarkup = [
+        renderSuggestionGroup(
+          getSearchTranslation("p100_search_suggestions", "Recent Searches"),
+          historyItems,
+          ""
+        ),
+        renderSuggestionGroup(
+          getSearchTranslation("p100_trending_searches", "Trending searches"),
+          buildTrendingSuggestions(),
+          ""
+        ),
+        renderSuggestionGroup(
+          getSearchTranslation("p100_search_categories", "Browse categories"),
+          buildCategorySuggestions(""),
+          ""
+        )
+      ].filter(Boolean).join("");
+      if (!emptyQueryMarkup) {
         closeSuggestions(host);
         return;
       }
-      host.innerHTML = renderSuggestionGroup(
-        "Recent Searches",
-        recent.slice(0, 4).map((item) => ({
-          type: "history",
-          value: item,
-          label: item,
-          meta: "",
-          kicker: "",
-          action: ""
-        })),
-        ""
-      );
+      host.innerHTML = emptyQueryMarkup;
       host.hidden = false;
       prepareSuggestionAccessibility(input, host);
       return;
@@ -766,7 +853,7 @@
       : products;
     const pool = categoryFilteredProducts.length ? categoryFilteredProducts : products;
 
-    // 1. Scoped Category Match (Amazon style: e.g. "laptop in Laptops & Accessories")
+    // 1. Scoped Category Match (e.g. "laptop in Laptops & Accessories")
     const scopedCatKey = (selectedCategory && selectedCategory !== "all")
       ? selectedCategory
       : DEFAULT_CATALOG_ORDER.find((cat) => {
@@ -775,9 +862,9 @@
         });
     const scopedSuggestions = scopedCatKey ? [{
       type: "scoped",
-      value: query,
+      value: rawQuery,
       category: scopedCatKey,
-      label: `${escapeHtml(query)} <strong class="suggestion-scope-tag">in ${escapeHtml(categoryLabel(scopedCatKey))}</strong>`,
+      label: `${escapeHtml(rawQuery)} <strong class="suggestion-scope-tag">in ${escapeHtml(categoryLabel(scopedCatKey))}</strong>`,
       meta: "",
       kicker: "",
       action: ""
@@ -802,7 +889,10 @@
         action: ""
       }));
 
-    // 3. Product matches (top 4)
+    // 3. Category predictions
+    const categoryMatches = buildCategorySuggestions(query);
+
+    // 4. Product matches (top 4)
     const productMatches = pool
       .filter((item) => {
         const titleHi = (item.title && typeof item.title === "object" && item.title.hi) || "";
@@ -827,7 +917,7 @@
           label: String(title),
           meta: item.brand || "ElectroMart",
           kicker: "",
-          action: "View",
+          action: getSearchTranslation("p100_view", "View"),
           image: normalizeImageUrl(thumb),
           priceText: money(item.price),
           ratingText,
@@ -854,40 +944,55 @@
       return `${titleEn} ${titleHi} ${brand} ${cat} ${sku}`.toLowerCase().includes(query);
     }).length;
 
-    const currentLang = (typeof localStorage !== "undefined" && (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en")).toLowerCase();
-    const isHindi = currentLang === "hi";
-    const seeAllLabel = isHindi
-      ? `"${escapeHtml(query)}" के सभी परिणाम देखें`
-      : `See all results for "${escapeHtml(query)}"`;
-    const countBadge = isHindi
-      ? `(${allMatchesCount} उत्पाद) ›`
-      : `(${allMatchesCount} results) ›`;
+    const seeAllLabel = getSearchTranslation(
+      "p100_see_all_results",
+      'See all results for "{query}"',
+      { query: rawQuery }
+    );
+    const countBadge = getSearchTranslation(
+      "p100_results_count",
+      "({count} results) ›",
+      { count: allMatchesCount }
+    );
 
     const seeAllMarkup = allMatchesCount > 0 ? `
       <div class="suggestion-footer">
-        <button class="suggestion-item suggestion-item--see-all" type="button" data-suggestion-type="see-all" data-suggestion-value="${escapeHtml(query)}"${selectedCategory !== "all" ? ` data-suggestion-category="${escapeHtml(selectedCategory)}"` : ""}>
+        <button class="suggestion-item suggestion-item--see-all" type="button" data-suggestion-type="see-all" data-suggestion-value="${escapeHtml(rawQuery)}"${selectedCategory !== "all" ? ` data-suggestion-category="${escapeHtml(selectedCategory)}"` : ""}>
           <span class="suggestion-media suggestion-icon" aria-hidden="true">🔍</span>
           <span class="suggestion-copy">
-            <span class="suggestion-label">${seeAllLabel}</span>
+            <span class="suggestion-label">${escapeHtml(seeAllLabel)}</span>
           </span>
           <span class="suggestion-trailing">
-            <span class="suggestion-action suggestion-see-all-count">${countBadge}</span>
+            <span class="suggestion-action suggestion-see-all-count">${escapeHtml(countBadge)}</span>
           </span>
         </button>
       </div>
     ` : "";
 
     const markup = [
-      renderSuggestionGroup("", scopedSuggestions, query),
-      renderSuggestionGroup("Suggestions", keywordMatches, query),
-      renderSuggestionGroup("Products", productMatches, query),
+      renderSuggestionGroup("", scopedSuggestions, rawQuery),
+      renderSuggestionGroup(
+        getSearchTranslation("p100_search_suggestions", "Suggestions"),
+        keywordMatches,
+        rawQuery
+      ),
+      renderSuggestionGroup(
+        getSearchTranslation("p100_search_categories", "Categories"),
+        categoryMatches,
+        rawQuery
+      ),
+      renderSuggestionGroup(
+        getSearchTranslation("p100_search_products", "Products"),
+        productMatches,
+        rawQuery
+      ),
       seeAllMarkup
     ]
       .filter(Boolean)
       .join("");
 
     if (!markup) {
-      host.innerHTML = renderSuggestionEmptyState(String(input.value || "").trim());
+      host.innerHTML = renderSuggestionEmptyState(rawQuery);
       host.hidden = false;
       prepareSuggestionAccessibility(input, host);
       return;
@@ -1011,7 +1116,7 @@
         window.location.href = buildProductsSearchUrl("", value);
         return true;
       }
-      if ((type === "history" || type === "keyword" || type === "see-all") && value) {
+      if ((type === "history" || type === "keyword" || type === "trending" || type === "see-all") && value) {
         input.value = value;
         rememberSearchQuery(value);
         window.location.href = buildProductsSearchUrl(value, category || catalogSelect?.value || "all");
@@ -1091,6 +1196,12 @@
 
     input.addEventListener("input", () => {
       debouncedRender();
+    });
+    input.addEventListener("paste", () => {
+      window.setTimeout(() => {
+        renderSuggestions(input, suggestions);
+        resetSuggestionNavigation();
+      }, 0);
     });
     input.addEventListener("focus", () => {
       renderSuggestions(input, suggestions);
@@ -1176,7 +1287,7 @@
         window.location.href = buildProductsSearchUrl("", value);
         return;
       }
-      if ((type === "history" || type === "keyword" || type === "see-all") && value) {
+      if ((type === "history" || type === "keyword" || type === "trending" || type === "see-all") && value) {
         input.value = value;
         rememberSearchQuery(value);
         window.location.href = buildProductsSearchUrl(value, category || catalogSelect?.value || "all");

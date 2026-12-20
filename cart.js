@@ -297,6 +297,52 @@ function getCatalogProduct(productId) {
 
 const UNSELECTED_STORAGE_KEY = "electromart_unselected_cart_v1";
 const SAVED_STORAGE_KEY = "electromart_saved_for_later_v1";
+const SAVED_STORAGE_SCOPES_FIELD = "__scope";
+
+function resolveSavedScopeId(user) {
+  if (!user || typeof user !== "object") {
+    return "guest";
+  }
+  const candidate = user.user && typeof user.user === "object" ? user.user : user;
+  const id = candidate.id != null ? String(candidate.id).trim() : "";
+  if (id) {
+    return `user:${id.toLowerCase()}`;
+  }
+  const email = candidate.email != null ? String(candidate.email).trim() : "";
+  if (email) {
+    return `user:${email.toLowerCase()}`;
+  }
+  return "guest";
+}
+
+function getSavedForLaterScopeId() {
+  try {
+    const raw = localStorage.getItem("electromart_auth_v1");
+    const parsed = raw ? JSON.parse(raw) : null;
+    return resolveSavedScopeId(parsed);
+  } catch (error) {
+    return "guest";
+  }
+}
+
+function p100CartT(key, fallback, vars) {
+  let text = "";
+  try {
+    const lang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+    const dict = window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[lang];
+    text = dict && dict[key] ? dict[key] : "";
+    if (!text && window.EM_TRANSLATIONS && window.EM_TRANSLATIONS.en && window.EM_TRANSLATIONS.en[key]) {
+      text = window.EM_TRANSLATIONS.en[key];
+    }
+  } catch (error) {}
+  if (!text) text = fallback || key;
+  if (vars) {
+    Object.keys(vars).forEach((name) => {
+      text = String(text).replace(new RegExp("\\{" + name + "\\}", "g"), String(vars[name]));
+    });
+  }
+  return text;
+}
 
 function loadUnselectedMap() {
   try {
@@ -320,7 +366,39 @@ function loadSavedMap() {
   try {
     const raw = localStorage.getItem(SAVED_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
-    return typeof parsed === "object" && parsed ? parsed : {};
+    if (!parsed || typeof parsed !== "object") {
+      return {};
+    }
+    const scope = getSavedForLaterScopeId();
+    if (Number(parsed.version) === 2) {
+      const storedScope = String(parsed.scope || parsed[SAVED_STORAGE_SCOPES_FIELD] || "guest");
+      const items = parsed.items && typeof parsed.items === "object" ? parsed.items : {};
+      if (storedScope !== scope) {
+        return {};
+      }
+      const scoped = {};
+      Object.keys(items).forEach((key) => {
+        const qty = Number(items[key]);
+        if (qty > 0) scoped[key] = qty;
+      });
+      return scoped;
+    }
+    // Legacy v1 plain map: migrate once into the current user's envelope.
+    const legacy = Number(parsed.version) === 1 && parsed.items && typeof parsed.items === "object"
+      ? parsed.items
+      : parsed;
+    const migrated = {};
+    Object.keys(legacy).forEach((key) => {
+      if (key === "version" || key === SAVED_STORAGE_SCOPES_FIELD || key === "items" || key === "scope") {
+        return;
+      }
+      const qty = Number(legacy[key]);
+      if (qty > 0) migrated[key] = qty;
+    });
+    if (Object.keys(migrated).length) {
+      saveSavedMap(migrated);
+    }
+    return migrated;
   } catch (error) {
     return {};
   }
@@ -328,7 +406,24 @@ function loadSavedMap() {
 
 function saveSavedMap(savedMap) {
   try {
-    localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(savedMap));
+    const scope = getSavedForLaterScopeId();
+    const items = {};
+    if (savedMap && typeof savedMap === "object") {
+      Object.keys(savedMap).forEach((key) => {
+        if (key === SAVED_STORAGE_SCOPES_FIELD || key === "version" || key === "items" || key === "scope") {
+          return;
+        }
+        const qty = Number(savedMap[key]);
+        if (qty > 0) items[key] = qty;
+      });
+    }
+    const envelope = {
+      version: 2,
+      scope,
+      [SAVED_STORAGE_SCOPES_FIELD]: scope,
+      items
+    };
+    localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(envelope));
   } catch (error) {
     return;
   }
@@ -1054,18 +1149,23 @@ function renderSavedForLater() {
     const price = product ? product.price : 0;
     const image = product ? product.image : fallbackCatalogImage;
     const title = window.getLocalizedTitle ? window.getLocalizedTitle({ id, name }, currentLang) : name;
+    const safeId = escapeAttributeText(id);
+    const safeTitle = escapeAttributeText(title);
+    const safeName = escapeAttributeText(name);
+    const savedAria = escapeAttributeText(p100CartT("p100_saved_item_aria", "Saved item: {title}", { title }));
+    const moveAria = escapeAttributeText(p100CartT("p100_move_to_cart_aria", "Move {title} to cart", { title }));
 
     return `
-      <div class="amz-saved-card" data-id="${id}">
+      <div class="amz-saved-card" data-id="${safeId}">
         <div class="amz-saved-thumb">
-          <a href="product-detail.html?id=${encodeURIComponent(id)}">
-            <img src="${image}" alt="${name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
+          <a href="product-detail.html?id=${encodeURIComponent(id)}" aria-label="${savedAria}">
+            <img src="${escapeAttributeText(image || fallbackCatalogImage)}" alt="${safeName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
           </a>
         </div>
-        <a class="amz-saved-title" href="product-detail.html?id=${encodeURIComponent(id)}">${title}</a>
+        <a class="amz-saved-title" href="product-detail.html?id=${encodeURIComponent(id)}" aria-label="${savedAria}">${safeTitle}</a>
         <div class="amz-saved-price">${money(price)}</div>
-        <button class="amz-move-to-cart-btn" data-action="move-to-cart" data-id="${id}" type="button" data-i18n="move_to_cart">Move to cart</button>
-        <button class="amz-saved-delete-btn" data-action="remove-saved" data-id="${id}" type="button" data-i18n="delete">Delete</button>
+        <button class="amz-move-to-cart-btn" data-action="move-to-cart" data-id="${safeId}" type="button" data-i18n="move_to_cart" aria-label="${moveAria}">Move to cart</button>
+        <button class="amz-saved-delete-btn" data-action="remove-saved" data-id="${safeId}" type="button" data-i18n="delete">Delete</button>
       </div>
     `;
   }).join("");
@@ -1634,9 +1734,23 @@ if (removeCouponBtn) {
 // Re-render cart when Prime status changes in any tab or custom event
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("storage", (e) => {
+    if (e.key === SAVED_STORAGE_KEY) {
+      renderSavedForLater();
+      return;
+    }
+    if (e.key === "electromart_auth_v1") {
+      renderSavedForLater();
+      renderCart();
+      return;
+    }
     if (e.key === CART_STORAGE_KEY || e.key === null || e.key === "electromart_prime_status_v1" || e.key === "electromart_delivery_pincode" || e.key === "electromart_protection_selection_v1" || e.key === "electromart_lang_v1" || e.key === "electromart_lang") {
       renderCart();
     }
+  });
+
+  window.addEventListener("electromart:auth-changed", () => {
+    renderSavedForLater();
+    renderCart();
   });
 
   window.addEventListener("electromart_prime_updated", () => {

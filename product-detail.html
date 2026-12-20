@@ -350,10 +350,11 @@
           <form id="pdpDeliveryChecker" class="pdp-delivery-checker" novalidate>
             <label for="pdpDeliveryPincode" data-i18n="p91_delivery_label">Check delivery to your pincode</label>
             <div class="pdp-delivery-checker__controls">
-              <input id="pdpDeliveryPincode" name="pincode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" pattern="[1-9][0-9]{5}" placeholder="Enter 6-digit pincode" data-i18n-placeholder="p91_delivery_pincode_placeholder" aria-describedby="pdpDeliveryEstimate" />
+              <input id="pdpDeliveryPincode" name="pincode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" pattern="[1-9][0-9]{5}" placeholder="Enter 6-digit pincode" data-i18n-placeholder="p91_delivery_pincode_placeholder" aria-describedby="pdpDeliveryEstimate pdpDeliveryBadges" />
               <button type="submit" id="pdpCheckDelivery" class="pdp-delivery-checker__button" data-i18n="p91_check_delivery">Check</button>
             </div>
             <p id="pdpDeliveryEstimate" class="pdp-delivery-checker__message" role="status" aria-live="polite" data-i18n="p91_enter_pincode">Enter a valid Indian pincode to see an estimate.</p>
+            <div id="pdpDeliveryBadges" class="pdp-delivery-badges" role="status" aria-live="polite"></div>
           </form>
         </div>
 

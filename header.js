@@ -366,6 +366,7 @@
               <a class="dept-menu-item" href="loyalty.html" data-i18n="nav_loyalty">Loyalty Rewards</a>
               <a class="dept-menu-item" href="edu-store.html" data-i18n="nav_edu">Student / Edu Store</a>
               <a class="dept-menu-item" href="trade-in.html" data-i18n="nav_tradein">Trade-In</a>
+              <a class="dept-menu-item" href="prime.html" data-i18n="prime_nav_link">ElectroMart Plus</a>
               <a class="dept-menu-item" href="products.html?search=gst" data-i18n="fast_delivery">Fast Delivery</a>
               <div id="deptShopMore" class="dept-collapsible" hidden></div>
               <button id="deptSeeAllBtn" class="dept-menu-item dept-see-all-btn" type="button" aria-expanded="false"><span id="deptSeeAllLabel" data-i18n="see_all">See all</span><span class="dept-toggle-arrow" id="deptSeeAllArrow" aria-hidden="true">▾</span></button>
@@ -382,6 +383,7 @@
               <a class="dept-menu-item" href="gift-cards.html" data-i18n="nav_gift_cards">Gift Cards</a>
               <a class="dept-menu-item" href="help.html" data-i18n="customer_service_help">Customer Service</a>
               <a class="dept-menu-item" href="auth.html" data-i18n="drawer_sign_in">Sign In</a>
+              <a class="dept-menu-item" href="language-settings.html#currencyRegionPanel" data-i18n="p100_currency_quick_link">Currency</a>
               <a class="dept-menu-item dept-drawer-lang-link" href="language-settings.html">&#127470;&#127475; <span class="dept-drawer-lang-text" id="deptDrawerLangText">English</span></a>
             </section>
 
@@ -947,6 +949,107 @@
     { city: "Chandigarh", postal: "160001" }
   ];
 
+  const P100_EXPRESS_PIN_PREFIXES = new Set(["11", "30", "38", "40", "41", "50", "56", "60", "80"]);
+  const DELIVERY_ETA_STORAGE_KEY = "electromart_delivery_eta_v1";
+
+  function p100HeaderEscape(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[character]));
+  }
+
+  function p100HeaderT(key, fallback, vars) {
+    let text = "";
+    try {
+      const lang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+      const dict = window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[lang];
+      text = dict && dict[key] ? dict[key] : "";
+      if (!text && window.EM_TRANSLATIONS && window.EM_TRANSLATIONS.en && window.EM_TRANSLATIONS.en[key]) {
+        text = window.EM_TRANSLATIONS.en[key];
+      }
+    } catch (error) {}
+    if (!text) text = fallback || key;
+    if (vars) {
+      Object.keys(vars).forEach((name) => {
+        text = String(text).replace(new RegExp("\\{" + name + "\\}", "g"), String(vars[name]));
+      });
+    }
+    return text;
+  }
+
+  function isValidIndianPincode(pin) {
+    return /^[1-9][0-9]{5}$/.test(String(pin == null ? "" : pin).trim());
+  }
+
+  function evaluatePincodeDelivery(pin, today = new Date()) {
+    const clean = String(pin == null ? "" : pin).trim();
+    if (!isValidIndianPincode(clean)) {
+      return { valid: false, serviceable: false, expressEligible: false, codEligible: false, days: 0, date: null };
+    }
+    const expressEligible = P100_EXPRESS_PIN_PREFIXES.has(clean.slice(0, 2));
+    const days = expressEligible ? 1 : 2 + (Number(clean[5]) % 3);
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    date.setDate(date.getDate() + days);
+    return {
+      valid: true,
+      serviceable: true,
+      expressEligible,
+      codEligible: true,
+      days,
+      date
+    };
+  }
+
+  function renderLocationDeliveryHints(pin) {
+    const container = document.getElementById("p100LocationHints");
+    if (!container) return;
+    const result = evaluatePincodeDelivery(pin);
+    if (!result.valid) {
+      container.innerHTML = "";
+      container.hidden = true;
+      return;
+    }
+    const dateText = result.date.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    });
+    const labels = [
+      p100HeaderT("p100_pin_serviceable", "Serviceable to your PIN code"),
+      p100HeaderT("p100_pin_eta", "Estimated delivery by {date}", { date: dateText }),
+      result.expressEligible
+        ? p100HeaderT("p100_pin_express_eligible", "Express delivery eligible")
+        : p100HeaderT("p100_pin_express_standard", "Standard delivery"),
+      result.codEligible
+        ? p100HeaderT("p100_pin_cod_eligible", "Cash on Delivery available")
+        : p100HeaderT("p100_pin_cod_unavailable", "Cash on Delivery unavailable")
+    ];
+    container.innerHTML = labels
+      .map((label) => `<span class="p100-pin-badge">${p100HeaderEscape(label)}</span>`)
+      .join("");
+    container.hidden = false;
+    try {
+      localStorage.setItem(DELIVERY_ETA_STORAGE_KEY, JSON.stringify({
+        pincode: String(pin).trim(),
+        serviceable: result.serviceable,
+        expressEligible: result.expressEligible,
+        codEligible: result.codEligible,
+        days: result.days,
+        etaDate: dateText
+      }));
+    } catch (error) {}
+  }
+
+  window.P100_HEADER_PINCODE = Object.freeze({
+    isValidIndianPincode,
+    evaluatePincodeDelivery,
+    renderLocationDeliveryHints
+  });
+
   function resolveCityFromPincode(pin) {
     const clean = String(pin || "").replace(/\D/g, "");
     if (clean.length === 6) {
@@ -1011,6 +1114,7 @@
     }
 
     window.dispatchEvent(new CustomEvent("electromart:locationChanged", { detail: pref }));
+    renderLocationDeliveryHints(pref.postal);
   }
 
   function ensureLocationModal() {
@@ -1044,6 +1148,7 @@
               <button id="locationSave" class="amz-location-apply-btn" type="submit" data-i18n="location_apply_btn">Apply</button>
             </div>
             <div id="locationPostalError" class="amz-location-error" role="alert" data-i18n="location_invalid_pincode">Please enter a valid 6-digit Indian PIN code.</div>
+            <div id="p100LocationHints" class="p100-location-hints" role="status" aria-live="polite" hidden></div>
           </form>
 
           <select id="locationCity" style="display:none;" aria-hidden="true">
@@ -1165,6 +1270,7 @@
     if (errEl) {
       errEl.classList.remove("visible");
     }
+    renderLocationDeliveryHints(currentLoc.postal);
 
     modal.hidden = false;
     document.body.classList.add("modal-open");
@@ -1189,6 +1295,7 @@
     // 1. Initial sync of header label
     const loc = loadDeliveryLocation();
     updateHeaderLocationText(loc.city, loc.postal);
+    renderLocationDeliveryHints(loc.postal);
 
     // 2. Wire Trigger
     const trigger = document.getElementById("locationTrigger");
@@ -1220,13 +1327,15 @@
         if (e) e.preventDefault();
         if (!postalInput) return;
         const pin = postalInput.value.trim();
-        if (/^[1-9][0-9]{5}$/.test(pin)) {
+        if (isValidIndianPincode(pin) && /^[1-9][0-9]{5}$/.test(pin)) {
           if (errEl) errEl.classList.remove("visible");
           const city = resolveCityFromPincode(pin);
           saveDeliveryLocation(city, pin);
+          renderLocationDeliveryHints(pin);
           closeLocationModal();
         } else {
           if (errEl) errEl.classList.add("visible");
+          renderLocationDeliveryHints("");
           postalInput.focus();
         }
       };
@@ -1240,6 +1349,7 @@
       if (postalInput) {
         postalInput.addEventListener("input", () => {
           if (errEl) errEl.classList.remove("visible");
+          renderLocationDeliveryHints(postalInput.value.trim());
         });
       }
 

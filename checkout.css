@@ -619,3 +619,58 @@ html[dir="rtl"] .checkout-main .order-summary {
 html[dir="rtl"] .checkout-main .order-summary .summary-row {
   flex-direction: row-reverse;
 }
+
+/* Phase 100: checkout PIN estimator + gateway readiness */
+.checkout-pin-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.checkout-pin-badges:empty {
+  display: none;
+}
+
+.checkout-pin-badges .p100-pin-badge {
+  font-size: 11px;
+  padding: 3px 9px;
+}
+
+.checkout-pin-error {
+  display: block;
+  margin-top: 4px;
+  color: #b3261e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.checkout-pin-error[hidden] {
+  display: none;
+}
+
+.p100-gateway-readiness {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.p100-readiness-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #cfe3fa;
+  background: #f0f7ff;
+  color: #0b4f9c;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+html[dir="rtl"] .checkout-pin-badges,
+html[dir="rtl"] .p100-gateway-readiness {
+  flex-direction: row-reverse;
+  text-align: right;
+}
