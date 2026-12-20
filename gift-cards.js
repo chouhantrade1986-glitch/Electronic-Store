@@ -160,8 +160,10 @@
         if (storage) storage.setItem(WALLET_BALANCE_KEY, String(balance));
       }).catch(function (error) {
         walletBalDisplay.textContent = getAuthSession() ? 'Unavailable' : 'Sign in to view';
-        if (root.console && typeof root.console.error === 'function') {
-          root.console.error('Gift card wallet balance unavailable:', error.message);
+        // Silent fallback for signed-out users: wallet requires login.
+        const root = typeof window !== 'undefined' ? window : null;
+        if (root && root.console && typeof root.console.warn === 'function' && getAuthSession()) {
+          root.console.warn('Gift card wallet balance unavailable:', error.message);
         }
       });
     }

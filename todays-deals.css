@@ -31,7 +31,12 @@ a {
   width: min(1280px, 94vw);
   margin: 18px auto 24px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+}
+
+.deals-main > * {
+  min-width: 0;
 }
 
 .amazon-layout {
@@ -44,6 +49,9 @@ a {
   border: 1px solid #f7c56f;
   border-radius: 12px;
   padding: 18px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   color: #fff;
   background: linear-gradient(120deg, rgba(127, 29, 29, 0.9), rgba(180, 83, 9, 0.9));
 }
@@ -342,7 +350,11 @@ a {
   }
 
   .amazon-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .amazon-layout > * {
+    min-width: 0;
   }
 
   .deals-grid {

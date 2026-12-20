@@ -85,6 +85,18 @@
     ).toLowerCase();
   }
 
+  function getProductTitle(product) {
+    if (!product) return "";
+    if (typeof window.getLocalizedTitle === "function") {
+      const localized = window.getLocalizedTitle(product, getCurrentLang());
+      if (localized) return localized;
+    }
+    if (typeof product.title === "object" && product.title) {
+      return product.title[getCurrentLang()] || product.title.en || product.name || "";
+    }
+    return product.name || product.title || "";
+  }
+
   function t(key, fallback) {
     const lang = getCurrentLang();
     if (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[lang] && window.EM_TRANSLATIONS[lang][key]) {
@@ -359,11 +371,12 @@
 
       const priorityClass = item.priority === "high" ? "high" : item.priority === "low" ? "low" : "medium";
       const priorityLabel = item.priority === "high" ? t("wishlist_priority_high", "High") : item.priority === "low" ? t("wishlist_priority_low", "Low") : t("wishlist_priority_medium", "Medium");
+      const productTitle = getProductTitle(product);
 
       card.innerHTML = `
-        <img src="${product.image || FALLBACK_IMAGE_URL}" alt="${product.name}" class="reg-item-thumb" onerror="this.src='${FALLBACK_IMAGE_URL}'" loading="lazy" decoding="async" width="300" height="300">
+        <img src="${product.image || FALLBACK_IMAGE_URL}" alt="${productTitle}" class="reg-item-thumb" onerror="this.src='${FALLBACK_IMAGE_URL}'" loading="lazy" decoding="async" width="300" height="300">
         <div class="reg-item-details">
-          <a href="product-detail.html?id=${product.id}" class="reg-item-title">${product.name}</a>
+          <a href="product-detail.html?id=${product.id}" class="reg-item-title">${productTitle}</a>
           <div class="reg-item-price-stack">
             <span class="reg-item-price">${money(product.price)}</span>
             ${product.originalPrice ? `<span class="reg-item-mrp">${money(product.originalPrice)}</span>` : ""}
@@ -471,10 +484,11 @@
       const alreadyIn = existingIds.has(String(product.id));
       const card = document.createElement("div");
       card.className = "catalog-picker-card";
+      const productTitle = getProductTitle(product);
       card.innerHTML = `
-        <img src="${product.image || FALLBACK_IMAGE_URL}" alt="${product.name}" class="catalog-picker-thumb" onerror="this.src='${FALLBACK_IMAGE_URL}'" loading="lazy" decoding="async" width="300" height="300">
+        <img src="${product.image || FALLBACK_IMAGE_URL}" alt="${productTitle}" class="catalog-picker-thumb" onerror="this.src='${FALLBACK_IMAGE_URL}'" loading="lazy" decoding="async" width="300" height="300">
         <div class="catalog-picker-info">
-          <h4 class="catalog-picker-name" title="${product.name}">${product.name}</h4>
+          <h4 class="catalog-picker-name" title="${productTitle}">${productTitle}</h4>
           <p class="catalog-picker-price">${money(product.price)}</p>
         </div>
         <button type="button" class="btn-add-picker-item" data-picker-add="${product.id}" ${alreadyIn ? "disabled" : ""}>
@@ -723,9 +737,6 @@
 
     // Clean up timers on page unload (Prevent memory leaks)
     window.addEventListener("beforeunload", () => {
-      stopCountdownTimer();
-    });
-    window.addEventListener("unload", () => {
       stopCountdownTimer();
     });
   }

@@ -105,6 +105,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // Product rendering
 function renderProducts(products) {
+  if (!Array.isArray(products)) {
+    products = sortProducts(filterProducts(currentProducts), currentSort);
+  }
   const grid = document.getElementById("productsGrid");
   const meta = document.getElementById("resultMeta");
   if (grid) {

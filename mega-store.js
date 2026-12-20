@@ -78,7 +78,9 @@ function loadCartMap() {
 function syncCartCount() {
   const cartMap = loadCartMap();
   const total = Object.values(cartMap).reduce((sum, qty) => sum + Number(qty || 0), 0);
-  cartCount.textContent = String(total);
+  if (cartCount) {
+    cartCount.textContent = String(total);
+  }
 }
 
 function escapeHtml(value) {

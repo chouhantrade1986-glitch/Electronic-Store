@@ -27,7 +27,7 @@ const doctypeMatches = returnsHtml.match(/<!DOCTYPE html>/gi) || [];
 assert.strictEqual(doctypeMatches.length, 1, "Only one <!DOCTYPE html> in returns.html");
 assert(returnsHtml.includes('returns.css'), "returns.html links returns.css");
 assert(returnsHtml.includes('data-i18n="returns_center_title"'), "returns.html has localized title data-i18n");
-assert(returnsHtml.includes('id="header-container"'), "Includes #header-container for global header");
+assert(returnsHtml.includes('id="headerContainer"'), "Includes #headerContainer for global header");
 
 // Breadcrumbs
 assert(returnsHtml.includes('class="returns-breadcrumbs"'), "Includes .returns-breadcrumbs");

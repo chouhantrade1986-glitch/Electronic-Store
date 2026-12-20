@@ -164,11 +164,17 @@ body.electromart-pay-body {
   align-items: start;
 }
 
+.pay-hub-grid > *,
+.pay-card {
+  min-width: 0;
+}
+
 .pay-main-col,
 .pay-sidebar-col {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
 }
 
 /* 4. Common Card Styles */
@@ -1264,7 +1270,7 @@ input:checked + .slider:before {
 /* 13. Responsive Media Queries */
 @media (max-width: 992px) {
   .pay-hub-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .hero-balance-top {
     flex-direction: column;

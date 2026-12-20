@@ -195,9 +195,14 @@ console.log('Layer 6: Checking Brand Safety & 11 Regional Languages...');
 // Brand Safety: Zero customer-visible Amazon mentions in customer facing files
 const customerFacingHelpFiles = [helpHtml, helpJs, helpCss, contactUsHtml];
 customerFacingHelpFiles.forEach((fileContent, idx) => {
-  const amazonMatches = fileContent.match(/amazon/gi) || [];
-  // Filter out any standard code comments or harmless references if any
-  const forbidden = amazonMatches.filter(m => !fileContent.includes('Amazon India Customer Service'));
+  // Ignore allowed internal legacy asset/class identifiers (e.g. amazon-theme.css)
+  // per AGENTS.md: customer-facing copy must be ElectroMart-only, while legacy
+  // CSS/DOM identifiers stay unchanged.
+  const sanitized = fileContent
+    .replace(/amazon-theme\.css/gi, '')
+    .replace(/amazon-[a-z0-9-]+/gi, '')
+    .replace(/Amazon India Customer Service/g, '');
+  const forbidden = sanitized.match(/amazon/gi) || [];
   assert.strictEqual(forbidden.length, 0, `Customer-facing file ${idx} must contain 0 visible Amazon references, found ${forbidden.length}`);
 });
 

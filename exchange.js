@@ -407,7 +407,7 @@
 
   // Expose catalog and helper functions globally
   window.ELECTROMART_EXCHANGE_CATALOG = EXCHANGE_CATALOG;
-  window.calculateExchangeValue = calculateFinalValue;
+  window.calculateExchangeValue = calculateAndRenderQuote;
 
   // Initialization
   if (typeof document !== "undefined") {

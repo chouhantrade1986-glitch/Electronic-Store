@@ -49,7 +49,13 @@
 
 @media (max-width: 900px) {
   .amz-tracking-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .amz-tracking-grid > *,
+  .amz-tracking-card,
+  .amz-tracking-item-row {
+    min-width: 0;
   }
 }
 
@@ -654,4 +660,37 @@
   font-size: 14px;
   color: #565959;
   margin: 0 0 20px;
+}
+
+/* Mobile item row wrapping */
+.amz-tracking-item-row {
+  flex-wrap: wrap;
+}
+
+.amz-tracking-item-info {
+  min-width: 0;
+  flex: 1 1 160px;
+}
+
+.amz-buy-again-inline-btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .amz-tracking-main {
+    padding: 12px 12px 40px;
+  }
+
+  .amz-tracking-card {
+    padding: 16px;
+  }
+
+  .amz-tracking-item-row > div:last-child {
+    width: 100%;
+  }
+
+  .amz-buy-again-inline-btn {
+    width: 100%;
+    justify-content: center;
+  }
 }

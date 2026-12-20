@@ -327,7 +327,22 @@ body {
 .amz-reg-top-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .amz-reg-top-actions {
+    width: 100%;
+  }
+
+  .amz-select-registry {
+    flex: 1 1 160px;
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 
 .amz-select-registry {

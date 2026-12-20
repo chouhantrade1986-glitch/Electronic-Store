@@ -190,7 +190,7 @@
       }
 
       const productId = String(product.id || '');
-      const img = product.image || product.imageUrl || 'assets/placeholder-product.svg';
+      const img = product.image || product.imageUrl || 'product-placeholder.svg';
       const title = product.name || product.title || 'Product Item';
       const brand = product.brand || 'ElectroMart';
       const category = product.category || 'General';
@@ -257,7 +257,7 @@
       img.addEventListener('error', () => {
         if (img.dataset.fallbackApplied) return;
         img.dataset.fallbackApplied = '1';
-        img.src = 'assets/placeholder-product.svg';
+        img.src = 'product-placeholder.svg';
       }, { once: true });
     });
 
@@ -344,7 +344,7 @@
     const price = Number(priceInput ? priceInput.value : 0);
     const listPrice = Number(listPriceInput ? listPriceInput.value : price * 1.15);
     const stock = Number(stockInput ? stockInput.value : 10);
-    const image = imgInput && imgInput.value.trim() ? imgInput.value.trim() : 'assets/placeholder-product.svg';
+    const image = imgInput && imgInput.value.trim() ? imgInput.value.trim() : 'product-placeholder.svg';
 
     if (!title || !brand || !Number.isFinite(price) || price <= 0) {
       window.EM_ADMIN.showToast('Please fill in title, brand, and valid selling price.', 'error');

@@ -275,9 +275,6 @@ function render(list) {
     return;
   }
   bestGrid.innerHTML = list.map((item, idx) => card(item, idx)).join("");
-  if (typeof window.applyFullPageTranslation === "function") {
-    window.applyFullPageTranslation(lang);
-  }
 }
 
 function getSortLabel(value) {

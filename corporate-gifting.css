@@ -366,8 +366,18 @@
 
 .cg-form-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1rem;
+}
+
+@media (max-width: 600px) {
+  .cg-form-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cg-item-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .cg-form-label {
@@ -382,6 +392,7 @@
 .cg-select,
 .cg-textarea {
   width: 100%;
+  box-sizing: border-box;
   padding: 0.65rem 0.85rem;
   border: 1px solid var(--cg-border);
   border-radius: 6px;

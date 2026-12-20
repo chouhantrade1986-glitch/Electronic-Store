@@ -998,6 +998,17 @@
     flex-direction: column;
     align-items: flex-start;
   }
+
+  .amz-wishlist-registry-banner .banner-left {
+    min-width: 0;
+  }
+
+  .amz-btn-registry-banner {
+    white-space: normal;
+    max-width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+  }
 }
 
 /* Priority & Notes styling on Item Cards */
