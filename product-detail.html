@@ -43,8 +43,6 @@
   <div id="headerContainer"></div>
 
   <main class="detail-main">
-    <p id="productBreadcrumb" class="breadcrumbs"><a href="products.html" data-i18n="breadcrumb_products">Products</a> &gt; <span id="crumbName">Product</span></p>
-
     <section id="productDetail" class="product-detail" hidden>
       <div class="product-media">
         <div id="mediaThumbRail" class="thumb-rail"></div>
@@ -61,6 +59,7 @@
       </div>
 
       <div class="product-info">
+        <p id="productBreadcrumb" class="breadcrumbs"><a href="products.html" data-i18n="breadcrumb_products">Products</a> &gt; <span id="crumbName">Product</span></p>
         <h1 id="productName"></h1>
         <p id="productBrand" class="muted"></p>
         <p id="productRating" class="rating"></p>
@@ -102,6 +101,33 @@
           <button type="button" id="pdpBankOffersTrigger" class="pdp-finance-trigger" aria-haspopup="dialog" aria-controls="pdpFinanceModal" data-i18n="p91_bank_offers">Bank Offers</button>
         </div>
 
+        <!-- Phase 98.5: Unified 4-icon trust strip (center column) -->
+        <div class="pdp-trust-strip" id="pdpTrustStrip" role="list">
+          <div class="pdp-trust-item" role="listitem">
+            <span class="pdp-trust-icon" aria-hidden="true">🚚</span>
+            <span class="pdp-trust-label" data-i18n="free_delivery_badge">Free Delivery</span>
+          </div>
+          <div class="pdp-trust-item" role="listitem">
+            <span class="pdp-trust-icon" aria-hidden="true">🔄</span>
+            <span class="pdp-trust-label" data-i18n="replacement_badge">7 Days Replacement</span>
+          </div>
+          <div class="pdp-trust-item" role="listitem">
+            <span class="pdp-trust-icon" aria-hidden="true">🛡️</span>
+            <span class="pdp-trust-label" data-i18n="warranty_badge">1 Year Warranty</span>
+          </div>
+          <div class="pdp-trust-item" role="listitem">
+            <span class="pdp-trust-icon" aria-hidden="true">🔒</span>
+            <span class="pdp-trust-label" data-i18n="payment_secure">Secure Payment</span>
+          </div>
+        </div>
+
+        <!-- Phase 98.5: Product variants (hidden when the catalog row has none) -->
+        <section id="pdpVariants" class="pdp-variants" aria-labelledby="pdpVariantsTitle" hidden>
+          <h2 id="pdpVariantsTitle" class="pdp-variants-title" data-i18n="p985_variants_title">Available options</h2>
+          <div id="pdpVariantList" class="pdp-variant-list" role="group" aria-labelledby="pdpVariantsTitle"></div>
+          <p id="pdpVariantStatus" class="pdp-variant-status" role="status" aria-live="polite"></p>
+        </section>
+
         <!-- Phase 22: Lightning Deal Countdown & Claim Progress Bar -->
         <div class="pdp-lightning-deal-box" id="pdpLightningDealBox" style="display: none;">
           <div class="pdp-lightning-header">
@@ -127,8 +153,42 @@
         <p id="productDescription" class="description"></p>
         <h2 data-i18n="about_item">About this item</h2>
         <ul id="productSpecs" class="spec-list" data-alias="aboutItemBulletList"></ul>
+
+        <!-- Phase 98.5: Offers & Benefits live in the unified center column -->
+        <section id="offersBlock" class="detail-card amazon-offers-card" hidden>
+          <div class="offers-header-row">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="#c45500" class="offer-tag-icon">
+              <path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/>
+            </svg>
+            <h2 data-i18n="offers_benefits">Offers & Benefits</h2>
+          </div>
+          <div id="offersGrid" class="offers-grid amazon-offers-carousel"></div>
+        </section>
+
+        <!-- Phase 98.5: Product information table lives in the center column -->
+        <section class="detail-info-table" id="detailInfoTable" hidden>
+          <h2 data-i18n="product_information">Product information</h2>
+          <div id="productInfoTable">
+          <table>
+            <tr><th data-i18n="tbl_sku">SKU</th><td id="infoSku"></td></tr>
+            <tr><th data-i18n="tbl_brand">Brand</th><td id="infoBrand"></td></tr>
+            <tr><th data-i18n="tbl_category">Category</th><td id="infoCategory"></td></tr>
+            <tr><th data-i18n="tbl_segment">Segment</th><td id="infoSegment"></td></tr>
+            <tr><th data-i18n="tbl_price">Price</th><td id="infoPrice"></td></tr>
+            <tr><th data-i18n="tbl_mrp">MRP</th><td id="infoListPrice"></td></tr>
+            <tr><th data-i18n="tbl_stock">Stock</th><td id="infoStock"></td></tr>
+            <tr><th data-i18n="tbl_status">Status</th><td id="infoStatus"></td></tr>
+            <tr><th data-i18n="tbl_fulfillment">Fulfillment</th><td id="infoFulfillment"></td></tr>
+            <tr><th data-i18n="tbl_moq">MOQ</th><td id="infoMoq"></td></tr>
+            <tr><th data-i18n="tbl_featured">Featured</th><td id="infoFeatured"></td></tr>
+            <tr><th data-i18n="tbl_keywords">Keywords</th><td id="infoKeywords"></td></tr>
+            <tr><th data-i18n="tbl_rating">Rating</th><td id="infoRating"></td></tr>
+          </table>
+          </div>
+        </section>
       </div>
 
+      <div class="pdp-buy-column" id="pdpBuyColumn">
       <aside class="buy-box amazon-buybox" id="amazonBuyBox">
         <div class="buybox-price-wrap">
           <span id="buyBoxPrice" class="buy-price"></span>
@@ -543,9 +603,9 @@
           <p id="backInStockMessage" class="back-in-stock-message"></p>
         </section>
       </aside>
+      <section id="frequentlyBoughtContainer" class="detail-card frequently-bought-card" hidden></section>
+      </div>
     </section>
-
-    <section id="frequentlyBoughtContainer" class="detail-card frequently-bought-card" hidden></section>
 
     <section id="frequentlyViewedTogether" class="phase49-fvt detail-card" aria-labelledby="fvtTitle" hidden>
       <div class="phase49-fvt__heading">
@@ -558,16 +618,6 @@
     <section id="relatedBlock" class="related-block" hidden>
       <h2 data-i18n="related_products">Related products</h2>
       <div id="relatedGrid" class="related-grid"></div>
-    </section>
-
-    <section id="offersBlock" class="detail-card amazon-offers-card" hidden>
-      <div class="offers-header-row">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="#c45500" class="offer-tag-icon">
-          <path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/>
-        </svg>
-        <h2 data-i18n="offers_benefits">Offers & Benefits</h2>
-      </div>
-      <div id="offersGrid" class="offers-grid amazon-offers-carousel"></div>
     </section>
 
     <section id="servicesBlock" class="detail-card amazon-services-card" hidden>
@@ -751,27 +801,6 @@
 
       <!-- Q&A List -->
       <div id="qaList" class="qa-list"></div>
-    </section>
-
-    <section class="detail-info-table" id="detailInfoTable" hidden>
-      <h2 data-i18n="product_information">Product information</h2>
-      <div id="productInfoTable">
-      <table>
-        <tr><th data-i18n="tbl_sku">SKU</th><td id="infoSku"></td></tr>
-        <tr><th data-i18n="tbl_brand">Brand</th><td id="infoBrand"></td></tr>
-        <tr><th data-i18n="tbl_category">Category</th><td id="infoCategory"></td></tr>
-        <tr><th data-i18n="tbl_segment">Segment</th><td id="infoSegment"></td></tr>
-        <tr><th data-i18n="tbl_price">Price</th><td id="infoPrice"></td></tr>
-        <tr><th data-i18n="tbl_mrp">MRP</th><td id="infoListPrice"></td></tr>
-        <tr><th data-i18n="tbl_stock">Stock</th><td id="infoStock"></td></tr>
-        <tr><th data-i18n="tbl_status">Status</th><td id="infoStatus"></td></tr>
-        <tr><th data-i18n="tbl_fulfillment">Fulfillment</th><td id="infoFulfillment"></td></tr>
-        <tr><th data-i18n="tbl_moq">MOQ</th><td id="infoMoq"></td></tr>
-        <tr><th data-i18n="tbl_featured">Featured</th><td id="infoFeatured"></td></tr>
-        <tr><th data-i18n="tbl_keywords">Keywords</th><td id="infoKeywords"></td></tr>
-        <tr><th data-i18n="tbl_rating">Rating</th><td id="infoRating"></td></tr>
-      </table>
-      </div>
     </section>
 
     <section id="missingState" class="missing-state" hidden>

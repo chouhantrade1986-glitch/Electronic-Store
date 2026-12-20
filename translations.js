@@ -39792,3 +39792,35 @@ const PHASE99_REVIEWS_QA_COINS_VALUES = {
     module.exports = { PHASE99_REVIEWS_QA_COINS_KEYS, PHASE99_REVIEWS_QA_COINS_VALUES };
   }
 })();
+
+/* ==========================================================================
+   Phase 98.5 — Unified PDP flagships (11 languages)
+   ========================================================================== */
+const PHASE985_PDP_I18N = {
+  en: { p985_variants_title: "Available options", p985_variant_selected: "{label} selected" },
+  hi: { p985_variants_title: "उपलब्ध विकल्प", p985_variant_selected: "{label} चुना गया" },
+  ta: { p985_variants_title: "கிடைக்கும் விருப்பங்கள்", p985_variant_selected: "{label} தேர்ந்தெடுக்கப்பட்டது" },
+  te: { p985_variants_title: "అందుబాటులో ఉన్న ఎంపికలు", p985_variant_selected: "{label} ఎంచుకోబడింది" },
+  kn: { p985_variants_title: "ಲಭ್ಯವಿರುವ ಆಯ್ಕೆಗಳು", p985_variant_selected: "{label} ಆಯ್ಕೆಮಾಡಲಾಗಿದೆ" },
+  ml: { p985_variants_title: "ലഭ്യമായ ഓപ്ഷനുകൾ", p985_variant_selected: "{label} തിരഞ്ഞെടുത്തു" },
+  bn: { p985_variants_title: "উপলব্ধ বিকল্পসমূহ", p985_variant_selected: "{label} নির্বাচিত হয়েছে" },
+  mr: { p985_variants_title: "उपलब्ध पर्याय", p985_variant_selected: "{label} निवडले" },
+  ur: { p985_variants_title: "دستیاب اختیارات", p985_variant_selected: "{label} منتخب کیا گیا" },
+  pa: { p985_variants_title: "ਉਪਲਬਧ ਵਿਕਲਪ", p985_variant_selected: "{label} ਚੁਣਿਆ ਗਿਆ" },
+  gu: { p985_variants_title: "ઉપલબ્ધ વિકલ્પો", p985_variant_selected: "{label} પસંદ કર્યું" }
+};
+
+(function attachPhase985PdpI18n() {
+  if (typeof window !== "undefined") {
+    [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+      if (!dictionarySet) return;
+      Object.keys(PHASE985_PDP_I18N).forEach((lang) => {
+        if (!dictionarySet[lang]) dictionarySet[lang] = {};
+        Object.keys(PHASE985_PDP_I18N[lang]).forEach((key) => {
+          if (!dictionarySet[lang][key]) dictionarySet[lang][key] = PHASE985_PDP_I18N[lang][key];
+        });
+      });
+    });
+    window.PHASE985_PDP_I18N = PHASE985_PDP_I18N;
+  }
+})();

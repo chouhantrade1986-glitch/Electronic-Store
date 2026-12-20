@@ -2993,3 +2993,948 @@ a {
   border: 1px solid #d1d5db;
 }
 
+/* ==========================================================================
+   Phase 98.5 — Canonical Unified PDP Architecture
+   Single source of truth for the 3-column flagship PDP: media rail, center
+   info stack, 290px sticky buy box + bundle column, offers, services,
+   reviews, Q&A and variants, with responsive + RTL parity.
+   ========================================================================== */
+.detail-main {
+  min-width: 0;
+}
+
+.product-detail > .product-info {
+  min-width: 0;
+}
+
+.product-info .breadcrumbs {
+  margin: 0 0 8px;
+  color: #565959;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.product-info .breadcrumbs a {
+  color: #007185;
+}
+
+.product-info .breadcrumbs a:hover {
+  color: #c45500;
+  text-decoration: underline;
+}
+
+/* Center column brand / badge / social proof */
+.brand-store-link {
+  color: #007185;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.brand-store-link:hover {
+  color: #c7511f;
+  text-decoration: underline;
+}
+
+.product-badge-social-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 10px;
+  flex-wrap: wrap;
+}
+
+.amazons-choice-badge {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ac-badge-pill {
+  background: #232f3e;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 2px;
+  letter-spacing: 0.2px;
+}
+
+.ac-accent {
+  color: #f08804;
+}
+
+.social-bought-count {
+  font-size: 13px;
+  color: #565959;
+  font-weight: 500;
+}
+
+/* Right column: sticky 290px buy box + FBT bundle */
+.pdp-buy-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+  align-self: stretch;
+  min-width: 0;
+  width: 100%;
+}
+
+.amazon-buybox {
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  padding: 16px 16px 14px;
+  background: #ffffff;
+  box-shadow: 0 2px 5px rgba(213, 217, 217, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 290px;
+  align-content: start;
+  position: sticky;
+  top: 112px;
+}
+
+.pdp-buy-column > .frequently-bought-card {
+  margin-top: 0;
+  width: 100%;
+  max-width: 290px;
+  padding: 12px;
+}
+
+.buybox-price-wrap {
+  display: flex;
+  align-items: flex-start;
+  color: #0f1111;
+  font-family: "Barlow", sans-serif;
+}
+
+.buybox-currency {
+  font-size: 15px;
+  font-weight: 500;
+  position: relative;
+  top: 4px;
+  margin-right: 2px;
+}
+
+.amazon-buybox .buy-price {
+  font-size: 26px;
+  font-weight: 600;
+  color: #0f1111;
+  margin: 0;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.buybox-fraction {
+  font-size: 13px;
+  font-weight: 500;
+  position: relative;
+  top: 3px;
+  margin-left: 2px;
+}
+
+.amazon-buybox .tax-info {
+  margin: 0;
+  font-size: 12px;
+  color: #565959;
+}
+
+.buybox-delivery-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0;
+  border-top: 1px solid #e7e7e7;
+  border-bottom: 1px solid #e7e7e7;
+  font-size: 13px;
+}
+
+.delivery-badge-row {
+  line-height: 1.4;
+}
+
+.free-delivery-badge {
+  font-weight: 700;
+  color: #0f1111;
+  margin-right: 4px;
+}
+
+.delivery-date-highlight {
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.buybox-countdown {
+  font-size: 12px;
+  color: #0f1111;
+}
+
+.countdown-timer {
+  color: #b12704;
+  font-weight: 600;
+}
+
+.buybox-location-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.buybox-pin-icon {
+  stroke: #007185;
+  flex-shrink: 0;
+}
+
+.buybox-location-link {
+  color: #007185;
+  text-decoration: none;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.buybox-location-link:hover {
+  text-decoration: underline;
+  color: #c7511f;
+}
+
+.amazon-buybox .availability.in-stock {
+  color: #007600;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 4px 0;
+}
+
+.buybox-qty-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.amazon-qty-select {
+  background: #f0f2f2;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(213, 217, 217, 0.5);
+  outline: none;
+}
+
+.amazon-qty-select:focus {
+  border-color: #e77600;
+  box-shadow: 0 0 3px 2px rgba(228, 121, 17, 0.5);
+}
+
+.buybox-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.amazon-btn-cart,
+#addToCartBtn.amazon-btn-cart,
+#addBundleBtn.amazon-btn-cart {
+  background: #ffd814;
+  border: 1px solid #fcd200;
+  border-radius: 20px;
+  color: #0f1111;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 35px;
+  width: 100%;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(213, 217, 217, 0.5);
+  transition: background 0.15s ease, border-color 0.15s ease;
+  text-align: center;
+  padding: 8px 14px;
+}
+
+.amazon-btn-cart:hover,
+#addToCartBtn.amazon-btn-cart:hover,
+#addBundleBtn.amazon-btn-cart:hover {
+  background: #f7ca00;
+  border-color: #f2c200;
+}
+
+.amazon-btn-cart.btn-added {
+  background: #007600;
+  border-color: #006000;
+  color: #ffffff;
+}
+
+.amazon-btn-buynow,
+.buy-now-btn.amazon-btn-buynow {
+  background: #ffa41c;
+  border: 1px solid #ff8f00;
+  border-radius: 20px;
+  color: #0f1111;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 35px;
+  width: 100%;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(213, 217, 217, 0.5);
+  transition: background 0.15s ease, border-color 0.15s ease;
+  text-align: center;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+}
+
+.amazon-btn-buynow:hover,
+.buy-now-btn.amazon-btn-buynow:hover {
+  background: #fa8900;
+  border-color: #e57b00;
+  color: #0f1111;
+}
+
+.buybox-meta-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #e7e7e7;
+}
+
+.buybox-secure-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #007185;
+}
+
+.amazon-wishlist-btn {
+  background: #edf0f3;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  color: #0f1111;
+  font-size: 12px;
+  font-weight: 500;
+  min-height: 30px;
+  width: 100%;
+  cursor: pointer;
+  margin-top: 4px;
+}
+
+.amazon-wishlist-btn:hover {
+  background: #e3e6e6;
+}
+
+/* 4-icon trust strip + variant selector (center column) */
+.pdp-trust-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 12px;
+  padding: 10px;
+  border: 1px solid #e7e7e7;
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+.pdp-trust-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: #0f1111;
+  line-height: 1.3;
+}
+
+.pdp-trust-icon {
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.pdp-trust-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pdp-variants {
+  margin: 10px 0 12px;
+  padding: 12px;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.pdp-variants[hidden] {
+  display: none !important;
+}
+
+.pdp-variants-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.pdp-variant-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pdp-variant-chip {
+  border: 1px solid #d5d9d9;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0f1111;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pdp-variant-chip:hover {
+  border-color: #007185;
+  background: #f7fafa;
+}
+
+.pdp-variant-chip--selected,
+.pdp-variant-chip[aria-pressed="true"] {
+  border-color: #007185;
+  background: #e7f4f6;
+  font-weight: 700;
+}
+
+.pdp-variant-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pdp-variant-chip:focus-visible {
+  outline: 3px solid #e77600;
+  outline-offset: 2px;
+}
+
+.pdp-variant-status {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #565959;
+}
+
+/* Offers & benefits */
+.amazon-offers-card {
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin: 16px 0;
+}
+
+.offers-header-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.offers-header-row h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.offer-tag-icon {
+  flex-shrink: 0;
+}
+
+.offers-grid.amazon-offers-carousel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.amazon-offer-card {
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  padding: 12px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.amazon-offer-card:hover {
+  border-color: #a2a6ac;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.offer-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f1111;
+  margin: 0 0 4px;
+}
+
+.offer-card-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #0f1111;
+  margin: 0 0 10px;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.offer-card-link {
+  font-size: 12px;
+  color: #007185;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.offer-card-link:hover {
+  color: #c7511f;
+  text-decoration: underline;
+}
+
+/* Product information table inside center column */
+.product-info .detail-info-table table {
+  table-layout: fixed;
+}
+
+.product-info .detail-info-table th {
+  width: 40%;
+}
+
+.detail-info-table th,
+.detail-info-table td {
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+/* Services / trust badges */
+.amazon-services-card {
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  padding: 16px;
+  margin: 16px 0;
+}
+
+.amazon-trust-grid {
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.amazon-trust-grid .trust-badge-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  width: 105px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.trust-badge-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #f0f2f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.trust-badge-item:hover .trust-badge-icon {
+  transform: scale(1.08);
+  background: #e7f4f5;
+}
+
+.trust-badge-item h3 {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f1111;
+  margin: 0 0 4px;
+}
+
+.trust-badge-item p {
+  font-size: 11px;
+  color: #007185;
+  margin: 0;
+  line-height: 1.3;
+}
+
+/* Reviews hub */
+.amazon-reviews-card {
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  padding: 20px;
+  margin: 20px 0;
+}
+
+.amazon-reviews-2col {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 36px;
+  margin-top: 16px;
+}
+
+.amazon-review-left,
+.amazon-review-right {
+  min-width: 0;
+}
+
+.by-feature-box {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e7e7e7;
+}
+
+.by-feature-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f1111;
+  margin: 0 0 10px;
+}
+
+.feature-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #0f1111;
+  padding: 4px 0;
+}
+
+.feature-stars {
+  color: #de7921;
+  font-weight: 600;
+}
+
+.amazon-btn-write-review {
+  width: 100%;
+  padding: 8px 14px;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f1111;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(213, 217, 217, 0.5);
+  transition: background 0.15s ease;
+}
+
+.amazon-btn-write-review:hover {
+  background: #f7fafa;
+}
+
+.amazon-review-item {
+  padding: 16px 0;
+  border-bottom: 1px solid #e7e7e7;
+}
+
+.review-author-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.review-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #d5d9d9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #565959;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.review-author-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f1111;
+}
+
+.review-rating-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.review-stars-amber {
+  color: #de7921;
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+.review-title-bold {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.review-date-muted {
+  font-size: 12px;
+  color: #565959;
+  margin-bottom: 4px;
+}
+
+.review-verified-badge {
+  color: #c45500;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.review-body-text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #0f1111;
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+
+.review-helpful-action {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.helpful-pill-btn {
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 5px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #0f1111;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(213, 217, 217, 0.5);
+  transition: background 0.15s ease;
+}
+
+.helpful-pill-btn:hover {
+  background: #f7fafa;
+}
+
+.helpful-pill-btn.voted {
+  background: #e7f4f5;
+  border-color: #007185;
+  color: #007185;
+}
+
+.report-abuse-link {
+  font-size: 12px;
+  color: #565959;
+  cursor: pointer;
+}
+
+.report-abuse-link:hover {
+  color: #c7511f;
+  text-decoration: underline;
+}
+
+/* FBT bundle readability inside the narrow 290px buy column */
+.pdp-buy-column .pdp-fbt-heading h2,
+.pdp-buy-column .frequently-bought-card h2 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.pdp-buy-column .pdp-bundle-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.pdp-buy-column .pdp-bundle-items {
+  flex-direction: column;
+  gap: 8px;
+  overflow-x: visible;
+  padding: 2px 0;
+}
+
+.pdp-buy-column .pdp-bundle-item {
+  flex: 0 0 auto;
+  width: 100%;
+  grid-template-columns: 20px 56px minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+  padding: 8px;
+}
+
+.pdp-buy-column .pdp-bundle-item img {
+  width: 56px;
+  height: 56px;
+}
+
+.pdp-buy-column .pdp-bundle-summary p {
+  font-size: 12px;
+}
+
+@media (max-width: 1180px) {
+  .product-detail .pdp-buy-column {
+    align-self: start;
+    width: 100%;
+    max-width: none;
+  }
+
+  .product-detail .pdp-buy-column > .frequently-bought-card {
+    max-width: none;
+  }
+
+  .product-detail .amazon-buybox {
+    position: static !important;
+    top: auto;
+    max-width: none !important;
+    width: 100%;
+  }
+
+  .product-detail .product-info {
+    padding-right: 0;
+  }
+
+  .product-detail .product-media {
+    position: static;
+  }
+
+  .product-detail .thumb-rail {
+    grid-auto-flow: column;
+    grid-auto-columns: 44px;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+}
+
+@media (max-width: 880px) {
+  .amazon-reviews-2col {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  .product-image-stage {
+    height: 320px;
+  }
+
+  .product-info h1 {
+    font-size: 1.35rem;
+  }
+
+  .product-badge-social-row {
+    gap: 8px;
+  }
+
+  .amazon-price-block .discount-percent-val {
+    font-size: 22px;
+  }
+
+  .amazon-price-block .main-price-val {
+    font-size: 24px;
+  }
+
+  .pdp-trust-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .amazon-trust-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .amazon-trust-grid .trust-badge-item {
+    width: auto;
+  }
+
+  .offers-grid.amazon-offers-carousel {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+
+  .amazon-reviews-card {
+    padding: 14px;
+  }
+
+  .pdp-buy-column .pdp-bundle-item {
+    grid-template-columns: 20px 48px minmax(0, 1fr);
+  }
+
+  .pdp-buy-column .pdp-bundle-item img {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* Urdu / RTL mirroring for the unified PDP */
+html[dir="rtl"] .product-detail {
+  direction: rtl;
+}
+
+html[dir="rtl"] .product-info {
+  text-align: right;
+}
+
+html[dir="rtl"] .breadcrumbs {
+  text-align: right;
+}
+
+html[dir="rtl"] .spec-list {
+  padding-left: 0;
+  padding-right: 18px;
+}
+
+html[dir="rtl"] .btn-pdp-360-showroom {
+  right: auto;
+  left: 12px;
+}
+
+html[dir="rtl"] .thumb-rail {
+  padding-right: 0;
+  padding-left: 1px;
+}
+
+html[dir="rtl"] .detail-info-table th,
+html[dir="rtl"] .detail-info-table td {
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .amazon-offer-card,
+  .trust-badge-icon,
+  .amazon-btn-cart,
+  .amazon-btn-buynow,
+  .pdp-variant-chip {
+    transition: none;
+  }
+
+  .trust-badge-item:hover .trust-badge-icon {
+    transform: none;
+  }
+}
+

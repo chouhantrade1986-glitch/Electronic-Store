@@ -353,6 +353,15 @@ function escapeAttribute(value) {
   return escapeHtml(value).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
+function renderStarCharacters(rating) {
+  const r = Math.max(0, Math.min(5, Number(rating || 0)));
+  const full = Math.floor(r);
+  const half = r - full >= 0.25 && r - full < 0.75 ? 1 : 0;
+  const roundedFull = r - full >= 0.75 ? full + 1 : full;
+  const empty = 5 - roundedFull - half;
+  return "\u2605".repeat(roundedFull) + (half ? "\u25D0" : "") + "\u2606".repeat(Math.max(0, empty));
+}
+
 const EM_LIGHTNING_DEALS_MAP = {
   "1": { id: 1, name: "AstraBook Pro 14", status: "live", stockClaimed: 45, stockTotal: 100 },
   "2": { id: 2, name: "Nimbus Phone X", status: "live", stockClaimed: 88, stockTotal: 100 },
@@ -2120,7 +2129,7 @@ function mapApiProduct(product) {
   const brand = asCleanText(product.brand, "Generic");
   const category = asCleanText(product.category, "accessory").toLowerCase();
   const segment = asCleanText(product.segment, "b2c").toLowerCase();
-  return {
+  const mapped = {
     id,
     name,
     brand,
@@ -2157,6 +2166,7 @@ function mapApiProduct(product) {
     fulfillment: asCleanText(product.fulfillment || "fbm", "fbm").toLowerCase(),
     featured: Boolean(product.featured)
   };
+  return normalizeProductView(mapped);
 }
 window.mapApiProduct = mapApiProduct;
 
@@ -2279,7 +2289,7 @@ function mergeProductSources(primary, secondary) {
   const imageB = normalizeImageUrl(b.image || "");
   const mergedImage = imageA || imageB || "";
 
-  return {
+  return normalizeProductView({
     id: asCleanText(a.id || b.id),
     name: asCleanText(a.name || b.name, "Unknown Product"),
     title: a.title || b.title || null,
@@ -2302,8 +2312,153 @@ function mergeProductSources(primary, secondary) {
     status: asCleanText(a.status || b.status || "active", "active").toLowerCase(),
     fulfillment: asCleanText(a.fulfillment || b.fulfillment || "fbm", "fbm").toLowerCase(),
     featured: Boolean((a.featured ?? b.featured) || false)
+  });
+}
+
+/* ==========================================================================
+   Phase 98.5 — Universal Product Data Adapter
+   Normalizes sparse, rich, legacy and API-shaped catalog rows into one
+   deterministic view model so every product renders the same flagship PDP.
+   ========================================================================== */
+function toFinitePdpNumber(value, fallback = 0) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : fallback;
+}
+
+function normalizeVariantOptions(product) {
+  const source = product && typeof product === "object" ? product : {};
+  const raw = Array.isArray(source.variants) ? source.variants : [];
+  const options = raw.map((item, index) => {
+    if (item && typeof item === "object") {
+      const label = asCleanText(item.label || item.name || item.value || item.title || "");
+      if (!label) return null;
+      return {
+        id: asCleanText(item.id || item.value || label, `variant-${index + 1}`),
+        label,
+        value: asCleanText(item.value || item.id || label),
+        selected: Boolean(item.selected || item.isSelected || item.default || index === 0),
+        available: item.available !== false && item.inStock !== false && item.disabled !== true
+      };
+    }
+    const label = asCleanText(item);
+    if (!label) return null;
+    return {
+      id: `variant-${index + 1}`,
+      label,
+      value: label,
+      selected: index === 0,
+      available: true
+    };
+  }).filter(Boolean);
+
+  if (options.length && !options.some((option) => option.selected && option.available)) {
+    const firstAvailable = options.find((option) => option.available) || options[0];
+    if (firstAvailable) firstAvailable.selected = true;
+  }
+  return options;
+}
+
+function normalizeSpecArray(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      if (item && typeof item === "object") {
+        return asCleanText(item.label || item.name || item.value || item.text || item.title || "");
+      }
+      return asCleanText(item);
+    })
+    .map((item) => item.replace(/^[-•\s]+/, "").trim())
+    .filter(Boolean)
+    .slice(0, 24);
+}
+
+function normalizePdpSpecs(product) {
+  const source = product && typeof product === "object" ? product : {};
+  const raw = source.aboutSpecs || source.specs;
+  if (Array.isArray(raw)) {
+    return normalizeSpecArray(raw);
+  }
+  if (raw && typeof raw === "object") {
+    if (Array.isArray(raw.en)) return normalizeSpecArray(raw.en);
+    const firstArray = Object.values(raw).find((value) => Array.isArray(value));
+    if (firstArray) return normalizeSpecArray(firstArray);
+  }
+  return [];
+}
+
+function normalizeProductView(product) {
+  const source = product && typeof product === "object" ? product : {};
+  const id = asCleanText(source.id);
+  const name = asCleanText(source.name || source.title, id ? `Product #${id}` : "Unknown Product");
+  const category = asCleanText(source.category, "accessory").toLowerCase();
+  const segment = asCleanText(source.segment, "b2c").toLowerCase();
+  const brand = asCleanText(source.brand, "Generic");
+
+  const rawPrice = toFinitePdpNumber(source.price, 0);
+  const price = rawPrice > 0 ? Math.round(rawPrice * 100) / 100 : 0;
+  const rawListPrice = toFinitePdpNumber(
+    source.listPrice != null ? source.listPrice : (source.mrp != null ? source.mrp : price),
+    price
+  );
+  const listPrice = Math.max(price, Math.round(rawListPrice * 100) / 100);
+  const discountPercent = listPrice > price && listPrice > 0
+    ? Math.round(((listPrice - price) / listPrice) * 100)
+    : 0;
+
+  const rating = Math.min(5, Math.max(0, Math.round(toFinitePdpNumber(source.rating, 0) * 100) / 100));
+  const reviewCount = Math.max(0, Math.floor(toFinitePdpNumber(source.reviewCount, 0)));
+  const stockValue = Number(source.stock);
+  const stock = Number.isFinite(stockValue) ? Math.max(0, Math.floor(stockValue)) : 0;
+  const moq = Math.max(0, Math.floor(toFinitePdpNumber(source.moq, 0)));
+
+  const media = buildProductMedia({
+    ...source,
+    image: source.image,
+    images: source.images,
+    media: source.media,
+    videos: source.videos
+  });
+  const imageList = media.filter((item) => inferMediaType(item) === "image");
+  const image = normalizeImageUrl(source.image || "") || imageList[0] || FALLBACK_IMAGE_URL;
+  const description = source.description && typeof source.description === "object" && !Array.isArray(source.description)
+    ? source.description
+    : asCleanText(source.description || "");
+  const specs = normalizePdpSpecs(source);
+  const keywords = Array.isArray(source.keywords)
+    ? source.keywords.map((item) => asCleanText(item)).filter(Boolean)
+    : parseKeywordList(source.keywords);
+  const variants = normalizeVariantOptions(source);
+
+  return {
+    ...source,
+    id,
+    name,
+    title: source.title || name,
+    brand,
+    category,
+    segment,
+    price,
+    listPrice,
+    discountPercent,
+    rating,
+    reviewCount,
+    stock,
+    moq,
+    sku: asCleanText(source.sku, id ? `EM-${id}` : "EM-0000"),
+    status: asCleanText(source.status, "active").toLowerCase(),
+    fulfillment: asCleanText(source.fulfillment, "fbm").toLowerCase(),
+    featured: Boolean(source.featured),
+    image,
+    images: imageList.length ? imageList : [FALLBACK_IMAGE_URL],
+    media: media.length ? media : [FALLBACK_IMAGE_URL],
+    description,
+    keywords,
+    aboutSpecs: source.aboutSpecs || null,
+    specs,
+    variants
   };
 }
+window.normalizeProductView = normalizeProductView;
 
 function buildProductMedia(product) {
   const flattened = [
@@ -4728,7 +4883,61 @@ function applyProductSeo(product, options = {}) {
 window.applyProductSeo = applyProductSeo;
 window.buildProductSeoPayload = buildProductSeoPayload;
 
+/* ==========================================================================
+   Phase 98.5 — Unified PDP Variant Selector
+   ========================================================================== */
+function renderPdpVariants(product, t) {
+  const variantsBlock = document.getElementById("pdpVariants");
+  const variantsList = document.getElementById("pdpVariantList");
+  const variantsStatus = document.getElementById("pdpVariantStatus");
+  if (!variantsBlock || !variantsList) return;
+  const options = Array.isArray(product && product.variants) ? product.variants : [];
+  if (!options.length) {
+    variantsBlock.hidden = true;
+    variantsList.innerHTML = "";
+    if (variantsStatus) variantsStatus.textContent = "";
+    return;
+  }
+  const trans = t || getPdpTranslations();
+  const selectedLabel = trans.p985_variant_selected || "{label} selected";
+  const writeStatus = (option) => {
+    if (!variantsStatus) return;
+    variantsStatus.textContent = String(selectedLabel).replace("{label}", option ? option.label : "");
+  };
+  variantsList.innerHTML = options.map((option) => {
+    const isSelected = Boolean(option.selected) && option.available !== false;
+    const disabledAttr = option.available === false ? " disabled" : "";
+    return `<button type="button" class="pdp-variant-chip${isSelected ? " pdp-variant-chip--selected" : ""}" data-variant-id="${escapeAttribute(option.id)}" data-variant-value="${escapeAttribute(option.value)}" aria-pressed="${isSelected ? "true" : "false"}"${disabledAttr}>${escapeHtml(option.label)}</button>`;
+  }).join("");
+  variantsBlock.hidden = false;
+  const activeOption = options.find((option) => option.selected && option.available !== false) || options.find((option) => option.available !== false) || options[0];
+  writeStatus(activeOption);
+  if (variantsList.querySelectorAll) {
+    variantsList.querySelectorAll(".pdp-variant-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        if (chip.disabled) return;
+        const chosenId = chip.getAttribute("data-variant-id");
+        options.forEach((option) => {
+          option.selected = String(option.id) === String(chosenId);
+        });
+        variantsList.querySelectorAll(".pdp-variant-chip").forEach((item) => {
+          const chosen = String(item.getAttribute("data-variant-id")) === String(chosenId);
+          item.classList.toggle("pdp-variant-chip--selected", chosen);
+          item.setAttribute("aria-pressed", chosen ? "true" : "false");
+        });
+        const chosenOption = options.find((option) => String(option.id) === String(chosenId));
+        writeStatus(chosenOption);
+      });
+    });
+  }
+}
+window.renderPdpVariants = renderPdpVariants;
+
+/* ==========================================================================
+   Phase 98.5 — Unified PDP Entry Renderer
+   ========================================================================== */
 function renderProduct(product) {
+  product = normalizeProductView(product);
   activeRenderedProduct = product;
   const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "hi").toLowerCase();
   const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : (window.EM_TRANSLATIONS ? window.EM_TRANSLATIONS.en : {});
@@ -4746,20 +4955,21 @@ function renderProduct(product) {
   renderMediaThumbs(mediaItems);
   setMainMedia(mediaItems[0], 0);
   const localizedTitle = (window.getLocalizedTitle ? window.getLocalizedTitle(product, currentLang) : (product.title || product.name || "")).trim();
+  const displayTitle = localizedTitle || product.name || "ElectroMart Product";
   const localizedDesc = (window.getLocalizedDescription ? window.getLocalizedDescription(product, currentLang) : "").trim();
   const localizedSpecs = window.getLocalizedSpecs ? window.getLocalizedSpecs(product, currentLang) : [];
 
-  productImage.alt = localizedTitle;
+  productImage.alt = displayTitle;
   productImage.onerror = function() {
     this.onerror = null;
     this.src = FALLBACK_IMAGE_URL;
   };
-  productName.textContent = localizedTitle;
+  productName.textContent = displayTitle;
   
   // 1. Localized Breadcrumb
   const breadcrumbEl = document.getElementById("productBreadcrumb");
   if (breadcrumbEl) {
-    breadcrumbEl.innerHTML = `<a href="products.html" data-i18n="breadcrumb_products">${t.breadcrumb_products || "Products"}</a> &gt; <span id="crumbName">${escapeHtml(localizedTitle)}</span>`;
+    breadcrumbEl.innerHTML = `<a href="products.html" data-i18n="breadcrumb_products">${t.breadcrumb_products || "Products"}</a> &gt; <span id="crumbName">${escapeHtml(displayTitle)}</span>`;
   }
   renderProductHeader(product);
   applyProductSeo(product);
@@ -4776,15 +4986,6 @@ function renderProduct(product) {
   if (productBrandRow) {
     productBrandRow.innerHTML = `<a id="brandStoreLink" href="brands.html?brand=${encodeURIComponent(String(product.brand || "").trim())}" class="brand-store-link">${brandStoreText}</a>`;
   }
-function renderStarCharacters(rating) {
-  const r = Math.max(0, Math.min(5, Number(rating || 0)));
-  const full = Math.floor(r);
-  const half = r - full >= 0.25 && r - full < 0.75 ? 1 : 0;
-  const roundedFull = r - full >= 0.75 ? full + 1 : full;
-  const empty = 5 - roundedFull - half;
-  return "\u2605".repeat(roundedFull) + (half ? "\u25D0" : "") + "\u2606".repeat(Math.max(0, empty));
-}
-
   const starChars = renderStarCharacters(product.rating);
   const reviewCount = Number(product.reviewCount || 0);
   productRating.innerHTML = `
@@ -4819,7 +5020,7 @@ function renderStarCharacters(rating) {
   buyBoxMrp.textContent = listPrice > price ? `M.R.P.: ${money(listPrice)}` : "";
   buyBoxSavings.textContent = discountPercent > 0 ? `${t.you_save || "Save"} ${money(listPrice - price)} (${discountPercent}% off)` : "";
   productSegment.textContent = product.segment;
-  const fallbackDescription = `Explore ${localizedTitle} for ${product.category} needs with trusted performance and reliable support.`;
+  const fallbackDescription = `Explore ${displayTitle} for ${product.category} needs with trusted performance and reliable support.`;
   const descriptionRaw = String(localizedDesc || product.description || "").trim();
   if (!descriptionRaw || descriptionRaw.includes("I'm a product description")) {
     productDescription.textContent = localizedDesc || fallbackDescription;
@@ -4947,7 +5148,7 @@ function renderStarCharacters(rating) {
   addToCartBtn.textContent = isInStock ? (t.add_to_cart || "Add to Cart") : (t.out_of_stock || "Out of Stock");
   setBackInStockPanelState(product, isInStock);
   if (crumbName) {
-    crumbName.textContent = localizedTitle;
+    crumbName.textContent = displayTitle;
   }
   const productCategoryFamily = getProductCategoryFamily(product);
   renderOffers(price, listPrice, productCategoryFamily);
@@ -4989,7 +5190,11 @@ function renderStarCharacters(rating) {
   ];
 
   const rawKeywords = Array.isArray(product.keywords) ? product.keywords.map(k => String(k || "").trim().toLowerCase()) : [];
-  const candidateSpecs = (Array.isArray(localizedSpecs) && localizedSpecs.length) ? localizedSpecs : (Array.isArray(product.aboutSpecs) ? product.aboutSpecs : []);
+  const candidateSpecs = (Array.isArray(localizedSpecs) && localizedSpecs.length)
+    ? localizedSpecs
+    : (Array.isArray(product.specs) && product.specs.length
+      ? product.specs
+      : (Array.isArray(product.aboutSpecs) ? product.aboutSpecs : []));
   
   const cleanSpecs = candidateSpecs.filter(spec => {
     const s = String(spec || "").replace(/^[-•\s]+/, "").trim().toLowerCase();
@@ -5029,6 +5234,7 @@ function renderStarCharacters(rating) {
   });
 
   renderProductInfoTable(product, stockCount, productCategoryFamily, price, listPrice);
+  renderPdpVariants(product, t);
 
   addToCartBtn.setAttribute("data-id", String(product.id));
   syncWishlistButton(product.id);
