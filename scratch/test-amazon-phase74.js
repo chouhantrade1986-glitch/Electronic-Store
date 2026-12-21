@@ -75,22 +75,23 @@ assert.ok(staticImageCount > 40, `expected the storefront to ship many images, s
 // Eager loading is reserved for genuine above-the-fold / LCP media. Every other
 // eager image must justify itself with fetchpriority="high".
 for (const { file, tag } of eagerImages) {
-  const isHomeHero = file === 'index.html' && /[?&]w=600/i.test(tag);
+  const isHomeHero = file === 'index.html' && /[?&]w=1600/i.test(tag);
   const isLcp = /fetchpriority="high"/i.test(tag);
   assert.ok(isHomeHero || isLcp, `${file}: eager loading is only allowed for hero/LCP media — ${tag.slice(0, 120)}`);
 }
 
 // The hero carousel keeps three eager banners and the first one is the LCP.
 const home = read('index.html');
-const heroTags = home.match(/<img\b[^>]*w=600[^>]*>/gi) || [];
+const heroTags = home.match(/<img\b[^>]*w=1600[^>]*>/gi) || [];
 assert.equal(heroTags.length, 3, 'index.html must keep exactly three hero banner images');
 for (const tag of heroTags) {
   assert.match(tag, /loading="eager"/i, 'hero banners must stay eager for LCP');
   assert.match(tag, /decoding="async"/i);
+  assert.match(tag, /srcset="/i, 'hero banners must ship a responsive srcset');
 }
 assert.match(heroTags[0], /fetchpriority="high"/i, 'the first hero image must carry fetchpriority="high"');
 assert.equal(
-  /loading="eager"[\s\S]{0,200}?w=300/i.test(home),
+  /loading="eager"[\s\S]{0,200}?w=(?:300|450|500)/i.test(home),
   false,
   'below-the-fold shelf thumbnails must never be eager'
 );

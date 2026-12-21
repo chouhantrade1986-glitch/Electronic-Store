@@ -3515,7 +3515,9 @@ body.modal-open {
 
 .em-skeleton-img {
   width: 100%;
+  height: 200px;
   aspect-ratio: 1;
+  border-radius: 6px;
 }
 
 .em-skeleton-line {

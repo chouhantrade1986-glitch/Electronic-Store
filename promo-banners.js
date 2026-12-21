@@ -288,8 +288,8 @@
       visual.setAttribute('loading', index === 0 ? 'eager' : 'lazy');
       if (index === 0) visual.setAttribute('fetchpriority', 'high');
       else visual.removeAttribute('fetchpriority');
-      visual.setAttribute('width', visual.getAttribute('width') || '600');
-      visual.setAttribute('height', visual.getAttribute('height') || '450');
+      visual.setAttribute('width', visual.getAttribute('width') || '1600');
+      visual.setAttribute('height', visual.getAttribute('height') || '1200');
       slide.appendChild(visual);
     }
 

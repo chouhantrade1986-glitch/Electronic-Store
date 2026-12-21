@@ -50,21 +50,22 @@ for (const page of CORE_PAGES) {
 
 // Hero / LCP images stay eager with a high fetch priority.
 const homeHtml = read('index.html');
-const heroTags = (homeHtml.match(/<img\b[^>]*w=600[^>]*>/gi) || []);
+const heroTags = (homeHtml.match(/<img\b[^>]*w=1600[^>]*>/gi) || []);
 assert.ok(heroTags.length >= 3, 'index.html must keep its three hero banner images');
 for (const tag of heroTags) {
   assert.match(tag, /loading="eager"/i, 'hero banner images must stay eager for LCP');
   assert.match(tag, /decoding="async"/i, 'hero banner images must decode async');
+  assert.match(tag, /srcset="/i, 'hero banner images must ship a responsive srcset');
 }
 assert.ok(
   /fetchpriority="high"/i.test(heroTags[0]),
   'the first hero image must carry fetchpriority="high" for LCP'
 );
-const belowFoldHero = /loading="eager"[\s\S]{0,200}?w=300/i.test(homeHtml);
+const belowFoldHero = /loading="eager"[\s\S]{0,200}?w=(?:300|450|500)/i.test(homeHtml);
 assert.equal(belowFoldHero, false, 'below-the-fold shelf thumbnails must not be eager');
 
 // All shelf / category thumbnails below the hero stay lazy.
-const shelfTags = (homeHtml.match(/<img\b[^>]*w=300[^>]*>/gi) || []);
+const shelfTags = (homeHtml.match(/<img\b[^>]*w=500[^>]*>/gi) || []);
 assert.ok(shelfTags.length >= 10, 'index.html must keep its category shelf thumbnails');
 for (const tag of shelfTags) {
   assert.match(tag, /loading="lazy"/i, 'category shelf thumbnails must load lazily');

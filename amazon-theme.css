@@ -1110,7 +1110,7 @@ h1, h2, h3, h4, h5, h6,
 
 @media (max-width: 900px) {
   .hero-carousel {
-    min-height: 900px;
+    min-height: 500px;
   }
 }
 
@@ -1122,8 +1122,8 @@ h1, h2, h3, h4, h5, h6,
   left: 0 !important;
   right: 0 !important;
   width: 100% !important;
-  height: 250px !important;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 60%, #e3e6e6 100%) !important;
+  height: 220px !important;
+  background: linear-gradient(to bottom, rgba(227, 230, 230, 0) 0%, rgba(227, 230, 230, 0.35) 45%, #e3e6e6 100%) !important;
   pointer-events: none !important;
   z-index: 2 !important;
 }
@@ -1173,8 +1173,11 @@ h1, h2, h3, h4, h5, h6,
 
 .hero-slide {
   min-height: 440px !important;
-  padding-bottom: 160px !important;
+  height: 520px !important;
+  max-height: 520px !important;
+  padding: 1.5rem 2rem 5.5rem 2rem !important;
   border-radius: 0 !important;
+  box-sizing: border-box !important;
 }
 
 .hero-slide img {
@@ -1220,7 +1223,9 @@ h1, h2, h3, h4, h5, h6,
   }
   .hero-slide {
     min-height: auto !important;
-    padding: 2rem 1rem 3rem 1rem !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 1.25rem 1rem 4rem 1rem !important;
   }
   .hero-indicators {
     bottom: 1rem !important;
@@ -2603,10 +2608,11 @@ select:focus-visible {
   flex-direction: column !important;
   background: #ffffff !important;
   border: 1px solid #e7e7e7 !important;
-  border-radius: 4px !important;
+  border-radius: 8px !important;
   padding: 12px !important;
   text-decoration: none !important;
   color: #0f1111 !important;
+  box-shadow: 0 2px 8px rgba(15, 17, 17, 0.06) !important;
   transition: transform 0.15s ease, box-shadow 0.15s ease !important;
   box-sizing: border-box !important;
 }
@@ -2618,18 +2624,28 @@ select:focus-visible {
 
 .amz-shelf-img-wrap {
   width: 100% !important;
-  height: 150px !important;
+  height: 200px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   margin-bottom: 10px !important;
   overflow: hidden !important;
+  background: #ffffff !important;
+  padding: 10px !important;
+  border: 1px solid #e8ebeb !important;
+  border-radius: 6px !important;
+  box-sizing: border-box !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
 }
 
 .amz-shelf-img-wrap img {
+  width: 100% !important;
+  height: 100% !important;
   max-width: 100% !important;
   max-height: 100% !important;
   object-fit: contain !important;
+  background: #ffffff !important;
+  display: block !important;
   transition: transform 0.3s ease !important;
 }
 
@@ -4651,10 +4667,16 @@ body:has(#heroCarousel) main {
   bottom: 0 !important;
   left: 0 !important;
   right: 0 !important;
-  height: 250px !important;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 60%, #e3e6e6 100%) !important;
+  height: 220px !important;
+  background: linear-gradient(to bottom, rgba(227, 230, 230, 0) 0%, rgba(227, 230, 230, 0.35) 45%, #e3e6e6 100%) !important;
   pointer-events: none !important;
   z-index: 3 !important;
+}
+
+@media (max-width: 900px) {
+  .hero-carousel.hero-carousel--amazon::after {
+    height: 60px !important;
+  }
 }
 
 .hero-prev, .hero-next {
@@ -4701,10 +4723,12 @@ body:has(#heroCarousel) main {
   line-height: 1.4 !important;
 }
 
-/* 3. Category spotlight cards below the trust strip */
+/* 3. Category spotlight cards overlapping the hero carousel (Phase 105) */
 .amz-hero-quad-grid {
+  position: relative !important;
+  z-index: 6 !important;
   max-width: 1480px !important;
-  margin: 24px auto 24px !important;
+  margin: -90px auto 24px !important;
   padding: 0 16px !important;
   display: grid !important;
   grid-template-columns: repeat(4, 1fr) !important;
@@ -4714,6 +4738,13 @@ body:has(#heroCarousel) main {
 @media (max-width: 1200px) {
   .amz-hero-quad-grid {
     grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .amz-hero-quad-grid {
+    margin: 16px auto 24px !important;
+    z-index: 1 !important;
   }
 }
 
@@ -4767,13 +4798,17 @@ body:has(#heroCarousel) main {
 }
 
 .amz-quad-thumb-wrap {
-  height: 105px !important;
+  height: 150px !important;
   width: 100% !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  background: #f7f8f8 !important;
-  border-radius: 4px !important;
+  background: #ffffff !important;
+  padding: 10px !important;
+  border: 1px solid #e8ebeb !important;
+  border-radius: 6px !important;
+  box-sizing: border-box !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
   overflow: hidden !important;
   margin-bottom: 4px !important;
 }
@@ -4785,8 +4820,8 @@ body:has(#heroCarousel) main {
   max-height: 100% !important;
   max-width: 100% !important;
   object-fit: contain !important;
-  background: transparent !important;
-  padding: 2px !important;
+  background: #ffffff !important;
+  padding: 0 !important;
   border-radius: 2px !important;
   margin-bottom: 0 !important;
   transition: transform 0.2s ease !important;
@@ -4933,19 +4968,20 @@ body:has(#heroCarousel) main {
 /* Uniform Card Height & Baseline Alignment */
 #homeBrowsingHistoryRow .amz-history-card,
 #homeBrowsingHistoryRow > a {
-  flex: 0 0 170px !important;
+  flex: 0 0 190px !important;
   display: flex !important;
   flex-direction: column !important;
   justify-content: space-between !important;
-  min-height: 225px !important;
+  min-height: 300px !important;
   background: #ffffff !important;
   border: 1px solid #e3e6e6 !important;
-  border-radius: 4px !important;
-  padding: 0.75rem !important;
+  border-radius: 8px !important;
+  padding: 12px !important;
   text-decoration: none !important;
   color: inherit !important;
   text-align: left !important;
   box-sizing: border-box !important;
+  box-shadow: 0 2px 8px rgba(15, 17, 17, 0.06) !important;
   transition: transform 0.15s ease, box-shadow 0.15s ease !important;
 }
 

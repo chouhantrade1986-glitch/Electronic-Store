@@ -105,7 +105,7 @@ assert.match(productsJs, /document\.activeElement === dialogTitle/);
 assert.match(productsJs, /params\.get\("q"\)/, "initial quick filtering must preserve existing q query support");
 assert.match(productsJs, /params\.get\("category"\)/, "initial quick filtering must preserve existing category query support");
 assert.match(productsHtml, /products\.js\?v=20261218b/);
-assert.match(homeHtml, /script\.js\?v=20261218b/);
+assert.match(homeHtml, /script\.js\?v=20261221a/);
 
 const marker = "var PHASE93_SEARCH_FILTERS_I18N = ";
 const start = translationsSource.indexOf(marker);

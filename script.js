@@ -1299,6 +1299,24 @@ function normalizeImageUrl(value) {
   }
 }
 
+function upgradeHomeImageUrl(value) {
+  const raw = String(value || "");
+  if (!/images\.unsplash\.com/i.test(raw)) {
+    return raw;
+  }
+  try {
+    const url = new URL(raw);
+    const currentWidth = Number(url.searchParams.get("w") || url.searchParams.get("width") || 0);
+    if (!currentWidth || currentWidth < 450) {
+      url.searchParams.set("w", "450");
+      url.searchParams.set("q", "85");
+    }
+    return url.toString();
+  } catch (error) {
+    return raw;
+  }
+}
+
 function getRibbonLabel(product) {
   if (product.featured) {
     return "Featured";
@@ -1679,7 +1697,7 @@ function clearHomeShelfLoadingState() {
 }
 
 function homeShelfCardMarkup(product) {
-  const image = normalizeImageUrl(product.image) || FALLBACK_IMAGE_URL;
+  const image = upgradeHomeImageUrl(normalizeImageUrl(product.image) || FALLBACK_IMAGE_URL);
   const title = String(product.name || "ElectroMart Product");
   const safeTitle = escapeHomeShelfText(title);
   const safeId = escapeHomeShelfText(product.id);
@@ -1699,7 +1717,7 @@ function homeShelfCardMarkup(product) {
   return `
     <div class="amz-shelf-card em-home-shelf-card" data-product-id="${safeId}">
       <a href="${detailUrl}" class="amz-shelf-img-wrap">
-        <img src="${safeImage}" alt="${safeTitle}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="300" height="300">
+        <img src="${safeImage}" alt="${safeTitle}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='product-placeholder.svg';" width="450" height="450">
       </a>
       <a href="${detailUrl}" class="amz-shelf-product-title" title="${safeTitle}">${safeTitle}</a>
       <div class="amz-shelf-rating">
@@ -1841,14 +1859,14 @@ function renderDealStrip(sourceProducts) {
 function getHeroBackdrop(category, product) {
   const normalized = normalizeHomeCategory(category);
   const visualMap = {
-    "creator-studio": "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1800&q=80",
-    laptop: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=1800&q=80",
-    mobile: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=1800&q=80",
-    audio: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1800&q=80",
-    accessory: "https://images.unsplash.com/photo-1618384887929-16ec33fab9ef?auto=format&fit=crop&w=1800&q=80",
-    printer: "https://images.unsplash.com/photo-1612817159949-195b6eb9e31a?auto=format&fit=crop&w=1800&q=80",
-    computer: "https://images.unsplash.com/photo-1593640495253-23196b27a87f?auto=format&fit=crop&w=1800&q=80",
-    desktops: "https://images.unsplash.com/photo-1593640495253-23196b27a87f?auto=format&fit=crop&w=1800&q=80"
+    "creator-studio": "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1600&q=85",
+    laptop: "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=1600&q=85",
+    mobile: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=1600&q=85",
+    audio: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1600&q=85",
+    accessory: "https://images.unsplash.com/photo-1618384887929-16ec33fab9ef?auto=format&fit=crop&w=1600&q=85",
+    printer: "https://images.unsplash.com/photo-1612817159949-195b6eb9e31a?auto=format&fit=crop&w=1600&q=85",
+    computer: "https://images.unsplash.com/photo-1593640495253-23196b27a87f?auto=format&fit=crop&w=1600&q=85",
+    desktops: "https://images.unsplash.com/photo-1593640495253-23196b27a87f?auto=format&fit=crop&w=1600&q=85"
   };
   return visualMap[normalized] || normalizeImageUrl(product?.image) || FALLBACK_IMAGE_URL;
 }

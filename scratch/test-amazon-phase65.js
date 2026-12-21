@@ -83,7 +83,7 @@ assert.match(
 );
 assert.match(
   inline,
-  /@media \(max-width: 900px\)\s*\{[\s\S]*?min-height:\s*900px/,
+  /@media \(max-width: 900px\)\s*\{[\s\S]*?min-height:\s*500px/,
   'index-inline.css must reserve the mobile hero stage'
 );
 assert.match(

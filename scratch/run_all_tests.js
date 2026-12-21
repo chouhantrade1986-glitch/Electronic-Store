@@ -130,6 +130,9 @@ if (!files.includes('test-amazon-phase99-extended.js')) {
 if (!files.includes('test-amazon-phase100.js')) {
   throw new Error('Phase 100 final milestone flagship search, save-for-later, live tracking, PIN estimator and gateway readiness contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase105.js')) {
+  throw new Error('Phase 105 homepage image sizing and white-background studio frame contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

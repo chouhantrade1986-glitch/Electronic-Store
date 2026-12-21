@@ -214,7 +214,7 @@ const indexHtml = read('index.html');
 const indexCss = read('index-inline.css');
 const promoBannersJs = read('promo-banners.js');
 
-assert(indexHtml.includes('<script src="promo-banners.js?v=20261218a"></script>'), 'index.html must load promo-banners.js');
+assert(indexHtml.includes('<script src="promo-banners.js?v=20261221a"></script>'), 'index.html must load promo-banners.js');
 assert((indexHtml.match(/class="hero-slide\b/g) || []).length >= 3, 'index.html must keep 3 static fallback hero slides');
 assert(indexHtml.includes('id="heroIndicators"'), 'index.html must keep hero indicators');
 assert(!indexHtml.includes("querySelectorAll('.hero-slide')") && !indexHtml.includes('querySelectorAll(".hero-slide")'), 'inline hero carousel script must be removed from index.html');

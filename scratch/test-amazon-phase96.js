@@ -423,13 +423,13 @@ for (const file of HTML_FILES) {
     assert.ok(decoding && decoding[1].toLowerCase() === 'async', `${file} image must decode asynchronously`);
     assert.match(tag, /\balt="/i, `${file} image must keep alt text`);
     if (/loading="eager"/i.test(tag)) {
-      const isHero = file === 'index.html' && /[?&]w=600/i.test(tag);
+      const isHero = file === 'index.html' && /[?&]w=1600/i.test(tag);
       assert.ok(isHero || /fetchpriority="high"/i.test(tag), `${file} eager image must be hero/LCP with fetchpriority="high"`);
     }
   }
 }
 assert.ok(imageCount >= 60, `expected storefront imagery, saw ${imageCount}`);
-const homeHeroes = [...read('index.html').matchAll(/<img\b[^>]*w=600[^>]*>/gi)].map((m) => m[0]);
+const homeHeroes = [...read('index.html').matchAll(/<img\b[^>]*w=1600[^>]*>/gi)].map((m) => m[0]);
 assert.ok(homeHeroes.length >= 3, 'index.html must keep the three hero banners');
 assert.match(homeHeroes[0], /fetchpriority="high"/i, 'first homepage hero must carry fetchpriority="high"');
 
