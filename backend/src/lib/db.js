@@ -33,6 +33,7 @@ const {
 } = require("./sqliteStore");
 const { isProductionRuntime } = require("./runtimeMode");
 const { decryptPiiFields, encryptPiiFields } = require("../middleware/piiEncryption");
+const { normalizeCatalogProductCategories } = require("./catalogCategoryNormalization");
 
 const dbPath = path.join(__dirname, "..", "data", "db.json");
 const dbBackupPath = `${dbPath}.bak`;
@@ -110,20 +111,29 @@ const sampleProducts = [
   }
 ];
 
+function normalizeReadSnapshot(db) {
+  if (db && typeof db === "object" && Array.isArray(db.products)) {
+    // Phase 103: non-destructive read-time category normalization. The
+    // protected db.json snapshots are never rewritten by this rule.
+    db.products = normalizeCatalogProductCategories(db.products);
+  }
+  return db;
+}
+
 function readDb() {
   if (isSqliteProviderEnabled()) {
     bootstrapSqliteFromJsonFile(dbPath);
-    return decryptPiiFields(readSqliteSnapshot());
+    return normalizeReadSnapshot(decryptPiiFields(readSqliteSnapshot()));
   }
 
   const primary = readDbFile(dbPath);
   if (primary.ok) {
-    return decryptPiiFields(primary.data);
+    return normalizeReadSnapshot(decryptPiiFields(primary.data));
   }
 
   const backup = readDbFile(dbBackupPath);
   if (backup.ok) {
-    return decryptPiiFields(backup.data);
+    return normalizeReadSnapshot(decryptPiiFields(backup.data));
   }
 
   throw primary.error;

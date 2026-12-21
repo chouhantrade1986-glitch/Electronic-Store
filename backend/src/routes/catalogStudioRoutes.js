@@ -50,6 +50,72 @@ function normalizeGstSlab(value) {
   return VALID_GST_SLABS.has(slab) ? slab : 18;
 }
 
+function gstPercentOf(product) {
+  const raw = asNumber(product && product.gstRate, 0);
+  const percent = raw > 1 ? raw : raw * 100;
+  return Math.round(percent * 100) / 100;
+}
+
+/**
+ * RFC-4180-style CSV parser: handles quoted fields, escaped quotes and
+ * embedded newlines without splitting quoted commas.
+ */
+function parseCsvRows(csvText) {
+  const text = String(csvText || "").replace(/^\uFEFF/, "");
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field);
+      field = "";
+    } else if (ch === "\n") {
+      row.push(field);
+      field = "";
+      rows.push(row);
+      row = [];
+    } else if (ch === "\r") {
+      if (text[i + 1] !== "\n") {
+        row.push(field);
+        field = "";
+        rows.push(row);
+        row = [];
+      }
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows.filter((cells) => cells.some((cell) => String(cell).trim().length > 0));
+}
+
+function generateImportSku(rowIndex) {
+  const stamp = Date.now().toString(36).toUpperCase();
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `EM-${stamp}-${rowIndex}-${rand}`;
+}
+
 function productCompleteness(product) {
   const score = {
     name: Boolean(product.name && product.name.trim()),
@@ -58,7 +124,7 @@ function productCompleteness(product) {
     price: Boolean(Number.isFinite(product.price) && product.price > 0),
     listPrice: Boolean(Number.isFinite(product.listPrice) && product.listPrice > product.price),
     hsn: Boolean(/^\d{8}$/.test(String(product.hsnCode || "").trim())),
-    gst: Boolean(VALID_GST_SLABS.has(asNumber(product.gstRate * 100))),
+    gst: Boolean(VALID_GST_SLABS.has(gstPercentOf(product))),
     sku: Boolean(product.sku && product.sku.trim()),
     image: Boolean(product.image && product.image.trim()),
     description: Boolean(product.description && product.description.trim()),
@@ -83,7 +149,7 @@ function catalogueHealth(products) {
     const listPrice = asNumber(product.listPrice);
     const stock = asNumber(product.stock);
     const hsn = String(product.hsnCode || "").trim();
-    const gst = asNumber(product.gstRate * 100);
+    const gst = gstPercentOf(product);
     const image = String(product.image || "").trim();
     const description = String(product.description || "").trim();
 
@@ -129,7 +195,7 @@ function catalogueHealth(products) {
 
   const errorCount = issues.filter((i) => i.severity === "error").length;
   const warnCount = issues.filter((i) => i.severity === "warn").length;
-  const healthy = products.length - (errorCount > 0 ? 0 : 0);
+  const flaggedIndexes = new Set(issues.map((issue) => issue.index));
 
   return {
     ok: errorCount === 0,
@@ -139,7 +205,7 @@ function catalogueHealth(products) {
       errors: errorCount,
       warnings: warnCount,
       duplicateIds: duplicates,
-      healthyProducts: products.length - errorCount - warnCount
+      healthyProducts: products.filter((_, index) => !flaggedIndexes.has(index)).length
     }
   };
 }
@@ -206,7 +272,7 @@ router.get("/catalog/export", (req, res) => {
       escapeCsv(product.segment),
       String(product.price || ""),
       String(product.listPrice || ""),
-      String(product.gstRate || ""),
+      String(gstPercentOf(product)),
       escapeCsv(product.hsnCode),
       escapeCsv(product.sku),
       String(product.stock || ""),
@@ -237,12 +303,12 @@ router.post("/catalog/import", requireAdminTwoFactorSession, async (req, res) =>
     const db = readDb();
     const body = req.body || {};
     const csvText = String(body.csv || "");
-    const lines = csvText.split(/\r?\n/).filter((line) => line.trim().length > 0);
-    if (lines.length < 2) {
+    const rows = parseCsvRows(csvText);
+    if (rows.length < 2) {
       return { ok: false, status: 400, code: "EMPTY_IMPORT", message: "CSV must contain a header and at least one row." };
     }
 
-    const header = lines[0].split(",").map((h) => h.trim().replace(/^"|"$/g, ""));
+    const header = rows[0].map((h) => String(h || "").trim());
     const indexOf = (name) => header.indexOf(name);
     const created = [];
     const errors = [];
@@ -251,22 +317,30 @@ router.post("/catalog/import", requireAdminTwoFactorSession, async (req, res) =>
         .map((p) => String(p.sku || "").toUpperCase().trim())
         .filter(Boolean)
     );
+    const existingIds = new Set(
+      (Array.isArray(db.products) ? db.products : [])
+        .map((p) => String(p.id || "").trim())
+        .filter(Boolean)
+    );
 
-    for (let rowIndex = 1; rowIndex < lines.length; rowIndex++) {
-      const values = lines[rowIndex].split(",");
+    for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
+      const values = rows[rowIndex];
       const get = (name) => {
         const idx = indexOf(name);
-        return idx === -1 ? "" : (values[idx] || "").trim().replace(/^"|"$/g, "");
+        return idx === -1 ? "" : String(values[idx] == null ? "" : values[idx]).trim();
       };
       const name = get("name");
       const brand = get("brand");
       const category = get("category");
-      const price = asNumber(get("price"));
-      const listPrice = asNumber(get("listPrice")) || price;
-      const stock = Math.max(0, Math.floor(asNumber(get("stock"), 0)));
+      const price = asNumber(get("price"), NaN);
+      const listPriceInput = get("listPrice");
+      const listPrice = listPriceInput === "" ? price * 1.15 : asNumber(listPriceInput, NaN);
+      const stockInput = get("stock");
+      const stock = stockInput === "" ? 0 : Number(stockInput);
       const hsnCode = get("hsnCode");
-      const gstRate = normalizeGstSlab(get("gstRate")) / 100;
-      const sku = get("sku") || normalizeSku({ sku: "" });
+      const gstInput = get("gstRate");
+      const gstSlab = gstInput === "" ? 18 : asNumber(gstInput, NaN);
+      const sku = get("sku") || generateImportSku(rowIndex);
       const image = get("image");
       const description = get("description");
 
@@ -275,25 +349,35 @@ router.post("/catalog/import", requireAdminTwoFactorSession, async (req, res) =>
       if (!brand) rowErrors.push("missing brand");
       if (!category) rowErrors.push("missing category");
       if (!Number.isFinite(price) || price <= 0) rowErrors.push("invalid price");
+      if (!Number.isFinite(listPrice) || listPrice < price) rowErrors.push("listPrice must be >= price");
+      if (!Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0) rowErrors.push("invalid stock");
       if (!/^\d{8}$/.test(hsnCode)) rowErrors.push("invalid HSN");
-      if (!VALID_GST_SLABS.has(asNumber(gstRate * 100))) rowErrors.push("invalid GST");
-      if (existingSkus.has(sku)) rowErrors.push(`duplicate SKU ${sku}`);
+      if (!VALID_GST_SLABS.has(gstSlab)) rowErrors.push("invalid GST");
+      if (existingSkus.has(sku.toUpperCase())) rowErrors.push(`duplicate SKU ${sku}`);
 
       if (rowErrors.length) {
         errors.push({ row: rowIndex + 1, sku: sku || "(none)", errors: rowErrors });
         continue;
       }
 
-      existingSkus.add(sku);
+      let productId = sku;
+      let suffix = 1;
+      while (existingIds.has(productId)) {
+        productId = `${sku}-${suffix}`;
+        suffix += 1;
+      }
+      existingIds.add(productId);
+      existingSkus.add(sku.toUpperCase());
+
       const product = {
-        id: sku,
+        id: productId,
         name,
         brand,
         category,
         segment: "b2c",
         price: roundCurrency(price),
-        listPrice: roundCurrency(listPrice > price ? listPrice : price * 1.15),
-        gstRate,
+        listPrice: roundCurrency(listPrice),
+        gstRate: gstSlab / 100,
         hsnCode,
         sku,
         stock,
@@ -316,12 +400,16 @@ router.post("/catalog/import", requireAdminTwoFactorSession, async (req, res) =>
       created.push(product);
     }
 
-    if (errors.length) {
-      return { ok: false, status: 400, code: "IMPORT_VALIDATION_ERROR", errors, message: `${errors.length} row(s) failed validation.` };
-    }
-
     if (!created.length) {
-      return { ok: false, status: 400, code: "NO_VALID_ROWS", message: "No valid rows to import." };
+      return {
+        ok: false,
+        status: 400,
+        code: errors.length ? "IMPORT_VALIDATION_ERROR" : "NO_VALID_ROWS",
+        errors,
+        message: errors.length
+          ? `${errors.length} row(s) failed validation.`
+          : "No valid rows to import."
+      };
     }
 
     db.products.push(...created);
@@ -331,13 +419,20 @@ router.post("/catalog/import", requireAdminTwoFactorSession, async (req, res) =>
       actionLabel: "Products imported via CSV",
       entityType: "product_bulk",
       entityId: created.slice(0, 3).map((p) => p.id).join(","),
-      summary: `Imported ${created.length} product(s) via CSV (draft, staged in memory).`,
-      details: { importedCount: created.length, importedIds: created.map((p) => p.id), errorCount: errors.length }
+      summary: `Imported ${created.length} product(s) via CSV; skipped ${errors.length} invalid row(s).`,
+      details: { importedCount: created.length, skippedCount: errors.length, importedIds: created.map((p) => p.id), errorCount: errors.length }
     });
     writeDb(db);
     catalogCache.invalidate("admin-catalog-import");
 
-    return { ok: true, status: 201, importedCount: created.length, products: created, errors: [] };
+    return {
+      ok: true,
+      status: 201,
+      importedCount: created.length,
+      skippedCount: errors.length,
+      products: created,
+      errors
+    };
   });
 
   if (!result.ok) {
@@ -350,8 +445,164 @@ router.post("/catalog/import", requireAdminTwoFactorSession, async (req, res) =>
   return res.status(result.status || 201).json({
     ok: true,
     importedCount: result.importedCount,
+    skippedCount: result.skippedCount || 0,
     products: result.products,
     errors: result.errors || []
+  });
+});
+
+/**
+ * Phase 103 - inline quick stock & price bulk editor.
+ * Accepts per-product rows with selling price, M.R.P., stock and GST slab.
+ * Every row is validated before the first mutation so a malformed row never
+ * leaves a partial write behind. Admin + 2FA gated.
+ */
+router.post("/catalog/bulk-update", requireAdminTwoFactorSession, async (req, res) => {
+  const result = await withWriteLock(async () => {
+    const db = readDb();
+    const body = req.body || {};
+    const items = Array.isArray(body.items) ? body.items : [];
+    if (!items.length) {
+      return { ok: false, status: 400, code: "EMPTY_BULK_UPDATE", message: "At least one product row is required." };
+    }
+    if (items.length > 250) {
+      return { ok: false, status: 400, code: "TOO_MANY_ROWS", message: "Update at most 250 products per batch." };
+    }
+
+    const products = Array.isArray(db.products) ? db.products : [];
+    const byId = new Map(products.map((product) => [String(product.id), product]));
+    const seen = new Set();
+    const errors = [];
+    const planned = [];
+
+    items.forEach((raw, index) => {
+      const item = raw && typeof raw === "object" ? raw : {};
+      const id = String(item.id == null ? "" : item.id).trim();
+      const rowErrors = [];
+      const product = byId.get(id);
+
+      if (!id) rowErrors.push("missing product id");
+      else if (!product) rowErrors.push("product not found");
+      if (id && seen.has(id)) rowErrors.push("duplicate product row");
+      if (id) seen.add(id);
+
+      const hasPrice = item.price !== undefined && item.price !== null && item.price !== "";
+      const hasListPrice = item.listPrice !== undefined && item.listPrice !== null && item.listPrice !== "";
+      const hasStock = item.stock !== undefined && item.stock !== null && item.stock !== "";
+      const hasGst = item.gstPercent !== undefined || item.gstRate !== undefined;
+      const hasHsn = item.hsnCode !== undefined && item.hsnCode !== null && item.hsnCode !== "";
+
+      if (!hasPrice && !hasListPrice && !hasStock && !hasGst && !hasHsn) {
+        rowErrors.push("no changes supplied");
+      }
+
+      let price = product ? asNumber(product.price, 0) : 0;
+      if (hasPrice) {
+        price = asNumber(item.price, NaN);
+        if (!Number.isFinite(price) || price <= 0) rowErrors.push("price must be greater than zero");
+      }
+
+      let listPrice = product ? asNumber(product.listPrice, 0) : 0;
+      if (hasListPrice) {
+        listPrice = asNumber(item.listPrice, NaN);
+        if (!Number.isFinite(listPrice) || listPrice <= 0) rowErrors.push("listPrice must be greater than zero");
+      }
+      if (Number.isFinite(price) && Number.isFinite(listPrice) && listPrice < price) {
+        rowErrors.push("listPrice must be greater than or equal to price");
+      }
+
+      let stock = product ? Math.floor(asNumber(product.stock, 0)) : 0;
+      if (hasStock) {
+        const stockNum = Number(item.stock);
+        if (!Number.isFinite(stockNum) || !Number.isInteger(stockNum) || stockNum < 0) {
+          rowErrors.push("stock must be a non-negative whole number");
+        } else {
+          stock = stockNum;
+        }
+      }
+
+      let gstSlab = product ? gstPercentOf(product) : 18;
+      if (hasGst) {
+        const rawGst = item.gstPercent !== undefined ? Number(item.gstPercent) : Number(item.gstRate);
+        const percent = item.gstPercent === undefined && Number.isFinite(rawGst) && rawGst <= 1
+          ? rawGst * 100
+          : rawGst;
+        const rounded = Math.round(percent * 100) / 100;
+        if (!VALID_GST_SLABS.has(rounded)) rowErrors.push("GST slab must be 0/5/12/18/28 percent");
+        else gstSlab = rounded;
+      }
+
+      let hsnCode = product ? String(product.hsnCode || "").trim() : "";
+      if (hasHsn) {
+        hsnCode = String(item.hsnCode || "").trim();
+        if (!/^\d{8}$/.test(hsnCode)) rowErrors.push("HSN code must be 8 digits");
+      }
+
+      if (rowErrors.length) {
+        errors.push({ index, id, errors: rowErrors });
+        return;
+      }
+
+      const next = {
+        ...product,
+        price: roundCurrency(price),
+        listPrice: roundCurrency(listPrice),
+        stock,
+        gstRate: gstSlab / 100,
+        hsnCode,
+        updatedAt: new Date().toISOString()
+      };
+      planned.push({ id, next });
+    });
+
+    if (errors.length) {
+      return {
+        ok: false,
+        status: 400,
+        code: "BULK_UPDATE_VALIDATION_ERROR",
+        errors,
+        message: `${errors.length} row(s) failed validation.`
+      };
+    }
+
+    const replacements = new Map(planned.map((item) => [item.id, item.next]));
+    db.products = products.map((product) => replacements.get(String(product.id)) || product);
+    recordAdminAudit(db, req, {
+      category: "catalog",
+      actionKey: "products_bulk_price_stock_updated",
+      actionLabel: "Products bulk price & stock updated",
+      entityType: "product_bulk",
+      entityId: planned.slice(0, 3).map((item) => item.id).join(","),
+      targetIds: planned.map((item) => item.id),
+      summary: `Updated price/stock for ${planned.length} product(s).`,
+      details: {
+        updatedCount: planned.length,
+        taxMode: String(body.taxMode || "inclusive"),
+        productIds: planned.map((item) => item.id)
+      }
+    });
+    writeDb(db);
+    catalogCache.invalidate("admin-catalog-bulk-update");
+
+    return {
+      ok: true,
+      status: 200,
+      updatedCount: planned.length,
+      products: planned.map((item) => item.next)
+    };
+  });
+
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      code: result.code,
+      errors: result.errors,
+      message: result.message || "Unable to apply bulk update."
+    });
+  }
+  return res.json({
+    ok: true,
+    updatedCount: result.updatedCount,
+    products: result.products
   });
 });
 

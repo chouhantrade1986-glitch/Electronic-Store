@@ -117,7 +117,7 @@ assert.ok(product.name.includes('HP') || product.name.includes('Battery'), `Prod
 console.log(`  ✓ Product resolved correctly: "${product.name}" at ₹${product.price}`);
 console.log('✓ PASS: Cart live catalog lookup functions flawlessly.');
 
-console.log('\n[TEST 6] Checking ASUS laptop categories in both database snapshots...');
+console.log('\n[TEST 6] Checking ASUS laptop categories via read-time normalization...');
 const asusLaptopSkus = [
   'ASUS-ROG-ZEPHYRUS-G14-GA401II-BM131TS',
   'ASUS-TUF-GAMING-A15--FA566IC-HN008T',
@@ -125,17 +125,25 @@ const asusLaptopSkus = [
   'ASUS-VIVOBOOK-K15-OLED--K513EA-L503TS',
   'ASUS-VIVOBOOK--M515DA-BQ322TS'
 ];
+const { normalizeCatalogProductCategories } = require(path.join(ROOT, 'backend', 'src', 'lib', 'catalogCategoryNormalization.js'));
 ['db.json', 'db.json.bak'].forEach(fileName => {
-  const snapshot = JSON.parse(fs.readFileSync(
+  const rawBefore = fs.readFileSync(
     path.join(ROOT, 'backend', 'src', 'data', fileName),
     'utf8'
-  ));
-  const productsBySku = new Map((snapshot.products || []).map(item => [item.sku, item]));
+  );
+  const snapshot = JSON.parse(rawBefore);
+  const normalizedProducts = normalizeCatalogProductCategories(snapshot.products || []);
+  const productsBySku = new Map(normalizedProducts.map(item => [item.sku, item]));
   asusLaptopSkus.forEach(sku => {
-    assert.equal(productsBySku.get(sku)?.category, 'asus-laptop', `${sku} must be categorized as an ASUS laptop in ${fileName}`);
+    assert.equal(productsBySku.get(sku)?.category, 'asus-laptop', `${sku} must resolve to an ASUS laptop category in ${fileName}`);
   });
+  const rawAfter = fs.readFileSync(
+    path.join(ROOT, 'backend', 'src', 'data', fileName),
+    'utf8'
+  );
+  assert.equal(rawAfter, rawBefore, `Read-time normalization must never rewrite ${fileName}`);
 });
-console.log('✓ PASS: ASUS laptop categories are consistent in both snapshots.');
+console.log('✓ PASS: ASUS laptop categories resolve via read-time normalization without touching snapshots.');
 
 console.log('\n[TEST 7] Checking deterministic wishlist screenshot normalization...');
 const qaSmokeSource = fs.readFileSync(path.join(ROOT, 'qa-ui-smoke.js'), 'utf8');

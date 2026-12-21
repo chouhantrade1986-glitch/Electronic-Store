@@ -25,7 +25,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="admin-portal.css" />
-  <link rel="stylesheet" href="admin-catalog.css?v=20261221a" />
+  <link rel="stylesheet" href="admin-catalog.css?v=20261221b" />
   <link rel="stylesheet" href="amazon-theme.css?v=20260411a" />
   <script src="android-compat.js?v=20260410a"></script>
   <link rel="manifest" href="manifest.webmanifest" />
@@ -103,18 +103,24 @@
       <p id="healthEmpty" class="amz-empty" hidden data-i18n="p102_health_empty">No catalogue health issues found — the ElectroMart catalogue is publication-ready.</p>
     </section>
 
-    <!-- Product Creator & Editor -->
-    <section class="amz-studio-panel" id="productCreatorPanel" aria-label="Product Creator">
+    <!-- Product Creator & Editor (modal drawer) -->
+    <div class="amz-drawer-backdrop" id="productCreatorBackdrop" hidden></div>
+    <section class="amz-studio-panel amz-creator-drawer" id="productCreatorPanel" role="dialog" aria-modal="true" aria-labelledby="productCreatorTitle" hidden>
       <div class="amz-panel-head">
         <h2 id="productCreatorTitle" data-i18n="p102_create_product">Create New Product</h2>
         <button type="button" class="amz-btn-secondary amz-btn-sm" id="closeProductCreatorBtn" data-i18n="p102_close">Close</button>
       </div>
       <div class="amz-form-grid">
-        <div class="amz-form-group full">
+        <div class="amz-form-group">
           <label for="p102ProductId" data-i18n="p102_product_id">Product ID / SKU <span class="optional">(auto-generated if blank)</span></label>
           <input type="text" id="p102ProductId" placeholder="e.g. EM-LAPTOP-001" aria-label="Product ID / SKU" />
         </div>
         <div class="amz-form-group">
+          <label for="p103ProductSku" data-i18n="p103_sku_label">SKU *</label>
+          <input type="text" id="p103ProductSku" placeholder="e.g. EM-LAPTOP-001" aria-label="SKU" data-i18n-placeholder="p103_sku_placeholder" />
+          <p class="amz-field-hint" data-i18n="p103_sku_hint">Unique stock keeping unit used across invoices and warehouse picklists.</p>
+        </div>
+        <div class="amz-form-group full">
           <label for="p102ProductTitle" data-i18n="p102_title">Product Title *</label>
           <input type="text" id="p102ProductTitle" placeholder="e.g. ASUS ROG Strix G16 Gaming Laptop" required aria-label="Product Title" />
           <p class="amz-field-hint" data-i18n="p102_title_hint">Visible on the product detail page and search results.</p>
@@ -152,7 +158,7 @@
         </div>
         <div class="amz-form-group">
           <label for="p102ProductHsn" data-i18n="p102_hsn_code">HSN Code (8 digits)</label>
-          <input type="text" id="p102ProductHsn" maxlength="8" placeholder="84713010" aria-label="HSN Code" />
+          <input type="text" id="p102ProductHsn" maxlength="8" inputmode="numeric" pattern="[0-9]{8}" placeholder="84713010" aria-label="HSN Code" />
           <p class="amz-field-hint" data-i18n="p102_hsn_hint">8-digit HSN code drives GST invoice tax classification.</p>
         </div>
         <div class="amz-form-group">
@@ -170,6 +176,11 @@
             <img id="p102PrimaryImageThumb" src="product-placeholder.svg" alt="Primary image preview" loading="lazy" decoding="async" width="300" height="300" />
           </div>
           <p class="amz-field-hint" data-i18n="p102_image_hint">Falls back to product-placeholder.svg when the image fails to load.</p>
+        </div>
+        <div class="amz-form-group full">
+          <label for="p103ProductDescription" data-i18n="p103_description">Product Description</label>
+          <textarea id="p103ProductDescription" rows="3" placeholder="Describe key features, warranty and box contents..." aria-label="Product Description" data-i18n-placeholder="p103_description_placeholder"></textarea>
+          <p class="amz-field-hint" data-i18n="p103_description_hint">Full description shown on the product detail page.</p>
         </div>
         <div class="amz-form-group full">
           <label for="p102ProductGallery" data-i18n="p102_gallery_images">Gallery Image URLs</label>
@@ -252,6 +263,10 @@
       </div>
       <div class="amz-form-group full">
         <label for="p102ImportCsv" data-i18n="p102_import_csv">Import CSV</label>
+        <div class="amz-csv-toolbar">
+          <input type="file" id="p103CsvFileInput" accept=".csv,text/csv" aria-label="Choose CSV File" data-i18n-aria-label="p103_csv_file" />
+          <button type="button" class="amz-btn-secondary amz-btn-sm" id="p103ValidateCsvBtn" data-i18n="p103_validate_csv">Validate &amp; Preview</button>
+        </div>
         <textarea id="p102ImportCsv" rows="6" placeholder="Paste CSV rows here (header: id,name,brand,category,price,listPrice,gstRate,hsnCode,sku,stock,image,description)"></textarea>
         <p class="amz-field-hint" data-i18n="p102_import_hint">Rows are validated before import; invalid rows are reported and skipped.</p>
       </div>
@@ -260,14 +275,91 @@
         <button type="button" class="amz-btn-primary" id="importCsvBtn" data-i18n="p102_import">Import Validated Rows</button>
       </div>
       <div id="p102ImportResult" class="amz-import-result" hidden></div>
+
+      <!-- Phase 103: row-by-row CSV validation preview -->
+      <div class="amz-csv-preview" id="p103CsvPreview">
+        <h3 data-i18n="p103_csv_preview">CSV Validation Preview</h3>
+        <p class="amz-field-hint" id="p103CsvPreviewSummary" data-i18n="p103_csv_preview_empty">Paste CSV rows or choose a CSV file, then run Validate &amp; Preview.</p>
+        <div class="amz-table-wrap" id="p103CsvPreviewWrap" hidden>
+          <table class="amz-seller-table" id="p103CsvPreviewTable">
+            <thead>
+              <tr>
+                <th data-i18n="p103_csv_row">Row</th>
+                <th data-i18n="p102_sku">SKU / ID</th>
+                <th data-i18n="p102_product">Product</th>
+                <th data-i18n="p102_gst_slab">GST Slab</th>
+                <th data-i18n="p102_hsn_code">HSN Code (8 digits)</th>
+                <th data-i18n="p102_deal_price">Deal Price (₹) *</th>
+                <th data-i18n="p103_csv_status">Status</th>
+                <th data-i18n="p103_csv_errors">Errors</th>
+              </tr>
+            </thead>
+            <tbody id="p103CsvPreviewBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Phase 103: Inline Quick Stock & Price Bulk Editor -->
+    <section class="amz-studio-panel" id="quickBulkEditorPanel" aria-label="Quick Stock and Price Bulk Editor">
+      <div class="amz-panel-head">
+        <div>
+          <h2 data-i18n="p103_quick_editor">Quick Stock &amp; Price Bulk Editor</h2>
+          <p class="amz-field-hint" data-i18n="p103_quick_editor_desc">Edit selling price, M.R.P. and stock inline. Tax-exclusive base price and GST amount update live in Indian Rupees (₹).</p>
+        </div>
+        <div class="amz-panel-actions">
+          <button type="button" class="amz-btn-secondary amz-btn-sm" id="p103QuickResetBtn" data-i18n="p103_reset_changes">Reset</button>
+          <button type="button" class="amz-btn-primary amz-btn-sm" id="p103QuickApplyBtn" data-i18n="p103_apply_changes">Apply Changes</button>
+        </div>
+      </div>
+      <div class="amz-quick-toolbar">
+        <div class="amz-form-group">
+          <label for="p103QuickSearch" data-i18n="p102_product">Product</label>
+          <input type="search" id="p103QuickSearch" placeholder="Search by product name, SKU or category..." aria-label="Search products" data-i18n-placeholder="p103_quick_search_placeholder" />
+        </div>
+        <div class="amz-form-group">
+          <label for="p103TaxMode" data-i18n="p103_tax_mode">Price Tax Mode</label>
+          <select id="p103TaxMode" aria-label="Price Tax Mode">
+            <option value="inclusive" data-i18n="p103_tax_inclusive">Tax Inclusive (GST included in price)</option>
+            <option value="exclusive" data-i18n="p103_tax_exclusive">Tax Exclusive (GST added to base)</option>
+          </select>
+        </div>
+        <div class="amz-quick-status">
+          <span id="p103QuickSummary" class="amz-quick-summary">0 product(s)</span>
+          <span id="p103PendingChanges" class="amz-discount-badge" hidden></span>
+        </div>
+      </div>
+      <div class="amz-table-wrap">
+        <table class="amz-seller-table amz-quick-table" id="p103QuickEditorTable">
+          <thead>
+            <tr>
+              <th data-i18n="p102_product">Product</th>
+              <th data-i18n="p102_sku">SKU / ID</th>
+              <th data-i18n="p102_gst_slab">GST Slab</th>
+              <th data-i18n="p102_deal_price">Deal Price (₹) *</th>
+              <th data-i18n="p102_mrp">M.R.P. (List ₹)</th>
+              <th data-i18n="p103_base_price">Base Price (excl. GST)</th>
+              <th data-i18n="p103_gst_amount">GST Amount</th>
+              <th data-i18n="p102_stock">Stock Quantity</th>
+            </tr>
+          </thead>
+          <tbody id="p103QuickEditorBody"></tbody>
+        </table>
+      </div>
+      <p id="p103QuickEmpty" class="amz-empty" hidden data-i18n="p103_quick_editor_empty">No products match this search.</p>
+      <div class="amz-panel-footer amz-quick-footer">
+        <button type="button" class="amz-btn-secondary amz-btn-sm" id="p103QuickPrevBtn" data-i18n="p103_prev">Previous</button>
+        <span id="p103QuickPageInfo" class="amz-field-hint"></span>
+        <button type="button" class="amz-btn-secondary amz-btn-sm" id="p103QuickNextBtn" data-i18n="p103_next">Next</button>
+      </div>
     </section>
   </main>
 
-  <script src="translations.js?v=20260412a"></script>
+  <script src="translations.js?v=20261221b"></script>
   <script src="products-data.js?v=20260412a"></script>
   <script src="/api/config.js"></script>
   <script src="admin-shared.js?v=20260412a"></script>
-  <script src="admin-catalog.js?v=20261221a"></script>
+  <script src="admin-catalog.js?v=20261221b"></script>
   <script src="pwa.js?v=20261218a" defer></script>
 </body>
 </html>

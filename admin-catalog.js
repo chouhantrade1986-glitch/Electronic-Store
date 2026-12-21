@@ -1,8 +1,8 @@
 /**
- * ElectroMart Admin Catalog Studio — Phase 102
- * Pan-India Product Portal: create, edit, validate and export catalogue
- * products with HSN/GST compliance, M.R.P. discount math, structured specs,
- * variants and A+ brand highlights.
+ * ElectroMart Admin Catalog Studio — Phase 102 + Phase 103
+ * Pan-India Product Portal: no-code product creator/editor drawer, catalogue
+ * health validator, bulk CSV import/export with row-by-row validation preview
+ * and an inline quick stock & price bulk editor with Indian GST tax math.
  *
  * Safe by default: the product creator works in local draft state and only
  * persists to the backend API when the administrator explicitly saves. Test
@@ -27,6 +27,8 @@
 
   const VALID_GST_SLABS = [0, 5, 12, 18, 28];
   const PLACEHOLDER_IMAGE = 'product-placeholder.svg';
+  const QUICK_PAGE_SIZE = 25;
+  const CATALOG_STORAGE_KEY = 'electromart_catalog_v1';
 
   // ------------------------------------------------------------------
   // Helpers
@@ -46,11 +48,21 @@
   function roundCurrency(value) {
     return Number((asNumber(value) + Number.EPSILON).toFixed(2));
   }
-  function formatCurrency(amount) {
+  function formatCurrency(amount, fractionDigits) {
     const num = asNumber(amount);
+    const digits = fractionDigits === undefined ? 0 : fractionDigits;
     return new Intl.NumberFormat('en-IN', {
-      style: 'currency', currency: 'INR', maximumFractionDigits: 0
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits
     }).format(num);
+  }
+  function gstPercentOf(product) {
+    const raw = asNumber(product && product.gstRate, 18);
+    const percent = raw > 1 ? raw : raw * 100;
+    const rounded = Math.round(percent * 100) / 100;
+    return VALID_GST_SLABS.includes(rounded) ? rounded : 18;
   }
   function currentLang() {
     return String(
@@ -59,16 +71,31 @@
       'en'
     ).toLowerCase();
   }
-  function t(key, fallback) {
+  function t(key, fallback, vars) {
     const lang = currentLang();
+    let value = '';
     const sets = [window.EM_TRANSLATIONS, window.TRANSLATIONS];
     for (const set of sets) {
-      if (set && set[lang] && typeof set[lang][key] === 'string' && set[lang][key]) return set[lang][key];
-      if (set && set.en && typeof set.en[key] === 'string' && set.en[key]) return set.en[key];
+      if (set && set[lang] && typeof set[lang][key] === 'string' && set[lang][key]) {
+        value = set[lang][key];
+        break;
+      }
+      if (set && set.en && typeof set.en[key] === 'string' && set.en[key]) {
+        value = set.en[key];
+        break;
+      }
     }
-    return window.EM_ADMIN && typeof window.EM_ADMIN.t === 'function'
-      ? window.EM_ADMIN.t(key, fallback || key)
-      : (fallback || key);
+    if (!value) {
+      value = window.EM_ADMIN && typeof window.EM_ADMIN.t === 'function'
+        ? window.EM_ADMIN.t(key, fallback || key)
+        : (fallback || key);
+    }
+    if (vars && typeof vars === 'object') {
+      Object.keys(vars).forEach((name) => {
+        value = value.replace(new RegExp('\\{' + name + '\\}', 'g'), String(vars[name]));
+      });
+    }
+    return value;
   }
   function notify(message, type) {
     if (window.EM_ADMIN && typeof window.EM_ADMIN.showToast === 'function') {
@@ -83,29 +110,197 @@
     ).replace(/\/+$/, '');
     return configured || '/api';
   }
+  function readSessionToken() {
+    try {
+      const raw = localStorage.getItem('electromart_auth_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.token) return 'Bearer ' + parsed.token;
+      }
+    } catch (e) {}
+    try {
+      if (window.EM_ADMIN && typeof window.EM_ADMIN.getSession === 'function') {
+        const session = window.EM_ADMIN.getSession();
+        if (session && session.token) return 'Bearer ' + session.token;
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  // ------------------------------------------------------------------
+  // GST & pricing helpers (Pan-India INR)
+  // ------------------------------------------------------------------
+  function computeDiscountPercent(price, listPrice) {
+    const p = asNumber(price);
+    const lp = asNumber(listPrice);
+    if (!Number.isFinite(lp) || lp <= 0 || !Number.isFinite(p) || p <= 0 || lp <= p) return 0;
+    return Number(((lp - p) / lp * 100).toFixed(1));
+  }
+
+  function computeTaxBreakdown(amount, gstPercent, taxMode) {
+    const value = Math.max(0, asNumber(amount));
+    const gst = Math.max(0, asNumber(gstPercent));
+    const mode = String(taxMode || 'inclusive').toLowerCase() === 'exclusive' ? 'exclusive' : 'inclusive';
+    let base;
+    let tax;
+    let total;
+    if (mode === 'exclusive') {
+      base = value;
+      tax = value * gst / 100;
+      total = base + tax;
+    } else {
+      total = value;
+      base = value / (1 + gst / 100);
+      tax = total - base;
+    }
+    return {
+      mode,
+      gstPercent: gst,
+      base: roundCurrency(base),
+      tax: roundCurrency(tax),
+      total: roundCurrency(total)
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // CSV parsing & row validation (mirrors backend import rules)
+  // ------------------------------------------------------------------
+  function parseCsvRows(csvText) {
+    const text = String(csvText || '').replace(/^\uFEFF/, '');
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i += 1) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { field += '"'; i += 1; } else { inQuotes = false; }
+        } else {
+          field += ch;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(field);
+        field = '';
+      } else if (ch === '\n') {
+        row.push(field);
+        field = '';
+        rows.push(row);
+        row = [];
+      } else if (ch === '\r') {
+        if (text[i + 1] !== '\n') {
+          row.push(field);
+          field = '';
+          rows.push(row);
+          row = [];
+        }
+      } else {
+        field += ch;
+      }
+    }
+    if (field.length > 0 || row.length > 0) {
+      row.push(field);
+      rows.push(row);
+    }
+    return rows.filter((cells) => cells.some((cell) => String(cell).trim().length > 0));
+  }
+
+  function validateCsvRows(csvText, existingSkus) {
+    const rows = parseCsvRows(csvText);
+    if (rows.length < 2) {
+      return { headerOk: false, rows: [], validCount: 0, invalidCount: 0, message: t('p102_err_empty_csv', 'Please paste CSV content to import.') };
+    }
+    const header = rows[0].map((cell) => String(cell || '').trim());
+    const indexOf = (name) => header.indexOf(name);
+    const requiredHeaders = ['name', 'brand', 'category', 'price', 'hsnCode', 'sku'];
+    const missingHeaders = requiredHeaders.filter((name) => indexOf(name) === -1);
+    if (missingHeaders.length) {
+      return {
+        headerOk: false,
+        rows: [],
+        validCount: 0,
+        invalidCount: rows.length - 1,
+        message: t('p103_csv_missing_headers', 'Missing required CSV columns: {columns}', { columns: missingHeaders.join(', ') })
+      };
+    }
+
+    const knownSkus = new Set();
+    (Array.isArray(existingSkus) ? existingSkus : []).forEach((sku) => {
+      const token = String(sku || '').trim().toUpperCase();
+      if (token) knownSkus.add(token);
+    });
+
+    const results = [];
+    let validCount = 0;
+    let invalidCount = 0;
+    for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
+      const values = rows[rowIndex];
+      const get = (name) => {
+        const idx = indexOf(name);
+        return idx === -1 ? '' : String(values[idx] == null ? '' : values[idx]).trim();
+      };
+      const name = get('name');
+      const brand = get('brand');
+      const category = get('category');
+      const price = Number(get('price'));
+      const listPriceRaw = get('listPrice');
+      const listPrice = listPriceRaw === '' ? price * 1.15 : Number(listPriceRaw);
+      const stockRaw = get('stock');
+      const stock = stockRaw === '' ? 0 : Number(stockRaw);
+      const hsnCode = get('hsnCode');
+      const gstRaw = get('gstRate');
+      const gstSlab = gstRaw === '' ? 18 : Number(gstRaw);
+      const sku = get('sku');
+      const errors = [];
+
+      if (!name) errors.push(t('p103_missing_name', 'Missing product title'));
+      if (!brand) errors.push(t('p103_missing_brand', 'Missing brand'));
+      if (!category) errors.push(t('p103_missing_category', 'Missing category'));
+      if (!sku) errors.push(t('p103_missing_sku', 'Missing SKU'));
+      if (!Number.isFinite(price) || price <= 0) errors.push(t('p103_invalid_price', 'Invalid selling price'));
+      if (!Number.isFinite(listPrice) || listPrice < price) errors.push(t('p103_mrp_invalid', 'M.R.P. must be greater than or equal to selling price.'));
+      if (!Number.isFinite(stock) || !Number.isInteger(stock) || stock < 0) errors.push(t('p103_stock_invalid', 'Stock must be a whole number of zero or more.'));
+      if (!/^\d{8}$/.test(hsnCode)) errors.push(t('p103_invalid_hsn', 'Invalid 8-digit HSN code'));
+      if (!VALID_GST_SLABS.includes(gstSlab)) errors.push(t('p103_invalid_gst', 'Invalid GST slab'));
+      if (sku && knownSkus.has(sku.toUpperCase())) errors.push(t('p103_duplicate_sku', 'SKU already exists in the preview.'));
+      if (sku) knownSkus.add(sku.toUpperCase());
+
+      if (errors.length) invalidCount += 1; else validCount += 1;
+      results.push({
+        row: rowIndex + 1,
+        sku: sku || '(none)',
+        name: name || '(missing)',
+        gstSlab: Number.isFinite(gstSlab) ? gstSlab : gstRaw,
+        hsnCode: hsnCode || '—',
+        price: Number.isFinite(price) ? price : 0,
+        valid: errors.length === 0,
+        errors
+      });
+    }
+    return { headerOk: true, rows: results, validCount, invalidCount, message: '' };
+  }
 
   // ------------------------------------------------------------------
   // Draft product state
   // ------------------------------------------------------------------
   const draft = {
-    id: '', name: '', brand: '', category: '', price: 0, listPrice: 0,
-    gstRate: 18, hsnCode: '', stock: 0, image: '', gallery: '',
-    aboutThisItem: '', specs: [], aPlusHighlights: '', variants: '',
+    id: '', sku: '', name: '', brand: '', category: '', description: '',
+    price: 0, listPrice: 0, gstRate: 18, hsnCode: '', stock: 0, image: '',
+    gallery: '', aboutThisItem: '', specs: [], aPlusHighlights: '', variants: '',
     isEditing: false, editingId: null
   };
 
   function resetDraft() {
-    draft.id = ''; draft.name = ''; draft.brand = ''; draft.category = '';
+    draft.id = ''; draft.sku = ''; draft.name = ''; draft.brand = ''; draft.category = '';
+    draft.description = '';
     draft.price = 0; draft.listPrice = 0; draft.gstRate = 18; draft.hsnCode = '';
     draft.stock = 0; draft.image = ''; draft.gallery = '';
     draft.aboutThisItem = ''; draft.specs = []; draft.aPlusHighlights = ''; draft.variants = '';
     draft.isEditing = false; draft.editingId = null;
-  }
-
-  function computeDiscountPercent(price, listPrice) {
-    const p = asNumber(price); const lp = asNumber(listPrice);
-    if (!Number.isFinite(lp) || lp <= 0 || !Number.isFinite(p) || p <= 0 || lp <= p) return 0;
-    return Number(((lp - p) / lp * 100).toFixed(1));
   }
 
   // ------------------------------------------------------------------
@@ -113,9 +308,11 @@
   // ------------------------------------------------------------------
   const refs = {
     productId: $('p102ProductId'),
+    sku: $('p103ProductSku'),
     title: $('p102ProductTitle'),
     brand: $('p102ProductBrand'),
     category: $('p102ProductCategory'),
+    description: $('p103ProductDescription'),
     price: $('p102ProductPrice'),
     listPrice: $('p102ProductListPrice'),
     discountBadge: $('p102DiscountBadge'),
@@ -132,6 +329,7 @@
     addSpecRow: $('addSpecRowBtn'),
     aPlusHighlights: $('p102APlusHighlights'),
     variants: $('p102Variants'),
+    creatorBackdrop: $('productCreatorBackdrop'),
     creatorPanel: $('productCreatorPanel'),
     creatorTitle: $('productCreatorTitle'),
     closeCreator: $('closeProductCreatorBtn'),
@@ -154,6 +352,22 @@
     pdpAPlus: $('p102PdpPreviewAPlus'),
     importCsv: $('p102ImportCsv'),
     importResult: $('p102ImportResult'),
+    csvFileInput: $('p103CsvFileInput'),
+    validateCsvBtn: $('p103ValidateCsvBtn'),
+    csvPreviewSummary: $('p103CsvPreviewSummary'),
+    csvPreviewWrap: $('p103CsvPreviewWrap'),
+    csvPreviewBody: $('p103CsvPreviewBody'),
+    quickSearch: $('p103QuickSearch'),
+    taxMode: $('p103TaxMode'),
+    quickSummary: $('p103QuickSummary'),
+    pendingChanges: $('p103PendingChanges'),
+    quickEditorBody: $('p103QuickEditorBody'),
+    quickEmpty: $('p103QuickEmpty'),
+    quickPrev: $('p103QuickPrevBtn'),
+    quickNext: $('p103QuickNextBtn'),
+    quickPageInfo: $('p103QuickPageInfo'),
+    quickApply: $('p103QuickApplyBtn'),
+    quickReset: $('p103QuickResetBtn'),
     healthIssuesBody: $('healthIssuesBody'),
     healthIssuesWrap: $('healthIssuesWrap'),
     healthEmpty: $('healthEmpty'),
@@ -167,6 +381,7 @@
   // Live PDP preview
   // ------------------------------------------------------------------
   function updatePdpPreview() {
+    if (!refs.title) return;
     const name = refs.title.value.trim() || '—';
     const brand = refs.brand.value.trim() || '—';
     const category = refs.category.value.trim() || '—';
@@ -200,9 +415,8 @@
     if (refs.pdpHsn) refs.pdpHsn.textContent = t('p102_hsn_label', 'HSN') + ': ' + (hsn || '—');
     if (refs.pdpStock) refs.pdpStock.textContent = t('p102_stock_label', 'Stock') + ': ' + stock + ' ' + t('p102_units_label', 'units');
 
-    // Specs preview
     if (refs.pdpSpecs) {
-      const specRows = refs.specsBuilder.querySelectorAll('.amz-spec-row');
+      const specRows = refs.specsBuilder ? refs.specsBuilder.querySelectorAll('.amz-spec-row') : [];
       let html = '';
       specRows.forEach((row) => {
         const key = row.querySelector('.amz-spec-key').value.trim();
@@ -211,38 +425,60 @@
           html += '<div style="margin:4px 0;"><strong>' + esc(key) + ':</strong> ' + esc(val) + '</div>';
         }
       });
-      refs.pdpSpecs.innerHTML = html || '<em>' + t('p102_no_specs', 'No specifications added.') + '</em>';
+      refs.pdpSpecs.innerHTML = html || '<em>' + esc(t('p102_no_specs', 'No specifications added.')) + '</em>';
     }
 
-    // About this item preview
     if (refs.pdpAbout) {
-      const aboutText = refs.aboutThisItem.value.trim();
+      const aboutText = refs.aboutThisItem ? refs.aboutThisItem.value.trim() : '';
       if (aboutText) {
         const bullets = aboutText.split(/\n/).filter((line) => line.trim().length > 0);
-        html = bullets.map((b) => '<div style="margin:3px 0;">• ' + esc(b) + '</div>').join('');
-        refs.pdpAbout.innerHTML = '<strong>' + t('p102_about_preview_title', 'About this item') + ':</strong>' + html;
+        const html = bullets.map((b) => '<div style="margin:3px 0;">• ' + esc(b) + '</div>').join('');
+        refs.pdpAbout.innerHTML = '<strong>' + esc(t('p102_about_preview_title', 'About this item')) + ':</strong>' + html;
       } else {
-        refs.pdpAbout.innerHTML = '<em>' + t('p102_no_about', 'No highlights added.') + '</em>';
+        refs.pdpAbout.innerHTML = '<em>' + esc(t('p102_no_about', 'No highlights added.')) + '</em>';
       }
     }
 
-    // A+ highlights preview
     if (refs.pdpAPlus) {
-      const aPlusText = refs.aPlusHighlights.value.trim();
+      const aPlusText = refs.aPlusHighlights ? refs.aPlusHighlights.value.trim() : '';
       if (aPlusText) {
         const highlights = aPlusText.split(/\n/).filter((line) => line.trim().length > 0);
-        html = highlights.map((h) => '<div style="margin:3px 0;">✦ ' + esc(h) + '</div>').join('');
-        refs.pdpAPlus.innerHTML = '<strong>' + t('p102_a_plus_preview_title', 'A+ Brand Highlights') + ':</strong>' + html;
+        const html = highlights.map((h) => '<div style="margin:3px 0;">✦ ' + esc(h) + '</div>').join('');
+        refs.pdpAPlus.innerHTML = '<strong>' + esc(t('p102_a_plus_preview_title', 'A+ Brand Highlights')) + ':</strong>' + html;
       } else {
-        refs.pdpAPlus.innerHTML = '<em>' + t('p102_no_a_plus', 'No A+ highlights added.') + '</em>';
+        refs.pdpAPlus.innerHTML = '<em>' + esc(t('p102_no_a_plus', 'No A+ highlights added.')) + '</em>';
       }
     }
   }
 
+  function createSpecRow(spec) {
+    const row = document.createElement('div');
+    row.className = 'amz-spec-row';
+    const keyInput = document.createElement('input');
+    keyInput.type = 'text';
+    keyInput.placeholder = 'Key (e.g. Processor)';
+    keyInput.className = 'amz-spec-key';
+    keyInput.value = (spec && spec.key) || '';
+    const valueInput = document.createElement('input');
+    valueInput.type = 'text';
+    valueInput.placeholder = 'Value (e.g. Intel Core i7)';
+    valueInput.className = 'amz-spec-value';
+    valueInput.value = (spec && spec.value) || '';
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'amz-btn-danger amz-btn-sm amz-remove-spec';
+    removeBtn.textContent = '✕';
+    removeBtn.setAttribute('aria-label', t('p102_remove', 'Remove'));
+    row.appendChild(keyInput);
+    row.appendChild(valueInput);
+    row.appendChild(removeBtn);
+    return row;
+  }
+
   function bindPreviewInputs() {
     const inputs = [
-      refs.title, refs.brand, refs.category, refs.price, refs.listPrice,
-      refs.gst, refs.hsn, refs.stock, refs.image, refs.gallery,
+      refs.sku, refs.title, refs.brand, refs.category, refs.description, refs.price,
+      refs.listPrice, refs.gst, refs.hsn, refs.stock, refs.image, refs.gallery,
       refs.aboutThisItem, refs.aPlusHighlights, refs.variants
     ];
     inputs.forEach((input) => {
@@ -250,31 +486,20 @@
       input.addEventListener('input', updatePdpPreview);
       input.addEventListener('change', updatePdpPreview);
     });
-    refs.addSpecRow.addEventListener('click', () => {
-      const row = document.createElement('div');
-      row.className = 'amz-spec-row';
-      row.innerHTML = [
-        '<input type="text" placeholder="Key (e.g. Processor)" class="amz-spec-key" />',
-        '<input type="text" placeholder="Value (e.g. Intel Core i7)" class="amz-spec-value" />',
-        '<button type="button" class="amz-btn-danger amz-btn-sm amz-remove-spec" data-i18n="p102_remove">✕</button>'
-      ].join('');
-      refs.specsBuilder.appendChild(row);
-      row.querySelector('.amz-remove-spec').addEventListener('click', () => {
-        row.remove();
+    if (refs.addSpecRow && refs.specsBuilder) {
+      refs.addSpecRow.addEventListener('click', () => {
+        refs.specsBuilder.appendChild(createSpecRow(null));
         updatePdpPreview();
       });
-      row.querySelectorAll('.amz-spec-key, .amz-spec-value').forEach((el) => {
-        el.addEventListener('input', updatePdpPreview);
-        el.addEventListener('change', updatePdpPreview);
+      refs.specsBuilder.addEventListener('input', updatePdpPreview);
+      refs.specsBuilder.addEventListener('click', (e) => {
+        if (e.target.classList.contains('amz-remove-spec')) {
+          const row = e.target.closest('.amz-spec-row');
+          if (row) row.remove();
+          updatePdpPreview();
+        }
       });
-      updatePdpPreview();
-    });
-    refs.specsBuilder.addEventListener('click', (e) => {
-      if (e.target.classList.contains('amz-remove-spec')) {
-        e.target.closest('.amz-spec-row').remove();
-        updatePdpPreview();
-      }
-    });
+    }
   }
 
   // ------------------------------------------------------------------
@@ -310,10 +535,14 @@
   }
 
   // ------------------------------------------------------------------
-  // Creator modal open/close
+  // Creator modal drawer open/close
   // ------------------------------------------------------------------
+  let lastFocusedBeforeDrawer = null;
+
   function openCreator(editingProduct) {
     resetDraft();
+    lastFocusedBeforeDrawer = document.activeElement;
+    if (refs.creatorBackdrop) refs.creatorBackdrop.hidden = false;
     if (refs.creatorPanel) refs.creatorPanel.hidden = false;
     if (refs.creatorTitle) {
       refs.creatorTitle.textContent = editingProduct
@@ -324,12 +553,14 @@
       draft.isEditing = true;
       draft.editingId = editingProduct.id;
       refs.productId.value = editingProduct.id || '';
+      refs.sku.value = editingProduct.sku || editingProduct.id || '';
       refs.title.value = editingProduct.name || '';
       refs.brand.value = editingProduct.brand || '';
       refs.category.value = editingProduct.category || '';
+      refs.description.value = editingProduct.description || '';
       refs.price.value = editingProduct.price || '';
       refs.listPrice.value = editingProduct.listPrice || '';
-      refs.gst.value = String(asNumber(editingProduct.gstRate * 100, 18));
+      refs.gst.value = String(gstPercentOf(editingProduct));
       refs.hsn.value = editingProduct.hsnCode || '';
       refs.stock.value = editingProduct.stock || '';
       refs.image.value = editingProduct.image || '';
@@ -337,29 +568,26 @@
       refs.aboutThisItem.value = Array.isArray(editingProduct.aboutThisItem) ? editingProduct.aboutThisItem.join('\n') : '';
       refs.aPlusHighlights.value = Array.isArray(editingProduct.aPlusHighlights) ? editingProduct.aPlusHighlights.join('\n') : '';
       refs.variants.value = editingProduct.variants ? JSON.stringify(editingProduct.variants, null, 2) : '';
-      // Rebuild spec rows
-      refs.specsBuilder.innerHTML = '';
-      (editingProduct.specs || []).forEach((spec) => {
-        const row = document.createElement('div');
-        row.className = 'amz-spec-row';
-        row.innerHTML = [
-          '<input type="text" placeholder="Key" class="amz-spec-key" value="' + esc(spec.key || '') + '" />',
-          '<input type="text" placeholder="Value" class="amz-spec-value" value="' + esc(spec.value || '') + '" />',
-          '<button type="button" class="amz-btn-danger amz-btn-sm amz-remove-spec" data-i18n="p102_remove">✕</button>'
-        ].join('');
-        refs.specsBuilder.appendChild(row);
-      });
-      // Trigger discount badge
+      if (refs.specsBuilder) {
+        refs.specsBuilder.innerHTML = '';
+        (editingProduct.specs || []).forEach((spec) => {
+          refs.specsBuilder.appendChild(createSpecRow(spec));
+        });
+      }
       const discount = computeDiscountPercent(editingProduct.price, editingProduct.listPrice);
       if (refs.discountBadge) {
         refs.discountBadge.textContent = discount > 0 ? discount + '% off' : '';
         refs.discountBadge.style.display = discount > 0 ? 'inline-block' : 'none';
       }
+      if (refs.imagePreview) refs.imagePreview.hidden = !editingProduct.image;
+      if (refs.imageThumb && editingProduct.image) refs.imageThumb.src = editingProduct.image;
     } else {
       refs.productId.value = '';
+      refs.sku.value = '';
       refs.title.value = '';
       refs.brand.value = '';
       refs.category.value = '';
+      refs.description.value = '';
       refs.price.value = '';
       refs.listPrice.value = '';
       refs.gst.value = '18';
@@ -370,21 +598,34 @@
       refs.aboutThisItem.value = '';
       refs.aPlusHighlights.value = '';
       refs.variants.value = '';
-      refs.specsBuilder.innerHTML = '';
+      if (refs.specsBuilder) refs.specsBuilder.innerHTML = '';
       if (refs.discountBadge) { refs.discountBadge.textContent = ''; refs.discountBadge.style.display = 'none'; }
       if (refs.imagePreview) refs.imagePreview.hidden = true;
     }
     updatePdpPreview();
+    if (refs.title) {
+      try { refs.title.focus(); } catch (e) {}
+    }
   }
 
   function closeCreator() {
     if (refs.creatorPanel) refs.creatorPanel.hidden = true;
+    if (refs.creatorBackdrop) refs.creatorBackdrop.hidden = true;
     resetDraft();
+    if (lastFocusedBeforeDrawer && typeof lastFocusedBeforeDrawer.focus === 'function') {
+      try { lastFocusedBeforeDrawer.focus(); } catch (e) {}
+    }
   }
 
   if (refs.openCreator) refs.openCreator.addEventListener('click', () => openCreator(null));
   if (refs.closeCreator) refs.closeCreator.addEventListener('click', closeCreator);
   if (refs.cancelCreator) refs.cancelCreator.addEventListener('click', closeCreator);
+  if (refs.creatorBackdrop) refs.creatorBackdrop.addEventListener('click', closeCreator);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && refs.creatorPanel && !refs.creatorPanel.hidden) {
+      closeCreator();
+    }
+  });
 
   // ------------------------------------------------------------------
   // Save product (draft → API)
@@ -394,15 +635,17 @@
     const name = refs.title.value.trim();
     const brand = refs.brand.value.trim();
     const category = refs.category.value.trim();
-    const price = asNumber(refs.price.value);
-    const listPrice = asNumber(refs.listPrice.value);
+    const sku = (refs.sku.value || refs.productId.value || '').trim();
+    const price = Number(refs.price.value);
+    const listPrice = Number(refs.listPrice.value);
     const hsn = refs.hsn.value.trim();
-    const gst = asNumber(refs.gst.value);
-    const stock = asNumber(refs.stock.value);
+    const gst = Number(refs.gst.value);
+    const stock = Number(refs.stock.value);
 
     if (!name) errors.push(t('p102_err_name', 'Product title is required.'));
     if (!brand) errors.push(t('p102_err_brand', 'Brand is required.'));
     if (!category) errors.push(t('p102_err_category', 'Category is required.'));
+    if (!sku) errors.push(t('p103_sku_required', 'SKU is required.'));
     if (!Number.isFinite(price) || price <= 0) errors.push(t('p102_err_price', 'Deal price must be greater than zero.'));
     if (!Number.isFinite(listPrice) || listPrice <= price) errors.push(t('p102_err_list_price', 'M.R.P. must be greater than the deal price.'));
     if (!/^\d{8}$/.test(hsn)) errors.push(t('p102_err_hsn', 'HSN code must be 8 digits.'));
@@ -413,26 +656,31 @@
 
   function buildDraftPayload() {
     const specs = [];
-    refs.specsBuilder.querySelectorAll('.amz-spec-row').forEach((row) => {
-      const key = row.querySelector('.amz-spec-key').value.trim();
-      const val = row.querySelector('.amz-spec-value').value.trim();
-      if (key || val) specs.push({ key, value: val });
-    });
+    if (refs.specsBuilder) {
+      refs.specsBuilder.querySelectorAll('.amz-spec-row').forEach((row) => {
+        const key = row.querySelector('.amz-spec-key').value.trim();
+        const val = row.querySelector('.amz-spec-value').value.trim();
+        if (key || val) specs.push({ key, value: val });
+      });
+    }
 
     let variants = {};
     try {
-      const raw = refs.variants.value.trim();
+      const raw = refs.variants ? refs.variants.value.trim() : '';
       if (raw) variants = JSON.parse(raw);
       if (!variants || typeof variants !== 'object' || Array.isArray(variants)) variants = {};
     } catch (e) {
       variants = {};
     }
 
+    const sku = (refs.sku.value || refs.productId.value || '').trim();
     return {
       id: refs.productId.value.trim() || null,
+      sku,
       name: refs.title.value.trim(),
       brand: refs.brand.value.trim(),
       category: refs.category.value.trim(),
+      description: refs.description ? refs.description.value.trim() : '',
       segment: 'b2c',
       price: roundCurrency(asNumber(refs.price.value)),
       listPrice: roundCurrency(asNumber(refs.listPrice.value) || asNumber(refs.price.value) * 1.15),
@@ -465,12 +713,10 @@
       const btn = refs.saveCreator;
       btn.disabled = true;
       try {
-        const token = (localStorage.getItem('electromart_auth_v1'))
-          ? ('Bearer ' + JSON.parse(localStorage.getItem('electromart_auth_v1')).token)
-          : '';
+        const token = readSessionToken();
         const url = draft.isEditing && draft.editingId
-          ? apiBaseUrl() + '/api/products/' + encodeURIComponent(String(draft.editingId))
-          : apiBaseUrl() + '/api/products';
+          ? apiBaseUrl() + '/products/' + encodeURIComponent(String(draft.editingId))
+          : apiBaseUrl() + '/products';
         const method = draft.isEditing && draft.editingId ? 'PUT' : 'POST';
         const response = await window.fetch(url, {
           method,
@@ -505,13 +751,39 @@
   }
 
   // ------------------------------------------------------------------
-  // Catalogue health validator
+  // Catalogue loading, health validator & quick editor state
   // ------------------------------------------------------------------
-  function loadCatalogueHealth() {
-    const products = (window.EM_ADMIN && typeof window.EM_ADMIN.getCatalog === 'function')
+  let studioCatalog = [];
+
+  async function fetchStudioCatalog() {
+    try {
+      const response = await window.fetch(apiBaseUrl() + '/products?status=all', {
+        headers: { Accept: 'application/json' }
+      });
+      if (response && response.ok) {
+        const body = await response.json();
+        if (body && Array.isArray(body.products) && body.products.length) {
+          return body.products;
+        }
+      }
+    } catch (e) {}
+    return (window.EM_ADMIN && typeof window.EM_ADMIN.getCatalog === 'function')
       ? window.EM_ADMIN.getCatalog()
       : [];
-    renderCatalogueHealth(products);
+  }
+
+  function persistLocalCatalogIfPresent(list) {
+    try {
+      if (localStorage.getItem(CATALOG_STORAGE_KEY)) {
+        localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(list));
+      }
+    } catch (e) {}
+  }
+
+  async function loadCatalogueHealth() {
+    studioCatalog = await fetchStudioCatalog();
+    renderCatalogueHealth(studioCatalog);
+    renderQuickEditor();
   }
 
   function renderCatalogueHealth(products) {
@@ -526,14 +798,14 @@
       const listPrice = asNumber(product.listPrice);
       const stock = asNumber(product.stock);
       const hsn = String(product.hsnCode || '').trim();
-      const gst = asNumber(product.gstRate * 100);
+      const gst = gstPercentOf(product);
       const image = String(product.image || '').trim();
 
       if (!id) issues.push({ index, productId: id, code: 'MISSING_ID', severity: 'error', message: t('p102_issue_missing_id', 'Product is missing an ID.') });
       if (!sku && !id) issues.push({ index, productId: id, code: 'MISSING_SKU', severity: 'error', message: t('p102_issue_missing_sku', 'Product has no SKU or ID.') });
       if (sku) {
         if (seenSkus.has(sku)) {
-          issues.push({ index, productId: id, code: 'DUPLICATE_SKU', severity: 'error', message: t('p102_issue_duplicate_sku', 'Duplicate SKU') + ' "' + esc(sku) + '".' });
+          issues.push({ index, productId: id, code: 'DUPLICATE_SKU', severity: 'error', message: t('p102_issue_duplicate_sku', 'Duplicate SKU') + ' "' + sku + '".' });
         } else {
           seenSkus.set(sku, index);
         }
@@ -553,7 +825,6 @@
     if (refs.healthErrors) refs.healthErrors.textContent = String(errorCount);
     if (refs.healthWarnings) refs.healthWarnings.textContent = String(warnCount);
 
-    // Average completeness
     let totalScore = 0;
     list.forEach((product) => {
       totalScore += productCompletenessPercent(product);
@@ -567,18 +838,19 @@
         refs.healthEmpty.hidden = true;
         refs.healthIssuesBody.innerHTML = issues.map((issue, i) => {
           const sevClass = issue.severity === 'error' ? 'urgent' : 'warn';
+          const product = list[issue.index] || {};
           return [
             '<tr>',
             '<td>' + (i + 1) + '</td>',
-            '<td><strong>' + esc(String(list[issue.index].name || list[issue.index].title || 'Product')) + '</strong></td>',
+            '<td><strong>' + esc(String(product.name || product.title || 'Product')) + '</strong></td>',
             '<td><code>' + esc(issue.productId || '—') + '</code></td>',
             '<td>' + esc(issue.message) + '</td>',
             '<td><span class="status-pill ' + sevClass + '">' + esc(issue.severity) + '</span></td>',
-            '<td><button type="button" class="amz-btn-secondary amz-btn-sm" data-pid="' + esc(issue.productId) + '" data-i18n="p102_edit">Edit</button></td>',
+            '<td><button type="button" class="amz-btn-secondary amz-btn-sm p102-edit-product-btn" data-pid="' + esc(issue.productId) + '">' + esc(t('p102_edit', 'Edit')) + '</button></td>',
             '</tr>'
           ].join('');
         }).join('');
-        refs.healthIssuesBody.querySelectorAll('button').forEach((btn) => {
+        refs.healthIssuesBody.querySelectorAll('.p102-edit-product-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             const pid = btn.dataset.pid;
             const product = list.find((p) => String(p.id) === pid);
@@ -594,20 +866,20 @@
 
   function productCompletenessPercent(product) {
     const checks = [
-      Boolean(product.name && product.name.trim()),
-      Boolean(product.brand && product.brand.trim()),
-      Boolean(product.category && product.category.trim()),
-      Boolean(Number.isFinite(product.price) && product.price > 0),
-      Boolean(Number.isFinite(product.listPrice) && product.listPrice > product.price),
+      Boolean(product.name && String(product.name).trim()),
+      Boolean(product.brand && String(product.brand).trim()),
+      Boolean(product.category && String(product.category).trim()),
+      Boolean(Number.isFinite(asNumber(product.price, NaN)) && asNumber(product.price) > 0),
+      Boolean(Number.isFinite(asNumber(product.listPrice, NaN)) && asNumber(product.listPrice) > asNumber(product.price)),
       Boolean(/^\d{8}$/.test(String(product.hsnCode || '').trim())),
-      Boolean(VALID_GST_SLABS.includes(asNumber(product.gstRate * 100))),
-      Boolean(product.sku && product.sku.trim()),
-      Boolean(product.image && product.image.trim()),
-      Boolean(product.description && product.description.trim()),
+      Boolean(VALID_GST_SLABS.includes(gstPercentOf(product))),
+      Boolean(product.sku && String(product.sku).trim()),
+      Boolean(product.image && String(product.image).trim()),
+      Boolean(product.description && String(product.description).trim()),
       Boolean(Array.isArray(product.keywords) && product.keywords.length > 0),
       Boolean(Array.isArray(product.specs) && product.specs.length > 0),
       Boolean(Array.isArray(product.aboutThisItem) && product.aboutThisItem.length > 0),
-      Boolean(Number.isFinite(product.stock) && product.stock >= 0)
+      Boolean(Number.isFinite(asNumber(product.stock, NaN)) && asNumber(product.stock) >= 0)
     ];
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
   }
@@ -615,13 +887,91 @@
   if ($('refreshHealthBtn')) $('refreshHealthBtn').addEventListener('click', loadCatalogueHealth);
 
   // ------------------------------------------------------------------
-  // Bulk import / export
+  // Bulk CSV import / export + validation preview
   // ------------------------------------------------------------------
+  let lastValidatedCsv = '';
+  let lastPreviewResult = null;
+
+  function renderCsvPreview(result) {
+    if (!refs.csvPreviewSummary || !refs.csvPreviewWrap || !refs.csvPreviewBody) return;
+    if (!result || !result.headerOk) {
+      refs.csvPreviewSummary.textContent = (result && result.message) || t('p103_csv_preview_empty', 'Paste CSV rows or choose a CSV file, then run Validate & Preview.');
+      refs.csvPreviewWrap.hidden = true;
+      refs.csvPreviewBody.innerHTML = '';
+      return;
+    }
+    refs.csvPreviewSummary.textContent = t('p103_csv_summary', '{valid} valid row(s), {invalid} invalid row(s).', {
+      valid: result.validCount,
+      invalid: result.invalidCount
+    });
+    refs.csvPreviewWrap.hidden = false;
+    refs.csvPreviewBody.innerHTML = result.rows.map((row) => {
+      const rowClass = row.valid ? 'csv-row-valid' : 'csv-row-invalid';
+      const statusHtml = row.valid
+        ? '<span class="amz-status-pill valid">' + esc(t('p103_csv_valid', 'Valid')) + '</span>'
+        : '<span class="amz-status-pill invalid">' + esc(t('p103_csv_invalid', 'Invalid')) + '</span>';
+      const errorText = row.errors.length ? row.errors.map((item) => esc(item)).join('; ') : '—';
+      return [
+        '<tr class="' + rowClass + '">',
+        '<td>' + row.row + '</td>',
+        '<td><code>' + esc(row.sku) + '</code></td>',
+        '<td>' + esc(row.name) + '</td>',
+        '<td>' + esc(row.gstSlab) + '%</td>',
+        '<td><code>' + esc(row.hsnCode) + '</code></td>',
+        '<td>' + esc(formatCurrency(row.price)) + '</td>',
+        '<td>' + statusHtml + '</td>',
+        '<td>' + errorText + '</td>',
+        '</tr>'
+      ].join('');
+    }).join('');
+  }
+
+  function runCsvValidation() {
+    const csv = refs.importCsv ? refs.importCsv.value.trim() : '';
+    const existingSkus = studioCatalog.map((product) => product.sku).filter(Boolean);
+    const result = validateCsvRows(csv, existingSkus);
+    lastValidatedCsv = csv;
+    lastPreviewResult = result;
+    renderCsvPreview(result);
+    if ($('importCsvBtn')) $('importCsvBtn').disabled = !result.headerOk || result.validCount === 0;
+    return result;
+  }
+
+  if (refs.csvFileInput) {
+    refs.csvFileInput.addEventListener('change', () => {
+      const file = refs.csvFileInput.files && refs.csvFileInput.files[0];
+      if (!file || !refs.importCsv) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        refs.importCsv.value = String(reader.result || '');
+        runCsvValidation();
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  if (refs.validateCsvBtn) {
+    refs.validateCsvBtn.addEventListener('click', () => {
+      const result = runCsvValidation();
+      if (!result.headerOk && result.message) notify(result.message, 'error');
+    });
+  }
+
+  if (refs.importCsv) {
+    refs.importCsv.addEventListener('input', () => {
+      if (lastValidatedCsv !== refs.importCsv.value.trim()) {
+        lastPreviewResult = null;
+        if ($('importCsvBtn')) $('importCsvBtn').disabled = false;
+      }
+    });
+  }
+
   if ($('exportCatalogCsvBtn')) {
     $('exportCatalogCsvBtn').addEventListener('click', async () => {
       try {
+        const token = readSessionToken();
         const response = await window.fetch(apiBaseUrl() + '/admin/catalog/export', {
-          headers: { Accept: 'text/csv', ...(readSessionToken() ? { Authorization: readSessionToken() } : {}) }
+          headers: { Accept: 'text/csv', ...(token ? { Authorization: token } : {}) }
         });
         if (!response.ok) {
           notify(t('p102_export_failed', 'Export failed.'), 'error');
@@ -646,7 +996,7 @@
   if ($('downloadTemplateBtn')) {
     $('downloadTemplateBtn').addEventListener('click', () => {
       const header = 'id,name,brand,category,price,listPrice,gstRate,hsnCode,sku,stock,image,description\n';
-      const example = 'EM-LAPTOP-001,ASUS ROG Strix G16,ASUS,Laptops > Gaming,79920,99771,18,84713010,EM-LAPTOP-001,16,https://images.unsplash.com/photo-1603302576837-37561b2e2302,16-inch gaming laptop with RTX graphics\n';
+      const example = 'EM-LAPTOP-001,ASUS ROG Strix G16,ASUS,laptops,79920,99771,18,84713010,EM-LAPTOP-001,16,https://images.unsplash.com/photo-1603302576837-37561b2e2302,16-inch gaming laptop with RTX graphics\n';
       const blob = new Blob([header + example], { type: 'text/csv; charset=utf-8' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -656,13 +1006,19 @@
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
+      notify(t('p103_csv_template_downloaded', 'Sample CSV template downloaded.'), 'success');
     });
   }
 
   if ($('clearImportBtn')) {
     $('clearImportBtn').addEventListener('click', () => {
       if (refs.importCsv) refs.importCsv.value = '';
+      if (refs.csvFileInput) refs.csvFileInput.value = '';
       if (refs.importResult) { refs.importResult.hidden = true; refs.importResult.innerHTML = ''; }
+      lastValidatedCsv = '';
+      lastPreviewResult = null;
+      renderCsvPreview(null);
+      if ($('importCsvBtn')) $('importCsvBtn').disabled = false;
     });
   }
 
@@ -673,15 +1029,27 @@
         notify(t('p102_err_empty_csv', 'Please paste CSV content to import.'), 'error');
         return;
       }
+      if (lastValidatedCsv !== csv || !lastPreviewResult) {
+        const preview = runCsvValidation();
+        if (!preview.headerOk) {
+          notify(preview.message || t('p102_import_failed', 'Import failed.'), 'error');
+          return;
+        }
+        if (preview.validCount === 0) {
+          notify(t('p103_csv_requires_valid', 'Fix invalid rows or remove them before importing.'), 'error');
+          return;
+        }
+      }
       const btn = $('importCsvBtn');
       btn.disabled = true;
       try {
+        const token = readSessionToken();
         const response = await window.fetch(apiBaseUrl() + '/admin/catalog/import', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Accept: 'application/json',
-            ...(readSessionToken() ? { Authorization: readSessionToken() } : {})
+            ...(token ? { Authorization: token } : {})
           },
           body: JSON.stringify({ csv })
         });
@@ -689,14 +1057,24 @@
         if (refs.importResult) {
           refs.importResult.hidden = false;
           if (response.ok && body.ok) {
+            const imported = Number(body.importedCount || 0);
+            const skipped = Number(body.skippedCount || (Array.isArray(body.errors) ? body.errors.length : 0));
+            const message = t('p103_csv_imported_skipped', 'Imported {imported} product(s); skipped {skipped} invalid row(s).', {
+              imported,
+              skipped
+            });
             refs.importResult.className = 'amz-import-result success';
-            refs.importResult.textContent = t('p102_imported', 'Imported {count} product(s).', { count: body.importedCount || 0 }).replace('{count}', String(body.importedCount || 0));
-            notify(t('p102_imported', 'Imported {count} product(s).', { count: body.importedCount || 0 }).replace('{count}', String(body.importedCount || 0)), 'success');
+            refs.importResult.textContent = message;
+            notify(message, 'success');
+            if (Array.isArray(body.errors) && body.errors.length) {
+              lastPreviewResult = validateCsvRows(csv, []);
+              renderCsvPreview(lastPreviewResult);
+            }
             loadCatalogueHealth();
           } else {
             refs.importResult.className = 'amz-import-result error';
             refs.importResult.textContent = (body && body.message) || t('p102_import_failed', 'Import failed.');
-            notify(t('p102_import_failed', 'Import failed.'), 'error');
+            notify((body && body.message) || t('p102_import_failed', 'Import failed.'), 'error');
           }
         }
       } catch (err) {
@@ -724,12 +1102,13 @@
         body.querySelectorAll('tr').forEach((tr, i) => {
           const cells = tr.querySelectorAll('td');
           if (cells.length >= 5) {
+            const escapeCsvCell = (value) => '"' + String(value == null ? '' : value).replace(/"/g, '""') + '"';
             rows.push([
               i + 1,
-              esc(cells[1].textContent),
-              esc(cells[2].textContent),
-              esc(cells[3].textContent),
-              esc(cells[4].textContent)
+              escapeCsvCell(cells[1].textContent),
+              escapeCsvCell(cells[2].textContent),
+              escapeCsvCell(cells[3].textContent),
+              escapeCsvCell(cells[4].textContent)
             ].join(','));
           }
         });
@@ -747,17 +1126,259 @@
   }
 
   // ------------------------------------------------------------------
-  // Session token helper
+  // Phase 103: Inline Quick Stock & Price Bulk Editor
   // ------------------------------------------------------------------
-  function readSessionToken() {
-    try {
-      const raw = localStorage.getItem('electromart_auth_v1');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.token) return 'Bearer ' + parsed.token;
+  const quickState = {
+    page: 1,
+    search: '',
+    taxMode: 'inclusive',
+    dirty: new Map()
+  };
+
+  function getEffectiveProductValues(product) {
+    const id = String(product.id || '');
+    const dirty = quickState.dirty.get(id);
+    const price = dirty ? dirty.price : asNumber(product.price);
+    const listPrice = dirty ? dirty.listPrice : asNumber(product.listPrice || product.price);
+    const stock = dirty ? dirty.stock : Math.max(0, Math.floor(asNumber(product.stock, 0)));
+    const gstPercent = dirty ? dirty.gstPercent : gstPercentOf(product);
+    return { price, listPrice, stock, gstPercent };
+  }
+
+  function filteredQuickProducts() {
+    const query = quickState.search.trim().toLowerCase();
+    if (!query) return studioCatalog;
+    return studioCatalog.filter((product) => {
+      const haystack = [
+        product.name, product.sku, product.id, product.brand, product.category
+      ].map((value) => String(value || '').toLowerCase()).join(' ');
+      return haystack.includes(query);
+    });
+  }
+
+  function updatePendingBadge() {
+    if (!refs.pendingChanges) return;
+    const count = quickState.dirty.size;
+    if (count > 0) {
+      refs.pendingChanges.hidden = false;
+      refs.pendingChanges.textContent = t('p103_pending_changes', '{count} pending change(s)', { count });
+    } else {
+      refs.pendingChanges.hidden = true;
+      refs.pendingChanges.textContent = '';
+    }
+  }
+
+  function quickRowHtml(product) {
+    const id = String(product.id || '');
+    const values = getEffectiveProductValues(product);
+    const breakdown = computeTaxBreakdown(values.price, values.gstPercent, quickState.taxMode);
+    const isDirty = quickState.dirty.has(id);
+    const gstOptions = VALID_GST_SLABS.map((slab) =>
+      '<option value="' + slab + '"' + (slab === values.gstPercent ? ' selected' : '') + '>' + slab + '%</option>'
+    ).join('');
+    return [
+      '<tr data-id="' + esc(id) + '" class="' + (isDirty ? 'row-dirty' : '') + '">',
+      '<td><span class="amz-quick-product-name" title="' + esc(product.name || '') + '">' + esc(product.name || 'Product') + '</span>',
+      '<span class="amz-quick-product-meta">' + esc(product.brand || '—') + ' · ' + esc(product.category || '—') + '</span></td>',
+      '<td><code>' + esc(product.sku || id) + '</code></td>',
+      '<td><select class="p103-quick-gst" aria-label="GST slab">' + gstOptions + '</select></td>',
+      '<td><input type="number" class="p103-quick-price" min="1" step="1" value="' + esc(values.price) + '" aria-label="Selling price" /></td>',
+      '<td><input type="number" class="p103-quick-listprice" min="1" step="1" value="' + esc(values.listPrice) + '" aria-label="M.R.P." /></td>',
+      '<td><span class="amz-quick-base">' + esc(formatCurrency(breakdown.base, 2)) + '</span></td>',
+      '<td><span class="amz-quick-tax">' + esc(formatCurrency(breakdown.tax, 2)) + '</span></td>',
+      '<td><input type="number" class="p103-quick-stock" min="0" step="1" value="' + esc(values.stock) + '" aria-label="Stock quantity" /></td>',
+      '</tr>'
+    ].join('');
+  }
+
+  function renderQuickEditor() {
+    if (!refs.quickEditorBody) return;
+    const filtered = filteredQuickProducts();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / QUICK_PAGE_SIZE));
+    if (quickState.page > totalPages) quickState.page = totalPages;
+    if (quickState.page < 1) quickState.page = 1;
+    const start = (quickState.page - 1) * QUICK_PAGE_SIZE;
+    const pageItems = filtered.slice(start, start + QUICK_PAGE_SIZE);
+
+    if (refs.quickSummary) {
+      refs.quickSummary.textContent = t('p103_products_shown', '{count} product(s)', { count: filtered.length });
+    }
+    if (refs.quickEmpty) refs.quickEmpty.hidden = filtered.length > 0;
+    refs.quickEditorBody.innerHTML = pageItems.map(quickRowHtml).join('');
+    if (refs.quickPageInfo) {
+      refs.quickPageInfo.textContent = t('p103_page_info', 'Page {page} of {total}', {
+        page: quickState.page,
+        total: totalPages
+      });
+    }
+    if (refs.quickPrev) refs.quickPrev.disabled = quickState.page <= 1;
+    if (refs.quickNext) refs.quickNext.disabled = quickState.page >= totalPages;
+    updatePendingBadge();
+  }
+
+  function recordQuickChange(row) {
+    if (!row) return;
+    const id = row.dataset.id;
+    const product = studioCatalog.find((item) => String(item.id) === id);
+    if (!product) return;
+    const priceInput = row.querySelector('.p103-quick-price');
+    const listInput = row.querySelector('.p103-quick-listprice');
+    const stockInput = row.querySelector('.p103-quick-stock');
+    const gstSelect = row.querySelector('.p103-quick-gst');
+    const price = Number(priceInput.value);
+    const listPrice = Number(listInput.value);
+    const stock = Number(stockInput.value);
+    const gstPercent = Number(gstSelect.value);
+
+    const original = {
+      price: asNumber(product.price),
+      listPrice: asNumber(product.listPrice || product.price),
+      stock: Math.max(0, Math.floor(asNumber(product.stock, 0))),
+      gstPercent: gstPercentOf(product)
+    };
+    const changed = price !== original.price || listPrice !== original.listPrice || stock !== original.stock || gstPercent !== original.gstPercent;
+
+    if (changed) {
+      quickState.dirty.set(id, { id, price, listPrice, stock, gstPercent });
+      row.classList.add('row-dirty');
+    } else {
+      quickState.dirty.delete(id);
+      row.classList.remove('row-dirty');
+    }
+
+    const breakdown = computeTaxBreakdown(price, gstPercent, quickState.taxMode);
+    const baseCell = row.querySelector('.amz-quick-base');
+    const taxCell = row.querySelector('.amz-quick-tax');
+    if (baseCell) baseCell.textContent = formatCurrency(breakdown.base, 2);
+    if (taxCell) taxCell.textContent = formatCurrency(breakdown.tax, 2);
+    updatePendingBadge();
+  }
+
+  if (refs.quickEditorBody) {
+    refs.quickEditorBody.addEventListener('input', (e) => {
+      if (e.target && e.target.closest && e.target.closest('tr[data-id]')) {
+        recordQuickChange(e.target.closest('tr[data-id]'));
       }
-    } catch (e) {}
-    return '';
+    });
+    refs.quickEditorBody.addEventListener('change', (e) => {
+      if (e.target && e.target.closest && e.target.closest('tr[data-id]')) {
+        recordQuickChange(e.target.closest('tr[data-id]'));
+      }
+    });
+  }
+
+  if (refs.quickSearch) {
+    refs.quickSearch.addEventListener('input', () => {
+      quickState.search = refs.quickSearch.value;
+      quickState.page = 1;
+      renderQuickEditor();
+    });
+  }
+
+  if (refs.taxMode) {
+    refs.taxMode.addEventListener('change', () => {
+      quickState.taxMode = refs.taxMode.value === 'exclusive' ? 'exclusive' : 'inclusive';
+      renderQuickEditor();
+    });
+  }
+
+  if (refs.quickPrev) {
+    refs.quickPrev.addEventListener('click', () => {
+      if (quickState.page > 1) {
+        quickState.page -= 1;
+        renderQuickEditor();
+      }
+    });
+  }
+
+  if (refs.quickNext) {
+    refs.quickNext.addEventListener('click', () => {
+      const totalPages = Math.max(1, Math.ceil(filteredQuickProducts().length / QUICK_PAGE_SIZE));
+      if (quickState.page < totalPages) {
+        quickState.page += 1;
+        renderQuickEditor();
+      }
+    });
+  }
+
+  if (refs.quickReset) {
+    refs.quickReset.addEventListener('click', () => {
+      quickState.dirty.clear();
+      renderQuickEditor();
+    });
+  }
+
+  function validateQuickItems(items) {
+    const errors = [];
+    items.forEach((item) => {
+      if (!Number.isFinite(item.price) || item.price <= 0) errors.push('price');
+      if (!Number.isFinite(item.listPrice) || item.listPrice < item.price) errors.push('listPrice');
+      if (!Number.isInteger(item.stock) || item.stock < 0) errors.push('stock');
+      if (!VALID_GST_SLABS.includes(item.gstPercent)) errors.push('gstPercent');
+    });
+    return errors;
+  }
+
+  if (refs.quickApply) {
+    refs.quickApply.addEventListener('click', async () => {
+      const items = Array.from(quickState.dirty.values());
+      if (!items.length) {
+        notify(t('p103_no_changes', 'No pending changes.'), 'info');
+        return;
+      }
+      const errors = validateQuickItems(items);
+      if (errors.length) {
+        notify(t('p103_quick_invalid', 'Check price, M.R.P. and stock values.'), 'error');
+        return;
+      }
+      const btn = refs.quickApply;
+      btn.disabled = true;
+      try {
+        const token = readSessionToken();
+        const response = await window.fetch(apiBaseUrl() + '/admin/catalog/bulk-update', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            ...(token ? { Authorization: token } : {})
+          },
+          body: JSON.stringify({ items, taxMode: quickState.taxMode })
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok || !body.ok) {
+          notify((body && body.message) || t('p103_quick_failed', 'Bulk update failed.'), 'error');
+          return;
+        }
+        applyLocalQuickChanges(items);
+        quickState.dirty.clear();
+        notify(t('p103_quick_saved', 'Updated {count} product(s) successfully.', { count: items.length }), 'success');
+        renderQuickEditor();
+        loadCatalogueHealth();
+      } catch (err) {
+        applyLocalQuickChanges(items);
+        quickState.dirty.clear();
+        notify(t('p103_quick_saved_locally', 'Saved locally (offline).'), 'info');
+        renderQuickEditor();
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  function applyLocalQuickChanges(items) {
+    const byId = new Map(items.map((item) => [String(item.id), item]));
+    studioCatalog = studioCatalog.map((product) => {
+      const change = byId.get(String(product.id));
+      if (!change) return product;
+      return {
+        ...product,
+        price: roundCurrency(change.price),
+        listPrice: roundCurrency(change.listPrice),
+        stock: Math.max(0, Math.floor(change.stock)),
+        gstRate: change.gstPercent / 100
+      };
+    });
+    persistLocalCatalogIfPresent(studioCatalog);
   }
 
   // ------------------------------------------------------------------
@@ -765,7 +1386,7 @@
   // ------------------------------------------------------------------
   function init() {
     if (!window.EM_ADMIN) return;
-    window.EM_ADMIN.renderTopbar('catalog');
+    window.EM_ADMIN.renderTopbar('catalog-studio');
     bindPreviewInputs();
     loadCatalogueHealth();
   }
@@ -779,10 +1400,21 @@
   // Expose for testing
   window.EMCatalogStudio = {
     computeDiscountPercent,
+    computeTaxBreakdown,
     formatCurrency,
+    parseCsvRows,
+    validateCsvRows,
+    validateQuickItems,
     productCompletenessPercent,
     buildDraftPayload,
     validateDraft,
-    resetDraft
+    resetDraft,
+    gstPercentOf,
+    getState: () => ({
+      catalogCount: studioCatalog.length,
+      quickPage: quickState.page,
+      quickTaxMode: quickState.taxMode,
+      pendingChanges: quickState.dirty.size
+    })
   };
 })();

@@ -52,6 +52,13 @@ const LOCK_BYPASS_RULES = [
     pattern: /^\/api\/admin\/products\/bulk-update\/?$/i
   },
   {
+    // Phase 103: Catalog Studio CSV import and quick bulk price/stock updates
+    // acquire the write lock inside their handlers, so the global lock must
+    // not be held for the request or the two acquisitions deadlock.
+    method: "POST",
+    pattern: /^\/api\/admin\/catalog\/(?:import|bulk-update)\/?$/i
+  },
+  {
     // Phase 95: promo banner CRUD takes the write lock inside the handler.
     method: "POST",
     pattern: /^\/api\/admin\/banners\/?$/i
