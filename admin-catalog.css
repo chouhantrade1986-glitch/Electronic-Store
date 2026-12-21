@@ -24,6 +24,7 @@ body { margin: 0; font-family: "Barlow", sans-serif; color: var(--ink); }
   width: min(1200px, 94vw);
   margin: 24px auto 44px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
 }
 
@@ -52,6 +53,8 @@ body { margin: 0; font-family: "Barlow", sans-serif; color: var(--ink); }
   border-radius: 16px;
   background: var(--p102-panel-bg);
   box-shadow: var(--p102-shadow);
+  min-width: 0;
+  max-width: 100%;
 }
 .amz-panel-head {
   display: flex; justify-content: space-between; align-items: center;
@@ -60,7 +63,7 @@ body { margin: 0; font-family: "Barlow", sans-serif; color: var(--ink); }
 .amz-panel-head h2 {
   margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--p102-ink); letter-spacing: -0.2px;
 }
-.amz-panel-actions { display: flex; gap: 8px; }
+.amz-panel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .amz-panel-footer {
   display: flex; justify-content: flex-end; gap: 10px;
@@ -152,7 +155,7 @@ body { margin: 0; font-family: "Barlow", sans-serif; color: var(--ink); }
 }
 
 /* Table */
-.amz-table-wrap { overflow-x: auto; margin-top: 10px; }
+.amz-table-wrap { overflow-x: auto; margin-top: 10px; max-width: 100%; }
 .amz-seller-table {
   width: 100%; border-collapse: collapse; font-size: 0.82rem; background: #fff;
 }
