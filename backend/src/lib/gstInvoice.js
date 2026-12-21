@@ -325,8 +325,13 @@ function buildGstInvoice(order = {}, options = {}) {
   });
 
   const rawItems = Array.isArray(o.items) ? o.items : [];
-  const sellerState = SELLER_PROFILE.state;
-  const placeOfSupply = extractStateName(o.shippingAddress) || sellerState;
+  // Phase 104: allow Seller Central to evaluate a non-Delhi warehouse state
+  // and an explicitly resolved place of supply (for example PIN-derived).
+  const sellerState = normalizeStateName(options.sellerState || options.warehouseState || o.warehouseState)
+    || SELLER_PROFILE.state;
+  const placeOfSupply = normalizeStateName(options.placeOfSupply)
+    || extractStateName(o.shippingAddress)
+    || sellerState;
   const intraState = String(placeOfSupply).toLowerCase() === sellerState.toLowerCase();
 
   const lines = rawItems.map((rawItem, index) => {
@@ -484,8 +489,8 @@ function buildGstInvoice(order = {}, options = {}) {
       legalName: SELLER_PROFILE.legalName,
       tradeName: SELLER_PROFILE.tradeName,
       address: SELLER_PROFILE.address,
-      state: SELLER_PROFILE.state,
-      stateCode: SELLER_PROFILE.stateCode,
+      state: sellerState,
+      stateCode: stateCodeFor(sellerState) || SELLER_PROFILE.stateCode,
       gstin: SELLER_PROFILE.gstin,
       pan: SELLER_PROFILE.pan,
       email: SELLER_PROFILE.email,

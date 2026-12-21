@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="i18n-direction-bootstrap.js?v=20261218a"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElectroMart Dispatch Desk - National Order Operations</title>
+  <!-- Phase 104: National Order Operations & Dispatch Desk -->
+  <meta name="description" content="ElectroMart Dispatch Desk: assign Pan-India courier partners, generate AWB tracking numbers, batch manifests, update live dispatch stages, print IGST or CGST+SGST GST tax invoices and preview customer alerts in 11 Indian languages." />
+  <link rel="canonical" href="https://electromart.in/admin-dispatch.html" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ElectroMart" />
+  <meta property="og:locale" content="en_IN" />
+  <meta property="og:title" content="ElectroMart Dispatch Desk - National Order Operations" />
+  <meta property="og:description" content="Assign couriers, generate AWB numbers, create manifests, print GST tax invoices and preview WhatsApp, SMS and Email dispatch alerts." />
+  <meta property="og:url" content="https://electromart.in/admin-dispatch.html" />
+  <meta property="og:image" content="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ElectroMart Dispatch Desk - National Order Operations" />
+  <meta name="twitter:description" content="Pan-India courier dispatch console, manifest batching, GST tax invoice engine and multilingual customer alert previews." />
+  <meta name="twitter:url" content="https://electromart.in/admin-dispatch.html" />
+  <meta name="twitter:image" content="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="admin-portal.css" />
+  <link rel="stylesheet" href="admin-dashboard.css?v=20260412a" />
+  <link rel="stylesheet" href="admin-dispatch.css?v=20261221a" />
+  <link rel="stylesheet" href="amazon-theme.css?v=20260411a" />
+  <script src="android-compat.js?v=20260410a"></script>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="msapplication-TileColor" content="#0f172a" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="pwa.css?v=20261218a" />
+</head>
+<body>
+  <div id="sellerHeaderContainer"></div>
+
+  <main class="amz-seller-container amz-dispatch-desk" id="amzDispatchDesk">
+    <nav class="amz-breadcrumb" aria-label="Breadcrumb">
+      <a href="admin-dashboard.html" data-i18n="seller_central">Seller Central</a>
+      <span>&gt;</span>
+      <strong data-i18n="p104_dispatch_desk">Dispatch Desk</strong>
+    </nav>
+
+    <div class="amz-page-header">
+      <div>
+        <h1 data-i18n="p104_dispatch_title">National Order Operations &amp; Dispatch Desk</h1>
+        <p data-i18n="p104_dispatch_desc">Assign Pan-India courier partners, generate AWB tracking numbers, batch manifests, move orders through the live dispatch lifecycle, print GST tax invoices and preview customer alerts.</p>
+      </div>
+      <div class="amz-header-actions">
+        <button type="button" class="amz-btn-secondary" id="p104RefreshBtn" data-i18n="p104_refresh">Refresh</button>
+        <button type="button" class="amz-btn-primary" id="p104OpenManifestBtn" data-i18n="p104_create_manifest">Create Manifest</button>
+      </div>
+    </div>
+
+    <!-- Dispatch KPIs -->
+    <section class="amz-kpi-grid" aria-label="Dispatch Metrics">
+      <article class="amz-kpi-card">
+        <div class="kpi-title" data-i18n="p104_kpi_total">Total Orders</div>
+        <div class="kpi-value" id="p104KpiTotal">0</div>
+        <div class="kpi-subtext" data-i18n="p104_kpi_total_sub">Active dispatch queue</div>
+      </article>
+      <article class="amz-kpi-card urgent">
+        <div class="kpi-title" data-i18n="p104_kpi_awaiting">Awaiting Dispatch</div>
+        <div class="kpi-value" id="p104KpiAwaiting">0</div>
+        <div class="kpi-subtext" data-i18n="p104_kpi_awaiting_sub">Confirmed or packed</div>
+      </article>
+      <article class="amz-kpi-card warn">
+        <div class="kpi-title" data-i18n="p104_kpi_manifested">Manifested</div>
+        <div class="kpi-value" id="p104KpiManifested">0</div>
+        <div class="kpi-subtext" data-i18n="p104_kpi_manifested_sub">Ready for courier pickup</div>
+      </article>
+      <article class="amz-kpi-card highlight">
+        <div class="kpi-title" data-i18n="p104_kpi_transit">In Transit</div>
+        <div class="kpi-value" id="p104KpiTransit">0</div>
+        <div class="kpi-subtext" data-i18n="p104_kpi_transit_sub">In transit or out for delivery</div>
+      </article>
+      <article class="amz-kpi-card success">
+        <div class="kpi-title" data-i18n="p104_kpi_delivered">Delivered</div>
+        <div class="kpi-value" id="p104KpiDelivered">0</div>
+        <div class="kpi-subtext" data-i18n="p104_kpi_delivered_sub">Successfully delivered</div>
+      </article>
+    </section>
+
+    <!-- Pan-India Courier Dispatch Console -->
+    <section class="amz-dispatch-panel" id="p104ConsolePanel" aria-labelledby="p104ConsoleHeading">
+      <div class="amz-dispatch-panel-head">
+        <div>
+          <h2 id="p104ConsoleHeading" data-i18n="p104_console_heading">Pan-India Courier Dispatch Console</h2>
+          <p class="amz-dispatch-hint" data-i18n="p104_console_desc">Assign Delhivery, BlueDart, Shiprocket, DTDC or Ecom Express, validate AWB numbers and update live order lifecycle states.</p>
+        </div>
+        <div class="amz-dispatch-panel-actions">
+          <span class="amz-dispatch-count" id="p104OrdersCount">0</span>
+        </div>
+      </div>
+
+      <div class="amz-dispatch-toolbar">
+        <div class="amz-dispatch-field">
+          <label for="p104SearchInput" data-i18n="p104_search_label">Search Orders</label>
+          <input type="search" id="p104SearchInput" placeholder="Search order ID, customer, city or PIN..." aria-label="Search orders" data-i18n-placeholder="p104_search_placeholder" />
+        </div>
+        <div class="amz-dispatch-field">
+          <label for="p104StageFilter" data-i18n="p104_filter_stage">Dispatch Stage</label>
+          <select id="p104StageFilter" aria-label="Filter by dispatch stage">
+            <option value="all" data-i18n="p104_all_stages">All Stages</option>
+            <option value="confirmed" data-i18n="p104_stage_confirmed">Confirmed</option>
+            <option value="packed" data-i18n="p104_stage_packed">Packed</option>
+            <option value="manifested" data-i18n="p104_stage_manifested">Manifested</option>
+            <option value="in_transit" data-i18n="p104_stage_in_transit">In Transit</option>
+            <option value="out_for_delivery" data-i18n="p104_stage_out_for_delivery">Out for Delivery</option>
+            <option value="delivered" data-i18n="p104_stage_delivered">Delivered</option>
+            <option value="cancelled" data-i18n="p104_stage_cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="amz-dispatch-field">
+          <label for="p104CourierFilter" data-i18n="p104_filter_courier">Courier Partner</label>
+          <select id="p104CourierFilter" aria-label="Filter by courier partner">
+            <option value="all" data-i18n="p104_all_couriers">All Couriers</option>
+            <option value="delhivery">Delhivery</option>
+            <option value="bluedart">BlueDart</option>
+            <option value="shiprocket">Shiprocket</option>
+            <option value="dtdc">DTDC</option>
+            <option value="ecom-express">Ecom Express</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="amz-dispatch-table-wrap" id="p104TableWrap">
+        <table class="amz-dispatch-table" id="p104OrdersTable">
+          <thead>
+            <tr>
+              <th class="p104-check-col"><input type="checkbox" id="p104SelectAll" aria-label="Select all visible orders" /></th>
+              <th data-i18n="p104_col_order">Order &amp; Customer</th>
+              <th data-i18n="p104_col_route">Warehouse &rarr; Place of Supply</th>
+              <th data-i18n="p104_col_courier">Courier Partner</th>
+              <th data-i18n="p104_col_awb">AWB Tracking Number</th>
+              <th data-i18n="p104_col_stage">Dispatch Stage</th>
+              <th data-i18n="p104_col_tax">GST Split</th>
+              <th data-i18n="p104_col_actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="p104OrdersBody"></tbody>
+        </table>
+      </div>
+      <p class="amz-dispatch-empty" id="p104OrdersEmpty" hidden data-i18n="p104_empty">No orders match the current filters.</p>
+    </section>
+  </main>
+
+  <!-- Manifest Batch Modal -->
+  <div class="amz-dispatch-modal-overlay" id="p104ManifestModal" hidden>
+    <div class="amz-dispatch-modal" role="dialog" aria-modal="true" aria-labelledby="p104ManifestTitle">
+      <div class="amz-dispatch-modal-head">
+        <div>
+          <h2 id="p104ManifestTitle" data-i18n="p104_manifest_title">Create Dispatch Manifest</h2>
+          <p class="amz-dispatch-hint" data-i18n="p104_manifest_desc">Batch selected orders into a courier pickup manifest with AWB references.</p>
+        </div>
+        <button type="button" class="amz-dispatch-close" id="p104CloseManifestBtn" aria-label="Close manifest" data-i18n="p104_manifest_cancel">Cancel</button>
+      </div>
+      <div class="amz-dispatch-modal-body">
+        <div class="amz-dispatch-form-grid">
+          <div class="amz-dispatch-field">
+            <label for="p104ManifestCourier" data-i18n="p104_manifest_courier">Courier Partner</label>
+            <select id="p104ManifestCourier">
+              <option value="delhivery">Delhivery</option>
+              <option value="bluedart">BlueDart</option>
+              <option value="shiprocket">Shiprocket</option>
+              <option value="dtdc">DTDC</option>
+              <option value="ecom-express">Ecom Express</option>
+            </select>
+          </div>
+          <div class="amz-dispatch-field">
+            <label for="p104ManifestPickup" data-i18n="p104_manifest_pickup">Pickup Date</label>
+            <input type="date" id="p104ManifestPickup" />
+          </div>
+          <div class="amz-dispatch-field amz-dispatch-field-full">
+            <label for="p104ManifestNotes" data-i18n="p104_manifest_notes">Manifest Notes</label>
+            <input type="text" id="p104ManifestNotes" maxlength="300" placeholder="Pickup contact, gate instructions or courier remarks..." data-i18n-placeholder="p104_manifest_notes_placeholder" />
+          </div>
+        </div>
+        <div class="amz-dispatch-manifest-preview">
+          <h3 data-i18n="p104_manifest_orders">Selected Shipments</h3>
+          <ul id="p104ManifestOrderList" class="amz-dispatch-list"></ul>
+        </div>
+        <div class="amz-dispatch-manifest-result" id="p104ManifestResult" hidden></div>
+      </div>
+      <div class="amz-dispatch-modal-foot">
+        <button type="button" class="amz-btn-secondary" id="p104CancelManifestBtn" data-i18n="p104_manifest_cancel">Cancel</button>
+        <button type="button" class="amz-btn-secondary" id="p104DownloadManifestBtn" data-i18n="p104_manifest_download" hidden>Download Manifest (CSV)</button>
+        <button type="button" class="amz-btn-primary" id="p104ConfirmManifestBtn" data-i18n="p104_manifest_confirm">Create Manifest</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GST Tax Invoice Modal -->
+  <div class="amz-dispatch-modal-overlay" id="p104InvoiceModal" hidden>
+    <div class="amz-dispatch-modal amz-dispatch-modal-wide" role="dialog" aria-modal="true" aria-labelledby="p104InvoiceTitle">
+      <div class="amz-dispatch-modal-head">
+        <div>
+          <h2 id="p104InvoiceTitle" data-i18n="p104_invoice_title">GST Tax Invoice</h2>
+          <p class="amz-dispatch-hint" data-i18n="p104_invoice_desc">Automatic IGST or CGST + SGST split based on seller warehouse state and customer shipping state or PIN.</p>
+        </div>
+        <button type="button" class="amz-dispatch-close" id="p104CloseInvoiceBtn" aria-label="Close invoice" data-i18n="p104_invoice_close">Close</button>
+      </div>
+      <div class="amz-dispatch-modal-body">
+        <div id="p104InvoiceContent" class="amz-dispatch-invoice-content">
+          <p class="amz-dispatch-hint" data-i18n="p104_invoice_loading">Loading GST tax invoice...</p>
+        </div>
+      </div>
+      <div class="amz-dispatch-modal-foot">
+        <button type="button" class="amz-btn-secondary" id="p104CloseInvoiceFootBtn" data-i18n="p104_invoice_close">Close</button>
+        <button type="button" class="amz-btn-secondary" id="p104PrintInvoiceBtn" data-i18n="p104_invoice_print">Print Invoice</button>
+        <button type="button" class="amz-btn-primary" id="p104DownloadInvoiceBtn" data-i18n="p104_invoice_download">Download HTML Invoice</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customer Alert Preview Modal -->
+  <div class="amz-dispatch-modal-overlay" id="p104AlertModal" hidden>
+    <div class="amz-dispatch-modal" role="dialog" aria-modal="true" aria-labelledby="p104AlertTitle">
+      <div class="amz-dispatch-modal-head">
+        <div>
+          <h2 id="p104AlertTitle" data-i18n="p104_alert_title">Customer Dispatch Alert Preview</h2>
+          <p class="amz-dispatch-hint" data-i18n="p104_alert_desc">Preview WhatsApp, SMS and Email dispatch + AWB notifications in the customer's selected language.</p>
+        </div>
+        <button type="button" class="amz-dispatch-close" id="p104CloseAlertBtn" aria-label="Close alert preview" data-i18n="p104_alert_close">Close</button>
+      </div>
+      <div class="amz-dispatch-modal-body">
+        <div class="amz-dispatch-form-grid">
+          <div class="amz-dispatch-field">
+            <label for="p104AlertChannel" data-i18n="p104_alert_channel">Channel</label>
+            <select id="p104AlertChannel">
+              <option value="whatsapp" data-i18n="p104_alert_whatsapp">WhatsApp</option>
+              <option value="sms" data-i18n="p104_alert_sms">SMS</option>
+              <option value="email" data-i18n="p104_alert_email">Email</option>
+            </select>
+          </div>
+          <div class="amz-dispatch-field">
+            <label for="p104AlertLanguage" data-i18n="p104_alert_language">Customer Language</label>
+            <select id="p104AlertLanguage">
+              <option value="en">English - EN</option>
+              <option value="hi">हिन्दी - HI</option>
+              <option value="ta">தமிழ் - TA</option>
+              <option value="te">తెలుగు - TE</option>
+              <option value="kn">ಕನ್ನಡ - KN</option>
+              <option value="ml">മലയാളം - ML</option>
+              <option value="bn">বাংলা - BN</option>
+              <option value="mr">मराठी - MR</option>
+              <option value="ur">اردو - UR</option>
+              <option value="pa">ਪੰਜਾਬੀ - PA</option>
+              <option value="gu">ગુજરાતી - GU</option>
+            </select>
+          </div>
+        </div>
+        <div class="amz-dispatch-alert-meta" id="p104AlertMeta"></div>
+        <div class="amz-dispatch-alert-preview">
+          <h3 data-i18n="p104_alert_preview">Notification Preview</h3>
+          <div class="amz-dispatch-alert-subject" id="p104AlertSubject"></div>
+          <pre class="amz-dispatch-alert-text" id="p104AlertText"></pre>
+        </div>
+        <div class="amz-dispatch-alert-result" id="p104AlertResult" hidden></div>
+      </div>
+      <div class="amz-dispatch-modal-foot">
+        <button type="button" class="amz-btn-secondary" id="p104CloseAlertFootBtn" data-i18n="p104_alert_close">Close</button>
+        <button type="button" class="amz-btn-primary" id="p104TriggerAlertBtn" data-i18n="p104_alert_trigger">Send Dispatch Alert</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="translations.js?v=20261221c"></script>
+  <script src="products-data.js?v=20260412a"></script>
+  <script src="/api/config.js"></script>
+  <script src="admin-shared.js?v=20261221a"></script>
+  <script src="admin-dispatch.js?v=20261221a"></script>
+  <script src="pwa.js?v=20261218a" defer></script>
+</body>
+</html>

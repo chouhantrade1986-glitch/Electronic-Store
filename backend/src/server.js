@@ -41,6 +41,7 @@ const paymentRoutes = require("./routes/paymentRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const adminAnalyticsRoutes = require("./routes/adminAnalyticsRoutes");
 const catalogStudioRoutes = require("./routes/catalogStudioRoutes");
+const dispatchRoutes = require("./routes/dispatchRoutes");
 const exchangeRoutes = require("./routes/exchangeRoutes");
 const giftCardRoutes = require("./routes/giftCardRoutes");
 const corporateRoutes = require("./routes/corporateRoutes");
@@ -136,6 +137,7 @@ function createApp(options = {}) {
   app.use("/api/coins", coinsRoutes);
   app.use("/api/payments", paymentRoutes);
   app.use("/api/admin/analytics", adminAnalyticsRoutes);
+  app.use("/api/admin", dispatchRoutes);
   app.use("/api/admin", adminRoutes);
   app.use("/api/admin", catalogStudioRoutes);
 

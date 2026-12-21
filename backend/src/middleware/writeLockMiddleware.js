@@ -59,6 +59,16 @@ const LOCK_BYPASS_RULES = [
     pattern: /^\/api\/admin\/catalog\/(?:import|bulk-update)\/?$/i
   },
   {
+    // Phase 104: Dispatch Desk mutations take the write lock inside their
+    // handlers (courier assign, lifecycle update, manifest, alert trigger).
+    method: "POST",
+    pattern: /^\/api\/admin\/dispatch\/orders\/[^/]+\/(?:assign|status|alerts\/trigger)\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/dispatch\/manifests\/?$/i
+  },
+  {
     // Phase 95: promo banner CRUD takes the write lock inside the handler.
     method: "POST",
     pattern: /^\/api\/admin\/banners\/?$/i

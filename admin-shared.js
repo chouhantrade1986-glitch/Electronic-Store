@@ -21,6 +21,7 @@
   const DEPARTMENTS = [
     { id: 'dashboard', file: 'admin-dashboard.html', icon: '🏠', key: 'dept_dashboard', label: 'Dashboard' },
     { id: 'orders', file: 'admin-orders.html', icon: '📦', key: 'dept_orders', label: 'Orders & Fulfillment' },
+    { id: 'dispatch', file: 'admin-dispatch.html', icon: '🚚', key: 'p104_dispatch_desk', label: 'Dispatch Desk' },
     { id: 'listing', file: 'admin-listing.html', icon: '🏷️', key: 'dept_inventory', label: 'Inventory & Catalog' },
     { id: 'catalog-studio', file: 'admin-catalog.html', icon: '🛠️', key: 'p102_catalog_studio', label: 'Catalog Studio' },
     { id: 'analytics', file: 'admin-analytics.html', icon: '📊', key: 'dept_analytics', label: 'Sales & Analytics' },
@@ -185,6 +186,7 @@
       langSelect.addEventListener('change', (e) => {
         const lang = e.target.value;
         localStorage.setItem('electromart_lang', lang);
+        localStorage.setItem('electromart_lang_v1', lang);
         if (window.EM_I18N && typeof window.EM_I18N.setLanguage === 'function') {
           window.EM_I18N.setLanguage(lang);
         }
