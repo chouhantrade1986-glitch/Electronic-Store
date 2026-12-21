@@ -514,6 +514,14 @@
       showToast(error, true);
       return;
     }
+    if (!readSessionToken()) {
+      state.config = candidate;
+      saveLocalConfig(candidate);
+      showToast(t('p106_saved_local', 'Saved locally. Backend sync is unavailable right now.'), false);
+      renderConfigForm();
+      renderKpis();
+      return;
+    }
     try {
       const response = await apiRequest('/admin/logistics/config', {
         method: 'PUT',
@@ -539,6 +547,11 @@
       paymentMethod: String((document.getElementById('p106SimPayment') || {}).value || 'prepaid')
     };
     let quote;
+    if (!readSessionToken()) {
+      quote = calculateLocalQuote(state.config, payload);
+      renderSimResult(quote);
+      return;
+    }
     try {
       quote = await apiRequest('/admin/logistics/simulate', { method: 'POST', body: payload });
     } catch (err) {
@@ -553,14 +566,16 @@
     const select = document.querySelector('[data-tier-select="' + id + '"]');
     const commissionTier = select ? select.value : (seller.commissionTier || 'standard');
     let updated = null;
-    try {
-      const response = await apiRequest('/admin/logistics/sellers/' + encodeURIComponent(id) + '/lifecycle', {
-        method: 'POST',
-        body: { status: targetStatus, commissionTier }
-      });
-      updated = response.application || null;
-    } catch (err) {
-      updated = null;
+    if (readSessionToken()) {
+      try {
+        const response = await apiRequest('/admin/logistics/sellers/' + encodeURIComponent(id) + '/lifecycle', {
+          method: 'POST',
+          body: { status: targetStatus, commissionTier }
+        });
+        updated = response.application || null;
+      } catch (err) {
+        updated = null;
+      }
     }
     if (!updated) {
       const next = Object.assign({}, seller, {
@@ -586,6 +601,14 @@
   }
 
   async function loadData() {
+    if (!readSessionToken()) {
+      state.config = loadLocalConfig();
+      state.sellers = loadLocalSellers();
+      renderConfigForm();
+      renderKpis();
+      renderSellers();
+      return;
+    }
     try {
       const [configResponse, sellersResponse] = await Promise.all([
         apiRequest('/admin/logistics/config', { method: 'GET' }),

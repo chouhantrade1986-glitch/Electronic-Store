@@ -62,7 +62,7 @@ assert.match(head, /rel="canonical"\s+href="https:\/\/electromart\.in\/admin-log
 assert.match(head, /name="robots"[^>]+content="noindex, nofollow"/);
 assert.match(head, /property="og:title"/);
 assert.match(head, /name="twitter:card"/);
-assert.match(html, /href="admin-logistics\.css\?v=20261221a"/);
+assert.match(html, /href="admin-logistics\.css\?v=20261221b"/);
 assert.ok(html.indexOf("translations.js") < html.indexOf("products-data.js"));
 assert.ok(html.indexOf("products-data.js") < html.indexOf("admin-shared.js"));
 assert.ok(html.indexOf("admin-shared.js") < html.indexOf("admin-logistics.js"));

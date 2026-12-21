@@ -419,6 +419,56 @@ html[dir="rtl"] .p106-panel-actions {
   }
 }
 
+/* Mobile / Tablet: keep the shared Seller Central topbar inside the viewport */
+@media (max-width: 900px) {
+  .amz-seller-topbar {
+    height: auto;
+    min-height: 56px;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .amz-seller-topbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .amz-seller-topbar-right {
+    flex: 1 1 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-start;
+  }
+
+  .amz-seller-lang-wrap {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .amz-seller-lang-wrap select {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .amz-seller-profile {
+    max-width: 100%;
+  }
+
+  .profile-dropdown {
+    right: auto;
+    left: 0;
+    max-width: calc(100vw - 24px);
+  }
+
+  html[dir="rtl"] .profile-dropdown {
+    left: auto;
+    right: 0;
+  }
+}
+
 /* Mobile */
 @media (max-width: 600px) {
   .amz-logistics-desk {
