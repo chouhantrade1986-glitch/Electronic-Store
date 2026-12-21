@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="i18n-direction-bootstrap.js?v=20261218a"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElectroMart Logistics &amp; KYC - Pan-India Zone Matrix</title>
+  <!-- Phase 106: Pan-India Logistics Zone Matrix & Seller KYC Onboarding -->
+  <meta name="description" content="ElectroMart Logistics &amp; KYC console: configure the four-zone Pan-India shipping matrix, SLA days, base rates, free-shipping threshold and COD, simulate any 6-digit PIN code and review seller KYC applications from Pending KYC to Active Partner." />
+  <link rel="canonical" href="https://electromart.in/admin-logistics.html" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ElectroMart" />
+  <meta property="og:locale" content="en_IN" />
+  <meta property="og:title" content="ElectroMart Logistics &amp; KYC - Pan-India Zone Matrix" />
+  <meta property="og:description" content="Configure the four-zone Pan-India logistics matrix, simulate PIN code rates and SLA, and approve seller KYC applications." />
+  <meta property="og:url" content="https://electromart.in/admin-logistics.html" />
+  <meta property="og:image" content="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ElectroMart Logistics &amp; KYC - Pan-India Zone Matrix" />
+  <meta name="twitter:description" content="Pan-India logistics zone matrix, PIN rate and SLA simulator, and seller KYC approval queue." />
+  <meta name="twitter:url" content="https://electromart.in/admin-logistics.html" />
+  <meta name="twitter:image" content="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="admin-portal.css" />
+  <link rel="stylesheet" href="admin-dashboard.css?v=20260412a" />
+  <link rel="stylesheet" href="admin-logistics.css?v=20261221a" />
+  <link rel="stylesheet" href="amazon-theme.css?v=20260411a" />
+  <script src="android-compat.js?v=20260410a"></script>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="msapplication-TileColor" content="#0f172a" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="pwa.css?v=20261218a" />
+</head>
+<body>
+  <div id="sellerHeaderContainer"></div>
+
+  <main class="amz-seller-container amz-logistics-desk" id="amzLogisticsDesk">
+    <nav class="amz-breadcrumb" aria-label="Breadcrumb">
+      <a href="admin-dashboard.html" data-i18n="seller_central">Seller Central</a>
+      <span>&gt;</span>
+      <strong data-i18n="p106_logistics_desk">Logistics &amp; KYC</strong>
+    </nav>
+
+    <div class="amz-page-header">
+      <div>
+        <h1 data-i18n="p106_title">Pan-India Logistics Zone Matrix &amp; Seller KYC</h1>
+        <p data-i18n="p106_desc">Configure the four-zone shipping matrix with SLA days, base rates, free-shipping threshold and COD, simulate any 6-digit PIN code, and review seller KYC applications from Pending KYC to Active Partner.</p>
+      </div>
+      <div class="amz-header-actions">
+        <button type="button" class="amz-btn-secondary" id="p106RefreshBtn" data-i18n="p106_refresh">Refresh</button>
+        <button type="button" class="amz-btn-primary" id="p106SaveConfigTopBtn" data-i18n="p106_save_config">Save Logistics Config</button>
+      </div>
+    </div>
+
+    <div class="p106-toast" id="p106Toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Logistics KPIs -->
+    <section class="amz-kpi-grid" aria-label="Logistics Metrics">
+      <article class="amz-kpi-card">
+        <div class="kpi-title" data-i18n="p106_kpi_zones">Service Zones</div>
+        <div class="kpi-value" id="p106KpiZones">4</div>
+        <div class="kpi-subtext" data-i18n="p106_kpi_zones_sub">Local to Special Zone</div>
+      </article>
+      <article class="amz-kpi-card highlight">
+        <div class="kpi-title" data-i18n="p106_kpi_sla">Average SLA</div>
+        <div class="kpi-value" id="p106KpiSla">0</div>
+        <div class="kpi-subtext" data-i18n="p106_kpi_sla_sub">Days across all zones</div>
+      </article>
+      <article class="amz-kpi-card success">
+        <div class="kpi-title" data-i18n="p106_kpi_cod">COD Status</div>
+        <div class="kpi-value" id="p106KpiCod">On</div>
+        <div class="kpi-subtext" data-i18n="p106_kpi_cod_sub">Cash on Delivery handling</div>
+      </article>
+      <article class="amz-kpi-card warn">
+        <div class="kpi-title" data-i18n="p106_kpi_sellers">Seller Applications</div>
+        <div class="kpi-value" id="p106KpiSellers">0</div>
+        <div class="kpi-subtext" data-i18n="p106_kpi_sellers_sub">In KYC approval queue</div>
+      </article>
+    </section>
+
+    <!-- Four-zone matrix + configurable logistics settings -->
+    <section class="amz-dispatch-panel p106-panel" id="p106ZonePanel" aria-labelledby="p106ZonesHeading">
+      <div class="amz-dispatch-panel-head">
+        <div>
+          <h2 id="p106ZonesHeading" data-i18n="p106_zones_heading">Four-Zone Pan-India Logistics Matrix</h2>
+          <p class="amz-dispatch-hint" data-i18n="p106_zones_desc">Tune SLA days and base shipping rate for each zone, set the free-shipping threshold, origin PIN code and Cash on Delivery policy.</p>
+        </div>
+        <div class="amz-dispatch-panel-actions">
+          <span class="amz-dispatch-count" id="p106ConfigUpdated" data-i18n="p106_loading">Loading...</span>
+        </div>
+      </div>
+
+      <div class="p106-zone-grid" id="p106ZoneGrid">
+        <article class="p106-zone-card" data-zone="local">
+          <h3 data-i18n="p106_zone_local">Local / Intra-City</h3>
+          <p data-i18n="p106_zone_local_desc">Same-city deliveries within the origin service area.</p>
+          <label for="p106ZoneSla_local" data-i18n="p106_zone_sla">SLA Days</label>
+          <input type="number" id="p106ZoneSla_local" min="1" max="14" step="1" value="1" />
+          <label for="p106ZoneRate_local" data-i18n="p106_zone_base_rate">Base Rate (INR)</label>
+          <input type="number" id="p106ZoneRate_local" min="0" max="10000" step="1" value="49" />
+        </article>
+        <article class="p106-zone-card" data-zone="metro">
+          <h3 data-i18n="p106_zone_metro">Metro-to-Metro</h3>
+          <p data-i18n="p106_zone_metro_desc">Delhi NCR, Mumbai, Bengaluru, Chennai, Hyderabad, Kolkata, Pune and Ahmedabad.</p>
+          <label for="p106ZoneSla_metro" data-i18n="p106_zone_sla">SLA Days</label>
+          <input type="number" id="p106ZoneSla_metro" min="1" max="14" step="1" value="2" />
+          <label for="p106ZoneRate_metro" data-i18n="p106_zone_base_rate">Base Rate (INR)</label>
+          <input type="number" id="p106ZoneRate_metro" min="0" max="10000" step="1" value="89" />
+        </article>
+        <article class="p106-zone-card" data-zone="rest">
+          <h3 data-i18n="p106_zone_rest">Rest of India (Tier-1/2/3)</h3>
+          <p data-i18n="p106_zone_rest_desc">All remaining serviceable PIN codes across Indian states and union territories.</p>
+          <label for="p106ZoneSla_rest" data-i18n="p106_zone_sla">SLA Days</label>
+          <input type="number" id="p106ZoneSla_rest" min="1" max="14" step="1" value="4" />
+          <label for="p106ZoneRate_rest" data-i18n="p106_zone_base_rate">Base Rate (INR)</label>
+          <input type="number" id="p106ZoneRate_rest" min="0" max="10000" step="1" value="129" />
+        </article>
+        <article class="p106-zone-card" data-zone="special">
+          <h3 data-i18n="p106_zone_special">North-East &amp; J&amp;K / Ladakh Special Zone</h3>
+          <p data-i18n="p106_zone_special_desc">North-Eastern states, Sikkim, Jammu &amp; Kashmir and Ladakh special handling.</p>
+          <label for="p106ZoneSla_special" data-i18n="p106_zone_sla">SLA Days</label>
+          <input type="number" id="p106ZoneSla_special" min="1" max="14" step="1" value="7" />
+          <label for="p106ZoneRate_special" data-i18n="p106_zone_base_rate">Base Rate (INR)</label>
+          <input type="number" id="p106ZoneRate_special" min="0" max="10000" step="1" value="199" />
+        </article>
+      </div>
+
+      <div class="p106-config-grid">
+        <div class="amz-dispatch-field">
+          <label for="p106FreeThreshold" data-i18n="p106_config_free_threshold">Free Shipping Threshold (INR)</label>
+          <input type="number" id="p106FreeThreshold" min="0" max="100000" step="1" value="999" />
+        </div>
+        <div class="amz-dispatch-field">
+          <label for="p106OriginPin" data-i18n="p106_config_origin_pin">Origin Warehouse PIN Code</label>
+          <input type="text" id="p106OriginPin" inputmode="numeric" maxlength="6" value="110001" placeholder="110001" />
+        </div>
+        <div class="amz-dispatch-field">
+          <label for="p106CodFee" data-i18n="p106_config_cod_fee">COD Handling Fee (INR)</label>
+          <input type="number" id="p106CodFee" min="0" max="500" step="1" value="39" />
+        </div>
+        <div class="amz-dispatch-field p106-toggle-field">
+          <label for="p106CodEnabled" data-i18n="p106_config_cod_toggle">Enable Cash on Delivery</label>
+          <input type="checkbox" id="p106CodEnabled" checked />
+        </div>
+      </div>
+      <div class="p106-panel-actions">
+        <button type="button" class="amz-btn-primary" id="p106SaveConfigBtn" data-i18n="p106_save_config">Save Logistics Config</button>
+      </div>
+    </section>
+
+    <!-- 6-digit PIN rate + SLA simulator -->
+    <section class="amz-dispatch-panel p106-panel" id="p106SimPanel" aria-labelledby="p106SimHeading">
+      <div class="amz-dispatch-panel-head">
+        <div>
+          <h2 id="p106SimHeading" data-i18n="p106_sim_heading">PIN Code Rate &amp; SLA Simulator</h2>
+          <p class="amz-dispatch-hint" data-i18n="p106_sim_desc">Enter any 6-digit Indian PIN code to preview the applicable zone, SLA days, shipping charge, free-shipping benefit and COD fee.</p>
+        </div>
+      </div>
+      <div class="p106-sim-grid">
+        <div class="amz-dispatch-field">
+          <label for="p106SimPincode" data-i18n="p106_sim_pincode">Destination PIN Code</label>
+          <input type="text" id="p106SimPincode" inputmode="numeric" maxlength="6" placeholder="560001" />
+        </div>
+        <div class="amz-dispatch-field">
+          <label for="p106SimOrigin" data-i18n="p106_sim_origin_pin">Origin PIN Code</label>
+          <input type="text" id="p106SimOrigin" inputmode="numeric" maxlength="6" placeholder="110001" />
+        </div>
+        <div class="amz-dispatch-field">
+          <label for="p106SimWeight" data-i18n="p106_sim_weight">Weight (kg)</label>
+          <input type="number" id="p106SimWeight" min="0.1" max="50" step="0.1" value="1" />
+        </div>
+        <div class="amz-dispatch-field">
+          <label for="p106SimOrderValue" data-i18n="p106_sim_order_value">Order Value (INR)</label>
+          <input type="number" id="p106SimOrderValue" min="0" max="500000" step="1" value="1499" />
+        </div>
+        <div class="amz-dispatch-field">
+          <label for="p106SimPayment" data-i18n="p106_sim_payment">Payment Method</label>
+          <select id="p106SimPayment">
+            <option value="prepaid" data-i18n="p106_sim_prepaid">Prepaid</option>
+            <option value="cod" data-i18n="p106_sim_cod">Cash on Delivery</option>
+          </select>
+        </div>
+        <div class="amz-dispatch-field p106-sim-action">
+          <button type="button" class="amz-btn-primary" id="p106RunSimBtn" data-i18n="p106_sim_run">Calculate Rate &amp; SLA</button>
+        </div>
+      </div>
+      <div class="p106-sim-result" id="p106SimResult" hidden></div>
+    </section>
+
+    <!-- Seller KYC approval queue -->
+    <section class="amz-dispatch-panel p106-panel" id="p106QueuePanel" aria-labelledby="p106QueueHeading">
+      <div class="amz-dispatch-panel-head">
+        <div>
+          <h2 id="p106QueueHeading" data-i18n="p106_queue_heading">Seller Onboarding KYC Approval Queue</h2>
+          <p class="amz-dispatch-hint" data-i18n="p106_queue_desc">Verify GSTIN, PAN, IFSC and Indian State details, assign a commission tier and advance sellers from Pending KYC to Verified to Active Partner.</p>
+        </div>
+        <div class="amz-dispatch-panel-actions">
+          <span class="amz-dispatch-count" id="p106SellersCount">0</span>
+        </div>
+      </div>
+      <div class="p106-table-wrap">
+        <table class="p106-table" id="p106SellersTable">
+          <thead>
+            <tr>
+              <th data-i18n="p106_col_seller">Seller</th>
+              <th data-i18n="p106_col_gstin">GSTIN &amp; PAN</th>
+              <th data-i18n="p106_col_state">State &amp; PIN</th>
+              <th data-i18n="p106_col_tier">Commission Tier</th>
+              <th data-i18n="p106_col_status">Lifecycle</th>
+              <th data-i18n="p106_col_actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="p106SellersBody"></tbody>
+        </table>
+      </div>
+      <p class="amz-dispatch-empty" id="p106SellersEmpty" hidden data-i18n="p106_queue_empty">No seller applications in the KYC queue yet.</p>
+    </section>
+  </main>
+
+  <script src="translations.js?v=20261221d"></script>
+  <script src="products-data.js?v=20260412a"></script>
+  <script src="/api/config.js"></script>
+  <script src="admin-shared.js?v=20261221b"></script>
+  <script src="admin-logistics.js?v=20261221a"></script>
+  <script src="pwa.js?v=20261218a" defer></script>
+</body>
+</html>

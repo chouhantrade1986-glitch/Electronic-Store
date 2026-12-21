@@ -1,0 +1,430 @@
+/* ==========================================================================
+   ElectroMart - Phase 106 Seller Onboarding & KYC Portal styles
+   --------------------------------------------------------------------------
+   Responsive across Desktop (1440px), Tablet (800px), Mobile (390px) and
+   Urdu RTL (html[dir="rtl"]). Pure ElectroMart branding, Pan-India INR.
+   ========================================================================== */
+.seller-onboarding-page {
+  margin: 0;
+  background: #f3f5f7;
+  color: #0f172a;
+  font-family: "Barlow", "Segoe UI", sans-serif;
+  overflow-x: hidden;
+}
+
+.so-shell {
+  width: min(1180px, 94vw);
+  max-width: 100%;
+  margin: 0 auto 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.so-hero {
+  margin: 0 -3vw;
+  padding: 44px 3vw 40px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #0f766e 100%);
+  color: #ffffff;
+}
+
+.so-hero-inner {
+  width: min(1180px, 94vw);
+  margin: 0 auto;
+  display: grid;
+  gap: 12px;
+}
+
+.so-badge {
+  justify-self: start;
+  display: inline-block;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.so-hero h1 {
+  margin: 0;
+  font-size: clamp(1.7rem, 3.4vw, 2.6rem);
+  line-height: 1.15;
+}
+
+.so-hero p {
+  margin: 0;
+  max-width: 760px;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: #e2e8f0;
+}
+
+.so-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.so-btn-primary,
+.so-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.so-btn-primary {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #0f172a;
+}
+
+.so-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.25);
+}
+
+.so-btn-secondary {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.so-hero .so-btn-secondary {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+}
+
+.so-benefits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.so-benefit-card {
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+}
+
+.so-benefit-card h2 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.so-benefit-card p {
+  margin: 0;
+  color: #475569;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.so-section {
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.05);
+}
+
+.so-section h2 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+}
+
+.so-section-desc {
+  margin: 0 0 14px;
+  color: #475569;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.so-lifecycle {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.so-lifecycle-step {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px;
+  background: #f8fafc;
+}
+
+.so-lifecycle-step.is-active {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.so-step-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #1e3a8a;
+  color: #ffffff;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.so-lifecycle-step strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.so-lifecycle-step p {
+  margin: 6px 0 0;
+  color: #475569;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.so-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.so-tier-card {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px;
+  background: #f8fafc;
+}
+
+.so-tier-featured {
+  border-color: #1d4ed8;
+  background: #eef2ff;
+}
+
+.so-tier-card h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.so-tier-rate {
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: #1e3a8a;
+  margin-bottom: 6px;
+}
+
+.so-tier-card p {
+  margin: 0;
+  color: #475569;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.so-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.so-field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.so-field label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.so-field input,
+.so-field select,
+.so-track-row input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.92rem;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.so-field input:focus,
+.so-field select:focus,
+.so-track-row input:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+
+.so-field input.is-invalid,
+.so-field select.is-invalid {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.so-error {
+  min-height: 16px;
+  color: #b91c1c;
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+.so-terms {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 0.86rem;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.so-terms input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+
+.so-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.so-success {
+  margin-top: 18px;
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.so-success h3 {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+}
+
+.so-success p {
+  margin: 0 0 4px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.so-success strong {
+  overflow-wrap: anywhere;
+}
+
+.so-track-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.so-track-row input {
+  flex: 1 1 240px;
+}
+
+.so-track-result {
+  margin-top: 14px;
+  border: 1px solid #bfdbfe;
+  background: #eef2ff;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 0.88rem;
+  color: #1e3a8a;
+}
+
+.so-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Urdu RTL mirroring */
+html[dir="rtl"] .so-shell,
+html[dir="rtl"] .so-hero-inner {
+  direction: rtl;
+}
+
+html[dir="rtl"] .so-badge {
+  justify-self: end;
+}
+
+html[dir="rtl"] .so-lifecycle,
+html[dir="rtl"] .so-benefits,
+html[dir="rtl"] .so-tier-grid,
+html[dir="rtl"] .so-form-grid {
+  direction: rtl;
+}
+
+/* Tablet */
+@media (max-width: 1024px) {
+  .so-benefits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .so-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .so-shell {
+    width: 94vw;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .so-hero {
+    margin: 0 -3vw;
+    padding: 28px 3vw 26px;
+  }
+  .so-benefits,
+  .so-lifecycle,
+  .so-tier-grid,
+  .so-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .so-section {
+    padding: 16px;
+  }
+  .so-hero-actions .so-btn-primary,
+  .so-hero-actions .so-btn-secondary,
+  .so-form-actions .so-btn-primary,
+  .so-form-actions .so-btn-secondary {
+    width: 100%;
+  }
+}

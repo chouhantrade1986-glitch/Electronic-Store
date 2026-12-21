@@ -69,6 +69,24 @@ const LOCK_BYPASS_RULES = [
     pattern: /^\/api\/admin\/dispatch\/manifests\/?$/i
   },
   {
+    // Phase 106: logistics config, seller lifecycle and public seller onboarding
+    // take the write lock inside their handlers; the rate simulator is read-only.
+    method: "PUT",
+    pattern: /^\/api\/admin\/logistics\/config\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/logistics\/sellers\/[^/]+\/lifecycle\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/seller\/onboarding\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/logistics\/quote\/?$/i
+  },
+  {
     // Phase 95: promo banner CRUD takes the write lock inside the handler.
     method: "POST",
     pattern: /^\/api\/admin\/banners\/?$/i

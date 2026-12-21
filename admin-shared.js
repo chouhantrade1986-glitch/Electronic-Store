@@ -22,6 +22,7 @@
     { id: 'dashboard', file: 'admin-dashboard.html', icon: '🏠', key: 'dept_dashboard', label: 'Dashboard' },
     { id: 'orders', file: 'admin-orders.html', icon: '📦', key: 'dept_orders', label: 'Orders & Fulfillment' },
     { id: 'dispatch', file: 'admin-dispatch.html', icon: '🚚', key: 'p104_dispatch_desk', label: 'Dispatch Desk' },
+    { id: 'logistics', file: 'admin-logistics.html', icon: '🚚', key: 'p106_logistics_desk', label: 'Logistics & KYC' },
     { id: 'listing', file: 'admin-listing.html', icon: '🏷️', key: 'dept_inventory', label: 'Inventory & Catalog' },
     { id: 'catalog-studio', file: 'admin-catalog.html', icon: '🛠️', key: 'p102_catalog_studio', label: 'Catalog Studio' },
     { id: 'analytics', file: 'admin-analytics.html', icon: '📊', key: 'dept_analytics', label: 'Sales & Analytics' },

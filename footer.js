@@ -135,7 +135,7 @@
         '<div class="footer-col">' +
           '<h4 ' + i18n("footer_earn") + '>' + label("footer_earn") + "</h4>" +
           "<ul>" +
-            '<li><a href="business.html" ' + i18n("footer_sell") + '>' + label("footer_sell") + "</a></li>" +
+            '<li><a href="seller-onboarding.html" ' + i18n("footer_sell") + '>' + label("footer_sell") + "</a></li>" +
             '<li><a href="business.html" ' + i18n("footer_affiliate") + '>' + label("footer_affiliate") + "</a></li>" +
             '<li><a href="business.html" ' + i18n("footer_fulfilment") + '>' + label("footer_fulfilment") + "</a></li>" +
             '<li><a href="business.html" ' + i18n("footer_advertise") + '>' + label("footer_advertise") + "</a></li>" +

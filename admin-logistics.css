@@ -1,0 +1,458 @@
+/* ==========================================================================
+   ElectroMart - Phase 106 Pan-India Logistics Zone Matrix & Seller KYC styles
+   --------------------------------------------------------------------------
+   Responsive across Desktop (1440px), Tablet (800px), Mobile (390px) and
+   Urdu RTL (html[dir="rtl"]). Pure ElectroMart branding, Pan-India INR.
+   ========================================================================== */
+:root {
+  --p106-panel-bg: #ffffff;
+  --p106-border: #e2e8f0;
+  --p106-subtle: #64748b;
+  --p106-ink: #0f172a;
+  --p106-success: #166534;
+  --p106-success-bg: #f0fdf4;
+  --p106-warn: #92400e;
+  --p106-warn-bg: #fffbeb;
+  --p106-error: #b91c1c;
+  --p106-error-bg: #fef2f2;
+  --p106-info: #1e3a8a;
+  --p106-info-bg: #eef2ff;
+  --p106-shadow: 0 18px 40px rgba(15, 23, 42, 0.06);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Barlow", sans-serif;
+  color: var(--ink, #0f172a);
+  overflow-x: hidden;
+}
+
+.amz-logistics-desk {
+  width: min(1240px, 94vw);
+  max-width: 100%;
+  margin: 24px auto 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+
+.amz-logistics-desk .amz-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.amz-logistics-desk .amz-page-header h1 {
+  margin: 0 0 6px;
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  color: var(--p106-ink);
+}
+
+.amz-logistics-desk .amz-page-header p {
+  margin: 0;
+  color: var(--p106-subtle);
+  max-width: 820px;
+  line-height: 1.5;
+}
+
+.amz-logistics-desk .amz-header-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.p106-toast {
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  background: var(--p106-success-bg);
+  color: var(--p106-success);
+  border: 1px solid #bbf7d0;
+}
+
+.p106-toast.is-error {
+  background: var(--p106-error-bg);
+  color: var(--p106-error);
+  border-color: #fecaca;
+}
+
+.p106-panel,
+.amz-dispatch-panel {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--p106-border);
+  border-radius: 16px;
+  background: var(--p106-panel-bg);
+  box-shadow: var(--p106-shadow);
+  padding: 18px;
+}
+
+.amz-dispatch-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.amz-dispatch-panel-head h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+  color: var(--p106-ink);
+}
+
+.amz-dispatch-hint {
+  margin: 0;
+  color: var(--p106-subtle);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.amz-dispatch-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.amz-dispatch-count {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--p106-info);
+  background: var(--p106-info-bg);
+  border-radius: 999px;
+  padding: 5px 11px;
+  white-space: nowrap;
+}
+
+.p106-zone-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+
+.p106-zone-card {
+  min-width: 0;
+  border: 1px solid var(--p106-border);
+  border-radius: 14px;
+  padding: 14px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.p106-zone-card h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  color: var(--p106-ink);
+}
+
+.p106-zone-card p {
+  margin: 0 0 6px;
+  color: var(--p106-subtle);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.p106-zone-card label,
+.amz-dispatch-field label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--p106-subtle);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.p106-zone-card input,
+.amz-dispatch-field input,
+.amz-dispatch-field select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 0.9rem;
+  background: #ffffff;
+  color: var(--p106-ink);
+}
+
+.p106-zone-card input:focus,
+.amz-dispatch-field input:focus,
+.amz-dispatch-field select:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+
+.p106-config-grid,
+.p106-sim-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.p106-sim-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: end;
+}
+
+.amz-dispatch-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.p106-toggle-field {
+  justify-content: flex-end;
+}
+
+.p106-toggle-field input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  margin: 6px 0;
+}
+
+.p106-sim-action {
+  justify-content: flex-end;
+}
+
+.p106-panel-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.p106-sim-result {
+  margin-top: 16px;
+  border: 1px solid #bfdbfe;
+  background: var(--p106-info-bg);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.p106-sim-result.is-error {
+  border-color: #fecaca;
+  background: var(--p106-error-bg);
+  color: var(--p106-error);
+}
+
+.p106-result-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.p106-result-item {
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid var(--p106-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.p106-result-item span {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--p106-subtle);
+}
+
+.p106-result-item strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 1rem;
+  color: var(--p106-ink);
+  overflow-wrap: anywhere;
+}
+
+.p106-table-wrap {
+  margin-top: 14px;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.p106-table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.p106-table th,
+.p106-table td {
+  text-align: start;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--p106-border);
+  vertical-align: top;
+}
+
+.p106-table th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--p106-subtle);
+  background: #f8fafc;
+}
+
+.p106-table td small {
+  display: block;
+  color: var(--p106-subtle);
+  margin-top: 2px;
+}
+
+.p106-status-pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.p106-status-pending_kyc {
+  background: var(--p106-warn-bg);
+  color: var(--p106-warn);
+}
+
+.p106-status-verified {
+  background: var(--p106-info-bg);
+  color: var(--p106-info);
+}
+
+.p106-status-active_partner {
+  background: var(--p106-success-bg);
+  color: var(--p106-success);
+}
+
+.p106-status-rejected {
+  background: var(--p106-error-bg);
+  color: var(--p106-error);
+}
+
+.p106-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.p106-mini-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--p106-ink);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.p106-mini-btn.primary {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.p106-mini-btn.danger {
+  background: #ffffff;
+  border-color: #fca5a5;
+  color: var(--p106-error);
+}
+
+.p106-mini-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.p106-tier-select {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 0.8rem;
+  background: #ffffff;
+  max-width: 100%;
+}
+
+.amz-dispatch-empty {
+  margin: 14px 0 0;
+  color: var(--p106-subtle);
+  font-size: 0.86rem;
+}
+
+/* Urdu RTL mirroring */
+html[dir="rtl"] .amz-logistics-desk {
+  direction: rtl;
+}
+
+html[dir="rtl"] .p106-table th,
+html[dir="rtl"] .p106-table td {
+  text-align: right;
+}
+
+html[dir="rtl"] .p106-row-actions,
+html[dir="rtl"] .p106-panel-actions {
+  justify-content: flex-start;
+}
+
+/* Tablet */
+@media (max-width: 1024px) {
+  .p106-zone-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .p106-sim-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .p106-config-grid,
+  .p106-result-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .amz-logistics-desk {
+    width: 94vw;
+    margin: 16px auto 32px;
+    gap: 16px;
+  }
+  .p106-zone-grid,
+  .p106-config-grid,
+  .p106-sim-grid,
+  .p106-result-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .amz-logistics-desk .amz-page-header h1 {
+    font-size: 1.25rem;
+  }
+  .p106-panel-actions,
+  .p106-panel-actions .amz-btn-primary {
+    width: 100%;
+  }
+  .p106-table-wrap {
+    overflow-x: auto;
+  }
+}
+
+@media print {
+  #sellerHeaderContainer,
+  .amz-header-actions,
+  .p106-panel-actions,
+  .p106-mini-btn {
+    display: none !important;
+  }
+  .p106-panel {
+    box-shadow: none;
+    border-color: #94a3b8;
+  }
+}
