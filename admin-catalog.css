@@ -1,0 +1,257 @@
+/* ==========================================================================
+   ElectroMart - Phase 102 Admin Catalog Studio styles
+   --------------------------------------------------------------------------
+   Responsive across Desktop (1440px), Tablet (800px), Mobile (375px) and
+   Urdu RTL (html[dir="rtl"]). Pure ElectroMart branding, no third-party
+   marketplace copy.
+   ========================================================================== */
+:root {
+  --p102-panel-bg: #ffffff;
+  --p102-border: #e2e8f0;
+  --p102-subtle: #64748b;
+  --p102-ink: #0f172a;
+  --p102-success: #166534;
+  --p102-warn: #92400e;
+  --p102-error: #b91c1c;
+  --p102-shadow: 0 18px 40px rgba(15, 23, 42, 0.06);
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; font-family: "Barlow", sans-serif; color: var(--ink); }
+
+.amz-catalog-studio {
+  width: min(1200px, 94vw);
+  margin: 24px auto 44px;
+  display: grid;
+  gap: 22px;
+}
+
+.amz-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--p102-subtle);
+  margin-bottom: 2px;
+}
+.amz-breadcrumb a { color: var(--blue); text-decoration: none; font-weight: 600; }
+.amz-breadcrumb a:hover { text-decoration: underline; }
+.amz-breadcrumb span { color: var(--p102-subtle); }
+.amz-breadcrumb strong { color: var(--p102-ink); }
+
+.amz-page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.amz-page-header h1 {
+  margin: 0 0 6px 0; font-size: 1.35rem; font-weight: 800; color: var(--p102-ink);
+}
+.amz-page-header p { margin: 0; font-size: 0.92rem; color: var(--p102-subtle); }
+.amz-header-actions { display: flex; gap: 10px; align-items: center; }
+
+.amz-studio-panel {
+  border: 1px solid var(--p102-border);
+  border-radius: 16px;
+  background: var(--p102-panel-bg);
+  box-shadow: var(--p102-shadow);
+}
+.amz-panel-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 18px; border-bottom: 1px solid var(--p102-border);
+}
+.amz-panel-head h2 {
+  margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--p102-ink); letter-spacing: -0.2px;
+}
+.amz-panel-actions { display: flex; gap: 8px; }
+
+.amz-panel-footer {
+  display: flex; justify-content: flex-end; gap: 10px;
+  padding: 14px 18px; border-top: 1px solid var(--p102-border); background: #f8fafc;
+}
+
+/* KPI grid */
+.amz-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.amz-kpi-card {
+  border: 1px solid var(--p102-border);
+  border-radius: 12px;
+  background: #f8fafc;
+  padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.amz-kpi-card.urgent { border-color: #fecaca; background: #fef2f2; }
+.amz-kpi-card.warn { border-color: #fde68a; background: #fffbeb; }
+.amz-kpi-card.success { border-color: #bbf7d0; background: #f0fdf4; }
+.kpi-title { font-size: 0.72rem; font-weight: 600; color: var(--p102-subtle); text-transform: uppercase; letter-spacing: 0.3px; }
+.kpi-value { font-size: 1.35rem; font-weight: 800; color: var(--p102-ink); line-height: 1.2; }
+.amz-kpi-card.urgent .kpi-value { color: var(--p102-error); }
+.amz-kpi-card.warn .kpi-value { color: var(--p102-warn); }
+.amz-kpi-card.success .kpi-value { color: var(--p102-success); }
+.kpi-subtext { font-size: 0.7rem; color: var(--p102-subtle); }
+
+/* Buttons */
+.amz-btn-primary {
+  background: var(--navy); color: #fff; border: none; border-radius: 8px;
+  padding: 8px 16px; font-size: 0.86rem; font-weight: 700; cursor: pointer;
+}
+.amz-btn-primary:hover { opacity: 0.92; }
+.amz-btn-secondary {
+  background: #f1f5f9; color: var(--p102-ink); border: 1px solid var(--p102-border);
+  border-radius: 8px; padding: 8px 16px; font-size: 0.86rem; font-weight: 600; cursor: pointer;
+}
+.amz-btn-secondary:hover { background: #e2e8f0; }
+.amz-btn-danger {
+  background: #fef2f2; color: var(--p102-error); border: 1px solid #fecaca;
+  border-radius: 6px; padding: 4px 8px; font-size: 0.78rem; cursor: pointer;
+}
+.amz-btn-danger:hover { background: #fee2e2; }
+.amz-btn-sm { padding: 6px 12px; font-size: 0.78rem; }
+
+/* Form */
+.amz-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+.amz-form-group.full { grid-column: 1 / -1; }
+.amz-form-group { display: flex; flex-direction: column; gap: 6px; }
+.amz-form-group label {
+  font-size: 0.8rem; font-weight: 700; color: var(--p102-ink); display: flex; justify-content: space-between; align-items: center;
+}
+.amz-form-group label .optional { font-weight: 400; font-size: 0.74rem; color: var(--p102-subtle); }
+.amz-form-group input,
+.amz-form-group select,
+.amz-form-group textarea {
+  width: 100%; padding: 8px 10px; font-size: 0.88rem; border: 1px solid var(--p102-border);
+  border-radius: 8px; background: #fff; color: var(--p102-ink); font-family: inherit;
+}
+.amz-form-group input:focus,
+.amz-form-group select:focus,
+.amz-form-group textarea:focus {
+  outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+}
+.amz-field-hint { font-size: 0.74rem; color: var(--p102-subtle); margin-top: 2px; }
+
+.amz-image-input { display: flex; gap: 8px; align-items: center; }
+.amz-image-input input[type="url"],
+.amz-image-input input[type="text"] { flex: 1; }
+.amz-image-preview { margin-top: 8px; display: flex; align-items: center; gap: 10px; }
+.amz-image-preview img {
+  width: 96px; height: 96px; object-fit: contain; border: 1px solid var(--p102-border);
+  border-radius: 8px; background: #fff;
+}
+
+.amz-discount-badge {
+  display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 10px;
+  background: #dcfce7; color: var(--p102-success); font-size: 0.76rem; font-weight: 700;
+}
+.amz-discount-pill {
+  display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 10px;
+  background: #dcfce7; color: var(--p102-success); font-size: 0.74rem; font-weight: 700;
+}
+
+/* Table */
+.amz-table-wrap { overflow-x: auto; margin-top: 10px; }
+.amz-seller-table {
+  width: 100%; border-collapse: collapse; font-size: 0.82rem; background: #fff;
+}
+.amz-seller-table th,
+.amz-seller-table td {
+  padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--p102-border);
+}
+.amz-seller-table th {
+  background: #f8fafc; font-weight: 700; color: var(--p102-subtle); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.3px;
+  position: sticky; top: 0; z-index: 2;
+}
+.amz-seller-table tr:last-child td { border-bottom: none; }
+.amz-seller-table tr:hover td { background: #f8fafc; }
+
+/* Specs builder */
+.amz-specs-builder { display: flex; flex-direction: column; gap: 8px; border: 1px dashed var(--p102-border); border-radius: 8px; padding: 10px; background: #f8fafc; }
+.amz-spec-row { display: flex; gap: 8px; align-items: center; }
+.amz-spec-key, .amz-spec-value { flex: 1; padding: 6px 8px; font-size: 0.84rem; border: 1px solid var(--p102-border); border-radius: 6px; background: #fff; }
+
+/* PDP preview */
+.amz-pdp-preview-wrap { margin-top: 14px; }
+.amz-pdp-preview-wrap h3 {
+  margin: 0 0 8px 0; font-size: 0.9rem; font-weight: 800; color: var(--p102-ink); text-transform: uppercase; letter-spacing: 0.3px;
+}
+.amz-pdp-preview {
+  border: 1px solid var(--p102-border); border-radius: 14px; background: #fff;
+  padding: 18px; display: grid; grid-template-columns: 320px 1fr; gap: 22px;
+}
+.amz-pdp-preview-media {
+  border: 1px dashed var(--p102-border); border-radius: 10px; background: #f8fafc;
+  display: flex; align-items: center; justify-content: center; height: 220px;
+}
+.amz-pdp-preview-media img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+.amz-pdp-preview-badge {
+  display: inline-block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+  padding: 2px 8px; border-radius: 10px; background: #e2e8f0; color: var(--p102-subtle); margin-bottom: 10px;
+}
+.amz-pdp-preview-info h2 { margin: 0 0 6px 0; font-size: 1.25rem; font-weight: 800; color: var(--p102-ink); }
+.amz-pdp-preview-info p { margin: 0 0 6px 0; font-size: 0.86rem; color: var(--p102-subtle); }
+.amz-pdp-preview-price { display: flex; align-items: baseline; gap: 8px; margin: 8px 0; }
+.amz-pdp-preview-price strong { font-size: 1.5rem; font-weight: 800; color: var(--p102-ink); }
+.amz-pdp-preview-gst { display: flex; gap: 14px; font-size: 0.82rem; color: var(--p102-subtle); margin-top: 10px; }
+.amz-pdp-preview-specs { margin-top: 12px; font-size: 0.84rem; color: var(--p102-subtle); }
+.amz-pdp-preview-about { margin-top: 10px; font-size: 0.84rem; color: var(--p102-subtle); }
+.amz-pdp-preview-a-plus { margin-top: 10px; font-size: 0.84rem; color: var(--p102-subtle); }
+
+/* Import result */
+.amz-import-result { margin-top: 10px; padding: 10px 14px; border-radius: 8px; font-size: 0.84rem; }
+.amz-import-result.success { background: #f0fdf4; border: 1px solid #bbf7d0; color: var(--p102-success); }
+.amz-import-result.error { background: #fef2f2; border: 1px solid #fecaca; color: var(--p102-error); }
+
+/* Empty state */
+.amz-empty { text-align: center; padding: 30px; color: var(--p102-subtle); font-size: 0.92rem; }
+
+/* ==========================================================================
+   Responsive: Mobile (375px)
+   ========================================================================== */
+@media (max-width: 600px) {
+  .amz-catalog-studio { width: 92vw; margin: 16px auto 32px; gap: 16px; }
+  .amz-page-header { flex-direction: column; align-items: flex-start; }
+  .amz-header-actions { width: 100%; justify-content: flex-end; margin-top: 6px; }
+  .amz-kpi-grid { grid-template-columns: 1fr 1fr; }
+  .amz-form-grid { grid-template-columns: 1fr; }
+  .amz-pdp-preview { grid-template-columns: 1fr; gap: 16px; }
+  .amz-pdp-preview-media { height: 180px; }
+  .amz-panel-head { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .amz-panel-actions { width: 100%; justify-content: flex-start; }
+  .amz-panel-footer { flex-direction: column; }
+  .amz-panel-footer button { width: 100%; }
+  .amz-image-input { flex-direction: column; align-items: stretch; }
+  .amz-image-input button { width: 100%; }
+  .amz-spec-row { flex-direction: column; }
+  .amz-remove-spec { align-self: flex-end; }
+  .amz-seller-table th, .amz-seller-table td { padding: 8px 6px; font-size: 0.74rem; }
+}
+
+/* ==========================================================================
+   Responsive: Tablet (800px)
+   ========================================================================== */
+@media (min-width: 601px) and (max-width: 1024px) {
+  .amz-catalog-studio { width: 94vw; }
+  .amz-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .amz-form-grid { grid-template-columns: repeat(2, 1fr); }
+  .amz-pdp-preview { grid-template-columns: 260px 1fr; }
+}
+
+/* ==========================================================================
+   Urdu RTL (html[dir="rtl"])
+   ========================================================================== */
+html[dir="rtl"] .amz-catalog-studio { direction: rtl; }
+html[dir="rtl"] .amz-breadcrumb { direction: rtl; }
+html[dir="rtl"] .amz-page-header { direction: rtl; }
+html[dir="rtl"] .amz-seller-table th,
+html[dir="rtl"] .amz-seller-table td { text-align: right; }
+html[dir="rtl"] .amz-seller-table th { position: sticky; right: 0; left: auto; }
+html[dir="rtl"] .amz-form-group label { direction: rtl; }
+html[dir="rtl"] .amz-image-input { direction: ltr; }
+html[dir="rtl"] .amz-spec-row { direction: ltr; }
+html[dir="rtl"] .amz-pdp-preview { direction: ltr; }
+html[dir="rtl"] .amz-pdp-preview-info { text-align: left; }
+html[dir="rtl"] .amz-discount-badge { margin-left: 0; margin-right: 8px; }
+html[dir="rtl"] .amz-discount-pill { margin-left: 0; margin-right: 8px; }

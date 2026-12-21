@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="i18n-direction-bootstrap.js?v=20261218a"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElectroMart Admin Catalog Studio — Pan-India Product Portal</title>
+  <!-- Phase 75: canonical, description and social card metadata -->
+  <meta name="description" content="ElectroMart Admin Catalog Studio: create, edit, validate and export ElectroMart catalogue products with HSN/GST compliance, structured specs and A+ brand highlights." />
+  <link rel="canonical" href="https://electromart.in/admin-catalog.html" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ElectroMart" />
+  <meta property="og:locale" content="en_IN" />
+  <meta property="og:title" content="ElectroMart Admin Catalog Studio — Pan-India Product Portal" />
+  <meta property="og:description" content="Build and validate ElectroMart catalogue products: HSN/GST compliance, M.R.P. discount math, structured specs, variants and A+ brand highlights." />
+  <meta property="og:url" content="https://electromart.in/admin-catalog.html" />
+  <meta property="og:image" content="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ElectroMart Admin Catalog Studio — Pan-India Product Portal" />
+  <meta name="twitter:description" content="Build and validate ElectroMart catalogue products: HSN/GST compliance, M.R.P. discount math, structured specs, variants and A+ brand highlights." />
+  <meta name="twitter:url" content="https://electromart.in/admin-catalog.html" />
+  <meta name="twitter:image" content="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="admin-portal.css" />
+  <link rel="stylesheet" href="admin-catalog.css?v=20261221a" />
+  <link rel="stylesheet" href="amazon-theme.css?v=20260411a" />
+  <script src="android-compat.js?v=20260410a"></script>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="msapplication-TileColor" content="#0f172a" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="pwa.css?v=20261218a" />
+</head>
+<body>
+  <div id="sellerHeaderContainer"></div>
+
+  <main class="amz-catalog-studio" id="amzCatalogStudio">
+    <nav class="amz-breadcrumb" aria-label="Breadcrumb">
+      <a href="admin-dashboard.html" data-i18n="seller_central">Seller Central</a>
+      <span>›</span>
+      <strong data-i18n="p102_catalog_studio">Catalog Studio</strong>
+    </nav>
+
+    <div class="amz-page-header">
+      <div>
+        <h1 data-i18n="p102_catalog_studio_title">Admin Catalog Studio</h1>
+        <p data-i18n="p102_catalog_studio_desc">Create, edit and validate ElectroMart catalogue products with Pan-India HSN/GST compliance, M.R.P. discount math, structured specs and A+ brand highlights.</p>
+      </div>
+      <div class="amz-header-actions">
+        <button type="button" class="amz-btn-primary" id="openProductCreatorBtn" data-i18n="p102_add_product">Add Product</button>
+      </div>
+    </div>
+
+    <!-- Catalogue Health Validator -->
+    <section class="amz-studio-panel" id="catalogHealthPanel" aria-label="Catalogue Health">
+      <div class="amz-panel-head">
+        <h2 data-i18n="p102_catalog_health">Catalogue Health Validator</h2>
+        <div class="amz-panel-actions">
+          <button type="button" class="amz-btn-secondary amz-btn-sm" id="refreshHealthBtn" data-i18n="p102_refresh">Refresh</button>
+          <button type="button" class="amz-btn-secondary amz-btn-sm" id="exportHealthCsvBtn" data-i18n="p102_export_issues">Export Issues (CSV)</button>
+        </div>
+      </div>
+      <div class="amz-kpi-grid" aria-label="Catalogue Health Metrics">
+        <article class="amz-kpi-card">
+          <div class="kpi-title" data-i18n="p102_total_products">Total Products</div>
+          <div class="kpi-value" id="healthTotal">—</div>
+          <div class="kpi-subtext">Catalogued SKUs</div>
+        </article>
+        <article class="amz-kpi-card urgent">
+          <div class="kpi-title" data-i18n="p102_health_errors">Health Errors</div>
+          <div class="kpi-value" id="healthErrors">—</div>
+          <div class="kpi-subtext">Blocking publish</div>
+        </article>
+        <article class="amz-kpi-card warn">
+          <div class="kpi-title" data-i18n="p102_health_warnings">Health Warnings</div>
+          <div class="kpi-value" id="healthWarnings">—</div>
+          <div class="kpi-subtext">Review recommended</div>
+        </article>
+        <article class="amz-kpi-card success">
+          <div class="kpi-title" data-i18n="p102_avg_completeness">Avg. Completeness</div>
+          <div class="kpi-value" id="healthCompleteness">—%</div>
+          <div class="kpi-subtext">Content completeness score</div>
+        </article>
+      </div>
+      <div class="amz-table-wrap" id="healthIssuesWrap" hidden>
+        <table class="amz-seller-table" id="healthIssuesTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th data-i18n="p102_product">Product</th>
+              <th data-i18n="p102_sku">SKU / ID</th>
+              <th data-i18n="p102_issue">Issue</th>
+              <th data-i18n="p102_severity">Severity</th>
+              <th data-i18n="p102_action">Action</th>
+            </tr>
+          </thead>
+          <tbody id="healthIssuesBody"></tbody>
+        </table>
+      </div>
+      <p id="healthEmpty" class="amz-empty" hidden data-i18n="p102_health_empty">No catalogue health issues found — the ElectroMart catalogue is publication-ready.</p>
+    </section>
+
+    <!-- Product Creator & Editor -->
+    <section class="amz-studio-panel" id="productCreatorPanel" aria-label="Product Creator">
+      <div class="amz-panel-head">
+        <h2 id="productCreatorTitle" data-i18n="p102_create_product">Create New Product</h2>
+        <button type="button" class="amz-btn-secondary amz-btn-sm" id="closeProductCreatorBtn" data-i18n="p102_close">Close</button>
+      </div>
+      <div class="amz-form-grid">
+        <div class="amz-form-group full">
+          <label for="p102ProductId" data-i18n="p102_product_id">Product ID / SKU <span class="optional">(auto-generated if blank)</span></label>
+          <input type="text" id="p102ProductId" placeholder="e.g. EM-LAPTOP-001" aria-label="Product ID / SKU" />
+        </div>
+        <div class="amz-form-group">
+          <label for="p102ProductTitle" data-i18n="p102_title">Product Title *</label>
+          <input type="text" id="p102ProductTitle" placeholder="e.g. ASUS ROG Strix G16 Gaming Laptop" required aria-label="Product Title" />
+          <p class="amz-field-hint" data-i18n="p102_title_hint">Visible on the product detail page and search results.</p>
+        </div>
+        <div class="amz-form-group">
+          <label for="p102ProductBrand" data-i18n="p102_brand">Brand *</label>
+          <input type="text" id="p102ProductBrand" placeholder="e.g. ASUS" required aria-label="Brand" />
+          <p class="amz-field-hint" data-i18n="p102_brand_hint">Use canonical casing (e.g. "HP" not "hp") to keep brand filters unified.</p>
+        </div>
+        <div class="amz-form-group">
+          <label for="p102ProductCategory" data-i18n="p102_category">Category / Subcategory *</label>
+          <input type="text" id="p102ProductCategory" placeholder="e.g. Laptops > Gaming Laptops" required aria-label="Category" />
+          <p class="amz-field-hint" data-i18n="p102_category_hint">Avoid malformed slugs containing "&#124;" or "&amp;".</p>
+        </div>
+        <div class="amz-form-group">
+          <label for="p102ProductPrice" data-i18n="p102_deal_price">Deal Price (₹) *</label>
+          <input type="number" id="p102ProductPrice" min="0" step="1" placeholder="79920" required aria-label="Deal Price" />
+          <p class="amz-field-hint" data-i18n="p102_price_hint">Customer-facing selling price in Indian Rupees.</p>
+        </div>
+        <div class="amz-form-group">
+          <label for="p102ProductListPrice" data-i18n="p102_mrp">M.R.P. (List ₹)</label>
+          <input type="number" id="p102ProductListPrice" min="0" step="1" placeholder="99771" aria-label="M.R.P. List Price" />
+          <span id="p102DiscountBadge" class="amz-discount-badge"></span>
+          <p class="amz-field-hint" data-i18n="p102_mrp_hint">Must be greater than the deal price. Discount % is calculated live.</p>
+        </div>
+        <div class="amz-form-group">
+          <label for="p102ProductGst" data-i18n="p102_gst_slab">GST Slab</label>
+          <select id="p102ProductGst" aria-label="GST Slab">
+            <option value="18">18%</option>
+            <option value="5">5%</option>
+            <option value="12">12%</option>
+            <option value="28">28%</option>
+            <option value="0">0%</option>
+          </select>
+        </div>
+        <div class="amz-form-group">
+          <label for="p102ProductHsn" data-i18n="p102_hsn_code">HSN Code (8 digits)</label>
+          <input type="text" id="p102ProductHsn" maxlength="8" placeholder="84713010" aria-label="HSN Code" />
+          <p class="amz-field-hint" data-i18n="p102_hsn_hint">8-digit HSN code drives GST invoice tax classification.</p>
+        </div>
+        <div class="amz-form-group">
+          <label for="p102ProductStock" data-i18n="p102_stock">Stock Quantity</label>
+          <input type="number" id="p102ProductStock" min="0" step="1" placeholder="16" aria-label="Stock Quantity" />
+          <p class="amz-field-hint" data-i18n="p102_stock_hint">Units available. Zero marks the product out of stock.</p>
+        </div>
+        <div class="amz-form-group full">
+          <label for="p102ProductImage" data-i18n="p102_primary_image">Primary Image URL</label>
+          <div class="amz-image-input">
+            <input type="url" id="p102ProductImage" placeholder="https://..." aria-label="Primary Image URL" />
+            <button type="button" class="amz-btn-secondary amz-btn-sm" id="p102PreviewImageBtn" data-i18n="p102_preview">Preview</button>
+          </div>
+          <div class="amz-image-preview" id="p102PrimaryImagePreview" hidden>
+            <img id="p102PrimaryImageThumb" src="product-placeholder.svg" alt="Primary image preview" loading="lazy" decoding="async" width="300" height="300" />
+          </div>
+          <p class="amz-field-hint" data-i18n="p102_image_hint">Falls back to product-placeholder.svg when the image fails to load.</p>
+        </div>
+        <div class="amz-form-group full">
+          <label for="p102ProductGallery" data-i18n="p102_gallery_images">Gallery Image URLs</label>
+          <div class="amz-image-input">
+            <input type="text" id="p102ProductGallery" placeholder="https://img1.jpg, https://img2.jpg" aria-label="Gallery Image URLs" />
+            <span class="amz-field-hint" style="display:block;margin-top:6px;font-size:0.78rem;color:var(--subtle);">Comma-separated gallery URLs (up to 15).</span>
+          </div>
+        </div>
+        <div class="amz-form-group full">
+          <label for="p102AboutThisItem" data-i18n="p102_about_this_item">"About this item" Bullets</label>
+          <textarea id="p102AboutThisItem" rows="3" placeholder="One feature per line" aria-label="About this item bullets"></textarea>
+          <p class="amz-field-hint" data-i18n="p102_about_hint">Enter one bullet per line.</p>
+        </div>
+        <div class="amz-form-group full">
+          <label for="p102Specs" data-i18n="p102_specs">Technical Specifications</label>
+          <div id="p102SpecsBuilder" class="amz-specs-builder">
+            <div class="amz-spec-row">
+              <input type="text" placeholder="Key (e.g. Processor)" class="amz-spec-key" />
+              <input type="text" placeholder="Value (e.g. Intel Core i7)" class="amz-spec-value" />
+              <button type="button" class="amz-btn-danger amz-btn-sm amz-remove-spec" data-i18n="p102_remove">✕</button>
+            </div>
+          </div>
+          <button type="button" class="amz-btn-secondary amz-btn-sm" id="addSpecRowBtn" data-i18n="p102_add_spec">Add Specification</button>
+          <p class="amz-field-hint" data-i18n="p102_specs_hint">Key-value specification pairs displayed on the PDP.</p>
+        </div>
+        <div class="amz-form-group full">
+          <label for="p102APlusHighlights" data-i18n="p102_a_plus">A+ Brand Highlights</label>
+          <textarea id="p102APlusHighlights" rows="2" placeholder="One highlight per line" aria-label="A+ brand highlights"></textarea>
+          <p class="amz-field-hint" data-i18n="p102_a_plus_hint">A+ brand content highlights shown above the PDP specs.</p>
+        </div>
+        <div class="amz-form-group full">
+          <label for="p102Variants" data-i18n="p102_variants">Variant Options</label>
+          <textarea id="p102Variants" rows="2" placeholder='e.g. {"color": ["Graphite Black", "Silver"], "ram": ["16 GB", "32 GB"]}' aria-label="Variant options JSON"></textarea>
+          <p class="amz-field-hint" data-i18n="p102_variants_hint">Variant dimensions as JSON: { "dimension": ["option1", "option2"] }.</p>
+        </div>
+      </div>
+      <div class="amz-panel-footer">
+        <button type="button" class="amz-btn-secondary" id="cancelProductCreatorBtn" data-i18n="p102_cancel">Cancel</button>
+        <button type="button" class="amz-btn-primary" id="saveProductCreatorBtn" data-i18n="p102_save_product">Save Product</button>
+      </div>
+
+      <!-- Live PDP Preview -->
+      <div class="amz-pdp-preview-wrap">
+        <h3 data-i18n="p102_pdp_preview">Live PDP Preview</h3>
+        <div class="amz-pdp-preview" id="p102PdpPreview">
+          <div class="amz-pdp-preview-media">
+            <img id="p102PdpPreviewImage" src="product-placeholder.svg" alt="Product preview" loading="lazy" decoding="async" width="400" height="400" />
+          </div>
+          <div class="amz-pdp-preview-info">
+            <div class="amz-pdp-preview-badge" id="p102PdpPreviewBadge"></div>
+            <h2 id="p102PdpPreviewTitle">—</h2>
+            <p id="p102PdpPreviewBrand">Brand: —</p>
+            <p id="p102PdpPreviewCategory">Category: —</p>
+            <div class="amz-pdp-preview-price">
+              <strong id="p102PdpPreviewPrice">₹0</strong>
+              <span id="p102PdpPreviewListPrice" style="text-decoration: line-through; color: var(--subtle);">—</span>
+              <span id="p102PdpPreviewDiscount" class="amz-discount-pill"></span>
+            </div>
+            <div class="amz-pdp-preview-gst">
+              <span id="p102PdpPreviewGst">GST: —</span>
+              <span id="p102PdpPreviewHsn">HSN: —</span>
+            </div>
+            <p id="p102PdpPreviewStock">Stock: — units</p>
+            <div id="p102PdpPreviewSpecs" class="amz-pdp-preview-specs"></div>
+            <div id="p102PdpPreviewAbout" class="amz-pdp-preview-about"></div>
+            <div id="p102PdpPreviewAPlus" class="amz-pdp-preview-a-plus"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bulk Import / Export -->
+    <section class="amz-studio-panel" id="bulkImportPanel" aria-label="Bulk Import Export">
+      <div class="amz-panel-head">
+        <h2 data-i18n="p102_bulk_import_export">Bulk Import / Export</h2>
+        <div class="amz-panel-actions">
+          <button type="button" class="amz-btn-secondary amz-btn-sm" id="exportCatalogCsvBtn" data-i18n="p102_export_catalog">Export Catalogue (CSV)</button>
+          <button type="button" class="amz-btn-secondary amz-btn-sm" id="downloadTemplateBtn" data-i18n="p102_download_template">Download Template</button>
+        </div>
+      </div>
+      <div class="amz-form-group full">
+        <label for="p102ImportCsv" data-i18n="p102_import_csv">Import CSV</label>
+        <textarea id="p102ImportCsv" rows="6" placeholder="Paste CSV rows here (header: id,name,brand,category,price,listPrice,gstRate,hsnCode,sku,stock,image,description)"></textarea>
+        <p class="amz-field-hint" data-i18n="p102_import_hint">Rows are validated before import; invalid rows are reported and skipped.</p>
+      </div>
+      <div class="amz-panel-footer">
+        <button type="button" class="amz-btn-secondary" id="clearImportBtn" data-i18n="p102_clear">Clear</button>
+        <button type="button" class="amz-btn-primary" id="importCsvBtn" data-i18n="p102_import">Import Validated Rows</button>
+      </div>
+      <div id="p102ImportResult" class="amz-import-result" hidden></div>
+    </section>
+  </main>
+
+  <script src="translations.js?v=20260412a"></script>
+  <script src="products-data.js?v=20260412a"></script>
+  <script src="/api/config.js"></script>
+  <script src="admin-shared.js?v=20260412a"></script>
+  <script src="admin-catalog.js?v=20261221a"></script>
+  <script src="pwa.js?v=20261218a" defer></script>
+</body>
+</html>

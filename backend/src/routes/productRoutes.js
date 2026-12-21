@@ -263,10 +263,17 @@ function normalizeProductPayload(payload = {}, existing = null) {
     listPrice: asNumber(payload.listPrice ?? existing?.listPrice ?? payload.price ?? existing?.price, 0),
     rating: asNumber(payload.rating ?? existing?.rating, 0),
     stock: asNumber(payload.stock ?? existing?.stock, 0),
+    hsnCode: String(payload.hsnCode ?? existing?.hsnCode ?? "").trim(),
+    gstRate: asNumber(payload.gstRate ?? existing?.gstRate ?? 0, 0),
     image: normalizedImages[0] || mediaImageFallback || resolvedPrimaryImage,
     images: normalizedImages,
+    galleryImages: Array.isArray(payload.galleryImages) ? payload.galleryImages.filter(Boolean).slice(0, 15) : (existing?.galleryImages || []),
     videos: normalizedVideos,
     media: normalizedMedia,
+    variants: Array.isArray(payload.variants) ? payload.variants.filter(Boolean).slice(0, 50) : (existing?.variants || []),
+    specs: Array.isArray(payload.specs) ? payload.specs.filter(Boolean).slice(0, 100) : (existing?.specs || []),
+    aboutThisItem: Array.isArray(payload.aboutThisItem) ? payload.aboutThisItem.filter(Boolean).slice(0, 50) : (existing?.aboutThisItem || []),
+    aPlusHighlights: Array.isArray(payload.aPlusHighlights) ? payload.aPlusHighlights.filter(Boolean).slice(0, 50) : (existing?.aPlusHighlights || []),
     moq: asNumber(payload.moq ?? existing?.moq, 0),
     sku: normalizeSku(payload.sku ?? existing?.sku),
     status: String(payload.status ?? existing?.status ?? "active").toLowerCase(),
@@ -289,6 +296,18 @@ function normalizeProductPayload(payload = {}, existing = null) {
   }
   if (normalized.listPrice < normalized.price) {
     normalized.listPrice = normalized.price;
+  }
+
+  // Phase 102: HSN / GST guardrails - valid Indian HSN (8-digit numeric) and
+  // GST slab (0, 5, 12, 18 or 28 percent). Normalise gstRate to a fraction.
+  const gstPercent = Number(normalized.gstRate);
+  if (!Number.isFinite(gstPercent) || gstPercent < 0 || gstPercent > 28) {
+    normalized.gstRate = 0.18;
+  } else if (gstPercent > 1) {
+    normalized.gstRate = gstPercent / 100;
+  }
+  if (!/^\d{8}$/.test(String(normalized.hsnCode || "").trim())) {
+    normalized.hsnCode = "";
   }
 
   return normalized;

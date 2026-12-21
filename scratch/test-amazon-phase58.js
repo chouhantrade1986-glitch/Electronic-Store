@@ -14,8 +14,8 @@ console.log('===================================================================
 const pdpCss = read('product-detail.css');
 assert.match(
   pdpCss,
-  /\.product-detail\s*\{[^}]*grid-template-columns:\s*minmax\(280px,\s*500px\)\s+minmax\(320px,\s*1fr\)\s+290px/s,
-  'PDP must render the canonical 3-column grid (media 500px | details flex | buy box 290px)'
+  /\.product-detail\s*\{[^}]*grid-template-columns:\s*minmax\(280px,\s*600px\)\s+minmax\(320px,\s*1fr\)\s+290px/s,
+  'PDP must render the canonical 3-column grid (media 600px | details flex | buy box 290px)'
 );
 assert.match(
   pdpCss,

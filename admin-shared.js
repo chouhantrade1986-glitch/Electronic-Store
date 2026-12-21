@@ -22,6 +22,7 @@
     { id: 'dashboard', file: 'admin-dashboard.html', icon: '🏠', key: 'dept_dashboard', label: 'Dashboard' },
     { id: 'orders', file: 'admin-orders.html', icon: '📦', key: 'dept_orders', label: 'Orders & Fulfillment' },
     { id: 'listing', file: 'admin-listing.html', icon: '🏷️', key: 'dept_inventory', label: 'Inventory & Catalog' },
+    { id: 'catalog-studio', file: 'admin-catalog.html', icon: '🛠️', key: 'p102_catalog_studio', label: 'Catalog Studio' },
     { id: 'analytics', file: 'admin-analytics.html', icon: '📊', key: 'dept_analytics', label: 'Sales & Analytics' },
     { id: 'after-sales', file: 'admin-after-sales.html', icon: '🔄', key: 'dept_returns', label: 'Returns & Support' },
     { id: 'users', file: 'admin-users.html', icon: '👥', key: 'dept_customers', label: 'Customer Accounts' },

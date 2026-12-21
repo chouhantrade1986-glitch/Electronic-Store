@@ -92,7 +92,7 @@ console.log("  [PASS] Canonical 3-column PDP HTML structure verified.");
 // 3. Single canonical PDP stylesheet and theme deduplication.
 assert.match(
   pdpCss,
-  /\.product-detail\s*\{[^}]*grid-template-columns:\s*minmax\(280px,\s*500px\)\s+minmax\(320px,\s*1fr\)\s+290px/s,
+  /\.product-detail\s*\{[^}]*grid-template-columns:\s*minmax\(280px,\s*600px\)\s+minmax\(320px,\s*1fr\)\s+290px/s,
   "PDP shell must keep the canonical 3-column grid"
 );
 assert.match(

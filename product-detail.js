@@ -232,6 +232,43 @@ const fsZoomInBtn = document.getElementById("fsZoomInBtn");
 const fsZoomOutBtn = document.getElementById("fsZoomOutBtn");
 const fsThumbUpBtn = document.getElementById("fsThumbUpBtn");
 const fsThumbDownBtn = document.getElementById("fsThumbDownBtn");
+
+// Phase 102: i18n helper for PDP image/zoom/fullscreen labels.
+function pdpT(key, fallback) {
+  const t = getPdpTranslations ? getPdpTranslations() : {};
+  return t[key] || fallback;
+}
+
+// Wire accessible labels for image zoom and fullscreen controls.
+function wirePdpImageA11y() {
+  if (productImageStage) {
+    productImageStage.setAttribute("aria-label", pdpT("p102_click_to_zoom", "Click to zoom"));
+    productImageStage.setAttribute("aria-roledescription", "image stage");
+  }
+  if (imageZoomLens) {
+    imageZoomLens.setAttribute("aria-label", pdpT("p102_click_to_zoom", "Click to zoom"));
+    imageZoomLens.setAttribute("aria-hidden", "false");
+  }
+  if (imageZoomPane) {
+    imageZoomPane.setAttribute("aria-label", pdpT("p102_full_screen", "Full screen zoom"));
+    imageZoomPane.setAttribute("aria-roledescription", "zoom pane");
+  }
+  if (fullscreenCloseBtn) {
+    fullscreenCloseBtn.setAttribute("aria-label", pdpT("p102_full_screen", "Close viewer"));
+  }
+  if (fsZoomInBtn) {
+    fsZoomInBtn.setAttribute("aria-label", pdpT("p102_zoom_in", "Zoom in"));
+  }
+  if (fsZoomOutBtn) {
+    fsZoomOutBtn.setAttribute("aria-label", pdpT("p102_zoom_out", "Zoom out"));
+  }
+  if (fsThumbUpBtn) {
+    fsThumbUpBtn.setAttribute("aria-label", pdpT("p102_zoom_in", "Scroll thumbnails up"));
+  }
+  if (fsThumbDownBtn) {
+    fsThumbDownBtn.setAttribute("aria-label", pdpT("p102_zoom_out", "Scroll thumbnails down"));
+  }
+}
 const productName = document.getElementById("productName");
 const productBrand = document.getElementById("productBrand");
 const productRating = document.getElementById("productRating");
@@ -6008,6 +6045,7 @@ document.addEventListener("keydown", (event) => {
 closeFullscreenViewer();
 syncCartCount();
 bindZoomEvents();
+wirePdpImageA11y();
 bindPdpDeliveryChecker();
 bindPdpFinanceDialog();
 initProductPage();
