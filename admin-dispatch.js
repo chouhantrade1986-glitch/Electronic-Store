@@ -378,6 +378,32 @@
     return 'Rupees ' + parts.join(' ').trim() + ' Only';
   }
 
+  function resolveLocalHsn(item) {
+    const direct = String(item.hsnCode || item.hsnSac || '').trim();
+    if (direct) return direct;
+    try {
+      const map = window.EM_CATALOG_MAP || {};
+      const catalog = window.EM_CATALOG || [];
+      const keys = [item.productId, item.id, item.name].filter(Boolean);
+      for (const key of keys) {
+        const hit = map[key] || map[String(key).toLowerCase()];
+        if (hit && hit.hsnCode) return String(hit.hsnCode);
+      }
+      if (item.name) {
+        const lower = String(item.name).toLowerCase();
+        const byName = catalog.find((p) => String(p && p.name || '').toLowerCase() === lower);
+        if (byName && byName.hsnCode) return String(byName.hsnCode);
+      }
+    } catch (e) {}
+    const blob = [item.name, item.title, item.category].filter(Boolean).join(' ').toLowerCase();
+    if (/laptop|notebook|macbook|computer|desktop|tablet|monitor/.test(blob)) return '84713010';
+    if (/mobile|smartphone|phone|galaxy|iphone|redmi|oneplus|pixel/.test(blob)) return '85171300';
+    if (/headphone|earphone|speaker|soundbar|audio|buds|earbuds|headset/.test(blob)) return '85183000';
+    if (/battery|charger|power bank|adapter/.test(blob)) return '85076000';
+    if (/keyboard|mouse|printer|scanner/.test(blob)) return '84716060';
+    return '85171300';
+  }
+
   function buildLocalInvoice(view, rawOrder) {
     const o = rawOrder || {};
     const isIntra = view.taxType === 'CGST_SGST';
@@ -396,7 +422,7 @@
         unitPrice,
         lineTotal,
         taxableValue: lineTotal,
-        hsnCode: String(item.hsnCode || '8517'),
+        hsnCode: resolveLocalHsn(item),
         gstRate,
         cgstAmount: 0, sgstAmount: 0, igstAmount: 0,
         total: lineTotal
