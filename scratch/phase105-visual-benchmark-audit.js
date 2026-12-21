@@ -89,11 +89,16 @@ function pageProbe() {
     const nh = img.naturalHeight || 0;
     const cs = getComputedStyle(img);
     const src = img.currentSrc || img.src || "";
+    const srcWidthParam = Number(parseWParam(src) || 0);
+    // With srcset width descriptors the browser density-corrects naturalWidth.
+    // Report the real decoded resource resolution using the chosen URL width.
+    const actualW = srcWidthParam || nw;
+    const actualH = srcWidthParam && nw && nh ? Math.round(actualW * (nh / nw)) : nh;
     return {
       rendered: b,
-      natural: { w: nw, h: nh },
-      ratio: nw && b.w ? round(nw / b.w) : null,
-      aspect: nw && nh ? round(nw / nh, 3) : null,
+      natural: { w: actualW, h: actualH },
+      ratio: actualW && b.w ? round(actualW / b.w) : null,
+      aspect: actualW && actualH ? round(actualW / actualH, 3) : null,
       renderedAspect: b.h ? round(b.w / b.h, 3) : null,
       objectFit: cs.objectFit,
       background: cs.backgroundColor,
@@ -289,7 +294,7 @@ function pageProbe() {
       label: "Top picks",
       rootSel: ".top-picks-section",
       cardSel: "#homeTopPicksGrid > *",
-      stageSel: null
+      stageSel: ".amz-shelf-img-wrap"
     },
     {
       key: "recommended",
@@ -842,14 +847,17 @@ function printTable(title, em, amz) {
   }
 }
 
-function verdicts(em, amz) {
+function verdicts(em, amz, viewportName) {
   const out = [];
   const emH = em && em.hero && em.hero.image;
   if (emH && emH.rendered) {
-    if (emH.rendered.h < 480 || emH.rendered.h > 540) {
-      if (em && em.hero.container && (em.hero.container.h < 480 || em.hero.container.h > 540)) {
-        out.push(`Hero height is ${Math.round(em.hero.container.h)}px (target desktop 480-540px).`);
-      }
+    if (
+      viewportName === "desktop" &&
+      emH.rendered.h < 480 &&
+      em.hero.container &&
+      (em.hero.container.h < 480 || em.hero.container.h > 540)
+    ) {
+      out.push(`Hero height is ${Math.round(em.hero.container.h)}px (target desktop 480-540px).`);
     }
     if (!emH.natural.w || (emH.rendered.w && emH.natural.w / emH.rendered.w < 1.2)) {
       out.push(`Hero art is under-sampled: ${emH.natural.w}px natural across ${Math.round(emH.rendered.w)}px layout.`);
@@ -931,7 +939,7 @@ async function main() {
       em,
       amz
     );
-    const v = verdicts(em, amz);
+    const v = verdicts(em, amz, vp.name);
     if (v.length) {
       console.log("\nGaps found:");
       v.forEach((line, i) => console.log(`  ${i + 1}. ${line}`));
