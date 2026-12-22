@@ -92,6 +92,37 @@
     window.dispatchEvent(new Event("electromart_pay_balance_updated"));
   }
 
+  // Phase 108: refresh the server-authoritative wallet balance after refund
+  // settlement or gift-card top-ups. Guarded so offline/vm sandboxes stay safe.
+  async function refreshAuthoritativeWalletBalance() {
+    if (!window || typeof window.fetch !== "function") {
+      return;
+    }
+    try {
+      const raw = localStorage.getItem("electromart_auth_v1");
+      const session = raw ? JSON.parse(raw) : null;
+      const token = session && session.token ? String(session.token) : "";
+      if (!token) {
+        return;
+      }
+      const apiBase = String(
+        (window.__ELECTROMART_CONFIG__ && window.__ELECTROMART_CONFIG__.apiBaseUrl) || "/api"
+      ).replace(/\/+$/, "");
+      const response = await window.fetch(`${apiBase}/gift-cards/balance`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      const balance = Number(data.balance);
+      if (response.ok && Number.isFinite(balance) && balance >= 0) {
+        localStorage.setItem(PAY_BALANCE_KEY, String(Math.round(balance * 100) / 100));
+        refreshBalanceDisplay();
+      }
+    } catch (error) {
+      // Keep the locally cached wallet balance when the backend is unreachable.
+    }
+  }
+
   // Read Transactions
   function getTransactions() {
     try {
@@ -631,6 +662,7 @@
     refreshBalanceDisplay();
     renderPendingRequests();
     renderStatement();
+    refreshAuthoritativeWalletBalance();
 
     setupAddMoney();
     setupAutoReload();
@@ -654,6 +686,14 @@
       refreshBalanceDisplay();
       renderStatement();
     });
+
+    window.addEventListener("electromart_return_updated", () => {
+      refreshAuthoritativeWalletBalance();
+    });
+
+    window.addEventListener("electromart_refund_settled", () => {
+      refreshAuthoritativeWalletBalance();
+    });
   }
 
   if (document.readyState === "loading") {
@@ -669,7 +709,8 @@
     getTransactions,
     addTransaction,
     getPendingRequests,
-    formatINR
+    formatINR,
+    refreshAuthoritativeWalletBalance
   };
 
 })();

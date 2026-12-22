@@ -139,6 +139,9 @@ if (!files.includes('test-amazon-phase106.js')) {
 if (!files.includes('test-amazon-phase107.js')) {
   throw new Error('Phase 107 SEO schema, sitemap hardening and final production audit contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase108.js')) {
+  throw new Error('Phase 108 unified self-service returns, RMA and idempotent refund contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

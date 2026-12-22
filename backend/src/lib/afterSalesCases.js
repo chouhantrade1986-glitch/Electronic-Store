@@ -1,6 +1,8 @@
-const { randomUUID } = require("crypto");
+const { randomBytes, randomUUID } = require("crypto");
 
 const AFTER_SALES_TYPES = new Set(["return", "refund", "exchange"]);
+const AFTER_SALES_RESOLUTIONS = new Set(["return", "replacement", "refund"]);
+const REFUND_DESTINATIONS = new Set(["original", "wallet", "coins"]);
 const AFTER_SALES_REASONS = new Set([
   "damaged",
   "defective",
@@ -51,6 +53,18 @@ const AFTER_SALES_REASON_LABELS = {
   other: "Other"
 };
 
+const AFTER_SALES_RESOLUTION_LABELS = {
+  return: "Return",
+  replacement: "Replacement",
+  refund: "Refund"
+};
+
+const REFUND_DESTINATION_LABELS = {
+  original: "Original payment method",
+  wallet: "ElectroMart Pay Wallet",
+  coins: "ElectroMart Coins"
+};
+
 function toIsoDate(value) {
   const date = new Date(value || new Date().toISOString());
   if (Number.isNaN(date.getTime())) {
@@ -69,7 +83,57 @@ function asMoney(value, fallback = 0) {
 
 function normalizeAfterSalesType(value) {
   const raw = String(value || "").trim().toLowerCase();
+  if (raw === "replacement") {
+    return "exchange";
+  }
   return AFTER_SALES_TYPES.has(raw) ? raw : "return";
+}
+
+function normalizeAfterSalesResolution(value, type = "return") {
+  const raw = String(value || "").trim().toLowerCase();
+  if (raw === "replacement" || raw === "exchange") {
+    return "replacement";
+  }
+  if (raw === "refund") {
+    return "refund";
+  }
+  if (raw === "return") {
+    return "return";
+  }
+  const normalizedType = normalizeAfterSalesType(type);
+  if (normalizedType === "exchange") {
+    return "replacement";
+  }
+  if (normalizedType === "refund") {
+    return "refund";
+  }
+  return "return";
+}
+
+function normalizeRefundDestination(value, fallback = "wallet") {
+  const raw = String(value || "").trim().toLowerCase();
+  if (["original", "source", "source-account", "source_account", "razorpay", "refund_original"].includes(raw)) {
+    return "original";
+  }
+  if (["wallet", "pay", "electromart_pay", "wallet_balance", "refund_wallet"].includes(raw)) {
+    return "wallet";
+  }
+  if (["coins", "coin", "electromart_coins", "refund_coins"].includes(raw)) {
+    return "coins";
+  }
+  const normalizedFallback = String(fallback || "wallet").trim().toLowerCase();
+  return REFUND_DESTINATIONS.has(normalizedFallback) ? normalizedFallback : "wallet";
+}
+
+function typeForResolution(resolution) {
+  const normalized = normalizeAfterSalesResolution(resolution);
+  if (normalized === "replacement") {
+    return "exchange";
+  }
+  if (normalized === "refund") {
+    return "refund";
+  }
+  return "return";
 }
 
 function normalizeAfterSalesReason(value) {
@@ -92,20 +156,84 @@ function getAfterSalesStatusesForType(type) {
   return Array.from(AFTER_SALES_STATUS_FLOW[normalizedType] || []);
 }
 
+function generateRmaNumber(createdAt = new Date().toISOString(), seed = "") {
+  const date = new Date(createdAt);
+  const stamp = Number.isNaN(date.getTime())
+    ? new Date().toISOString().slice(0, 10).replace(/-/g, "")
+    : date.toISOString().slice(0, 10).replace(/-/g, "");
+  const seedToken = String(seed || "").replace(/[^a-f0-9]/gi, "").toUpperCase();
+  const token = seedToken.length >= 6
+    ? seedToken.slice(0, 6)
+    : randomBytes(3).toString("hex").toUpperCase();
+  return `EM-RMA-${stamp}-${token}`;
+}
+
+function normalizePickupSlot(value) {
+  if (!value) {
+    return "";
+  }
+  if (typeof value === "object") {
+    const source = value || {};
+    const normalized = {
+      date: String(source.date || source.pickupDate || "").trim().slice(0, 40),
+      slot: String(source.slot || source.timeSlot || "").trim().slice(0, 40),
+      label: String(source.label || "").trim().slice(0, 120)
+    };
+    if (!normalized.date && !normalized.slot && !normalized.label) {
+      return "";
+    }
+    return normalized;
+  }
+  return String(value || "").trim().slice(0, 120);
+}
+
+function normalizePickupAddress(value) {
+  if (!value) {
+    return null;
+  }
+  if (typeof value === "object") {
+    const source = value || {};
+    const normalized = {
+      fullName: String(source.fullName || source.name || "").trim().slice(0, 120),
+      addressLine: String(source.addressLine || source.address || source.line1 || "").trim().slice(0, 240),
+      city: String(source.city || "").trim().slice(0, 80),
+      state: String(source.state || "").trim().slice(0, 80),
+      pincode: String(source.pincode || source.pinCode || source.zip || "").trim().slice(0, 16),
+      phone: String(source.phone || source.mobile || "").trim().slice(0, 32)
+    };
+    if (!Object.values(normalized).some(Boolean)) {
+      return null;
+    }
+    return normalized;
+  }
+  const text = String(value || "").trim().slice(0, 400);
+  return text || null;
+}
+
 function buildAfterSalesTimelineEntry(status, createdAt, note = "", overrides = {}) {
-  return {
+  const entry = {
     status: String(status || "").trim().toLowerCase(),
     label: String(overrides.label || AFTER_SALES_STATUS_LABELS[status] || status || "Update"),
     note: String(note || "").trim(),
     createdAt: toIsoDate(createdAt),
     actor: String(overrides.actor || "").trim() || "system"
   };
+  if (overrides.details && typeof overrides.details === "object") {
+    entry.details = { ...overrides.details };
+  }
+  return entry;
 }
 
 function normalizeAfterSalesCase(item = {}) {
-  const type = normalizeAfterSalesType(item.type);
+  const rawType = String(item.type || "").trim().toLowerCase();
+  const resolution = normalizeAfterSalesResolution(item.resolution, rawType || "return");
+  const type = rawType && AFTER_SALES_TYPES.has(rawType)
+    ? rawType
+    : typeForResolution(resolution);
   const createdAt = toIsoDate(item.createdAt || new Date().toISOString());
   const status = normalizeAfterSalesStatus(item.status, type);
+  const id = String(item.id || randomUUID());
+  const rmaNumber = String(item.rmaNumber || "").trim() || generateRmaNumber(createdAt, id.replace(/-/g, ""));
   const timeline = Array.isArray(item.timeline) ? item.timeline : [];
   const normalizedTimeline = timeline
     .map((entry) => buildAfterSalesTimelineEntry(
@@ -114,22 +242,30 @@ function normalizeAfterSalesCase(item = {}) {
       entry && entry.note ? entry.note : "",
       {
         label: entry && entry.label ? entry.label : "",
-        actor: entry && entry.actor ? entry.actor : ""
+        actor: entry && entry.actor ? entry.actor : "",
+        details: entry && entry.details && typeof entry.details === "object" ? entry.details : null
       }
     ))
     .sort((left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime());
 
   if (!normalizedTimeline.length) {
     normalizedTimeline.push(buildAfterSalesTimelineEntry(status, createdAt, item.note, {
-      actor: item.requestedBy || "customer"
+      actor: item.requestedBy || "customer",
+      details: {
+        rmaNumber,
+        resolution,
+        refundDestination: normalizeRefundDestination(item.refundDestination, "wallet")
+      }
     }));
   }
 
   return {
-    id: String(item.id || randomUUID()),
+    id,
+    rmaNumber,
     orderId: String(item.orderId || "").trim(),
     userId: String(item.userId || "").trim(),
     type,
+    resolution,
     reason: normalizeAfterSalesReason(item.reason),
     status,
     requestedBy: String(item.requestedBy || "customer").trim().toLowerCase() || "customer",
@@ -139,12 +275,32 @@ function normalizeAfterSalesCase(item = {}) {
     refundAmount: asMoney(item.refundAmount, 0),
     currency: String(item.currency || "INR").trim().toUpperCase() || "INR",
     paymentMethod: String(item.paymentMethod || "").trim().toLowerCase(),
+    refundDestination: normalizeRefundDestination(item.refundDestination, "wallet"),
+    refundDestinationLabel: REFUND_DESTINATION_LABELS[normalizeRefundDestination(item.refundDestination, "wallet")],
+    resolutionLabel: AFTER_SALES_RESOLUTION_LABELS[resolution],
+    refundStatus: String(item.refundStatus || "").trim().toLowerCase(),
+    refundedAt: item.refundedAt ? toIsoDate(item.refundedAt) : "",
+    refundSettlementId: String(item.refundSettlementId || "").trim(),
+    refundSettlement: item.refundSettlement && typeof item.refundSettlement === "object" ? { ...item.refundSettlement } : null,
+    pickupSlot: normalizePickupSlot(item.pickupSlot),
+    pickupAddress: normalizePickupAddress(item.pickupAddress),
     orderStatusAtRequest: String(item.orderStatusAtRequest || "").trim().toLowerCase(),
     note: String(item.note || "").trim(),
     adminNote: String(item.adminNote || "").trim(),
     resolutionNote: String(item.resolutionNote || "").trim(),
     items: Array.isArray(item.items) ? item.items : [],
     paymentUpdate: item.paymentUpdate && typeof item.paymentUpdate === "object" ? { ...item.paymentUpdate } : null,
+    serialNumber: String(item.serialNumber || "").trim(),
+    serialVerified: item.serialVerified === true,
+    sealIntact: item.sealIntact === true,
+    opened: item.opened === true,
+    tamperSealAccepted: item.tamperSealAccepted === true,
+    restockingFeeRate: asMoney(item.restockingFeeRate, 0),
+    restockingFee: asMoney(item.restockingFee, 0),
+    refundMethod: String(item.refundMethod || "").trim(),
+    refundMethodLabel: String(item.refundMethodLabel || "").trim(),
+    warehouseQcStatus: String(item.warehouseQcStatus || "").trim(),
+    duplicateClaimKey: String(item.duplicateClaimKey || "").trim(),
     createdAt,
     updatedAt: toIsoDate(item.updatedAt || createdAt),
     timeline: normalizedTimeline
@@ -234,14 +390,33 @@ function createAfterSalesCase(db, order, input = {}) {
     };
   }
 
-  const type = normalizeAfterSalesType(input.type);
+  const hasExplicitType = input.type !== undefined && input.type !== null && String(input.type).trim() !== "";
+  const resolution = normalizeAfterSalesResolution(
+    input.resolution,
+    hasExplicitType ? input.type : "return"
+  );
+  const type = hasExplicitType ? normalizeAfterSalesType(input.type) : typeForResolution(resolution);
   const reason = normalizeAfterSalesReason(input.reason);
   const createdAt = toIsoDate(input.createdAt || new Date().toISOString());
+  const id = randomUUID();
+  const rmaNumber = generateRmaNumber(createdAt, id.replace(/-/g, ""));
+  const refundDestination = normalizeRefundDestination(input.refundDestination, "wallet");
+  const pickupSlot = normalizePickupSlot(input.pickupSlot);
+  const pickupAddress = normalizePickupAddress(input.pickupAddress);
+  const initialDetails = {
+    rmaNumber,
+    resolution,
+    refundDestination,
+    pickupSlot,
+    pickupAddress
+  };
   const caseItem = normalizeAfterSalesCase({
-    id: randomUUID(),
+    id,
+    rmaNumber,
     orderId: order.id,
     userId: order.userId,
     type,
+    resolution,
     reason,
     status: "requested",
     requestedBy: input.requestedBy || "customer",
@@ -251,6 +426,9 @@ function createAfterSalesCase(db, order, input = {}) {
     refundAmount: input.refundAmount !== undefined ? input.refundAmount : order.total,
     currency: input.currency || "INR",
     paymentMethod: order.paymentMethod,
+    refundDestination,
+    pickupSlot,
+    pickupAddress,
     orderStatusAtRequest: order.status,
     note: input.note || "",
     adminNote: input.adminNote || "",
@@ -259,7 +437,13 @@ function createAfterSalesCase(db, order, input = {}) {
     updatedAt: createdAt,
     timeline: [
       buildAfterSalesTimelineEntry("requested", createdAt, input.note, {
-        actor: input.requestedBy || "customer"
+        actor: input.requestedBy || "customer",
+        details: initialDetails
+      }),
+      buildAfterSalesTimelineEntry("requested", createdAt, `RMA ${rmaNumber} issued for ${AFTER_SALES_RESOLUTION_LABELS[resolution] || resolution} (${REFUND_DESTINATION_LABELS[refundDestination] || refundDestination}).`, {
+        actor: "system",
+        label: "RMA issued",
+        details: initialDetails
       })
     ]
   });
@@ -291,6 +475,14 @@ function updateAfterSalesCase(caseItem, input = {}) {
   const nextRefundAmount = input.refundAmount !== undefined
     ? asMoney(input.refundAmount, normalizedCase.refundAmount)
     : normalizedCase.refundAmount;
+  const nextResolution = input.resolution !== undefined
+    ? normalizeAfterSalesResolution(input.resolution, normalizedCase.type)
+    : normalizedCase.resolution;
+  const nextRefundDestination = input.refundDestination !== undefined
+    ? normalizeRefundDestination(input.refundDestination, normalizedCase.refundDestination)
+    : normalizedCase.refundDestination;
+  const nextPickupSlot = input.pickupSlot !== undefined ? normalizePickupSlot(input.pickupSlot) : normalizedCase.pickupSlot;
+  const nextPickupAddress = input.pickupAddress !== undefined ? normalizePickupAddress(input.pickupAddress) : normalizedCase.pickupAddress;
   const actor = String(input.actor || "admin").trim() || "admin";
   const eventNoteParts = [];
   if (String(input.note || "").trim()) {
@@ -299,8 +491,26 @@ function updateAfterSalesCase(caseItem, input = {}) {
   if (input.resolutionNote !== undefined && nextResolutionNote) {
     eventNoteParts.push(`Resolution: ${nextResolutionNote}`);
   }
+  if (input.paymentUpdate && input.paymentUpdate.message) {
+    eventNoteParts.push(String(input.paymentUpdate.message).trim());
+  }
+  const details = {
+    rmaNumber: normalizedCase.rmaNumber,
+    resolution: nextResolution,
+    refundDestination: nextRefundDestination,
+    refundAmount: nextRefundAmount
+  };
+  if (input.paymentUpdate && typeof input.paymentUpdate === "object") {
+    details.settlementId = String(input.paymentUpdate.settlementId || "").trim();
+    details.paymentStatus = String(input.paymentUpdate.status || "").trim();
+  }
 
   normalizedCase.status = nextStatus;
+  normalizedCase.resolution = nextResolution;
+  normalizedCase.refundDestination = nextRefundDestination;
+  normalizedCase.refundDestinationLabel = REFUND_DESTINATION_LABELS[nextRefundDestination];
+  normalizedCase.pickupSlot = nextPickupSlot;
+  normalizedCase.pickupAddress = nextPickupAddress;
   normalizedCase.adminNote = nextAdminNote;
   normalizedCase.resolutionNote = nextResolutionNote;
   normalizedCase.refundAmount = nextRefundAmount;
@@ -308,12 +518,25 @@ function updateAfterSalesCase(caseItem, input = {}) {
   normalizedCase.paymentUpdate = input.paymentUpdate && typeof input.paymentUpdate === "object"
     ? { ...input.paymentUpdate }
     : normalizedCase.paymentUpdate;
+  if (input.refundStatus !== undefined) {
+    normalizedCase.refundStatus = String(input.refundStatus || "").trim().toLowerCase();
+  }
+  if (input.refundedAt !== undefined) {
+    normalizedCase.refundedAt = input.refundedAt ? toIsoDate(input.refundedAt) : "";
+  }
+  if (input.refundSettlementId !== undefined) {
+    normalizedCase.refundSettlementId = String(input.refundSettlementId || "").trim();
+  }
+  if (input.refundSettlement && typeof input.refundSettlement === "object") {
+    normalizedCase.refundSettlement = { ...input.refundSettlement };
+  }
   normalizedCase.timeline.push(buildAfterSalesTimelineEntry(nextStatus, updatedAt, eventNoteParts.join(" "), {
-    actor
+    actor,
+    details
   }));
   normalizedCase.timeline = normalizedCase.timeline
     .sort((left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime())
-    .slice(-30);
+    .slice(-50);
 
   Object.assign(caseItem, normalizedCase);
   return {
@@ -354,18 +577,29 @@ function buildAfterSalesSummary(cases = []) {
 
 module.exports = {
   AFTER_SALES_REASON_LABELS,
+  AFTER_SALES_RESOLUTIONS,
+  AFTER_SALES_RESOLUTION_LABELS,
   AFTER_SALES_STATUS_LABELS,
+  AFTER_SALES_TYPES,
+  REFUND_DESTINATIONS,
+  REFUND_DESTINATION_LABELS,
   buildAfterSalesSummary,
   buildAfterSalesTimelineEntry,
   canCustomerRequestAfterSalesForOrder,
   createAfterSalesCase,
   ensureAfterSalesCollections,
+  generateRmaNumber,
   getAfterSalesStatusesForType,
   getOpenAfterSalesCaseForOrder,
   isFinalAfterSalesStatus,
   normalizeAfterSalesCase,
   normalizeAfterSalesReason,
+  normalizeAfterSalesResolution,
   normalizeAfterSalesStatus,
   normalizeAfterSalesType,
+  normalizePickupAddress,
+  normalizePickupSlot,
+  normalizeRefundDestination,
+  typeForResolution,
   updateAfterSalesCase
 };

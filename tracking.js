@@ -585,15 +585,19 @@
       }
     }
 
-    // 9. Return Center sync & banner
+    // 9. Return Center sync & banner (Phase 108: RMA number + live case status)
     const returnBannerEl = document.getElementById('trackingReturnBanner');
     const returnBannerLink = document.getElementById('trackingReturnBannerLink');
     const returnBtn = document.getElementById('trackingReturnBtn');
+    const afterSalesCases = Array.isArray(order.afterSalesCases) ? order.afterSalesCases : [];
+    const latestReturnCase = afterSalesCases.length
+      ? [...afterSalesCases].sort((left, right) => new Date(right.updatedAt || right.createdAt || 0).getTime() - new Date(left.updatedAt || left.createdAt || 0).getTime())[0]
+      : null;
     const isReturnInitiated = Boolean(
       order.returnInitiated ||
       String(order.status || '').toLowerCase() === 'return_initiated' ||
       String(order.status || '').toLowerCase() === 'pickup_scheduled' ||
-      (Array.isArray(order.afterSalesCases) && order.afterSalesCases.some(c => (c.type === 'return' || c.type === 'exchange') && !c.final))
+      latestReturnCase
     );
 
     if (returnBtn) {
@@ -604,6 +608,16 @@
     if (returnBannerEl) {
       if (isReturnInitiated) {
         returnBannerEl.style.display = 'flex';
+        const bannerTextEl = returnBannerEl.querySelector('span');
+        if (bannerTextEl) {
+          const rmaPart = latestReturnCase && latestReturnCase.rmaNumber
+            ? ` · ${getI18nText('p108_rma_label', 'RMA Number')}: ${escapeHtml(latestReturnCase.rmaNumber)}`
+            : '';
+          const statusPart = latestReturnCase && (latestReturnCase.statusLabel || latestReturnCase.status)
+            ? ` · ${escapeHtml(latestReturnCase.statusLabel || latestReturnCase.status)}`
+            : '';
+          bannerTextEl.innerHTML = `<strong data-i18n="return_initiated_badge">${escapeHtml(getI18nText('return_initiated_badge', 'Return Initiated'))}</strong>: ${escapeHtml(getI18nText('p108_tracking_banner', 'Doorstep pickup scheduled with ElectroMart Logistics.'))}${rmaPart}${statusPart}`;
+        }
         if (returnBannerLink) {
           returnBannerLink.href = `returns.html?orderId=${encodeURIComponent(order.id)}`;
         }

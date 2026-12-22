@@ -1883,8 +1883,35 @@ function updatePayBalanceDisplay() {
   }
 }
 
+async function refreshAuthoritativeWalletBalance() {
+  const session = readSession();
+  if (!session || !session.token) {
+    return;
+  }
+  if (typeof fetch !== "function") {
+    return;
+  }
+  try {
+    const response = await fetch(`${API_BASE_URL}/gift-cards/balance`, {
+      headers: { Authorization: `Bearer ${session.token}` },
+      cache: "no-store"
+    });
+    const data = await response.json().catch(() => ({}));
+    const balance = Number(data.balance);
+    if (response.ok && Number.isFinite(balance) && balance >= 0) {
+      const rounded = Math.round(balance * 100) / 100;
+      localStorage.setItem(PAY_BALANCE_KEY, String(rounded));
+      updatePayBalanceDisplay();
+      window.dispatchEvent(new Event("electromart_pay_balance_updated"));
+    }
+  } catch (_) {
+    // Offline fallback: keep the locally cached wallet balance.
+  }
+}
+
 function setupPayBalanceHandlers() {
   updatePayBalanceDisplay();
+  refreshAuthoritativeWalletBalance();
 
   window.addEventListener("storage", (e) => {
     if (e.key === PAY_BALANCE_KEY) {
@@ -1893,6 +1920,18 @@ function setupPayBalanceHandlers() {
   });
   window.addEventListener("electromart_pay_balance_updated", () => {
     updatePayBalanceDisplay();
+  });
+  window.addEventListener("electromart_return_updated", () => {
+    refreshAuthoritativeWalletBalance();
+    if (typeof loadCoinsBalance === "function") {
+      loadCoinsBalance();
+    }
+  });
+  window.addEventListener("electromart_refund_settled", () => {
+    refreshAuthoritativeWalletBalance();
+    if (typeof loadCoinsBalance === "function") {
+      loadCoinsBalance();
+    }
   });
 
   const quickAddBtns = document.querySelectorAll(".quick-add-btn");

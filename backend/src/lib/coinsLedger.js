@@ -18,6 +18,7 @@
 
 const { randomUUID } = require("crypto");
 
+const AFTER_SALES_REFUND_REASON = "after_sales_refund";
 const COINS_LEDGER_COLLECTION = "coinsLedger";
 const COINS_EARN_RATE = 0.02;
 const COINS_EARN_PERCENT = 2;
@@ -102,6 +103,7 @@ function publicCoinEntry(entry) {
     delta: toFiniteNumber(entry.delta, 0),
     orderId: String(entry.orderId || ""),
     reason: String(entry.reason || ""),
+    ...(entry.caseId ? { caseId: String(entry.caseId) } : {}),
     orderTotal: entry.orderTotal === undefined ? undefined : roundMoney(entry.orderTotal),
     createdAt: String(entry.createdAt || "")
   };
@@ -220,6 +222,7 @@ function appendCoinEntry(db, entry) {
     delta: toFiniteNumber(entry.delta, 0),
     reason: String(entry.reason || ""),
     idempotencyKey: String(entry.idempotencyKey || ""),
+    ...(entry.caseId ? { caseId: String(entry.caseId) } : {}),
     createdAt: toIsoDate(entry.createdAt),
     ...(entry.orderTotal !== undefined ? { orderTotal: roundMoney(entry.orderTotal) } : {})
   };
@@ -429,7 +432,81 @@ function refundCoinsForCancelledOrder(db, order, options = {}) {
   };
 }
 
+/**
+ * Phase 108 - Idempotent after-sales refund settlement into ElectroMart Coins.
+ * 1 Coin = Rs 1, so the refund amount is floored to whole Coins. The ledger row
+ * is keyed by the after-sales case id (and the order id) so retries or a second
+ * case for the same order can never double-credit the account.
+ */
+function creditCoinsForAfterSalesRefund(db, params = {}) {
+  const userId = normalizeUserId(params.userId);
+  const orderId = normalizeOrderId(params.orderId);
+  const caseId = String(params.caseId || "").trim();
+  if (!userId || !orderId || !caseId) {
+    return {
+      ok: false,
+      status: 400,
+      message: "ElectroMart Coins refund requires a valid case, order and account."
+    };
+  }
+
+  const rawAmount = toFiniteNumber(params.amount, 0);
+  const coins = Math.max(0, Math.floor(rawAmount));
+  if (!Number.isFinite(rawAmount) || coins <= 0) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Refund amount is too small to credit ElectroMart Coins."
+    };
+  }
+
+  const idempotencyKey = `coins:after_sales_refund:${caseId}`;
+  const existing = ensureCoinsCollections(db).find((entry) =>
+    entry
+    && (
+      String(entry.idempotencyKey || "") === idempotencyKey
+      || (
+        String(entry.reason || "") === AFTER_SALES_REFUND_REASON
+        && normalizeOrderId(entry.orderId) === orderId
+      )
+    )
+  );
+  if (existing) {
+    return {
+      ok: true,
+      credited: false,
+      duplicate: true,
+      coins: Math.abs(toFiniteNumber(existing.coins, 0)),
+      existingCoins: Math.abs(toFiniteNumber(existing.coins, 0)),
+      entry: existing,
+      balance: getCoinsBalance(db, userId)
+    };
+  }
+
+  const entry = appendCoinEntry(db, {
+    userId,
+    orderId,
+    caseId,
+    type: "refund",
+    coins,
+    delta: coins,
+    reason: AFTER_SALES_REFUND_REASON,
+    idempotencyKey,
+    createdAt: params.at
+  });
+
+  return {
+    ok: true,
+    credited: true,
+    duplicate: false,
+    coins,
+    entry,
+    balance: getCoinsBalance(db, userId)
+  };
+}
+
 module.exports = {
+  AFTER_SALES_REFUND_REASON,
   COINS_EARN_PERCENT,
   COINS_EARN_RATE,
   COINS_INR_PER_COIN,
@@ -442,6 +519,7 @@ module.exports = {
   calculateCoinsDiscount,
   calculateEarnedCoins,
   calculateMaxRedeemableCoins,
+  creditCoinsForAfterSalesRefund,
   creditCoinsForDeliveredOrder,
   ensureCoinsCollections,
   getCoinsBalance,

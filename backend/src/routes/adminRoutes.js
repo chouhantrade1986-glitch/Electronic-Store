@@ -71,16 +71,21 @@ const {
 } = require("../lib/phoneVerificationAutomationSettings");
 const { startPhoneVerificationAutomationScheduler } = require("../lib/phoneVerificationAutomationScheduler");
 const {
+  AFTER_SALES_RESOLUTION_LABELS,
+  REFUND_DESTINATION_LABELS,
   buildAfterSalesSummary,
   createAfterSalesCase,
   ensureAfterSalesCollections,
   getAfterSalesStatusesForType,
   isFinalAfterSalesStatus,
   normalizeAfterSalesCase,
+  normalizeAfterSalesResolution,
   normalizeAfterSalesStatus,
   normalizeAfterSalesType,
+  normalizeRefundDestination,
   updateAfterSalesCase
 } = require("../lib/afterSalesCases");
+const { settleAfterSalesRefund } = require("../lib/refundSettlement");
 const {
   appendAdminAuditEntry,
   ensureAdminAuditTrailCollection,
@@ -643,39 +648,45 @@ router.get("/orders", (req, res) => {
   });
 });
 
-router.get("/after-sales", (req, res) => {
+router.get("/after-sales", requireAdminTwoFactorSession, (req, res) => {
   const db = readDb();
   ensureAfterSalesCollections(db);
   const query = String(req.query.search || "").trim().toLowerCase();
   const type = normalizeAfterSalesType(req.query.type || "");
   const status = String(req.query.status || "all").trim().toLowerCase();
   const typeFilter = String(req.query.type || "all").trim().toLowerCase();
+  const destinationFilter = String(req.query.refundDestination || "all").trim().toLowerCase();
   const items = db.afterSalesCases
     .map((item) => enrichAfterSalesCase(db, item))
     .filter((item) => {
       const typeMatch = typeFilter === "all" || item.type === type;
       const statusMatch = status === "all" || item.status === status;
+      const destinationMatch = destinationFilter === "all" || item.refundDestination === destinationFilter;
       const haystack = [
         item.id,
+        item.rmaNumber,
         item.orderId,
         item.customerName,
         item.customerEmail,
         item.reason,
+        item.resolution,
+        item.refundDestination,
         item.status
       ].join(" ").toLowerCase();
       const queryMatch = !query || haystack.includes(query);
-      return typeMatch && statusMatch && queryMatch;
+      return typeMatch && statusMatch && destinationMatch && queryMatch;
     })
     .sort((left, right) => new Date(right.updatedAt || right.createdAt || 0).getTime() - new Date(left.updatedAt || left.createdAt || 0).getTime());
 
   return res.json({
+    ok: true,
     count: items.length,
     summary: buildAfterSalesSummary(db.afterSalesCases),
     cases: items
   });
 });
 
-router.post("/after-sales", piiEncryption, (req, res) => {
+router.post("/after-sales", requireAdminTwoFactorSession, piiEncryption, (req, res) => {
   const db = readDb();
   ensureAfterSalesCollections(db);
   const orderId = String(req.body && req.body.orderId ? req.body.orderId : "").trim();
@@ -691,10 +702,26 @@ router.post("/after-sales", piiEncryption, (req, res) => {
     return res.status(409).json({ message: "Cancelled orders cannot open a new after-sales case." });
   }
 
+  const requestedType = req.body && req.body.type;
+  const requestedResolution = req.body && req.body.resolution;
+  const hasExplicitResolution = requestedResolution !== undefined && requestedResolution !== null && String(requestedResolution).trim() !== "";
+  const resolution = hasExplicitResolution
+    ? normalizeAfterSalesResolution(requestedResolution, requestedType || "return")
+    : normalizeAfterSalesResolution(undefined, requestedType || "return");
+  const refundDestination = normalizeRefundDestination(
+    req.body && (req.body.refundDestination || req.body.refundMethod),
+    "wallet"
+  );
   const user = Array.isArray(db.users) ? db.users.find((item) => item.id === order.userId) : null;
   const result = createAfterSalesCase(db, order, {
-    type: req.body && req.body.type,
+    type: requestedType,
+    resolution,
     reason: req.body && req.body.reason,
+    refundDestination,
+    pickupSlot: req.body && req.body.pickupSlot,
+    pickupAddress: req.body && req.body.pickupAddress !== undefined && req.body.pickupAddress !== null
+      ? req.body.pickupAddress
+      : (order.shippingAddress || null),
     requestedBy: req.body && req.body.requestedBy ? req.body.requestedBy : "admin",
     customerName: user && user.name ? user.name : "",
     customerEmail: user && user.email ? user.email : "",
@@ -719,7 +746,10 @@ router.post("/after-sales", piiEncryption, (req, res) => {
     caseId: result.caseItem && result.caseItem.id ? result.caseItem.id : "",
     summary: `Opened ${String(result.caseItem && result.caseItem.type ? result.caseItem.type : "after-sales")} case for order ${orderId}.`,
     details: {
+      rmaNumber: result.caseItem && result.caseItem.rmaNumber ? result.caseItem.rmaNumber : "",
       type: result.caseItem && result.caseItem.type ? result.caseItem.type : "",
+      resolution: result.caseItem && result.caseItem.resolution ? result.caseItem.resolution : "",
+      refundDestination: result.caseItem && result.caseItem.refundDestination ? result.caseItem.refundDestination : "",
       reason: result.caseItem && result.caseItem.reason ? result.caseItem.reason : "",
       requestedBy: req.body && req.body.requestedBy ? req.body.requestedBy : "admin",
       refundAmount: req.body && req.body.refundAmount !== undefined ? Number(req.body.refundAmount) : Number(order.total || 0)
@@ -728,12 +758,13 @@ router.post("/after-sales", piiEncryption, (req, res) => {
   persistAdminMutation(db, ["afterSalesCases", "adminAuditTrail"]);
   return res.status(result.status || 201).json({
     message: "After-sales case created successfully.",
+    rmaNumber: result.caseItem.rmaNumber,
     caseItem: enrichAfterSalesCase(db, result.caseItem),
     summary: buildAfterSalesSummary(db.afterSalesCases)
   });
 });
 
-router.patch("/after-sales/:id", piiEncryption, async (req, res) => {
+router.patch("/after-sales/:id", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
   const requestedStatus = String(req.body && req.body.status ? req.body.status : "").trim().toLowerCase();
   const requestedTypeRaw = String(req.body && req.body.type ? req.body.type : "").trim().toLowerCase();
 
@@ -745,7 +776,7 @@ router.patch("/after-sales/:id", piiEncryption, async (req, res) => {
     const committed = await withWriteLock(async () => {
       const currentDb = readDb();
       ensureAfterSalesCollections(currentDb);
-      const caseItem = currentDb.afterSalesCases.find((item) => item.id === req.params.id);
+      let caseItem = currentDb.afterSalesCases.find((item) => item.id === req.params.id);
       if (!caseItem) {
         throw createHttpError(404, "After-sales case not found.");
       }
@@ -759,64 +790,63 @@ router.patch("/after-sales/:id", piiEncryption, async (req, res) => {
 
       const nextType = requestedTypeRaw ? normalizeAfterSalesType(requestedTypeRaw) : caseItem.type;
       const nextStatus = normalizeAfterSalesStatus(requestedStatus, nextType);
+      let settlement = null;
       let paymentUpdate = null;
 
       if (nextStatus === "refund_pending" || nextStatus === "refunded") {
-        const latestPayment = getLatestPaymentForOrder(currentDb, order.id);
-        if (!latestPayment) {
-          throw createHttpError(409, "No payment record found for this order.");
-        }
-        if (latestPayment.provider === "razorpay" && latestPayment.status === "captured" && !isRazorpayEnabled()) {
-          throw createHttpError(503, "Razorpay refund is not configured on this backend.");
-        }
-
-        let refundGatewayResult = null;
-        if (latestPayment.provider === "razorpay" && latestPayment.status === "captured" && isRazorpayEnabled()) {
-          const gatewayPaymentId = String(latestPayment && latestPayment.metadata && latestPayment.metadata.gatewayPaymentId ? latestPayment.metadata.gatewayPaymentId : "").trim();
-          if (!gatewayPaymentId) {
-            throw createHttpError(409, "Gateway payment reference missing for refund.");
-          }
-          try {
-            const gatewayRefund = await createRazorpayRefund(gatewayPaymentId, {
-              amount: req.body && req.body.refundAmount !== undefined ? req.body.refundAmount : (latestPayment.amountCaptured || latestPayment.amount),
-              notes: {
-                internalOrderId: String(order.id || "").slice(0, 40),
-                afterSalesCaseId: String(caseItem.id || "").slice(0, 40)
-              }
-            });
-            refundGatewayResult = mapRazorpayRefundEntity(gatewayRefund);
-          } catch (error) {
-            throw createHttpError(error.status || 502, error.message || "Unable to initiate gateway refund.");
-          }
-        }
-
-        paymentUpdate = refundPayment(currentDb, latestPayment, order, {
-          at: new Date().toISOString(),
-          gatewayResult: refundGatewayResult
+        const destination = normalizeRefundDestination(
+          req.body && req.body.refundDestination !== undefined
+            ? req.body.refundDestination
+            : caseItem.refundDestination,
+          caseItem.refundDestination || "wallet"
+        );
+        settlement = await settleAfterSalesRefund(currentDb, {
+          caseItem,
+          order,
+          amount: req.body && req.body.refundAmount !== undefined ? req.body.refundAmount : caseItem.refundAmount,
+          destination,
+          at: new Date().toISOString()
         });
-        if (!paymentUpdate.ok) {
-          throw createHttpError(paymentUpdate.status || 409, paymentUpdate.message || "Unable to process refund for this case.");
+        if (!settlement.ok) {
+          throw createHttpError(settlement.status || 409, settlement.message || "Unable to process refund for this case.");
         }
+        paymentUpdate = settlement.paymentUpdate || null;
+        caseItem = currentDb.afterSalesCases.find((item) => item.id === req.params.id) || caseItem;
       }
 
+      const effectiveStatus = settlement
+        ? (settlement.refunded ? "refunded" : "refund_pending")
+        : nextStatus;
       const result = updateAfterSalesCase(caseItem, {
-        status: paymentUpdate
-          ? (paymentUpdate.payment && paymentUpdate.payment.status === "refunded" ? "refunded" : "refund_pending")
-          : nextStatus,
+        status: effectiveStatus,
+        resolution: req.body && req.body.resolution,
+        refundDestination: req.body && req.body.refundDestination,
+        pickupSlot: req.body && req.body.pickupSlot,
+        pickupAddress: req.body && req.body.pickupAddress,
         adminNote: req.body && req.body.adminNote,
         resolutionNote: req.body && req.body.resolutionNote,
         refundAmount: req.body && req.body.refundAmount,
         actor: req.user && req.user.email ? req.user.email : "admin",
         note: req.body && req.body.note,
-        paymentUpdate: paymentUpdate
+        paymentUpdate: settlement
           ? {
-            paymentId: paymentUpdate.payment ? paymentUpdate.payment.id : "",
-            status: paymentUpdate.payment ? paymentUpdate.payment.status : "",
-            message: paymentUpdate.message || "",
-            refunded: paymentUpdate.refunded === true,
-            amountRefunded: paymentUpdate.payment ? Number(paymentUpdate.payment.amountRefunded || 0) : 0
+            paymentId: paymentUpdate && paymentUpdate.payment
+              ? paymentUpdate.payment.id
+              : (settlement.settlement && settlement.settlement.paymentId) || "",
+            settlementId: settlement.settlementId,
+            destination: settlement.destination,
+            status: settlement.refunded ? "refunded" : "refund_pending",
+            message: settlement.message || "",
+            refunded: settlement.refunded === true,
+            amountRefunded: settlement.amount
           }
-          : null
+          : null,
+        refundStatus: settlement ? settlement.status : undefined,
+        refundedAt: settlement && settlement.refunded
+          ? ((settlement.settlement && settlement.settlement.settledAt) || settlement.at)
+          : undefined,
+        refundSettlementId: settlement ? settlement.settlementId : undefined,
+        refundSettlement: settlement ? settlement.settlement : undefined
       });
 
       if (!result.ok) {
@@ -833,31 +863,44 @@ router.patch("/after-sales/:id", piiEncryption, async (req, res) => {
         caseId: caseItem.id,
         summary: `Moved ${caseItem.type} case ${caseItem.id.slice(0, 8)} from ${previousStatus || "unknown"} to ${caseItem.status}.`,
         details: {
+          rmaNumber: caseItem.rmaNumber,
           previousStatus,
           status: caseItem.status,
           previousType,
           type: caseItem.type,
+          resolution: caseItem.resolution,
+          refundDestination: caseItem.refundDestination,
           adminNote: req.body && req.body.adminNote ? req.body.adminNote : "",
           resolutionNote: req.body && req.body.resolutionNote ? req.body.resolutionNote : ""
         }
       });
-      if (paymentUpdate) {
+      if (settlement) {
+        const auditPaymentId = paymentUpdate && paymentUpdate.payment
+          ? paymentUpdate.payment.id
+          : (settlement.settlement && settlement.settlement.paymentId) || "";
         recordAdminAudit(currentDb, req, {
           category: "refund",
           actionKey: "after_sales_refund_updated",
           actionLabel: "Refund updated from after-sales case",
           entityType: "payment",
-          entityId: paymentUpdate.payment && paymentUpdate.payment.id ? paymentUpdate.payment.id : "",
+          entityId: auditPaymentId || settlement.settlementId,
           orderId: order.id,
-          paymentId: paymentUpdate.payment && paymentUpdate.payment.id ? paymentUpdate.payment.id : "",
+          paymentId: auditPaymentId,
           caseId: caseItem.id,
-          summary: `Refund ${paymentUpdate.payment && paymentUpdate.payment.status ? paymentUpdate.payment.status : "updated"} for order ${order.id}.`,
+          summary: `Refund ${settlement.status} via ${settlement.destination} (${settlement.settlementId}) for order ${order.id}.`,
           details: {
             caseType: caseItem.type,
             caseStatus: caseItem.status,
-            refundAmount: paymentUpdate.payment ? Number(paymentUpdate.payment.amountRefunded || paymentUpdate.payment.amount || 0) : 0,
-            paymentStatus: paymentUpdate.payment && paymentUpdate.payment.status ? paymentUpdate.payment.status : "",
-            refunded: paymentUpdate.refunded === true
+            refundAmount: settlement.amount,
+            refundDestination: settlement.destination,
+            refundDestinationLabel: REFUND_DESTINATION_LABELS[settlement.destination] || settlement.destination,
+            resolutionLabel: AFTER_SALES_RESOLUTION_LABELS[caseItem.resolution] || caseItem.resolution,
+            settlementId: settlement.settlementId,
+            refundStatus: settlement.status,
+            duplicate: settlement.duplicate === true,
+            gatewayRefundId: settlement.settlement && settlement.settlement.gatewayRefundId ? settlement.settlement.gatewayRefundId : "",
+            paymentStatus: paymentUpdate && paymentUpdate.payment ? paymentUpdate.payment.status : settlement.status,
+            refunded: settlement.refunded === true
           }
         });
       }
@@ -870,7 +913,8 @@ router.patch("/after-sales/:id", piiEncryption, async (req, res) => {
         "users",
         "giftCards",
         "giftCardRedemptions",
-        "paymentSourceReservations"
+        "paymentSourceReservations",
+        "coinsLedger"
       ]);
       return {
         status: 200,
@@ -878,6 +922,8 @@ router.patch("/after-sales/:id", piiEncryption, async (req, res) => {
           message: "After-sales case updated successfully.",
           caseItem: enrichAfterSalesCase(currentDb, caseItem),
           paymentUpdate,
+          refundSettlement: settlement ? settlement.settlement : null,
+          settlementId: settlement ? settlement.settlementId : "",
           summary: buildAfterSalesSummary(currentDb.afterSalesCases)
         }
       };

@@ -61,6 +61,12 @@
       </div>
     </div>
 
+    <!-- Existing RMA / Returns History (loaded from /api/after-sales/my) -->
+    <section class="returns-card" id="returnsHistorySection" style="display: none;">
+      <h2 class="returns-card-title" data-i18n="p108_existing_heading">Your Returns &amp; RMA Cases</h2>
+      <div id="returnsHistoryList"></div>
+    </section>
+
     <!-- Empty State (Shown when no eligible order found) -->
     <div class="returns-empty-state" id="returnsEmptyState" style="display: none;">
       <svg class="returns-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -305,6 +311,31 @@
           </div>
         </div>
 
+        <!-- Phase 108: Server-verified return OTP, serial/IMEI and tamper seal declaration -->
+        <div class="returns-form-group" id="returnOtpSection">
+          <label class="returns-label" data-i18n="p108_otp_heading">Return Verification (OTP &amp; Serial)</label>
+          <label class="returns-label" for="returnSerialInput" data-i18n="p108_serial_label">Open-Box Serial Number / IMEI</label>
+          <input type="text" class="returns-textarea" id="returnSerialInput" autocomplete="off" placeholder="Enter the serial number printed on the product and invoice" data-i18n="p108_serial_placeholder" style="min-height: 42px;" />
+          <label class="returns-option-card" for="returnSealIntact" style="margin-top: 10px; padding: 12px 14px;">
+            <input type="checkbox" id="returnSealIntact" checked />
+            <div class="returns-option-content">
+              <div class="returns-option-title" data-i18n="p108_seal_intact">The tamper-evident box seal was intact when I opened it.</div>
+            </div>
+          </label>
+          <label class="returns-option-card" for="returnTamperSealAccepted" style="margin-top: 8px; padding: 12px 14px;">
+            <input type="checkbox" id="returnTamperSealAccepted" />
+            <div class="returns-option-content">
+              <div class="returns-option-title" data-i18n="p108_tamper_declaration">I confirm the serial number, IMEI and tamper seal match my delivered order.</div>
+            </div>
+          </label>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px;">
+            <button type="button" class="returns-btn-secondary" id="sendReturnOtpBtn" data-i18n="p108_send_otp">Send Return OTP</button>
+            <span id="returnOtpStatus" style="font-size: 13px; color: #565959;" role="status" aria-live="polite"></span>
+          </div>
+          <label class="returns-label" for="returnOtpInput" data-i18n="p108_otp_label" style="margin-top: 10px;">6-digit Return OTP</label>
+          <input type="text" class="returns-textarea" id="returnOtpInput" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Enter 6-digit OTP" data-i18n="p108_otp_placeholder" style="min-height: 42px;" />
+        </div>
+
         <!-- Doorstep Preparation Checklist -->
         <div class="returns-checklist-card">
           <div class="returns-checklist-title">
@@ -390,6 +421,8 @@
               </tr>
             </tbody>
           </table>
+
+          <div id="slipRmaTimeline" style="margin-top: 12px;"></div>
 
           <p style="font-size:12px; color:#565959; margin: 0; text-align: center;" data-i18n="slip_notice">
             Please show this digital slip or barcode to the pickup agent upon arrival.

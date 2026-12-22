@@ -735,5 +735,6 @@ module.exports = {
   isOrderPaymentCleared,
   normalizePaymentMethod,
   normalizePaymentRecord,
-  refundPayment
+  refundPayment,
+  updateOrderPaymentState
 };

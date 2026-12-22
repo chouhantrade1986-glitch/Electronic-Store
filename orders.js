@@ -138,9 +138,14 @@ function normalizeAfterSalesCaseView(item) {
 
   return {
     id: String(source.id || "").trim(),
+    rmaNumber: String(source.rmaNumber || "").trim(),
     orderId: String(source.orderId || "").trim(),
     type: String(source.type || "return").trim().toLowerCase(),
     typeLabel: String(source.typeLabel || AFTER_SALES_TYPE_LABELS[source.type] || formatStatus(source.type || "return")).trim(),
+    resolution: String(source.resolution || "").trim().toLowerCase(),
+    resolutionLabel: String(source.resolutionLabel || "").trim(),
+    refundDestination: String(source.refundDestination || "").trim().toLowerCase(),
+    refundDestinationLabel: String(source.refundDestinationLabel || "").trim(),
     reason: String(source.reason || "other").trim().toLowerCase(),
     reasonLabel: String(source.reasonLabel || AFTER_SALES_REASON_LABELS[source.reason] || formatStatus(source.reason || "other")).trim(),
     status: String(source.status || "requested").trim().toLowerCase(),
@@ -149,6 +154,9 @@ function normalizeAfterSalesCaseView(item) {
     adminNote: String(source.adminNote || "").trim(),
     resolutionNote: String(source.resolutionNote || "").trim(),
     refundAmount: Number(source.refundAmount || 0),
+    pickupSlot: source.pickupSlot || "",
+    pickupAddress: source.pickupAddress && typeof source.pickupAddress === "object" ? source.pickupAddress : null,
+    statusOptions: Array.isArray(source.statusOptions) ? source.statusOptions : [],
     createdAt: String(source.createdAt || "").trim(),
     updatedAt: String(source.updatedAt || source.createdAt || "").trim(),
     timeline,
@@ -646,6 +654,14 @@ function buildAfterSalesOutcomeText(result = {}) {
     const typeLabel = String(caseItem.typeLabel || formatStatus(caseItem.type || "request")).trim();
     const statusLabel = String(caseItem.statusLabel || formatStatus(caseItem.status || "requested")).trim();
     details.push(`${typeLabel} request status: ${statusLabel}`);
+    const rmaNumber = String((result && result.rmaNumber) || caseItem.rmaNumber || "").trim();
+    if (rmaNumber) {
+      details.push(`RMA: ${rmaNumber}`);
+    }
+    const destinationLabel = String(caseItem.refundDestinationLabel || "").trim();
+    if (destinationLabel) {
+      details.push(`Refund destination: ${destinationLabel}`);
+    }
     const refundAmount = Number(caseItem.refundAmount || 0);
     if (Number.isFinite(refundAmount) && refundAmount > 0) {
       details.push(`Requested amount: ${money(refundAmount)}`);
@@ -1083,11 +1099,20 @@ async function submitAfterSalesRequest(orderId, form) {
       type: String(formData.get("type") || "return").trim().toLowerCase(),
       reason: String(formData.get("reason") || "other").trim().toLowerCase(),
       note: String(formData.get("note") || "").trim(),
+      refundDestination: String(formData.get("refundDestination") || "wallet").trim().toLowerCase(),
       refundAmount: Number(formData.get("refundAmount") || order.total || 0),
       serialNumber: String(formData.get("serialNumber") || "").trim(),
       tamperSealAccepted: String(formData.get("tamperSealAccepted") || "") === "true",
       sealIntact: String(formData.get("sealIntact") || "") === "true"
     };
+    const requestedType = payload.type;
+    payload.resolution = requestedType === "exchange"
+      ? "replacement"
+      : (requestedType === "refund" ? "refund" : "return");
+    payload.opened = !payload.sealIntact;
+    if (order.shippingAddress) {
+      payload.pickupAddress = order.shippingAddress;
+    }
 
     // Phase 71: every return, refund or replacement needs a verified 6-digit
     // OTP plus the Open-Box serial / IMEI and the tamper-evident seal
@@ -1923,8 +1948,10 @@ function afterSalesPanel(order) {
           </div>
           <div class="after-sales-case-meta">
             <span>Case ID: <strong>${escapeHtml(String(caseItem.id || "").slice(0, 8).toUpperCase())}</strong></span>
+            ${caseItem.rmaNumber ? `<span>RMA: <strong>${escapeHtml(caseItem.rmaNumber)}</strong></span>` : ""}
             <span>Requested: <strong>${escapeHtml(formatDateTime(caseItem.createdAt))}</strong></span>
             <span>Refund amount: <strong>${escapeHtml(money(caseItem.refundAmount || order.total))}</strong></span>
+            ${(caseItem.resolutionLabel || caseItem.refundDestinationLabel) ? `<span>Resolution: <strong>${escapeHtml([caseItem.resolutionLabel, caseItem.refundDestinationLabel].filter(Boolean).join(" · "))}</strong></span>` : ""}
           </div>
           <p class="after-sales-case-update">Latest update: ${escapeHtml(latestAfterSalesCopy(caseItem))}</p>
           <p class="after-sales-next-step"><strong>Next step:</strong> ${escapeHtml(afterSalesNextStepCopy(caseItem))}</p>
@@ -1960,6 +1987,14 @@ function afterSalesPanel(order) {
               <option value="no_longer_needed">No longer needed</option>
               <option value="size_issue">Size or fit issue</option>
               <option value="other">Other</option>
+            </select>
+          </label>
+          <label>
+            <span>Refund destination</span>
+            <select name="refundDestination">
+              <option value="wallet">ElectroMart Pay Wallet (Instant)</option>
+              <option value="coins">ElectroMart Coins (1 Coin = ₹1)</option>
+              <option value="original">Original payment method</option>
             </select>
           </label>
           <label>
@@ -2180,6 +2215,7 @@ function orderCard(order) {
     ? `
       <div class="after-sales-summary">
         <span class="badge ${escapeHtml(latestAfterSales.status)}">${escapeHtml(latestAfterSales.typeLabel)}: ${escapeHtml(latestAfterSales.statusLabel)}</span>
+        ${latestAfterSales.rmaNumber ? `<span><strong>RMA:</strong> ${escapeHtml(latestAfterSales.rmaNumber)}</span>` : ""}
         <span>${escapeHtml(latestAfterSales.reasonLabel)}</span>
         <span>${escapeHtml(latestAfterSalesCopy(latestAfterSales))}</span>
       </div>

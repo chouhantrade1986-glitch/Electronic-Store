@@ -114,6 +114,17 @@ const LOCK_BYPASS_RULES = [
   {
     method: "PATCH",
     pattern: /^\/api\/corporate\/registry\/[^/]+\/items\/?$/i
+  },
+  {
+    // Phase 108: customer after-sales submission and admin refund settlement
+    // take the write lock inside their handlers, so the global lock must not
+    // be held twice or the request deadlocks.
+    method: "POST",
+    pattern: /^\/api\/orders\/[^/]+\/after-sales\/?$/i
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/api\/admin\/after-sales\/[^/]+\/?$/i
   }
 ];
 

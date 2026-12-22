@@ -1,7 +1,9 @@
 /**
  * ElectroMart - Returns & Replacements Center (returns.js)
- * Phase 25: 4-Stage Return Wizard, State Validation, Replacement vs Refund Logic,
- * Cross-page Sync (orders.html & tracking.html), Digital Return Slip with SVG Barcode.
+ * Phase 25 + Phase 108: 4-Stage Return Wizard, State Validation,
+ * Replacement vs Refund Logic, Server-Verified OTP / Serial / Tamper Seal,
+ * RMA Timeline, Cross-Page Sync (orders.html & tracking.html) and
+ * Digital Return Slip with SVG Barcode.
  * 100% Brand Safe: Pure ElectroMart Branding Only.
  */
 
@@ -53,8 +55,14 @@
       if (window.TRANSLATIONS && window.TRANSLATIONS[lang] && window.TRANSLATIONS[lang][key]) {
         return window.TRANSLATIONS[lang][key];
       }
+      if (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[lang] && window.EM_TRANSLATIONS[lang][key]) {
+        return window.EM_TRANSLATIONS[lang][key];
+      }
       if (window.TRANSLATIONS && window.TRANSLATIONS.en && window.TRANSLATIONS.en[key]) {
         return window.TRANSLATIONS.en[key];
+      }
+      if (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS.en && window.EM_TRANSLATIONS.en[key]) {
+        return window.EM_TRANSLATIONS.en[key];
       }
     }
     return fallback || key;
@@ -123,6 +131,44 @@
     }
   }
 
+  function getAuthToken() {
+    const session = readSession();
+    return session && session.token ? String(session.token) : '';
+  }
+
+  async function apiRequest(path, options = {}) {
+    const token = getAuthToken();
+    const headers = { Accept: 'application/json' };
+    if (options.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      method: options.method || 'GET',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      cache: 'no-store'
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(data.message || `Request failed (${response.status})`);
+      error.status = response.status;
+      error.code = data.code || '';
+      error.payload = data;
+      throw error;
+    }
+    return data;
+  }
+
+  function formatDateLabel(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
   // --- STATE ---
   let currentOrder = null;
   let currentItem = null;
@@ -140,6 +186,13 @@
     phone: '+91 98765 43210'
   };
   let uploadedPhotos = [];
+  let otpChallengeId = '';
+  let otpPreview = '';
+  let otpDestinationMasked = '';
+  let otpSerialNumbers = [];
+  let existingCases = [];
+  let isSubmitting = false;
+  let listenersAttached = false;
 
   // --- TOAST NOTIFICATION ---
   function showToast(message, type = 'success') {
@@ -173,28 +226,29 @@
     const offlineList = loadOfflineOrders();
 
     if (orderId) {
-      // 1. Check offline orders
-      const matched = offlineList.find((o) => String(o.id) === String(orderId));
-      if (matched) return matched;
-
-      // 2. Fetch from backend API if authenticated
+      // 1. Fetch authoritative order from the backend API if authenticated
       const session = readSession();
       if (session && session.token) {
         try {
           const res = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(orderId)}`, {
-            headers: { Authorization: `Bearer ${session.token}` }
+            headers: { Authorization: `Bearer ${session.token}` },
+            cache: 'no-store'
           });
           if (res.ok) {
             const data = await res.json();
             if (data && data.id) return data;
           }
         } catch (e) {
-          // ignore network failure
+          // ignore network failure and fall back to local cache
         }
       }
+
+      // 2. Check offline orders
+      const matched = offlineList.find((o) => String(o.id) === String(orderId));
+      if (matched) return matched;
     }
 
-    // 3. Fallback: Find most recent delivered order
+    // 3. Fallback: Find most recent delivered offline order
     if (offlineList.length > 0) {
       const deliveredOrders = offlineList.filter((o) => String(o.status || '').toLowerCase() === 'delivered');
       if (deliveredOrders.length > 0) {
@@ -329,6 +383,10 @@
   // --- POPULATE ORDER DETAILS ---
   function populateOrderDetails(order) {
     currentOrder = order;
+    otpChallengeId = '';
+    otpPreview = '';
+    otpDestinationMasked = '';
+    otpSerialNumbers = [];
 
     // Pick first item or order info
     const items = Array.isArray(order.items) && order.items.length > 0 ? order.items : [];
@@ -358,7 +416,7 @@
       orderIdEl.textContent = order.idLabel || order.id || 'EM-ORD-000000';
     }
     if (orderDateEl) {
-      orderDateEl.textContent = `Ordered: ${order.date || 'Recent'}`;
+      orderDateEl.textContent = `Ordered: ${order.date || formatDateLabel(order.createdAt) || 'Recent'}`;
     }
     if (priceEl) {
       priceEl.textContent = money(currentItem.price || order.total || 0);
@@ -369,7 +427,7 @@
       if (typeof order.shippingAddress === 'string') {
         pickupAddress.addressLine = order.shippingAddress;
       } else if (typeof order.shippingAddress === 'object') {
-        pickupAddress.fullName = order.shippingAddress.fullName || pickupAddress.fullName;
+        pickupAddress.fullName = order.shippingAddress.fullName || order.shippingAddress.name || pickupAddress.fullName;
         pickupAddress.addressLine = order.shippingAddress.addressLine || order.shippingAddress.address || pickupAddress.addressLine;
         pickupAddress.city = order.shippingAddress.city || pickupAddress.city;
         pickupAddress.state = order.shippingAddress.state || pickupAddress.state;
@@ -402,9 +460,9 @@
     }
 
     selectedDate = selectEl.value;
-    selectEl.addEventListener('change', (e) => {
+    selectEl.onchange = (e) => {
       selectedDate = e.target.value;
-    });
+    };
   }
 
   // --- UPDATE PICKUP ADDRESS DISPLAY ---
@@ -418,148 +476,305 @@
     `;
   }
 
+  // --- PHASE 108: SERVER-VERIFIED RETURN OTP ---
+  async function requestReturnOtp() {
+    if (!currentOrder) {
+      showToast(getI18nText('p108_submit_failed', 'Unable to submit your return request.'), 'error');
+      return;
+    }
+    const token = getAuthToken();
+    if (!token) {
+      showToast(getI18nText('p108_login_required', 'Please sign in to verify and submit your return.'), 'error');
+      return;
+    }
+
+    const button = document.getElementById('sendReturnOtpBtn');
+    const statusEl = document.getElementById('returnOtpStatus');
+    const originalLabel = getI18nText('p108_send_otp', 'Send Return OTP');
+    if (button) {
+      button.disabled = true;
+      button.textContent = getI18nText('p108_otp_sending', 'Sending OTP...');
+    }
+    if (statusEl) {
+      statusEl.textContent = getI18nText('p108_otp_sending', 'Sending OTP...');
+    }
+
+    try {
+      const data = await apiRequest(`/orders/${encodeURIComponent(currentOrder.id)}/return/otp`, {
+        method: 'POST',
+        body: { channel: 'whatsapp' }
+      });
+      otpChallengeId = String(data.challengeId || '');
+      otpPreview = String(data.otpPreview || '');
+      otpDestinationMasked = String(data.destinationMasked || '');
+      otpSerialNumbers = Array.isArray(data.serialNumbers)
+        ? data.serialNumbers
+          .map((entry) => {
+            if (typeof entry === 'string') return entry;
+            if (entry && typeof entry === 'object') return String(entry.serialNumber || entry.imei || '');
+            return '';
+          })
+          .filter(Boolean)
+        : [];
+
+      const serialInput = document.getElementById('returnSerialInput');
+      if (serialInput && !serialInput.value.trim() && otpSerialNumbers.length === 1) {
+        serialInput.value = otpSerialNumbers[0];
+      }
+
+      const parts = [];
+      parts.push(`${getI18nText('p108_otp_sent', 'OTP sent to')} ${otpDestinationMasked || '...'}`);
+      if (otpPreview) {
+        parts.push(`${getI18nText('p108_demo_code', 'Demo code')}: ${otpPreview}`);
+      }
+      if (otpSerialNumbers.length) {
+        parts.push(`${getI18nText('p108_serial_hint', 'Serial')}: ${otpSerialNumbers.join(', ')}`);
+      }
+      if (statusEl) {
+        statusEl.textContent = parts.join(' | ');
+      }
+      showToast(getI18nText('p108_otp_sent_toast', 'Return OTP sent successfully.'), 'success');
+    } catch (error) {
+      otpChallengeId = '';
+      otpPreview = '';
+      otpSerialNumbers = [];
+      if (statusEl) {
+        statusEl.textContent = error.message || getI18nText('p108_submit_failed', 'Unable to submit your return request.');
+      }
+      showToast(error.message || getI18nText('p108_submit_failed', 'Unable to submit your return request.'), 'error');
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = originalLabel;
+      }
+    }
+  }
+
+  function mapResolutionPayload() {
+    if (selectedResolution === 'replacement') {
+      return { type: 'exchange', resolution: 'replacement', refundDestination: 'wallet' };
+    }
+    if (selectedResolution === 'refund_wallet') {
+      return { type: 'refund', resolution: 'refund', refundDestination: 'wallet' };
+    }
+    return { type: 'refund', resolution: 'refund', refundDestination: 'original' };
+  }
+
+  function buildRecordFromCase(caseItem, order) {
+    const sourceCase = caseItem && typeof caseItem === 'object' ? caseItem : {};
+    const sourceOrder = order && typeof order === 'object' ? order : (currentOrder || {});
+    const orderItems = Array.isArray(sourceOrder.items) && sourceOrder.items.length ? sourceOrder.items : [];
+    const caseItems = Array.isArray(sourceCase.items) ? sourceCase.items : [];
+    const firstCaseItem = caseItems[0] || orderItems[0] || {};
+    const productTitle = firstCaseItem.title || firstCaseItem.name || sourceOrder.product || 'ElectroMart Item';
+    const productPrice = Number(
+      sourceCase.refundAmount !== undefined
+        ? sourceCase.refundAmount
+        : (firstCaseItem.price || sourceOrder.total || 0)
+    ) || 0;
+    const pickupSlot = sourceCase.pickupSlot && typeof sourceCase.pickupSlot === 'object'
+      ? sourceCase.pickupSlot
+      : { date: '', slot: '', label: String(sourceCase.pickupSlot || '') };
+    const serverAddress = sourceCase.pickupAddress && typeof sourceCase.pickupAddress === 'object'
+      ? sourceCase.pickupAddress
+      : pickupAddress;
+    const resolutionBase = sourceCase.resolutionLabel || getResolutionLabel(
+      sourceCase.resolution === 'replacement'
+        ? 'replacement'
+        : (sourceCase.refundDestination === 'original' ? 'refund_original' : 'refund_wallet')
+    );
+    const resolutionLabel = sourceCase.refundDestinationLabel
+      ? `${resolutionBase} · ${sourceCase.refundDestinationLabel}`
+      : resolutionBase;
+
+    return {
+      id: String(sourceCase.rmaNumber || sourceCase.id || '').trim(),
+      caseId: String(sourceCase.id || '').trim(),
+      rmaNumber: String(sourceCase.rmaNumber || '').trim(),
+      orderId: String(sourceCase.orderId || sourceOrder.id || '').trim(),
+      productTitle,
+      productPrice,
+      reasonLabel: sourceCase.reasonLabel || getReasonLabel(sourceCase.reason),
+      resolutionLabel,
+      pickupDate: pickupSlot.date || '',
+      pickupSlotLabel: pickupSlot.label || pickupSlot.slot || '',
+      pickupAddress: {
+        fullName: serverAddress.fullName || serverAddress.name || pickupAddress.fullName,
+        addressLine: serverAddress.addressLine || serverAddress.address || pickupAddress.addressLine,
+        city: serverAddress.city || pickupAddress.city,
+        state: serverAddress.state || pickupAddress.state,
+        pincode: serverAddress.pincode || serverAddress.pinCode || pickupAddress.pincode,
+        phone: serverAddress.phone || serverAddress.mobile || pickupAddress.phone
+      },
+      status: sourceCase.status || 'requested',
+      statusLabel: sourceCase.statusLabel || '',
+      timeline: Array.isArray(sourceCase.timeline) ? sourceCase.timeline : [],
+      createdAt: sourceCase.createdAt || ''
+    };
+  }
+
   // --- SUBMIT RETURN REQUEST ---
-  function submitReturnRequest() {
+  async function submitReturnRequest() {
+    if (isSubmitting) return;
     if (!currentOrder || !selectedReason) {
       showToast('Please select a return reason first.', 'error');
       return;
     }
+    if (!getAuthToken()) {
+      showToast(getI18nText('p108_login_required', 'Please sign in to verify and submit your return.'), 'error');
+      return;
+    }
 
-    const returnId = `EM-RET-${Math.floor(100000 + Math.random() * 900000)}`;
-    const returnItemTitle = currentItem?.title || currentItem?.name || currentOrder.product || 'ElectroMart Item';
-    const returnItemPrice = Number(currentItem?.price || currentOrder.total || 0);
-    const comments = document.getElementById('step1Comments')?.value || '';
+    const otpInput = document.getElementById('returnOtpInput');
+    const serialInput = document.getElementById('returnSerialInput');
+    const sealIntactInput = document.getElementById('returnSealIntact');
+    const tamperInput = document.getElementById('returnTamperSealAccepted');
+    const otpCode = String(otpInput ? otpInput.value : '').trim();
+    const serialNumber = String(serialInput ? serialInput.value : '').trim();
+    const sealIntact = Boolean(sealIntactInput && sealIntactInput.checked);
+    const tamperSealAccepted = Boolean(tamperInput && tamperInput.checked);
+    const statusEl = document.getElementById('returnOtpStatus');
 
-    // 1. Build Return Record
-    const returnRecord = {
-      id: returnId,
-      orderId: currentOrder.id,
-      productId: currentItem?.id || currentOrder.productId || '',
-      productTitle: returnItemTitle,
-      productImage: currentItem?.image || currentOrder.image || '',
-      productPrice: returnItemPrice,
-      reason: selectedReason,
-      reasonLabel: getReasonLabel(selectedReason),
-      comments: comments,
-      resolution: selectedResolution,
-      resolutionLabel: getResolutionLabel(selectedResolution),
-      pickupDate: selectedDate,
-      pickupSlot: selectedSlot,
-      pickupSlotLabel: selectedSlot === 'morning' ? 'Morning (9:00 AM - 1:00 PM)' : 'Afternoon (2:00 PM - 6:00 PM)',
-      pickupAddress: { ...pickupAddress },
-      status: 'pickup_scheduled',
-      statusLabel: 'Pickup scheduled',
-      createdAt: new Date().toISOString()
-    };
+    if (!otpChallengeId) {
+      const message = getI18nText('p108_otp_required', 'Tap Send Return OTP and enter the 6-digit code first.');
+      if (statusEl) statusEl.textContent = message;
+      showToast(message, 'error');
+      return;
+    }
+    if (!/^\d{6}$/.test(otpCode)) {
+      const message = getI18nText('p108_otp_invalid', 'Enter the 6-digit return OTP.');
+      if (statusEl) statusEl.textContent = message;
+      showToast(message, 'error');
+      return;
+    }
+    if (!serialNumber) {
+      const message = getI18nText('p108_serial_required', 'Enter the Open-Box serial number or IMEI.');
+      if (statusEl) statusEl.textContent = message;
+      showToast(message, 'error');
+      return;
+    }
+    if (!tamperSealAccepted) {
+      const message = getI18nText('p108_tamper_required', 'Confirm the tamper seal declaration to continue.');
+      if (statusEl) statusEl.textContent = message;
+      showToast(message, 'error');
+      return;
+    }
 
-    // Save to electromart_returns_v1
-    const allReturns = loadReturns();
-    allReturns.unshift(returnRecord);
-    saveReturns(allReturns);
+    const submitBtn = document.getElementById('step3SubmitBtn');
+    const originalSubmitLabel = submitBtn ? submitBtn.textContent : '';
+    isSubmitting = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = getI18nText('p108_submitting', 'Submitting return request...');
+    }
 
-    // 2. Resolution Branching
-    if (selectedResolution === 'replacement') {
-      // Create new replacement order at ₹0 additional charge!
-      const replacementOrderId = `EM-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
-      const replacementOrder = {
-        id: replacementOrderId,
-        idLabel: replacementOrderId,
-        product: `[Replacement] ${returnItemTitle}`,
-        productId: currentItem?.id || currentOrder.productId || '',
-        image: currentItem?.image || currentOrder.image || '',
-        total: 0,
-        subtotal: 0,
-        shipping: 0,
-        status: 'processing',
-        paymentStatus: 'paid',
-        paymentMethod: 'Replacement (Zero Cost)',
-        date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
-        createdAt: new Date().toISOString(),
-        isReplacement: true,
-        originalOrderId: currentOrder.id,
-        tracking: {
-          carrier: 'ElectroMart Logistics Express',
-          trackingId: `EM-EXP-${Math.floor(1000000 + Math.random() * 9000000)}`,
-          eta: 'Arriving in 2-3 business days'
-        }
+    try {
+      const mapping = mapResolutionPayload();
+      const comments = document.getElementById('step1Comments')?.value || '';
+      const slotLabel = selectedSlot === 'morning'
+        ? 'Morning (9:00 AM - 1:00 PM)'
+        : 'Afternoon (2:00 PM - 6:00 PM)';
+      const payload = {
+        type: mapping.type,
+        resolution: mapping.resolution,
+        refundDestination: mapping.refundDestination,
+        reason: selectedReason,
+        note: comments,
+        serialNumber,
+        sealIntact,
+        opened: !sealIntact,
+        tamperSealAccepted,
+        pickupSlot: {
+          date: selectedDate || '',
+          slot: selectedSlot,
+          label: `${selectedDate || ''}${selectedDate ? ' ' : ''}${slotLabel}`.trim()
+        },
+        pickupAddress: { ...pickupAddress },
+        returnOtpChallengeId: otpChallengeId,
+        returnOtpCode: otpCode,
+        otpChannel: 'whatsapp',
+        refundAmount: Number(currentItem?.price || currentOrder.total || 0)
       };
 
-      const offlineOrders = loadOfflineOrders();
-      offlineOrders.unshift(replacementOrder);
-      saveOfflineOrders(offlineOrders);
+      const result = await apiRequest(`/orders/${encodeURIComponent(currentOrder.id)}/after-sales`, {
+        method: 'POST',
+        body: payload
+      });
 
-      showToast(getI18nText('replacement_order_toast', 'Replacement order created at ₹0 additional charge!'), 'success');
-    } else if (selectedResolution === 'refund_wallet') {
-      // Instant wallet credit hook
-      const currentWallet = loadWalletBalance();
-      const nextWallet = currentWallet + returnItemPrice;
-      saveWalletBalance(nextWallet);
+      const caseItem = result && result.caseItem && typeof result.caseItem === 'object'
+        ? result.caseItem
+        : {};
+      if (result && result.rmaNumber && !caseItem.rmaNumber) {
+        caseItem.rmaNumber = result.rmaNumber;
+      }
+      const returnRecord = buildRecordFromCase(caseItem, currentOrder);
+      if (!returnRecord.statusLabel) {
+        returnRecord.statusLabel = caseItem.statusLabel || 'Requested';
+      }
+      if (!returnRecord.pickupDate) {
+        returnRecord.pickupDate = selectedDate || '';
+      }
+      if (!returnRecord.pickupSlotLabel) {
+        returnRecord.pickupSlotLabel = slotLabel;
+      }
 
-      // Record wallet transaction
-      try {
-        const rawTx = localStorage.getItem(WALLET_TRANSACTIONS_KEY);
-        const txList = rawTx ? JSON.parse(rawTx) : [];
-        txList.unshift({
-          id: `WTX-${Date.now()}`,
-          title: `Return Refund for ${returnId}`,
-          amount: returnItemPrice,
-          type: 'credit',
-          date: new Date().toISOString()
-        });
-        localStorage.setItem(WALLET_TRANSACTIONS_KEY, JSON.stringify(txList));
-      } catch (e) {
-        // ignore
+      // Keep a local cache for offline/cross-page display, but never fabricate refunds.
+      const allReturns = loadReturns().filter((entry) => String(entry.id) !== String(returnRecord.id));
+      allReturns.unshift(returnRecord);
+      saveReturns(allReturns);
+
+      // Cross-page sync: update local offline order cache if present.
+      const offlineList = loadOfflineOrders();
+      const orderIdx = offlineList.findIndex((o) => String(o.id) === String(currentOrder.id));
+      if (orderIdx !== -1) {
+        offlineList[orderIdx].status = 'return_initiated';
+        offlineList[orderIdx].returnInitiated = true;
+        offlineList[orderIdx].returnId = returnRecord.id;
+        if (!Array.isArray(offlineList[orderIdx].afterSalesCases)) {
+          offlineList[orderIdx].afterSalesCases = [];
+        }
+        offlineList[orderIdx].afterSalesCases = offlineList[orderIdx].afterSalesCases
+          .filter((entry) => String(entry && entry.id) !== String(caseItem.id));
+        offlineList[orderIdx].afterSalesCases.unshift(caseItem);
+        saveOfflineOrders(offlineList);
       }
 
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('electromart_pay_balance_updated', {
-          detail: { balance: nextWallet, credited: returnItemPrice }
+        window.dispatchEvent(new CustomEvent('electromart_return_updated', {
+          detail: {
+            returnId: returnRecord.id,
+            rmaNumber: returnRecord.rmaNumber,
+            caseId: caseItem.id || '',
+            orderId: currentOrder.id,
+            resolution: selectedResolution,
+            refundDestination: mapping.refundDestination,
+            caseItem
+          }
         }));
       }
 
-      showToast(getI18nText('refund_credited_toast', `Refund of ${money(returnItemPrice)} credited to ElectroMart Pay Wallet!`), 'success');
-    }
+      populateReturnSlip(returnRecord);
+      goToStep(4);
 
-    // 3. Cross-Page Sync: Update original order status to 'return_initiated' / 'pickup_scheduled'
-    const offlineList = loadOfflineOrders();
-    const orderIdx = offlineList.findIndex((o) => String(o.id) === String(currentOrder.id));
-    if (orderIdx !== -1) {
-      offlineList[orderIdx].status = 'return_initiated';
-      offlineList[orderIdx].returnInitiated = true;
-      offlineList[orderIdx].returnId = returnId;
+      const successBase = getI18nText('p108_submit_success', 'Return request submitted. Your RMA number is');
+      const rmaLabel = returnRecord.rmaNumber || returnRecord.id;
+      showToast(`${successBase} ${rmaLabel}`, 'success');
 
-      // Add to afterSalesCases
-      if (!Array.isArray(offlineList[orderIdx].afterSalesCases)) {
-        offlineList[orderIdx].afterSalesCases = [];
+      // Refresh RMA history from the backend without blocking the slip.
+      loadExistingCases().catch(() => {});
+    } catch (error) {
+      const message = error && error.message
+        ? error.message
+        : getI18nText('p108_submit_failed', 'Unable to submit your return request.');
+      if (statusEl) statusEl.textContent = message;
+      showToast(message, 'error');
+    } finally {
+      isSubmitting = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalSubmitLabel || getI18nText('btn_submit_return', 'Confirm & Submit Return Request');
       }
-      offlineList[orderIdx].afterSalesCases.unshift({
-        id: returnId,
-        type: selectedResolution === 'replacement' ? 'exchange' : 'return',
-        typeLabel: selectedResolution === 'replacement' ? 'Replacement' : 'Return',
-        status: 'pickup_scheduled',
-        statusLabel: 'Pickup scheduled',
-        reason: selectedReason,
-        reasonLabel: getReasonLabel(selectedReason),
-        refundAmount: selectedResolution === 'replacement' ? 0 : returnItemPrice,
-        createdAt: new Date().toISOString(),
-        final: false
-      });
-
-      saveOfflineOrders(offlineList);
     }
-
-    // Dispatch global custom event for live cross-tab/cross-page sync
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('electromart_return_updated', {
-        detail: { returnId, orderId: currentOrder.id, resolution: selectedResolution }
-      }));
-    }
-
-    // 4. Populate Step 4 (Digital Return Slip)
-    populateReturnSlip(returnRecord);
-
-    // 5. Navigate to Step 4
-    goToStep(4);
   }
 
   // --- POPULATE RETURN SLIP ---
@@ -575,27 +790,124 @@
     const barcodeTextEl = document.getElementById('returnBarcodeText');
     const barcodeSvgEl = document.getElementById('returnBarcodeSvg');
     const trackReturnBtn = document.getElementById('trackReturnOrderBtn');
+    const badgeStatusEl = document.getElementById('slipBadgeStatus');
+    const timelineEl = document.getElementById('slipRmaTimeline');
 
-    if (confIdEl) confIdEl.textContent = record.id;
-    if (slipReturnIdEl) slipReturnIdEl.textContent = record.id;
-    if (slipOrderIdEl) slipOrderIdEl.textContent = record.orderId;
-    if (slipItemTitleEl) slipItemTitleEl.textContent = `${record.productTitle} (${money(record.productPrice)})`;
-    if (slipReturnReasonEl) slipReturnReasonEl.textContent = record.reasonLabel;
-    if (slipResolutionEl) slipResolutionEl.textContent = record.resolutionLabel;
-    if (slipPickupSlotEl) slipPickupSlotEl.textContent = `${record.pickupDate} (${record.pickupSlotLabel})`;
-    if (slipPickupAddressEl) {
-      const a = record.pickupAddress;
-      slipPickupAddressEl.textContent = `${a.fullName}, ${a.addressLine}, ${a.city}, ${a.state} ${a.pincode} (Ph: ${a.phone})`;
+    const displayId = record.rmaNumber || record.id || '';
+    if (confIdEl) confIdEl.textContent = displayId;
+    if (slipReturnIdEl) slipReturnIdEl.textContent = displayId;
+    if (slipOrderIdEl) slipOrderIdEl.textContent = record.orderId || '';
+    if (slipItemTitleEl) slipItemTitleEl.textContent = `${record.productTitle || 'ElectroMart Item'} (${money(record.productPrice || 0)})`;
+    if (slipReturnReasonEl) slipReturnReasonEl.textContent = record.reasonLabel || '';
+    if (slipResolutionEl) slipResolutionEl.textContent = record.resolutionLabel || '';
+    if (slipPickupSlotEl) {
+      slipPickupSlotEl.textContent = [record.pickupDate, record.pickupSlotLabel].filter(Boolean).join(' ') || '-';
     }
-    if (barcodeTextEl) barcodeTextEl.textContent = record.id;
-    if (barcodeSvgEl) renderSvgBarcode(barcodeSvgEl, record.id);
+    if (slipPickupAddressEl) {
+      const a = record.pickupAddress || {};
+      slipPickupAddressEl.textContent = [a.fullName, a.addressLine, a.city, a.state, a.pincode]
+        .filter(Boolean)
+        .join(', ') + (a.phone ? ` (Ph: ${a.phone})` : '');
+    }
+    if (barcodeTextEl) barcodeTextEl.textContent = displayId;
+    if (barcodeSvgEl) renderSvgBarcode(barcodeSvgEl, displayId);
+    if (badgeStatusEl && record.statusLabel) badgeStatusEl.textContent = record.statusLabel;
     if (trackReturnBtn) {
-      trackReturnBtn.href = `tracking.html?orderId=${encodeURIComponent(record.orderId)}`;
+      trackReturnBtn.href = `tracking.html?orderId=${encodeURIComponent(record.orderId || '')}`;
+    }
+    if (timelineEl) {
+      const timeline = Array.isArray(record.timeline) ? record.timeline : [];
+      if (!timeline.length) {
+        timelineEl.innerHTML = '';
+      } else {
+        timelineEl.innerHTML = `
+          <div style="font-size: 12px; font-weight: 700; color: #0f172a; margin-bottom: 6px;">${escapeHtml(getI18nText('p108_timeline_label', 'Case Timeline'))}</div>
+          <ol style="margin: 0; padding-left: 18px; font-size: 12px; color: #565959; display: grid; gap: 4px;">
+            ${timeline.map((entry) => `
+              <li>
+                <strong style="color: #0f172a;">${escapeHtml(entry && entry.label ? entry.label : (entry && entry.status) || 'Update')}</strong>
+                ${entry && entry.createdAt ? ` · ${escapeHtml(formatDateLabel(entry.createdAt))}` : ''}
+                ${entry && entry.note ? ` — ${escapeHtml(entry.note)}` : ''}
+              </li>
+            `).join('')}
+          </ol>
+        `;
+      }
+    }
+  }
+
+  // --- PHASE 108: RMA HISTORY ---
+  function renderExistingCases(cases) {
+    const section = document.getElementById('returnsHistorySection');
+    const list = document.getElementById('returnsHistoryList');
+    if (!section || !list) return;
+    if (!Array.isArray(cases) || cases.length === 0) {
+      section.style.display = 'none';
+      list.innerHTML = '';
+      return;
+    }
+
+    section.style.display = 'block';
+    list.innerHTML = cases.map((item) => {
+      const timeline = Array.isArray(item.timeline) ? item.timeline : [];
+      const timelineMarkup = timeline.length
+        ? timeline.map((entry) => `
+            <li>
+              <strong style="color: #0f172a;">${escapeHtml(entry && entry.label ? entry.label : (entry && entry.status) || 'Update')}</strong>
+              ${entry && entry.createdAt ? ` · ${escapeHtml(formatDateLabel(entry.createdAt))}` : ''}
+              ${entry && entry.note ? ` — ${escapeHtml(entry.note)}` : ''}
+            </li>
+          `).join('')
+        : `<li>${escapeHtml(getI18nText('p108_no_timeline', 'No timeline updates yet.'))}</li>`;
+      const resolution = item.resolutionLabel || item.resolution || '';
+      const destination = item.refundDestinationLabel || item.refundDestination || '';
+      return `
+        <article class="returns-history-case" data-case-id="${escapeHtml(item.id || '')}" style="border: 1px solid #d5d9d9; border-radius: 10px; padding: 14px; margin-bottom: 12px; background: #ffffff; overflow-wrap: anywhere;">
+          <div style="display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center;">
+            <div>
+              <div style="font-size: 12px; color: #565959; font-weight: 700;">${escapeHtml(getI18nText('p108_rma_label', 'RMA Number'))}</div>
+              <strong style="font-size: 15px; color: #0f172a;">${escapeHtml(item.rmaNumber || item.id || '')}</strong>
+            </div>
+            <span class="returns-slip-badge" style="margin: 0;">${escapeHtml(item.statusLabel || item.status || '')}</span>
+          </div>
+          <div style="display: grid; gap: 4px; margin-top: 10px; font-size: 13px; color: #565959;">
+            <div><strong style="color: #0f172a;">${escapeHtml(item.typeLabel || item.type || '')}</strong> · ${escapeHtml(resolution)}${destination ? ` · ${escapeHtml(destination)}` : ''}</div>
+            <div>${escapeHtml(getI18nText('p108_reason_label', 'Reason'))}: ${escapeHtml(item.reasonLabel || item.reason || '')}</div>
+            <div>${escapeHtml(getI18nText('p108_refund_label', 'Refund'))}: ${escapeHtml(money(item.refundAmount || 0))}</div>
+          </div>
+          <div style="margin-top: 10px;">
+            <div style="font-size: 12px; font-weight: 700; color: #0f172a; margin-bottom: 4px;">${escapeHtml(getI18nText('p108_timeline_label', 'Case Timeline'))}</div>
+            <ol style="margin: 0; padding-left: 18px; font-size: 12px; color: #565959; display: grid; gap: 4px;">${timelineMarkup}</ol>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  async function loadExistingCases() {
+    const token = getAuthToken();
+    if (!token) {
+      renderExistingCases([]);
+      return [];
+    }
+    try {
+      const orderId = getOrderIdFromUrl();
+      const query = orderId ? `?orderId=${encodeURIComponent(orderId)}` : '';
+      const data = await apiRequest(`/after-sales/my${query}`, { method: 'GET' });
+      existingCases = Array.isArray(data.cases) ? data.cases : [];
+      renderExistingCases(existingCases);
+      return existingCases;
+    } catch (error) {
+      existingCases = [];
+      return [];
     }
   }
 
   // --- ATTACH EVENT LISTENERS ---
   function setupEventListeners() {
+    if (listenersAttached) return;
+    listenersAttached = true;
+
     // Step 1: Return Reason selection validation
     const reasonCards = document.querySelectorAll('#step1ReasonsList .returns-option-card');
     const continueBtn1 = document.getElementById('step1ContinueBtn');
@@ -677,12 +989,22 @@
 
     const backBtn3 = document.getElementById('step3BackBtn');
     const submitBtn3 = document.getElementById('step3SubmitBtn');
+    const sendOtpBtn = document.getElementById('sendReturnOtpBtn');
+    const otpInput = document.getElementById('returnOtpInput');
 
     if (backBtn3) {
       backBtn3.addEventListener('click', () => goToStep(2));
     }
     if (submitBtn3) {
       submitBtn3.addEventListener('click', submitReturnRequest);
+    }
+    if (sendOtpBtn) {
+      sendOtpBtn.addEventListener('click', requestReturnOtp);
+    }
+    if (otpInput) {
+      otpInput.addEventListener('input', () => {
+        otpInput.value = String(otpInput.value || '').replace(/\D/g, '').slice(0, 6);
+      });
     }
 
     // Address Change Modal
@@ -777,6 +1099,8 @@
     const emptyStateEl = document.getElementById('returnsEmptyState');
     const wizardContainerEl = document.getElementById('returnsWizardContainer');
 
+    const cases = await loadExistingCases();
+
     if (!order) {
       if (emptyStateEl) emptyStateEl.style.display = 'block';
       if (wizardContainerEl) wizardContainerEl.style.display = 'none';
@@ -788,6 +1112,19 @@
 
     populateOrderDetails(order);
     setupEventListeners();
+
+    const orderId = String(order.id || '').trim();
+    const existingForOrder = orderId
+      ? cases.find((item) => String(item && item.orderId || '').trim() === orderId)
+      : null;
+
+    if (existingForOrder) {
+      const record = buildRecordFromCase(existingForOrder, order);
+      populateReturnSlip(record);
+      goToStep(4);
+      return;
+    }
+
     goToStep(1);
   }
 
@@ -797,7 +1134,9 @@
       init,
       goToStep,
       resolveOrder,
+      requestReturnOtp,
       submitReturnRequest,
+      loadExistingCases,
       getReasonLabel,
       getResolutionLabel,
       renderSvgBarcode,
@@ -811,7 +1150,11 @@
           selectedDate,
           selectedSlot,
           pickupAddress,
-          uploadedPhotos
+          uploadedPhotos,
+          otpChallengeId,
+          otpPreview,
+          otpSerialNumbers,
+          existingCases
         };
       }
     };

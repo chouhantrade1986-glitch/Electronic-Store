@@ -3633,6 +3633,25 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
     updatePaymentSummary();
   });
 
+  const handleAfterSalesRefundRefresh = () => {
+    const session = readSession();
+    if (session && session.token && apiAvailable) {
+      fetchAuthoritativeWalletBalance(session.token)
+        .catch(() => {})
+        .finally(() => {
+          syncWalletBalanceState();
+          updatePaymentSummary();
+        });
+      fetchAuthoritativeLoyaltyBalance(session.token).catch(() => {});
+      fetchAuthoritativeCoinsBalance(session.token).catch(() => {});
+      return;
+    }
+    syncWalletBalanceState();
+    updatePaymentSummary();
+  };
+  window.addEventListener("electromart_return_updated", handleAfterSalesRefundRefresh);
+  window.addEventListener("electromart_refund_settled", handleAfterSalesRefundRefresh);
+
   window.addEventListener("electromart_prime_updated", () => {
     renderSummary(currentCheckoutRows);
   });

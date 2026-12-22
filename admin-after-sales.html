@@ -44,6 +44,10 @@
         <p>Manage return authorizations, process customer replacements, and issue instant refunds.</p>
       </div>
       <div class="amz-header-actions">
+        <button type="button" class="amz-btn-primary" id="openCreateClaimModalBtn">
+          <span>＋</span>
+          <span>New Case</span>
+        </button>
         <button type="button" class="amz-btn-secondary" id="refreshClaimsBtn">
           <span>🔄</span>
           <span>Refresh Claims</span>
@@ -86,17 +90,26 @@
 
           <select id="claimTypeFilter" aria-label="Filter by Claim Type">
             <option value="all">All Claim Types</option>
-            <option value="Return">Return & Refund</option>
-            <option value="Replacement">Replacement</option>
-            <option value="Warranty">Warranty Support</option>
+            <option value="return">Return</option>
+            <option value="refund">Refund</option>
+            <option value="exchange">Replacement / Exchange</option>
+            <option value="warranty">Warranty Support</option>
           </select>
 
           <select id="claimStatusFilter" aria-label="Filter by Status">
             <option value="all">All Statuses</option>
-            <option value="pending">Pending Review</option>
+            <option value="requested">Requested</option>
             <option value="approved">Approved</option>
+            <option value="pickup_scheduled">Pickup scheduled</option>
+            <option value="in_transit">In transit</option>
+            <option value="received">Received</option>
+            <option value="refund_pending">Refund pending</option>
             <option value="refunded">Refunded</option>
+            <option value="exchange_processing">Exchange processing</option>
+            <option value="exchange_shipped">Exchange shipped</option>
+            <option value="exchange_completed">Exchange completed</option>
             <option value="rejected">Rejected</option>
+            <option value="closed">Closed</option>
           </select>
         </div>
 
@@ -137,13 +150,22 @@
         <div class="amz-form-group">
           <label>Case Details</label>
           <input type="text" id="modalClaimDisplay" readonly style="background: #f7fafa;" />
+          <small id="modalClaimMeta" style="display: block; margin-top: 6px; color: var(--subtle); font-size: 0.78rem;"></small>
         </div>
         <div class="amz-form-group">
-          <label for="modalClaimAction">Resolution Action *</label>
+          <label for="modalClaimAction">Resolution Status *</label>
           <select id="modalClaimAction">
-            <option value="approved">Approve Return & Schedule Pickup</option>
-            <option value="refunded">Issue Full Refund (₹)</option>
-            <option value="rejected">Reject Claim</option>
+            <option value="approved">Approved</option>
+            <option value="refunded">Refunded</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </div>
+        <div class="amz-form-group">
+          <label for="modalClaimRefundDestination">Refund Destination</label>
+          <select id="modalClaimRefundDestination">
+            <option value="wallet">ElectroMart Pay Wallet (Instant)</option>
+            <option value="coins">ElectroMart Coins (1 Coin = ₹1)</option>
+            <option value="original">Original Payment Method</option>
           </select>
         </div>
         <div class="amz-form-group">
@@ -158,6 +180,63 @@
       <div class="amz-modal-footer">
         <button type="button" class="amz-btn-secondary" id="cancelClaimModalBtn">Cancel</button>
         <button type="button" class="amz-btn-primary" id="saveClaimModalBtn">Submit Resolution</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Open New After-Sales Case Modal -->
+  <div class="amz-modal-overlay" id="createClaimModal" hidden>
+    <div class="amz-modal" role="dialog" aria-modal="true" aria-labelledby="createClaimModalTitle">
+      <div class="amz-modal-header">
+        <h3 id="createClaimModalTitle">Open After-Sales Case</h3>
+        <button type="button" class="modal-close-btn" id="closeCreateClaimModalBtn" aria-label="Close">✕</button>
+      </div>
+      <div class="amz-modal-body">
+        <div class="amz-form-group">
+          <label for="newClaimOrderId">Order ID *</label>
+          <input type="text" id="newClaimOrderId" placeholder="e.g. EM-ORD-2026-0001" />
+        </div>
+        <div class="amz-form-group">
+          <label for="newClaimType">Case Type</label>
+          <select id="newClaimType">
+            <option value="return">Return</option>
+            <option value="refund">Refund</option>
+            <option value="exchange">Replacement / Exchange</option>
+          </select>
+        </div>
+        <div class="amz-form-group">
+          <label for="newClaimReason">Reason</label>
+          <select id="newClaimReason">
+            <option value="damaged">Damaged item</option>
+            <option value="defective">Defective item</option>
+            <option value="wrong_item">Wrong item received</option>
+            <option value="missing_parts">Missing parts or accessories</option>
+            <option value="not_as_described">Not as described</option>
+            <option value="no_longer_needed">No longer needed</option>
+            <option value="size_issue">Size or fit issue</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="amz-form-group">
+          <label for="newClaimRefundDestination">Refund Destination</label>
+          <select id="newClaimRefundDestination">
+            <option value="wallet">ElectroMart Pay Wallet (Instant)</option>
+            <option value="coins">ElectroMart Coins (1 Coin = ₹1)</option>
+            <option value="original">Original Payment Method</option>
+          </select>
+        </div>
+        <div class="amz-form-group">
+          <label for="newClaimRefundAmount">Refund Amount (₹)</label>
+          <input type="number" id="newClaimRefundAmount" min="0" />
+        </div>
+        <div class="amz-form-group">
+          <label for="newClaimNotes">Case Note</label>
+          <textarea id="newClaimNotes" rows="3" placeholder="Describe the customer issue and verification details."></textarea>
+        </div>
+      </div>
+      <div class="amz-modal-footer">
+        <button type="button" class="amz-btn-secondary" id="cancelCreateClaimModalBtn">Cancel</button>
+        <button type="button" class="amz-btn-primary" id="saveCreateClaimModalBtn">Create Case</button>
       </div>
     </div>
   </div>

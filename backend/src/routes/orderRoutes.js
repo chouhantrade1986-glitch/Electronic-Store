@@ -63,13 +63,19 @@ const {
 } = require("../lib/pickupRules");
 const {
   AFTER_SALES_REASON_LABELS,
+  AFTER_SALES_RESOLUTION_LABELS,
   AFTER_SALES_STATUS_LABELS,
+  REFUND_DESTINATION_LABELS,
   canCustomerRequestAfterSalesForOrder,
   createAfterSalesCase,
   ensureAfterSalesCollections,
   getAfterSalesStatusesForType,
   isFinalAfterSalesStatus,
-  normalizeAfterSalesCase
+  normalizeAfterSalesCase,
+  normalizeAfterSalesResolution,
+  normalizeAfterSalesType,
+  normalizeRefundDestination,
+  typeForResolution
 } = require("../lib/afterSalesCases");
 const { logError, logInfo } = require("../lib/logger");
 const {
@@ -310,15 +316,18 @@ function formatAfterSalesTypeLabel(type) {
 
 function buildAfterSalesCaseView(caseItem) {
   const normalizedCase = normalizeAfterSalesCase(caseItem);
-  const timeline = Array.isArray(normalizedCase.timeline) ? [...normalizedCase.timeline] : [];
-  const latestUpdate = timeline.length
-    ? [...timeline].sort((left, right) => new Date(right.createdAt || 0).getTime() - new Date(left.createdAt || 0).getTime())[0]
-    : null;
+  const timeline = Array.isArray(normalizedCase.timeline)
+    ? [...normalizedCase.timeline].sort((left, right) => new Date(left.createdAt || 0).getTime() - new Date(right.createdAt || 0).getTime())
+    : [];
+  const latestUpdate = timeline.length ? timeline[timeline.length - 1] : null;
   return {
     ...normalizedCase,
+    timeline,
     typeLabel: formatAfterSalesTypeLabel(normalizedCase.type),
+    resolutionLabel: AFTER_SALES_RESOLUTION_LABELS[normalizedCase.resolution] || formatAfterSalesTypeLabel(normalizedCase.resolution),
     reasonLabel: AFTER_SALES_REASON_LABELS[normalizedCase.reason] || formatAfterSalesTypeLabel(normalizedCase.reason),
     statusLabel: AFTER_SALES_STATUS_LABELS[normalizedCase.status] || formatAfterSalesTypeLabel(normalizedCase.status),
+    refundDestinationLabel: REFUND_DESTINATION_LABELS[normalizedCase.refundDestination] || formatAfterSalesTypeLabel(normalizedCase.refundDestination),
     latestUpdate,
     final: isFinalAfterSalesStatus(normalizedCase.status),
     statusOptions: getAfterSalesStatusesForType(normalizedCase.type)
@@ -1210,8 +1219,26 @@ router.post("/:id/after-sales", requireAuth, piiEncryption, async (req, res) => 
         throw createHttpError(409, "This order is not eligible for a new return, refund, or exchange request.");
       }
 
-      const requestedType = String((req.body && req.body.type) || "return").trim().toLowerCase();
+      const requestedTypeRaw = String((req.body && req.body.type) || "").trim().toLowerCase();
+      const requestedResolutionRaw = req.body && req.body.resolution;
+      const hasExplicitResolution = requestedResolutionRaw !== undefined
+        && requestedResolutionRaw !== null
+        && String(requestedResolutionRaw).trim() !== "";
+      const requestedResolution = hasExplicitResolution
+        ? normalizeAfterSalesResolution(requestedResolutionRaw, requestedTypeRaw || "return")
+        : normalizeAfterSalesResolution(undefined, requestedTypeRaw || "return");
+      const requestedType = hasExplicitResolution
+        ? typeForResolution(requestedResolution)
+        : normalizeAfterSalesType(requestedTypeRaw || "return");
       const requestedReason = String((req.body && req.body.reason) || "other").trim().toLowerCase();
+      const requestedRefundDestination = normalizeRefundDestination(
+        req.body && (req.body.refundDestination || req.body.refundMethod),
+        "wallet"
+      );
+      const requestedPickupSlot = req.body && req.body.pickupSlot !== undefined ? req.body.pickupSlot : "";
+      const requestedPickupAddress = req.body && req.body.pickupAddress !== undefined && req.body.pickupAddress !== null
+        ? req.body.pickupAddress
+        : (order.shippingAddress || null);
       const returnLike = ["return", "refund", "exchange"].includes(requestedType);
       let returnVerdict = null;
 
@@ -1259,7 +1286,11 @@ router.post("/:id/after-sales", requireAuth, piiEncryption, async (req, res) => 
       const user = currentDb.users.find((item) => item.id === order.userId) || null;
       const result = createAfterSalesCase(currentDb, order, {
         type: requestedType,
+        resolution: requestedResolution,
         reason: requestedReason,
+        refundDestination: requestedRefundDestination,
+        pickupSlot: requestedPickupSlot,
+        pickupAddress: requestedPickupAddress,
         requestedBy: req.user.role === "admin" ? "admin" : "customer",
         customerName: user && user.name ? user.name : req.user.name || "",
         customerEmail: user && user.email ? user.email : req.user.email || "",
@@ -1293,14 +1324,16 @@ router.post("/:id/after-sales", requireAuth, piiEncryption, async (req, res) => 
       }
 
       writeDb(currentDb);
+      const caseView = buildAfterSalesCaseView(result.caseItem);
       return {
         status: result.status || 201,
         body: {
           message: returnVerdict
             ? returnVerdict.message
             : "Your after-sales request has been submitted.",
+          rmaNumber: result.caseItem.rmaNumber,
           returnRules: returnVerdict,
-          caseItem: buildAfterSalesCaseView(result.caseItem),
+          caseItem: caseView,
           order: withOrderAfterSales(currentDb, order)
         }
       };

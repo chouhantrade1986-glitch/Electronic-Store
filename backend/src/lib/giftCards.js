@@ -436,6 +436,95 @@ function redeemGiftCard(db, userId, rawClaimCode, at = new Date().toISOString())
   return { ok: true, amount, balance: newBalance };
 }
 
+/**
+ * Phase 108 - Idempotent after-sales refund settlement into the ElectroMart Pay
+ * wallet (`user.walletBalance`). Keyed by the after-sales case id and guarded
+ * per order so retries or a second case can never double-credit the wallet.
+ */
+function creditWalletForAfterSalesRefund(db, params = {}) {
+  ensureGiftCardCollections(db);
+  const caseId = String(params.caseId || "").trim();
+  const orderId = String(params.orderId || "").trim();
+  const userId = String(params.userId || "").trim();
+  const amount = Number(params.amount);
+  const at = String(params.at || new Date().toISOString());
+  if (!caseId || !orderId || !userId) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Wallet refund requires a valid case, order and account."
+    };
+  }
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Refund amount must be greater than zero."
+    };
+  }
+
+  const reservationId = `wallet-refund:${caseId}`;
+  const existing = db.giftCardRedemptions.find((entry) =>
+    entry
+    && (
+      String(entry.reservationId || "") === reservationId
+      || (
+        String(entry.orderId || "") === orderId
+        && String(entry.status || "") === "wallet_refund"
+      )
+    )
+  );
+  if (existing) {
+    return {
+      ok: true,
+      credited: false,
+      duplicate: true,
+      amount: Number(existing.amount || 0),
+      entry: existing,
+      balance: getWalletBalanceForUser(db, userId)
+    };
+  }
+
+  const user = (Array.isArray(db.users) ? db.users : []).find((entry) => String(entry.id || "") === userId);
+  if (!user) {
+    return {
+      ok: false,
+      status: 404,
+      message: "Account not found."
+    };
+  }
+  const currentBalance = Number(user.walletBalance || 0);
+  if (!Number.isFinite(currentBalance) || currentBalance < 0) {
+    throw new Error("The account wallet balance is invalid.");
+  }
+
+  const roundedAmount = Number(amount.toFixed(2));
+  const newBalance = Number((currentBalance + roundedAmount).toFixed(2));
+  const entry = {
+    id: crypto.randomUUID(),
+    reservationId,
+    giftCardId: "",
+    orderId,
+    userId,
+    caseId,
+    amount: roundedAmount,
+    status: "wallet_refund",
+    destination: "wallet",
+    redeemedAt: at
+  };
+  user.walletBalance = newBalance;
+  db.giftCardRedemptions.push(entry);
+
+  return {
+    ok: true,
+    credited: true,
+    duplicate: false,
+    amount: roundedAmount,
+    entry,
+    balance: newBalance
+  };
+}
+
 function getWalletBalanceForUser(db, userId) {
   const user = (Array.isArray(db && db.users) ? db.users : []).find((entry) => String(entry.id || "") === String(userId || ""));
   return user ? Number(user.walletBalance || 0) : 0;
@@ -445,6 +534,7 @@ module.exports = {
   CLAIM_CODE_PATTERN,
   MAX_GIFT_CARD_AMOUNT,
   MAX_GIFT_CARD_REDEMPTION_AMOUNT,
+  creditWalletForAfterSalesRefund,
   ensureGiftCardCollections,
   generateGiftCardClaimCode,
   getWalletBalanceForUser,
