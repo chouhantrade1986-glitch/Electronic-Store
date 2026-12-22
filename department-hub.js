@@ -781,7 +781,7 @@
 
   var FALLBACK_PRINTERS = [
     { id: "201", name: "Epson EcoTank L3250 All-in-One Ink Tank Wi-Fi Printer", brand: "Epson", category: "epson-printer", price: 15999, listPrice: 18999, rating: 4.5, stock: 12, image: "https://images.unsplash.com/photo-1612817159949-195b6eb9e31a?auto=format&fit=crop&w=900&q=80" },
-    { id: "202", name: "HP LaserJet Pro MFP 4104 Monochrome Laser Printer", brand: "HP", category: "all-printer", price: 28999, listPrice: 33999, rating: 4.7, stock: 8, image: "https://images.unsplash.com/photo-1614027164847-1b28cfe1df89?auto=format&fit=crop&w=900&q=80" },
+    { id: "202", name: "HP LaserJet Pro MFP 4104 Monochrome Laser Printer", brand: "HP", category: "all-printer", price: 28999, listPrice: 33999, rating: 4.7, stock: 8, image: "https://images.unsplash.com/photo-1622434641406-a158123450f9?auto=format&fit=crop&w=900&q=80" },
     { id: "203", name: "Canon PIXMA G3770 All-in-One Ink Tank Printer", brand: "Canon", category: "all-printer", price: 18499, listPrice: 21499, rating: 4.4, stock: 10, image: "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?auto=format&fit=crop&w=900&q=80" },
     { id: "204", name: "HP 12A Compatible Black Laser Toner Cartridge", brand: "HP", category: "all-cartridge", price: 1049, listPrice: 1399, rating: 4.3, stock: 25, image: "https://images.unsplash.com/photo-1612810806695-30f7a8258391?auto=format&fit=crop&w=900&q=80" }
   ];

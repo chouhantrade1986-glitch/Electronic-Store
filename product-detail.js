@@ -193,7 +193,7 @@ const desktopProducts = [
 
 const printerProducts = [
   { id: 201, name: "Epson EcoTank L3250", brand: "Epson", segment: "b2c", category: "printer", price: 15999, rating: 4.5, image: "https://images.unsplash.com/photo-1612817159949-195b6eb9e31a?auto=format&fit=crop&w=900&q=80" },
-  { id: 202, name: "HP LaserJet Pro MFP 4104", brand: "HP", segment: "b2c", category: "printer", price: 28999, rating: 4.7, image: "https://images.unsplash.com/photo-1614027164847-1b28cfe1df89?auto=format&fit=crop&w=900&q=80" },
+  { id: 202, name: "HP LaserJet Pro MFP 4104", brand: "HP", segment: "b2c", category: "printer", price: 28999, rating: 4.7, image: "https://images.unsplash.com/photo-1622434641406-a158123450f9?auto=format&fit=crop&w=900&q=80" },
   { id: 203, name: "Canon PIXMA G3770 All-in-One", brand: "Canon", segment: "b2c", category: "printer", price: 18499, rating: 4.4, image: "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?auto=format&fit=crop&w=900&q=80" },
   { id: 204, name: "Brother HL-L5100DN Office Pack (5 Units)", brand: "Brother", segment: "b2b", category: "printer", price: 124999, rating: 4.6, moq: 5, image: "https://images.unsplash.com/photo-1612810806695-30f7a8258391?auto=format&fit=crop&w=900&q=80" },
   { id: 205, name: "Zebra ZD230 Thermal Label Printer", brand: "Zebra", segment: "b2b", category: "printer", price: 47999, rating: 4.5, moq: 3, image: "https://images.unsplash.com/photo-1622434641406-a158123450f9?auto=format&fit=crop&w=900&q=80" }
