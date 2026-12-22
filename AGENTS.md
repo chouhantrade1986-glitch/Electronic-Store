@@ -12,6 +12,26 @@
 
 ---
 
+## 0. LOCKED MASTER ROADMAP & EXECUTION PROTOCOL (Phases 108–112)
+
+> [!CAUTION]
+> **यह सेक्शन Lead Architect + OpenCode की संयुक्त (joint) स्वीकृत roadmap lock है और सभी AI agents के लिए अनिवार्य है।**
+
+1. **Strict Protected Files Rule:** `backend/src/data/db.json`, `backend/src/data/db.json.bak`, `backend/.env`, `opencode.json`, और `openconfig.json` को **कभी भी touch, modify, stage, या commit न करें**। इनकी SHA-256 baseline को किसी भी काम से पहले और बाद में verify करें।
+2. **Stash & Server Rule:** `stash@{0}` को **पूरी तरह intact** रखें — कभी drop/apply/pop न करें। **कभी भी local server शुरू न करें** (`npm start` या `node backend/src/server.js` न चलाएँ)।
+3. **Hybrid 1-Phase-at-a-Time Protocol:** एक cycle में केवल **एक phase** पूरा करें। हर phase के बाद अनिवार्य रूप से:
+   - full frontend regression (`node scratch/run_all_tests.js`),
+   - backend unit regression (`npm --prefix backend run test:unit`),
+   - security audit (`npm --prefix backend run security:audit`),
+   - brand safety test (`node scratch/test-brand-safety-and-legal-compliance.js`),
+   - live Render verification (deployed URL पर read-only checks),
+   - सभी gates PASS होने पर ही `ROADMAP.md` में उस phase को `[x]` mark करें।
+4. **Brand, Currency & i18n Rule:** पूरे platform पर **100% pure ElectroMart branding** और **Pan-India INR (`₹`) formatting** रखें। सभी नए customer-facing strings **11 Indian languages** (`en, hi, ta, te, kn, ml, bn, mr, ur, pa, gu`) में `translations.js` में जोड़ें और भाषा हमेशा दोनों storage keys (`electromart_lang_v1`, `electromart_lang`) में लिखें।
+
+**Master roadmap का single source of truth:** [`ROADMAP.md`](./ROADMAP.md)
+
+---
+
 ## 1. प्रोजेक्ट आर्किटेक्चर (Core Architecture Overview)
 
 - **डेटा इंजन (Data Engine):** 751 इलेक्ट्रॉनिक्स उत्पाद दो जगह सिंक्रोनाइज़ रहते हैं —

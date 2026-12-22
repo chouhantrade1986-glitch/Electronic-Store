@@ -1,0 +1,30 @@
+# ElectroMart Master Roadmap (Phases 1–112)
+
+**Status:** Joint Architect–OpenCode Roadmap Lock  
+**Current live baseline:** `d6dec80` (Phases 1–107 complete)  
+**Execution protocol:** Hybrid 1-Phase-at-a-Time — one phase per cycle, followed by full frontend regression, backend unit regression, security audit, brand-safety test, and live Render verification before marking a phase `[x]`.
+
+---
+
+## Completed Baseline
+
+- [x] **Phases 1–107 Complete** — current live baseline `d6dec80` (Render deployment verified).
+
+---
+
+## Locked Future Phases
+
+- [ ] **Phase 108:** Unified Self-Service Returns, RMA & Instant Refund to ElectroMart Wallet (`user.walletBalance`) / Explicit Coins Credit (eliminating local-only return/wallet fabrication, adding `requireAdminTwoFactorSession` on admin after-sales mutations, and idempotent settlement).
+- [ ] **Phase 109:** Smart Promo/Coupon Engine (targeting/stacking/auto-apply), Server-Backed Bank EMI Calculator & Flash Deal Scheduler.
+- [ ] **Phase 110:** Pan-India B2B Bulk Quote (Server-Backed RFQ/Negotiation) & GST Input Tax Credit (ITC) Corporate Portal.
+- [ ] **Phase 111:** Customer Support Helpdesk (reusing Phase 108 case/timeline engine) & Server-Backed Price-Drop / Back-in-Stock Alerts.
+- [ ] **Phase 112:** Core Web Vitals, Bundle Splitting, Offline PWA Caching & Final Enterprise Grand Audit.
+
+---
+
+## Non-Negotiable Guardrails
+
+1. **Strict Protected Files:** NEVER touch, modify, stage, or commit `backend/src/data/db.json`, `backend/src/data/db.json.bak`, `backend/.env`, `opencode.json`, or `openconfig.json`.
+2. **Stash & Local Server:** Keep `stash@{0}` completely intact; NEVER start a local server (`npm start` or `node backend/src/server.js`).
+3. **Phase Completion Gate:** One phase per cycle. Mark `[x]` in this file only after full regression, security audit, brand-safety test, and live Render verification all pass.
+4. **Branding, Currency & i18n:** 100% pure ElectroMart branding and Pan-India INR (`₹`) formatting across all 11 Indian languages (`en, hi, ta, te, kn, ml, bn, mr, ur, pa, gu`).
