@@ -57,11 +57,15 @@
   }
 
   function readSessionToken() {
+    const isRealToken = (value) => {
+      const token = String(value || '').trim();
+      return Boolean(token) && token !== 'demo_admin_jwt_token';
+    };
     try {
       const raw = localStorage.getItem(AUTH_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && parsed.token) {
+        if (parsed && typeof parsed === 'object' && isRealToken(parsed.token)) {
           return String(parsed.token);
         }
       }
@@ -69,7 +73,7 @@
     if (window.EM_ADMIN && typeof window.EM_ADMIN.getSession === 'function') {
       try {
         const session = window.EM_ADMIN.getSession();
-        if (session && session.token) return String(session.token);
+        if (session && isRealToken(session.token)) return String(session.token);
       } catch (error) {}
     }
     return '';
