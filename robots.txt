@@ -3,6 +3,7 @@
 
 User-agent: *
 Allow: /
+Allow: /seller-onboarding.html
 Disallow: /admin
 Disallow: /admin.html
 Disallow: /seller

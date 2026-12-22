@@ -136,6 +136,9 @@ if (!files.includes('test-amazon-phase105.js')) {
 if (!files.includes('test-amazon-phase106.js')) {
   throw new Error('Phase 106 Pan-India logistics zone matrix and seller KYC onboarding contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase107.js')) {
+  throw new Error('Phase 107 SEO schema, sitemap hardening and final production audit contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

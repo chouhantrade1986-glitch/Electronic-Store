@@ -13,7 +13,7 @@
 
 const SITE_NAME = "ElectroMart";
 const DEFAULT_SITE_BASE_URL = "https://electromart.in";
-const DEFAULT_LASTMOD = "2026-12-15";
+const DEFAULT_LASTMOD = "2026-12-21";
 const PRODUCT_PATH = "product-detail.html";
 
 const NON_INDEXABLE_STATUSES = new Set([
@@ -28,9 +28,12 @@ const NON_INDEXABLE_STATUSES = new Set([
    relative to the site root (an empty path means the home page). */
 const CORE_PAGES = [
   { path: "/", changefreq: "daily", priority: "1.0" },
+  { path: "/index.html", changefreq: "daily", priority: "1.0" },
   { path: "/products.html", changefreq: "daily", priority: "0.9" },
   { path: "/todays-deals.html", changefreq: "daily", priority: "0.9" },
+  { path: "/deals.html", changefreq: "daily", priority: "0.9" },
   { path: "/best-sellers.html", changefreq: "daily", priority: "0.8" },
+  { path: "/seller-onboarding.html", changefreq: "weekly", priority: "0.8" },
   { path: "/product-detail.html", changefreq: "weekly", priority: "0.6" },
 
   // Category + department hubs
@@ -92,6 +95,14 @@ const CORE_PAGES = [
   { path: "/shipping-policy.html", changefreq: "monthly", priority: "0.5" },
   { path: "/accessibility-statement.html", changefreq: "monthly", priority: "0.4" },
   { path: "/ewaste.html", changefreq: "monthly", priority: "0.4" }
+];
+
+/* Explicit Allow rules that must win over broader Disallow prefixes
+   (robots.txt uses longest-match precedence). `/seller-onboarding.html` is the
+   public seller KYC portal even though the legacy `/seller` app is private. */
+const ROBOTS_ALLOW = [
+  "/",
+  "/seller-onboarding.html"
 ];
 
 const ROBOTS_DISALLOW = [
@@ -218,7 +229,7 @@ function buildRobotsTxt(options = {}) {
     "# Public storefront and product pages are crawlable; account and admin surfaces are not.",
     "",
     "User-agent: *",
-    "Allow: /",
+    ...ROBOTS_ALLOW.map((path) => `Allow: ${path}`),
     ...ROBOTS_DISALLOW.map((path) => `Disallow: ${path}`),
     "",
     `Sitemap: ${base}/sitemap.xml`,
@@ -232,6 +243,7 @@ module.exports = {
   DEFAULT_LASTMOD,
   DEFAULT_SITE_BASE_URL,
   PRODUCT_PATH,
+  ROBOTS_ALLOW,
   ROBOTS_DISALLOW,
   SITE_NAME,
   buildProductUrl,
