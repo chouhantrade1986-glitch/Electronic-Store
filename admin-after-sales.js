@@ -259,6 +259,10 @@
   }
 
   async function loadCases() {
+    if (!readSessionToken()) {
+      showLockedNotice();
+      return cases;
+    }
     const result = await apiRequest('/admin/after-sales', { method: 'GET' });
     if (!result.ok) {
       if (isAuthLocked(result)) {

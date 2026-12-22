@@ -27,6 +27,62 @@
   <meta name="msapplication-TileColor" content="#0f172a" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="pwa.css?v=20261218a" />
+  <style>
+    /* Phase 108: keep the shared Seller Central topbar and claims table inside mobile/RTL viewports */
+    @media (max-width: 900px) {
+      .amz-seller-topbar {
+        height: auto;
+        min-height: 56px;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 8px 12px;
+      }
+      .amz-seller-topbar-left {
+        flex: 1 1 auto;
+        min-width: 0;
+        gap: 8px;
+      }
+      .amz-seller-topbar-right {
+        flex: 1 1 100%;
+        min-width: 0;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-start;
+      }
+      .amz-seller-lang-wrap,
+      .amz-seller-lang-wrap select,
+      .amz-seller-profile {
+        min-width: 0;
+        max-width: 100%;
+      }
+      .profile-dropdown {
+        right: auto;
+        left: 0;
+        max-width: calc(100vw - 24px);
+      }
+      html[dir="rtl"] .profile-dropdown {
+        left: auto;
+        right: 0;
+      }
+      .amz-seller-container {
+        width: 94vw;
+        max-width: 100%;
+      }
+      .amz-table-toolbar,
+      .amz-table-filters {
+        padding-left: 12px;
+        padding-right: 12px;
+      }
+      .amz-table-filters input,
+      .amz-table-filters select {
+        max-width: 100%;
+      }
+    }
+    .amz-seller-table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+  </style>
 </head>
 <body>
   <div id="sellerHeaderContainer"></div>
