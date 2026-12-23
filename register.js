@@ -156,7 +156,7 @@
         return;
       }
 
-      if (enteredOtp !== simulatedOtp && enteredOtp !== "123456") {
+      if (!backendRegisterChallengeId && enteredOtp !== simulatedOtp && enteredOtp !== "123456") {
         setMessage("Invalid verification code. Please check and try again.", true);
         registerOtp.focus();
         return;

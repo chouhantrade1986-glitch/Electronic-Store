@@ -300,7 +300,8 @@ function applyAuthModeUi() {
 
   const session = readSession();
   const isAdminMode = authMode === "admin";
-  adminAccessCard.hidden = !isAdminMode;
+  const isAdminSession = Boolean(session && String(session.role || "").toLowerCase() === "admin");
+  adminAccessCard.hidden = !(isAdminMode && isAdminSession);
 
   const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
   const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : {};

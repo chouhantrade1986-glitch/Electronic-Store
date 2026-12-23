@@ -91,6 +91,11 @@ body {
   display: block;
 }
 
+.account-sidebar a.menu-btn[hidden],
+.menu-btn[hidden] {
+  display: none !important;
+}
+
 .menu-btn.active {
   background: #dbeafe;
   border-color: #93c5fd;

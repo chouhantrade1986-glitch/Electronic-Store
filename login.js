@@ -93,6 +93,8 @@
   // Step 2 -> Step 1 (Change Identifier)
   function goToStep1() {
     clearMessage();
+    backendLoginChallengeId = "";
+    pendingLoginPassword = "";
     loginStep2.classList.remove("active");
     loginStep1.classList.add("active");
 
@@ -163,10 +165,61 @@
   let backendLoginChallengeId = "";
   let pendingLoginPassword = "";
   if (loginOtpOptionBtn && loginOtpSection) {
-    loginOtpOptionBtn.addEventListener("click", () => {
+    loginOtpOptionBtn.addEventListener("click", async () => {
+      clearMessage();
+      const identifier = resolvedLoginIdentifier(loginIdentifier.value);
+      const password = String(loginPassword.value || "");
+      if (!identifier) {
+        goToStep1();
+        return;
+      }
+      if (!password) {
+        setMessage("Please enter your password", true);
+        loginPassword.focus();
+        return;
+      }
+
+      loginOtpOptionBtn.disabled = true;
+      try {
+        const response = await fetch("/api/auth/otp/request", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            purpose: "login",
+            channel: identifier.includes("@") ? "email" : "sms",
+            emailOrMobile: identifier,
+            password
+          })
+        });
+        const payload = await response.json();
+        if (response.ok && payload.challengeId) {
+          backendLoginChallengeId = payload.challengeId;
+          pendingLoginPassword = password;
+          loginOtpSection.style.display = "block";
+          loginOtpOptionBtn.style.display = "none";
+          setMessage(payload.otpPreview
+            ? `Verification code: ${payload.otpPreview}`
+            : `A verification code was sent to ${payload.destinationMasked || identifier}.`);
+          if (loginOtpInput) loginOtpInput.focus();
+          return;
+        }
+        if (response.status !== 404 && response.status !== 503) {
+          throw new Error(payload.message || "Sign-in could not be started.");
+        }
+      } catch (error) {
+        if (!(error instanceof TypeError)) {
+          setMessage(error.message || "Sign-in could not be started.", true);
+          return;
+        }
+        // Network unavailable: retain the local preview OTP flow below.
+      } finally {
+        loginOtpOptionBtn.disabled = false;
+      }
+
+      backendLoginChallengeId = "";
+      pendingLoginPassword = "";
+      simulatedOtp = String(Math.floor(100000 + Math.random() * 900000));
       loginOtpSection.style.display = "block";
       loginOtpOptionBtn.style.display = "none";
-      simulatedOtp = String(Math.floor(100000 + Math.random() * 900000));
       setMessage(`OTP sent to ${loginIdentifier.value}. Demo OTP is: ${simulatedOtp}`);
       if (loginOtpInput) loginOtpInput.focus();
     });

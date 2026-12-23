@@ -127,6 +127,11 @@ html[lang="bn"] body {
   gap: 8px;
 }
 
+.admin-access-card[hidden],
+.admin-2fa-panel[hidden] {
+  display: none !important;
+}
+
 .admin-access-card strong {
   display: block;
   font-size: 14px;

@@ -6564,6 +6564,10 @@ body:has(.orders-main) {
   width: 100% !important;
 }
 
+.amazon-account-tile[hidden] {
+  display: none !important;
+}
+
 .amazon-account-tile:hover {
   border-color: #e77600 !important;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
