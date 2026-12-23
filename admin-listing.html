@@ -187,83 +187,147 @@
       </div>
       <div class="amz-modal-body">
         <div class="amz-form-group">
-          <label for="newProductTitle">Product Title *</label>
-          <input type="text" id="newProductTitle" placeholder="e.g. Apple MacBook Air M3 13-inch (16GB RAM, 512GB SSD)" required />
+          <label for="newProductTitle" data-i18n="p102_title">Product Title *</label>
+          <input type="text" id="newProductTitle" placeholder="e.g. ElectroMart AstraBook Pro 14" required />
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
           <div class="amz-form-group">
-            <label for="newProductBrand">Brand *</label>
-            <input type="text" id="newProductBrand" placeholder="e.g. Apple" required />
+            <label for="newProductBrand" data-i18n="p102_brand">Brand *</label>
+            <input type="text" id="newProductBrand" placeholder="e.g. ElectroMart" required />
           </div>
           <div class="amz-form-group">
-            <label for="newProductCategory">Category *</label>
-            <select id="newProductCategory">
-              <option value="Laptops">Laptops</option>
-              <option value="Mobiles">Mobiles</option>
-              <option value="Audio">Audio</option>
-              <option value="Accessories">Accessories</option>
-              <option value="Monitors">Monitors</option>
-              <option value="Tablets">Tablets</option>
-              <option value="Gaming">Gaming</option>
-            </select>
+            <label for="newProductCategory" data-i18n="p102_category">Category *</label>
+            <input type="text" id="newProductCategory" list="emCategorySuggestions" placeholder="e.g. Laptops" required />
           </div>
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px;">
           <div class="amz-form-group">
-            <label for="newProductPrice">Selling Price (₹) *</label>
-            <input type="number" id="newProductPrice" placeholder="114900" required />
+            <label for="newProductHsn" data-i18n="admin_hsn_label">HSN Code (8 digits)</label>
+            <input type="text" id="newProductHsn" maxlength="8" inputmode="numeric" placeholder="84713010" />
           </div>
           <div class="amz-form-group">
-            <label for="newProductListPrice">MRP (List ₹)</label>
-            <input type="number" id="newProductListPrice" placeholder="124900" />
+            <label for="newProductPrice" data-i18n="p102_deal_price">Selling Price (₹) *</label>
+            <input type="number" id="newProductPrice" min="1" step="0.01" placeholder="114900" required />
           </div>
           <div class="amz-form-group">
-            <label for="newProductStock">Stock Units *</label>
-            <input type="number" id="newProductStock" placeholder="25" required />
+            <label for="newProductListPrice" data-i18n="p102_mrp">MRP (List ₹)</label>
+            <input type="number" id="newProductListPrice" min="0" step="0.01" placeholder="124900" />
           </div>
         </div>
         <div class="amz-form-group">
-          <label for="newProductImage">Image URL</label>
+          <label for="newProductStock" data-i18n="p102_stock">Stock Units *</label>
+          <input type="number" id="newProductStock" min="0" step="1" placeholder="25" required />
+        </div>
+        <div class="amz-form-group">
+          <label for="newProductDescription" data-i18n="admin_description_label">Product Description</label>
+          <textarea id="newProductDescription" rows="3" placeholder="Describe key features, warranty and box contents..."></textarea>
+        </div>
+        <div class="amz-form-group">
+          <label for="newProductSpecs" data-i18n="admin_specs_label">Specifications (one Key: Value per line)</label>
+          <textarea id="newProductSpecs" rows="3" placeholder="Processor: Intel Core i7&#10;RAM: 16 GB" data-i18n-placeholder="admin_specs_placeholder"></textarea>
+        </div>
+        <div class="amz-form-group">
+          <label data-i18n="admin_images_label">Product Images (offline upload, up to 15)</label>
+          <div class="em-image-dropzone" id="newProductDropZone" tabindex="0">
+            <strong data-i18n="admin_images_label">Product Images (offline upload, up to 15)</strong>
+            <span data-i18n="admin_images_hint">JPG, PNG or WebP · drag &amp; drop or choose files · max 15 images</span>
+            <input type="file" id="newProductImagesInput" accept="image/jpeg,image/png,image/webp" multiple hidden />
+            <button type="button" class="amz-btn-secondary" id="newProductChooseImagesBtn" data-i18n="admin_choose_images">Choose Images</button>
+          </div>
+          <div class="em-image-previews" id="newProductImagePreview"></div>
+        </div>
+        <div class="amz-form-group">
+          <label for="newProductImage" data-i18n="admin_url_primary">Primary Image URL (optional)</label>
           <input type="url" id="newProductImage" placeholder="https://..." />
+        </div>
+        <div class="amz-form-group">
+          <label for="newProductGallery" data-i18n="admin_url_gallery">Gallery Image URLs (optional, comma-separated)</label>
+          <input type="text" id="newProductGallery" placeholder="https://img1.jpg, https://img2.jpg" />
         </div>
       </div>
       <div class="amz-modal-footer">
-        <button type="button" class="amz-btn-secondary" id="cancelAddProductBtn">Cancel</button>
-        <button type="button" class="amz-btn-primary" id="saveAddProductBtn">Save Product</button>
+        <button type="button" class="amz-btn-secondary" id="cancelAddProductBtn" data-i18n="p102_cancel">Cancel</button>
+        <button type="button" class="amz-btn-primary" id="saveAddProductBtn" data-i18n="p102_save_product">Save Product</button>
       </div>
     </div>
   </div>
 
-  <!-- Edit Stock & Price Modal -->
+  <!-- Edit Product Modal -->
   <div class="amz-modal-overlay" id="editProductModal" hidden>
     <div class="amz-modal" role="dialog" aria-modal="true" aria-labelledby="editProductModalTitle">
       <div class="amz-modal-header">
-        <h3 id="editProductModalTitle">Update Price & Inventory</h3>
+        <h3 id="editProductModalTitle" data-i18n="admin_edit_product_title">Edit Product</h3>
         <button type="button" class="modal-close-btn" id="closeEditProductModalBtn" aria-label="Close">✕</button>
       </div>
       <div class="amz-modal-body">
         <input type="hidden" id="editProductId" />
         <div class="amz-form-group">
-          <label>Product</label>
-          <input type="text" id="editProductTitle" readonly style="background: #f7fafa;" />
+          <label for="editProductTitle" data-i18n="p102_title">Product Title *</label>
+          <input type="text" id="editProductTitle" required />
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
           <div class="amz-form-group">
-            <label for="editProductPrice">Selling Price (₹)</label>
-            <input type="number" id="editProductPrice" />
+            <label for="editProductBrand" data-i18n="p102_brand">Brand *</label>
+            <input type="text" id="editProductBrand" required />
           </div>
           <div class="amz-form-group">
-            <label for="editProductStock">Available Stock (Units)</label>
-            <input type="number" id="editProductStock" />
+            <label for="editProductCategory" data-i18n="p102_category">Category *</label>
+            <input type="text" id="editProductCategory" list="emCategorySuggestions" required />
           </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px;">
+          <div class="amz-form-group">
+            <label for="editProductHsn" data-i18n="admin_hsn_label">HSN Code (8 digits)</label>
+            <input type="text" id="editProductHsn" maxlength="8" inputmode="numeric" placeholder="84713010" />
+          </div>
+          <div class="amz-form-group">
+            <label for="editProductPrice" data-i18n="p102_deal_price">Selling Price (₹) *</label>
+            <input type="number" id="editProductPrice" min="1" step="0.01" required />
+          </div>
+          <div class="amz-form-group">
+            <label for="editProductListPrice" data-i18n="p102_mrp">MRP (List ₹)</label>
+            <input type="number" id="editProductListPrice" min="0" step="0.01" />
+          </div>
+        </div>
+        <div class="amz-form-group">
+          <label for="editProductStock" data-i18n="p102_stock">Available Stock (Units)</label>
+          <input type="number" id="editProductStock" min="0" step="1" />
+        </div>
+        <div class="amz-form-group">
+          <label for="editProductDescription" data-i18n="admin_description_label">Product Description</label>
+          <textarea id="editProductDescription" rows="3"></textarea>
+        </div>
+        <div class="amz-form-group">
+          <label for="editProductSpecs" data-i18n="admin_specs_label">Specifications (one Key: Value per line)</label>
+          <textarea id="editProductSpecs" rows="3" placeholder="Processor: Intel Core i7&#10;RAM: 16 GB" data-i18n-placeholder="admin_specs_placeholder"></textarea>
+        </div>
+        <div class="amz-form-group">
+          <label data-i18n="admin_images_label">Product Images (offline upload, up to 15)</label>
+          <div class="em-image-dropzone" id="editProductDropZone" tabindex="0">
+            <strong data-i18n="admin_images_label">Product Images (offline upload, up to 15)</strong>
+            <span data-i18n="admin_images_hint">JPG, PNG or WebP · drag &amp; drop or choose files · max 15 images</span>
+            <input type="file" id="editProductImagesInput" accept="image/jpeg,image/png,image/webp" multiple hidden />
+            <button type="button" class="amz-btn-secondary" id="editProductChooseImagesBtn" data-i18n="admin_choose_images">Choose Images</button>
+          </div>
+          <div class="em-image-previews" id="editProductImagePreview"></div>
+        </div>
+        <div class="amz-form-group">
+          <label for="editProductImage" data-i18n="admin_url_primary">Primary Image URL (optional)</label>
+          <input type="url" id="editProductImage" placeholder="https://..." />
+        </div>
+        <div class="amz-form-group">
+          <label for="editProductGallery" data-i18n="admin_url_gallery">Gallery Image URLs (optional, comma-separated)</label>
+          <input type="text" id="editProductGallery" placeholder="https://img1.jpg, https://img2.jpg" />
         </div>
       </div>
       <div class="amz-modal-footer">
-        <button type="button" class="amz-btn-secondary" id="cancelEditProductBtn">Cancel</button>
-        <button type="button" class="amz-btn-primary" id="saveEditProductBtn">Save Changes</button>
+        <button type="button" class="amz-btn-secondary" id="cancelEditProductBtn" data-i18n="p102_cancel">Cancel</button>
+        <button type="button" class="amz-btn-primary" id="saveEditProductBtn" data-i18n="save_changes">Save Changes</button>
       </div>
     </div>
   </div>
+
+  <datalist id="emCategorySuggestions"></datalist>
 
   <script src="translations.js?v=20260412a"></script>
   <script src="products-data.js?v=20260412a"></script>

@@ -219,8 +219,20 @@
     };
   }
 
+  function isSeededDemoAccountMessage(message) {
+    return /seeded demo account is disabled/i.test(String(message || ''));
+  }
+
   function showLockedNotice(message) {
-    const text = message || translate('p108_admin_2fa_required', 'Seller Central two-factor verification is required. Sign in again with your 6-digit code.');
+    const raw = String(message || '').trim();
+    if (isSeededDemoAccountMessage(raw)) {
+      // Legacy seeded demo identities are rejected by the backend, but an
+      // active admin session must never see that internal diagnostic as a red
+      // warning banner on the After-Sales desk.
+      lockedNoticeShown = false;
+      return;
+    }
+    const text = raw || translate('p108_admin_2fa_required', 'Seller Central two-factor verification is required. Sign in again with your 6-digit code.');
     notify(text, 'error');
     lockedNoticeShown = true;
   }

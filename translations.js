@@ -46081,3 +46081,234 @@ const PHASE108_RETURNS_RMA_I18N = {
   }
 })();
 /* PHASE108_RETURNS_RMA_I18N_END */
+
+/* Phase 109: Admin live catalog + offline product image uploader labels */
+var PHASE_ADMIN_LIVE_CATALOG_I18N = {
+  en: {
+    admin_images_label: "Product Images (offline upload, up to 15)",
+    admin_images_hint: "JPG, PNG or WebP · drag & drop or choose files · max 15 images",
+    admin_choose_images: "Choose Images",
+    admin_set_primary: "Set as primary",
+    admin_primary_badge: "Primary",
+    admin_image_limit: "You can upload up to 15 images.",
+    admin_image_type_error: "Only JPG, PNG and WebP images are allowed.",
+    admin_url_primary: "Primary Image URL (optional)",
+    admin_url_gallery: "Gallery Image URLs (optional, comma-separated)",
+    admin_catalog_syncing: "Loading live catalog...",
+    admin_catalog_live: "Live catalog loaded: {count} products.",
+    admin_login_required: "Please sign in with an active admin account to save catalog changes.",
+    admin_hsn_label: "HSN Code (8 digits)",
+    admin_description_label: "Product Description",
+    admin_specs_label: "Specifications (one Key: Value per line)",
+    admin_specs_placeholder: "Processor: Intel Core i7\nRAM: 16 GB",
+    admin_edit_product_title: "Edit Product"
+  },
+  hi: {
+    admin_images_label: "उत्पाद छवियाँ (ऑफ़लाइन अपलोड, अधिकतम 15)",
+    admin_images_hint: "JPG, PNG या WebP · ड्रैग और ड्रॉप करें या फ़ाइलें चुनें · अधिकतम 15 छवियाँ",
+    admin_choose_images: "छवियाँ चुनें",
+    admin_set_primary: "मुख्य छवि बनाएं",
+    admin_primary_badge: "मुख्य",
+    admin_image_limit: "आप अधिकतम 15 छवियाँ अपलोड कर सकते हैं।",
+    admin_image_type_error: "केवल JPG, PNG और WebP छवियाँ मान्य हैं।",
+    admin_url_primary: "मुख्य छवि URL (वैकल्पिक)",
+    admin_url_gallery: "गैलरी छवि URL (वैकल्पिक, कॉमा से अलग)",
+    admin_catalog_syncing: "लाइव कैटलॉग लोड हो रहा है...",
+    admin_catalog_live: "लाइव कैटलॉग लोड हुआ: {count} उत्पाद।",
+    admin_login_required: "कैटलॉग बदलाव सहेजने के लिए कृपया सक्रिय एडमिन खाते से साइन इन करें।",
+    admin_hsn_label: "HSN कोड (8 अंक)",
+    admin_description_label: "उत्पाद विवरण",
+    admin_specs_label: "विनिर्देश (प्रति पंक्ति एक Key: Value)",
+    admin_specs_placeholder: "प्रोसेसर: Intel Core i7\nRAM: 16 GB",
+    admin_edit_product_title: "उत्पाद संपादित करें"
+  },
+  ta: {
+    admin_images_label: "தயாரிப்பு படங்கள் (ஆஃப்லைன் பதிவேற்றம், அதிகபட்சம் 15)",
+    admin_images_hint: "JPG, PNG அல்லது WebP · இழுத்து விடவும் அல்லது கோப்புகளைத் தேர்ந்தெடுக்கவும் · அதிகபட்சம் 15 படங்கள்",
+    admin_choose_images: "படங்களைத் தேர்ந்தெடுக்கவும்",
+    admin_set_primary: "முதன்மையாக அமைக்கவும்",
+    admin_primary_badge: "முதன்மை",
+    admin_image_limit: "நீங்கள் அதிகபட்சம் 15 படங்களைப் பதிவேற்றலாம்.",
+    admin_image_type_error: "JPG, PNG மற்றும் WebP படங்கள் மட்டுமே அனுமதிக்கப்படும்.",
+    admin_url_primary: "முதன்மை பட URL (விருப்பத்தேர்வு)",
+    admin_url_gallery: "கேலரி பட URLகள் (விருப்பத்தேர்வு, கமாவால் பிரிக்கப்பட்டவை)",
+    admin_catalog_syncing: "நேரடி பட்டியல் ஏற்றப்படுகிறது...",
+    admin_catalog_live: "நேரடி பட்டியல் ஏற்றப்பட்டது: {count} தயாரிப்புகள்.",
+    admin_login_required: "பட்டியல் மாற்றங்களைச் சேமிக்க செயலில் உள்ள நிர்வாகக் கணக்கில் உள்நுழையவும்.",
+    admin_hsn_label: "HSN குறியீடு (8 இலக்கங்கள்)",
+    admin_description_label: "தயாரிப்பு விவரம்",
+    admin_specs_label: "விவரக்குறிப்புகள் (ஒரு வரிக்கு ஒரு Key: Value)",
+    admin_specs_placeholder: "செயலி: Intel Core i7\nRAM: 16 GB",
+    admin_edit_product_title: "தயாரிப்பைத் திருத்து"
+  },
+  te: {
+    admin_images_label: "ఉత్పత్తి చిత్రాలు (ఆఫ్‌లైన్ అప్‌లోడ్, గరిష్ఠంగా 15)",
+    admin_images_hint: "JPG, PNG లేదా WebP · లాగి వదలండి లేదా ఫైల్‌లను ఎంచుకోండి · గరిష్ఠంగా 15 చిత్రాలు",
+    admin_choose_images: "చిత్రాలను ఎంచుకోండి",
+    admin_set_primary: "ప్రధానంగా సెట్ చేయండి",
+    admin_primary_badge: "ప్రధాన",
+    admin_image_limit: "మీరు గరిష్ఠంగా 15 చిత్రాలను అప్‌లోడ్ చేయవచ్చు.",
+    admin_image_type_error: "JPG, PNG మరియు WebP చిత్రాలు మాత్రమే అనుమతించబడతాయి.",
+    admin_url_primary: "ప్రధాన చిత్ర URL (ఐచ్ఛికం)",
+    admin_url_gallery: "గ్యాలరీ చిత్ర URLలు (ఐచ్ఛికం, కామాతో వేరు చేయండి)",
+    admin_catalog_syncing: "లైవ్ కేటలాగ్ లోడ్ అవుతోంది...",
+    admin_catalog_live: "లైవ్ కేటలాగ్ లోడ్ అయింది: {count} ఉత్పత్తులు.",
+    admin_login_required: "కేటలాగ్ మార్పులను సేవ్ చేయడానికి దయచేసి యాక్టివ్ అడ్మిన్ ఖాతాతో సైన్ ఇన్ చేయండి.",
+    admin_hsn_label: "HSN కోడ్ (8 అంకెలు)",
+    admin_description_label: "ఉత్పత్తి వివరణ",
+    admin_specs_label: "వివరణలు (ఒక్కో లైన్‌కు ఒక Key: Value)",
+    admin_specs_placeholder: "ప్రాసెసర్: Intel Core i7\nRAM: 16 GB",
+    admin_edit_product_title: "ఉత్పత్తిని సవరించండి"
+  },
+  kn: {
+    admin_images_label: "ಉತ್ಪನ್ನ ಚಿತ್ರಗಳು (ಆಫ್‌ಲೈನ್ ಅಪ್‌ಲೋಡ್, ಗರಿಷ್ಠ 15)",
+    admin_images_hint: "JPG, PNG ಅಥವಾ WebP · ಎಳೆದು ಬಿಡಿ ಅಥವಾ ಫೈಲ್‌ಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ · ಗರಿಷ್ಠ 15 ಚಿತ್ರಗಳು",
+    admin_choose_images: "ಚಿತ್ರಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    admin_set_primary: "ಪ್ರಾಥಮಿಕವಾಗಿ ಸೆಟ್ ಮಾಡಿ",
+    admin_primary_badge: "ಪ್ರಾಥಮಿಕ",
+    admin_image_limit: "ನೀವು ಗರಿಷ್ಠ 15 ಚಿತ್ರಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು.",
+    admin_image_type_error: "JPG, PNG ಮತ್ತು WebP ಚಿತ್ರಗಳಿಗೆ ಮಾತ್ರ ಅನುಮತಿ ಇದೆ.",
+    admin_url_primary: "ಪ್ರಾಥಮಿಕ ಚಿತ್ರ URL (ಐಚ್ಛಿಕ)",
+    admin_url_gallery: "ಗ್ಯಾಲರಿ ಚಿತ್ರ URLಗಳು (ಐಚ್ಛಿಕ, ಕಾಮಾದಿಂದ ಬೇರ್ಪಡಿಸಿ)",
+    admin_catalog_syncing: "ಲೈವ್ ಕ್ಯಾಟಲಾಗ್ ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
+    admin_catalog_live: "ಲೈವ್ ಕ್ಯಾಟಲಾಗ್ ಲೋಡ್ ಆಗಿದೆ: {count} ಉತ್ಪನ್ನಗಳು.",
+    admin_login_required: "ಕ್ಯಾಟಲಾಗ್ ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಲು ದಯವಿಟ್ಟು ಸಕ್ರಿಯ ಅಡ್ಮಿನ್ ಖಾತೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+    admin_hsn_label: "HSN ಕೋಡ್ (8 ಅಂಕಿಗಳು)",
+    admin_description_label: "ಉತ್ಪನ್ನ ವಿವರಣೆ",
+    admin_specs_label: "ವಿಶೇಷಣಗಳು (ಪ್ರತಿ ಸಾಲಿಗೆ ಒಂದು Key: Value)",
+    admin_specs_placeholder: "ಪ್ರೊಸೆಸರ್: Intel Core i7\nRAM: 16 GB",
+    admin_edit_product_title: "ಉತ್ಪನ್ನವನ್ನು ಸಂಪಾದಿಸಿ"
+  },
+  ml: {
+    admin_images_label: "ഉൽപ്പന്ന ചിത്രങ്ങൾ (ഓഫ്‌ലൈൻ അപ്‌ലോഡ്, പരമാവധി 15)",
+    admin_images_hint: "JPG, PNG അല്ലെങ്കിൽ WebP · വലിച്ചിടുക അല്ലെങ്കിൽ ഫയലുകൾ തിരഞ്ഞെടുക്കുക · പരമാവധി 15 ചിത്രങ്ങൾ",
+    admin_choose_images: "ചിത്രങ്ങൾ തിരഞ്ഞെടുക്കുക",
+    admin_set_primary: "പ്രധാനമായി സജ്ജമാക്കുക",
+    admin_primary_badge: "പ്രധാനം",
+    admin_image_limit: "നിങ്ങൾക്ക് പരമാവധി 15 ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യാം.",
+    admin_image_type_error: "JPG, PNG, WebP ചിത്രങ്ങൾ മാത്രമേ അനുവദനീയമായുള്ളൂ.",
+    admin_url_primary: "പ്രധാന ചിത്ര URL (നിർബന്ധമല്ല)",
+    admin_url_gallery: "ഗാലറി ചിത്ര URLകൾ (നിർബന്ധമല്ല, കോമയാൽ വേർതിരിക്കുക)",
+    admin_catalog_syncing: "ലൈവ് കാറ്റലോഗ് ലോഡ് ചെയ്യുന്നു...",
+    admin_catalog_live: "ലൈവ് കാറ്റലോഗ് ലോഡ് ചെയ്തു: {count} ഉൽപ്പന്നങ്ങൾ.",
+    admin_login_required: "കാറ്റലോഗ് മാറ്റങ്ങൾ സേവ് ചെയ്യാൻ സജീവമായ അഡ്മിൻ അക്കൗണ്ടിൽ സൈൻ ഇൻ ചെയ്യുക.",
+    admin_hsn_label: "HSN കോഡ് (8 അക്കങ്ങൾ)",
+    admin_description_label: "ഉൽപ്പന്ന വിവരണം",
+    admin_specs_label: "സ്പെസിഫിക്കേഷനുകൾ (ഓരോ വരിയിലും ഒരു Key: Value)",
+    admin_specs_placeholder: "പ്രോസസർ: Intel Core i7\nRAM: 16 GB",
+    admin_edit_product_title: "ഉൽപ്പന്നം എഡിറ്റ് ചെയ്യുക"
+  },
+  bn: {
+    admin_images_label: "পণ্যের ছবি (অফলাইন আপলোড, সর্বোচ্চ ১৫)",
+    admin_images_hint: "JPG, PNG বা WebP · টেনে ছাড়ুন বা ফাইল বেছে নিন · সর্বোচ্চ ১৫টি ছবি",
+    admin_choose_images: "ছবি বেছে নিন",
+    admin_set_primary: "প্রধান হিসেবে সেট করুন",
+    admin_primary_badge: "প্রধান",
+    admin_image_limit: "আপনি সর্বোচ্চ ১৫টি ছবি আপলোড করতে পারেন।",
+    admin_image_type_error: "শুধুমাত্র JPG, PNG এবং WebP ছবি অনুমোদিত।",
+    admin_url_primary: "প্রধান ছবির URL (ঐচ্ছিক)",
+    admin_url_gallery: "গ্যালারি ছবির URL (ঐচ্ছিক, কমা দিয়ে আলাদা)",
+    admin_catalog_syncing: "লাইভ ক্যাটালগ লোড হচ্ছে...",
+    admin_catalog_live: "লাইভ ক্যাটালগ লোড হয়েছে: {count}টি পণ্য।",
+    admin_login_required: "ক্যাটালগ পরিবর্তন সংরক্ষণ করতে সক্রিয় অ্যাডমিন অ্যাকাউন্টে সাইন ইন করুন।",
+    admin_hsn_label: "HSN কোড (৮টি সংখ্যা)",
+    admin_description_label: "পণ্যের বিবরণ",
+    admin_specs_label: "স্পেসিফিকেশন (প্রতি লাইনে একটি Key: Value)",
+    admin_specs_placeholder: "প্রসেসর: Intel Core i7\nRAM: 16 GB",
+    admin_edit_product_title: "পণ্য সম্পাদনা করুন"
+  },
+  mr: {
+    admin_images_label: "उत्पादन प्रतिमा (ऑफलाइन अपलोड, कमाल १५)",
+    admin_images_hint: "JPG, PNG किंवा WebP · ड्रॅग आणि ड्रॉप करा किंवा फाइल्स निवडा · कमाल १५ प्रतिमा",
+    admin_choose_images: "प्रतिमा निवडा",
+    admin_set_primary: "मुख्य म्हणून सेट करा",
+    admin_primary_badge: "मुख्य",
+    admin_image_limit: "तुम्ही कमाल १५ प्रतिमा अपलोड करू शकता.",
+    admin_image_type_error: "फक्त JPG, PNG आणि WebP प्रतिमा परवानगी आहेत.",
+    admin_url_primary: "मुख्य प्रतिमा URL (ऐच्छिक)",
+    admin_url_gallery: "गॅलरी प्रतिमा URL (ऐच्छिक, स्वल्पविरामाने वेगळ्या)",
+    admin_catalog_syncing: "लाइव्ह कॅटलॉग लोड होत आहे...",
+    admin_catalog_live: "लाइव्ह कॅटलॉग लोड झाला: {count} उत्पादने.",
+    admin_login_required: "कॅटलॉग बदल जतन करण्यासाठी कृपया सक्रिय अॅडमिन खात्याने साइन इन करा.",
+    admin_hsn_label: "HSN कोड (८ अंकी)",
+    admin_description_label: "उत्पादन वर्णन",
+    admin_specs_label: "तपशील (प्रति ओळ एक Key: Value)",
+    admin_specs_placeholder: "प्रोसेसर: Intel Core i7\nRAM: 16 GB",
+    admin_edit_product_title: "उत्पादन संपादित करा"
+  },
+  ur: {
+    admin_images_label: "پروڈکٹ تصاویر (آف لائن اپ لوڈ، زیادہ سے زیادہ 15)",
+    admin_images_hint: "JPG، PNG یا WebP · گھسیٹ کر چھوڑیں یا فائلیں منتخب کریں · زیادہ سے زیادہ 15 تصاویر",
+    admin_choose_images: "تصاویر منتخب کریں",
+    admin_set_primary: "بنیادی کے طور پر سیٹ کریں",
+    admin_primary_badge: "بنیادی",
+    admin_image_limit: "آپ زیادہ سے زیادہ 15 تصاویر اپ لوڈ کر سکتے ہیں۔",
+    admin_image_type_error: "صرف JPG، PNG اور WebP تصاویر کی اجازت ہے۔",
+    admin_url_primary: "بنیادی تصویر URL (اختیاری)",
+    admin_url_gallery: "گیلری تصویر URLs (اختیاری، کوما سے الگ)",
+    admin_catalog_syncing: "لائیو کیٹلاگ لوڈ ہو رہا ہے...",
+    admin_catalog_live: "لائیو کیٹلاگ لوڈ ہو گیا: {count} پروڈکٹس۔",
+    admin_login_required: "کیٹلاگ تبدیلیاں محفوظ کرنے کے لیے فعال ایڈمن اکاؤنٹ سے سائن ان کریں۔",
+    admin_hsn_label: "HSN کوڈ (8 ہندسے)",
+    admin_description_label: "پروڈکٹ کی تفصیل",
+    admin_specs_label: "تفصیلات (ہر سطر میں ایک Key: Value)",
+    admin_specs_placeholder: "پروسیسر: Intel Core i7\nRAM: 16 GB",
+    admin_edit_product_title: "پروڈکٹ میں ترمیم کریں"
+  },
+  pa: {
+    admin_images_label: "ਉਤਪਾਦ ਚਿੱਤਰ (ਆਫਲਾਈਨ ਅੱਪਲੋਡ, ਵੱਧ ਤੋਂ ਵੱਧ 15)",
+    admin_images_hint: "JPG, PNG ਜਾਂ WebP · ਖਿੱਚ ਕੇ ਛੱਡੋ ਜਾਂ ਫ਼ਾਈਲਾਂ ਚੁਣੋ · ਵੱਧ ਤੋਂ ਵੱਧ 15 ਚਿੱਤਰ",
+    admin_choose_images: "ਚਿੱਤਰ ਚੁਣੋ",
+    admin_set_primary: "ਮੁੱਖ ਵਜੋਂ ਸੈੱਟ ਕਰੋ",
+    admin_primary_badge: "ਮੁੱਖ",
+    admin_image_limit: "ਤੁਸੀਂ ਵੱਧ ਤੋਂ ਵੱਧ 15 ਚਿੱਤਰ ਅੱਪਲੋਡ ਕਰ ਸਕਦੇ ਹੋ।",
+    admin_image_type_error: "ਸਿਰਫ਼ JPG, PNG ਅਤੇ WebP ਚਿੱਤਰ ਮਨਜ਼ੂਰ ਹਨ।",
+    admin_url_primary: "ਮੁੱਖ ਚਿੱਤਰ URL (ਵਿਕਲਪਿਕ)",
+    admin_url_gallery: "ਗੈਲਰੀ ਚਿੱਤਰ URL (ਵਿਕਲਪਿਕ, ਕਾਮਾ ਨਾਲ ਵੱਖ)",
+    admin_catalog_syncing: "ਲਾਈਵ ਕੈਟਾਲਾਗ ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ...",
+    admin_catalog_live: "ਲਾਈਵ ਕੈਟਾਲਾਗ ਲੋਡ ਹੋਇਆ: {count} ਉਤਪਾਦ।",
+    admin_login_required: "ਕੈਟਾਲਾਗ ਤਬਦੀਲੀਆਂ ਸੰਭਾਲਣ ਲਈ ਕਿਰਪਾ ਕਰਕੇ ਸਰਗਰਮ ਐਡਮਿਨ ਖਾਤੇ ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ।",
+    admin_hsn_label: "HSN ਕੋਡ (8 ਅੰਕ)",
+    admin_description_label: "ਉਤਪਾਦ ਵੇਰਵਾ",
+    admin_specs_label: "ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ (ਹਰ ਲਾਈਨ ਵਿੱਚ ਇੱਕ Key: Value)",
+    admin_specs_placeholder: "ਪ੍ਰੋਸੈਸਰ: Intel Core i7\nRAM: 16 GB",
+    admin_edit_product_title: "ਉਤਪਾਦ ਸੋਧੋ"
+  },
+  gu: {
+    admin_images_label: "ઉત્પાદન છબીઓ (ઓફલાઇન અપલોડ, વધુમાં વધુ 15)",
+    admin_images_hint: "JPG, PNG અથવા WebP · ખેંચીને છોડો અથવા ફાઇલો પસંદ કરો · વધુમાં વધુ 15 છબીઓ",
+    admin_choose_images: "છબીઓ પસંદ કરો",
+    admin_set_primary: "મુખ્ય તરીકે સેટ કરો",
+    admin_primary_badge: "મુખ્ય",
+    admin_image_limit: "તમે વધુમાં વધુ 15 છબીઓ અપલોડ કરી શકો છો.",
+    admin_image_type_error: "ફક્ત JPG, PNG અને WebP છબીઓ જ માન્ય છે.",
+    admin_url_primary: "મુખ્ય છબી URL (વૈકલ્પિક)",
+    admin_url_gallery: "ગેલેરી છબી URLs (વૈકલ્પિક, કોમાથી અલગ)",
+    admin_catalog_syncing: "લાઇવ કેટલોગ લોડ થઈ રહ્યું છે...",
+    admin_catalog_live: "લાઇવ કેટલોગ લોડ થયું: {count} ઉત્પાદનો.",
+    admin_login_required: "કેટલોગ ફેરફારો સાચવવા માટે સક્રિય એડમિન ખાતાથી સાઇન ઇન કરો.",
+    admin_hsn_label: "HSN કોડ (8 અંક)",
+    admin_description_label: "ઉત્પાદન વર્ણન",
+    admin_specs_label: "વિશિષ્ટતાઓ (દરેક લાઇનમાં એક Key: Value)",
+    admin_specs_placeholder: "પ્રોસેસર: Intel Core i7\nRAM: 16 GB",
+    admin_edit_product_title: "ઉત્પાદન સંપાદિત કરો"
+  }
+};
+
+(function attachAdminLiveCatalogI18n() {
+  if (typeof window !== "undefined") {
+    [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+      if (!dictionarySet) return;
+      Object.keys(PHASE_ADMIN_LIVE_CATALOG_I18N).forEach((lang) => {
+        if (!dictionarySet[lang]) dictionarySet[lang] = {};
+        Object.keys(PHASE_ADMIN_LIVE_CATALOG_I18N[lang]).forEach((key) => {
+          if (dictionarySet[lang][key] === undefined || dictionarySet[lang][key] === null || String(dictionarySet[lang][key]).trim() === "") {
+            dictionarySet[lang][key] = PHASE_ADMIN_LIVE_CATALOG_I18N[lang][key];
+          }
+        });
+      });
+    });
+    window.PHASE_ADMIN_LIVE_CATALOG_I18N = PHASE_ADMIN_LIVE_CATALOG_I18N;
+  }
+})();
+/* PHASE_ADMIN_LIVE_CATALOG_I18N_END */

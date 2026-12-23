@@ -29,6 +29,7 @@
   const PLACEHOLDER_IMAGE = 'product-placeholder.svg';
   const QUICK_PAGE_SIZE = 25;
   const CATALOG_STORAGE_KEY = 'electromart_catalog_v1';
+  const MAX_PRODUCT_IMAGES = 15;
 
   // ------------------------------------------------------------------
   // Helpers
@@ -40,6 +41,250 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+  function extractText(value, fallback) {
+    if (value === null || value === undefined) return fallback || '';
+    if (typeof value === 'string') return value.trim() || (fallback || '');
+    if (typeof value === 'number') return String(value);
+    if (typeof value === 'object' && !Array.isArray(value)) {
+      const lang = currentLang();
+      const candidates = [value[lang], value.en, value.hi, ...Object.values(value)];
+      for (const candidate of candidates) {
+        if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+      }
+    }
+    return fallback || '';
+  }
+  function productNameOf(product) {
+    const item = product && typeof product === 'object' ? product : {};
+    return extractText(item.name) || extractText(item.title) || 'Product';
+  }
+  function productImagesOf(product) {
+    const item = product && typeof product === 'object' ? product : {};
+    const list = [];
+    const push = (value) => {
+      if (Array.isArray(value)) {
+        value.forEach(push);
+        return;
+      }
+      const src = extractText(value);
+      if (src && !list.includes(src) && list.length < MAX_PRODUCT_IMAGES) list.push(src);
+    };
+    push(item.images);
+    push(item.galleryImages);
+    push(item.image);
+    push(item.imageUrl);
+    return list;
+  }
+  function productPrimaryImageOf(product) {
+    const item = product && typeof product === 'object' ? product : {};
+    return extractText(item.image) || extractText(item.imageUrl) || productImagesOf(item)[0] || PLACEHOLDER_IMAGE;
+  }
+  function normalizeStudioProduct(product) {
+    const item = product && typeof product === 'object' ? product : {};
+    const id = extractText(item.id) || extractText(item.sku) || '';
+    const images = productImagesOf(item);
+    const primary = extractText(item.image) || images[0] || '';
+    return Object.assign({}, item, {
+      id: id,
+      sku: extractText(item.sku) || id,
+      name: productNameOf(item),
+      brand: extractText(item.brand),
+      category: extractText(item.category),
+      description: extractText(item.description),
+      hsnCode: extractText(item.hsnCode),
+      image: primary,
+      images: images.length ? images : (primary ? [primary] : [])
+    });
+  }
+  function isImageFile(file) {
+    if (!file) return false;
+    const type = String(file.type || '').toLowerCase();
+    if (/^image\/(jpeg|jpg|png|webp)$/.test(type)) return true;
+    const name = String(file.name || '').toLowerCase();
+    return /\.(jpe?g|png|webp)$/.test(name);
+  }
+  function friendlyApiError(payload, fallback) {
+    const raw = payload && payload.message ? String(payload.message).trim() : '';
+    if (/seeded demo account is disabled/i.test(raw)) {
+      return t('admin_login_required', 'Please sign in with an active admin account to save catalog changes.');
+    }
+    if (payload && payload.code === 'ADMIN_2FA_SESSION_REQUIRED') {
+      return t('p95_locked_2fa', 'Sign in with your 6-digit code to unlock this management action.');
+    }
+    return raw || fallback;
+  }
+
+  /* ------------------------------------------------------------------------
+     Offline multi-image uploader (max 15, drag/drop, previews, primary picker)
+     ------------------------------------------------------------------------ */
+  function createImageUploader(options) {
+    const opts = options || {};
+    const maxImages = opts.max || MAX_PRODUCT_IMAGES;
+    const radioName = 'emStudioPrimaryImage';
+    const state = {
+      images: [],
+      primary: '',
+      onChange: typeof opts.onChange === 'function' ? opts.onChange : null
+    };
+    const fileInput = opts.fileInputId ? $(opts.fileInputId) : null;
+    const chooseBtn = opts.chooseBtnId ? $(opts.chooseBtnId) : null;
+    const dropZone = opts.dropZoneId ? $(opts.dropZoneId) : null;
+    const previewContainer = opts.previewId ? $(opts.previewId) : null;
+
+    function getResult() {
+      const images = state.images.slice(0, maxImages);
+      const primary = images.includes(state.primary) ? state.primary : (images[0] || '');
+      const ordered = primary ? [primary].concat(images.filter((src) => src !== primary)) : images;
+      return { images: ordered, all: images, primary: ordered[0] || '', count: images.length };
+    }
+    function emitChange() {
+      if (!state.onChange) return;
+      try { state.onChange(getResult()); } catch (error) {}
+    }
+    function render() {
+      if (!previewContainer) return;
+      if (!state.images.length) {
+        previewContainer.innerHTML = '';
+        return;
+      }
+      previewContainer.innerHTML = state.images.map((src, index) => {
+        const isPrimary = src === state.primary;
+        const label = isPrimary
+          ? t('admin_primary_badge', 'Primary')
+          : t('admin_set_primary', 'Set as primary');
+        return `
+          <div class="em-image-card${isPrimary ? ' is-primary' : ''}" data-image-index="${index}">
+            <img src="${esc(src)}" alt="${esc(label)}" loading="lazy" decoding="async" width="160" height="96" />
+            <div class="em-image-card-actions">
+              <label class="em-image-primary-label">
+                <input type="radio" class="em-image-primary-radio" name="${radioName}" data-index="${index}" ${isPrimary ? 'checked' : ''} />
+                <span>${esc(label)}</span>
+              </label>
+              <button type="button" class="amz-btn-secondary em-image-remove-btn" data-index="${index}">${esc(t('p102_remove', 'Remove'))}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    function setImages(images, primary) {
+      const list = [];
+      const push = (value) => {
+        const src = extractText(value);
+        if (src && !list.includes(src) && list.length < maxImages) list.push(src);
+      };
+      const primarySrc = extractText(primary);
+      if (primarySrc) push(primarySrc);
+      (Array.isArray(images) ? images : []).forEach(push);
+      state.images = list;
+      state.primary = primarySrc && list.includes(primarySrc) ? primarySrc : (list[0] || '');
+      render();
+    }
+    function clear() {
+      state.images = [];
+      state.primary = '';
+      if (fileInput) {
+        try { fileInput.value = ''; } catch (error) {}
+      }
+      render();
+    }
+    function addFiles(fileList) {
+      const FileReaderCtor = (typeof window !== 'undefined' && window.FileReader) ||
+        (typeof FileReader !== 'undefined' ? FileReader : null);
+      const incoming = Array.prototype.slice.call(fileList || []);
+      if (!incoming.length) return Promise.resolve([]);
+      if (!FileReaderCtor) {
+        notify(t('p102_save_failed', 'Save failed.'), 'error');
+        return Promise.resolve([]);
+      }
+      const valid = incoming.filter(isImageFile);
+      if (valid.length < incoming.length) {
+        notify(t('admin_image_type_error', 'Only JPG, PNG and WebP images are allowed.'), 'error');
+      }
+      const remaining = Math.max(0, maxImages - state.images.length);
+      if (valid.length > remaining) {
+        notify(t('admin_image_limit', 'You can upload up to 15 images.'), 'error');
+      }
+      const chosen = valid.slice(0, remaining);
+      if (!chosen.length) return Promise.resolve([]);
+      const reads = chosen.map((file) => new Promise((resolve) => {
+        try {
+          const reader = new FileReaderCtor();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(file);
+        } catch (error) {
+          resolve('');
+        }
+      }));
+      return Promise.all(reads).then((results) => {
+        results.forEach((src) => {
+          if (src && state.images.length < maxImages && !state.images.includes(src)) {
+            state.images.push(src);
+            if (!state.primary) state.primary = src;
+          }
+        });
+        render();
+        emitChange();
+        return results;
+      });
+    }
+    if (chooseBtn && fileInput && chooseBtn.addEventListener) {
+      chooseBtn.addEventListener('click', (event) => {
+        if (event && event.preventDefault) event.preventDefault();
+        if (typeof fileInput.click === 'function') fileInput.click();
+      });
+    }
+    if (dropZone && fileInput && dropZone.addEventListener) {
+      dropZone.addEventListener('click', (event) => {
+        if (event && event.target === dropZone && typeof fileInput.click === 'function') fileInput.click();
+      });
+      dropZone.addEventListener('dragover', (event) => {
+        if (event && event.preventDefault) event.preventDefault();
+        if (dropZone.classList) dropZone.classList.add('is-dragover');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        if (dropZone.classList) dropZone.classList.remove('is-dragover');
+      });
+      dropZone.addEventListener('drop', (event) => {
+        if (event && event.preventDefault) event.preventDefault();
+        if (dropZone.classList) dropZone.classList.remove('is-dragover');
+        const files = event && event.dataTransfer ? event.dataTransfer.files : null;
+        addFiles(files);
+      });
+    }
+    if (fileInput && fileInput.addEventListener) {
+      fileInput.addEventListener('change', () => {
+        addFiles(fileInput.files).then(() => {
+          try { fileInput.value = ''; } catch (error) {}
+        });
+      });
+    }
+    if (previewContainer && previewContainer.addEventListener) {
+      previewContainer.addEventListener('click', (event) => {
+        const target = event && event.target;
+        const button = target && typeof target.closest === 'function' ? target.closest('.em-image-remove-btn') : null;
+        if (!button) return;
+        const index = Number(button.getAttribute('data-index'));
+        if (!Number.isFinite(index) || index < 0 || index >= state.images.length) return;
+        const removed = state.images[index];
+        state.images.splice(index, 1);
+        if (state.primary === removed) state.primary = state.images[0] || '';
+        render();
+        emitChange();
+      });
+      previewContainer.addEventListener('change', (event) => {
+        const target = event && event.target;
+        if (!target || !target.classList || !target.classList.contains('em-image-primary-radio')) return;
+        const index = Number(target.getAttribute('data-index'));
+        if (!Number.isFinite(index) || !state.images[index]) return;
+        state.primary = state.images[index];
+        render();
+        emitChange();
+      });
+    }
+    render();
+    return { setImages, addFiles, clear, render, getResult, getState: () => state };
   }
   function asNumber(value, fallback = 0) {
     const parsed = Number(value);
@@ -293,6 +538,7 @@
     gallery: '', aboutThisItem: '', specs: [], aPlusHighlights: '', variants: '',
     isEditing: false, editingId: null
   };
+  let imageUploader = null;
 
   function resetDraft() {
     draft.id = ''; draft.sku = ''; draft.name = ''; draft.brand = ''; draft.category = '';
@@ -323,6 +569,10 @@
     previewImageBtn: $('p102PreviewImageBtn'),
     imagePreview: $('p102PrimaryImagePreview'),
     imageThumb: $('p102PrimaryImageThumb'),
+    imageDropZone: $('p102ImageDropZone'),
+    imageFileInput: $('p102ImageFileInput'),
+    imageChooseBtn: $('p102ChooseImagesBtn'),
+    imagePreviews: $('p102ImagePreviews'),
     gallery: $('p102ProductGallery'),
     aboutThisItem: $('p102AboutThisItem'),
     specsBuilder: $('p102SpecsBuilder'),
@@ -390,7 +640,8 @@
     const gst = asNumber(refs.gst.value);
     const hsn = refs.hsn.value.trim();
     const stock = asNumber(refs.stock.value);
-    const image = refs.image.value.trim() || PLACEHOLDER_IMAGE;
+    const uploaderResult = imageUploader ? imageUploader.getResult() : { primary: '', images: [] };
+    const image = uploaderResult.primary || refs.image.value.trim() || PLACEHOLDER_IMAGE;
     const discount = computeDiscountPercent(price, listPrice);
 
     if (refs.pdpImage) refs.pdpImage.src = image;
@@ -450,6 +701,14 @@
       }
     }
   }
+
+  imageUploader = createImageUploader({
+    fileInputId: 'p102ImageFileInput',
+    chooseBtnId: 'p102ChooseImagesBtn',
+    dropZoneId: 'p102ImageDropZone',
+    previewId: 'p102ImagePreviews',
+    onChange: function () { updatePdpPreview(); }
+  });
 
   function createSpecRow(spec) {
     const row = document.createElement('div');
@@ -550,37 +809,49 @@
         : t('p102_create_product', 'Create New Product');
     }
     if (editingProduct) {
+      const editingName = productNameOf(editingProduct);
+      const editingImages = productImagesOf(editingProduct);
+      const editingPrimary = productPrimaryImageOf(editingProduct);
       draft.isEditing = true;
       draft.editingId = editingProduct.id;
       refs.productId.value = editingProduct.id || '';
-      refs.sku.value = editingProduct.sku || editingProduct.id || '';
-      refs.title.value = editingProduct.name || '';
-      refs.brand.value = editingProduct.brand || '';
-      refs.category.value = editingProduct.category || '';
-      refs.description.value = editingProduct.description || '';
+      refs.sku.value = extractText(editingProduct.sku) || extractText(editingProduct.id) || '';
+      refs.title.value = editingName;
+      refs.brand.value = extractText(editingProduct.brand);
+      refs.category.value = extractText(editingProduct.category);
+      refs.description.value = extractText(editingProduct.description);
       refs.price.value = editingProduct.price || '';
       refs.listPrice.value = editingProduct.listPrice || '';
       refs.gst.value = String(gstPercentOf(editingProduct));
-      refs.hsn.value = editingProduct.hsnCode || '';
+      refs.hsn.value = extractText(editingProduct.hsnCode);
       refs.stock.value = editingProduct.stock || '';
-      refs.image.value = editingProduct.image || '';
-      refs.gallery.value = Array.isArray(editingProduct.galleryImages) ? editingProduct.galleryImages.join(', ') : '';
-      refs.aboutThisItem.value = Array.isArray(editingProduct.aboutThisItem) ? editingProduct.aboutThisItem.join('\n') : '';
-      refs.aPlusHighlights.value = Array.isArray(editingProduct.aPlusHighlights) ? editingProduct.aPlusHighlights.join('\n') : '';
-      refs.variants.value = editingProduct.variants ? JSON.stringify(editingProduct.variants, null, 2) : '';
+      refs.image.value = editingPrimary && !/^data:/i.test(editingPrimary) ? editingPrimary : '';
+      refs.gallery.value = editingImages
+        .filter((src) => !/^data:/i.test(src) && src !== editingPrimary)
+        .join(', ');
+      if (refs.aboutThisItem) {
+        refs.aboutThisItem.value = Array.isArray(editingProduct.aboutThisItem) ? editingProduct.aboutThisItem.join('\n') : '';
+      }
+      if (refs.aPlusHighlights) {
+        refs.aPlusHighlights.value = Array.isArray(editingProduct.aPlusHighlights) ? editingProduct.aPlusHighlights.join('\n') : '';
+      }
+      if (refs.variants) {
+        refs.variants.value = editingProduct.variants ? JSON.stringify(editingProduct.variants, null, 2) : '';
+      }
       if (refs.specsBuilder) {
         refs.specsBuilder.innerHTML = '';
         (editingProduct.specs || []).forEach((spec) => {
           refs.specsBuilder.appendChild(createSpecRow(spec));
         });
       }
+      if (imageUploader) imageUploader.setImages(editingImages, editingPrimary);
       const discount = computeDiscountPercent(editingProduct.price, editingProduct.listPrice);
       if (refs.discountBadge) {
         refs.discountBadge.textContent = discount > 0 ? discount + '% off' : '';
         refs.discountBadge.style.display = discount > 0 ? 'inline-block' : 'none';
       }
-      if (refs.imagePreview) refs.imagePreview.hidden = !editingProduct.image;
-      if (refs.imageThumb && editingProduct.image) refs.imageThumb.src = editingProduct.image;
+      if (refs.imagePreview) refs.imagePreview.hidden = !editingPrimary;
+      if (refs.imageThumb && editingPrimary) refs.imageThumb.src = editingPrimary;
     } else {
       refs.productId.value = '';
       refs.sku.value = '';
@@ -595,10 +866,11 @@
       refs.stock.value = '';
       refs.image.value = '';
       refs.gallery.value = '';
-      refs.aboutThisItem.value = '';
-      refs.aPlusHighlights.value = '';
-      refs.variants.value = '';
+      if (refs.aboutThisItem) refs.aboutThisItem.value = '';
+      if (refs.aPlusHighlights) refs.aPlusHighlights.value = '';
+      if (refs.variants) refs.variants.value = '';
       if (refs.specsBuilder) refs.specsBuilder.innerHTML = '';
+      if (imageUploader) imageUploader.clear();
       if (refs.discountBadge) { refs.discountBadge.textContent = ''; refs.discountBadge.style.display = 'none'; }
       if (refs.imagePreview) refs.imagePreview.hidden = true;
     }
@@ -674,6 +946,21 @@
     }
 
     const sku = (refs.sku.value || refs.productId.value || '').trim();
+    const uploaderResult = imageUploader ? imageUploader.getResult() : { primary: '', images: [] };
+    const urlPrimary = refs.image ? refs.image.value.trim() : '';
+    const galleryUrls = refs.gallery
+      ? refs.gallery.value.split(/[\n,]+/).map((u) => u.trim()).filter(Boolean)
+      : [];
+    const mergedImages = [];
+    const pushImage = (src) => {
+      const value = extractText(src);
+      if (value && !mergedImages.includes(value) && mergedImages.length < MAX_PRODUCT_IMAGES) mergedImages.push(value);
+    };
+    if (uploaderResult.primary) pushImage(uploaderResult.primary);
+    if (urlPrimary) pushImage(urlPrimary);
+    galleryUrls.forEach(pushImage);
+    (uploaderResult.images || []).forEach(pushImage);
+
     return {
       id: refs.productId.value.trim() || null,
       sku,
@@ -687,8 +974,9 @@
       gstRate: asNumber(refs.gst.value) / 100,
       hsnCode: refs.hsn.value.trim(),
       stock: Math.max(0, Math.floor(asNumber(refs.stock.value, 0))),
-      image: refs.image.value.trim(),
-      galleryImages: refs.gallery.value.split(',').map((u) => u.trim()).filter(Boolean),
+      image: mergedImages[0] || '',
+      images: mergedImages,
+      galleryImages: mergedImages,
       aboutThisItem: refs.aboutThisItem.value.split(/\n/).map((l) => l.trim()).filter(Boolean),
       specs,
       aPlusHighlights: refs.aPlusHighlights.value.split(/\n/).map((l) => l.trim()).filter(Boolean),
@@ -729,7 +1017,7 @@
         });
         const body = await response.json().catch(() => ({}));
         if (!response.ok) {
-          notify((body && body.message) || t('p102_save_failed', 'Save failed.'), 'error');
+          notify(friendlyApiError(body, t('p102_save_failed', 'Save failed.')), 'error');
           return;
         }
         notify(draft.isEditing ? t('p102_saved', 'Product saved.') : t('p102_created', 'Product created.'), 'success');
@@ -757,19 +1045,24 @@
 
   async function fetchStudioCatalog() {
     try {
+      const token = readSessionToken();
       const response = await window.fetch(apiBaseUrl() + '/products?status=all', {
-        headers: { Accept: 'application/json' }
+        headers: {
+          Accept: 'application/json',
+          ...(token ? { Authorization: token } : {})
+        }
       });
       if (response && response.ok) {
         const body = await response.json();
         if (body && Array.isArray(body.products) && body.products.length) {
-          return body.products;
+          return body.products.map(normalizeStudioProduct);
         }
       }
     } catch (e) {}
-    return (window.EM_ADMIN && typeof window.EM_ADMIN.getCatalog === 'function')
+    const fallback = (window.EM_ADMIN && typeof window.EM_ADMIN.getCatalog === 'function')
       ? window.EM_ADMIN.getCatalog()
       : [];
+    return (Array.isArray(fallback) ? fallback : []).map(normalizeStudioProduct);
   }
 
   function persistLocalCatalogIfPresent(list) {

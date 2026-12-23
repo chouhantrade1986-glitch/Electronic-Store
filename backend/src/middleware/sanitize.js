@@ -16,6 +16,11 @@
 
 const MAX_SANITIZE_DEPTH = 12;
 const MAX_TEXT_LENGTH = 20000;
+// Offline admin product uploads persist compressed raster images as base64
+// data URLs. Only allow the three safe raster formats used by the uploader
+// and never let HTML/SVG payloads through this exemption.
+const SAFE_RASTER_DATA_URL_PATTERN = /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_RASTER_DATA_URL_LENGTH = 15 * 1024 * 1024;
 
 const BLOCK_ELEMENT_PATTERN = /<\s*(script|style|iframe|object|embed|template|noscript)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi;
 const DANGLING_BLOCK_PATTERN = /<\s*\/?\s*(script|style|iframe|object|embed|template|noscript)\b[^>]*>/gi;
@@ -35,10 +40,17 @@ function isPreservedField(key) {
   return PRESERVED_FIELD_PATTERN.test(String(key || "").trim());
 }
 
+function isSafeRasterDataUrl(value) {
+  if (typeof value !== "string") return false;
+  if (!value || value.length > MAX_RASTER_DATA_URL_LENGTH) return false;
+  return SAFE_RASTER_DATA_URL_PATTERN.test(value);
+}
+
 function sanitizeText(value) {
   if (typeof value !== "string") return value;
   let output = value;
   if (!output) return output;
+  if (isSafeRasterDataUrl(output)) return output;
 
   output = output.replace(CONTROL_CHAR_PATTERN, "");
   output = output.replace(BLOCK_ELEMENT_PATTERN, " ");
@@ -90,8 +102,11 @@ function sanitizeValue(value) {
 module.exports = {
   MAX_SANITIZE_DEPTH,
   MAX_TEXT_LENGTH,
+  MAX_RASTER_DATA_URL_LENGTH,
+  SAFE_RASTER_DATA_URL_PATTERN,
   PRESERVED_FIELD_PATTERN,
   isPreservedField,
+  isSafeRasterDataUrl,
   sanitizeObject,
   sanitizeRequestBody,
   sanitizeText,

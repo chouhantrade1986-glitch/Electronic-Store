@@ -20,6 +20,15 @@
     locked: false,
     loading: false
   };
+  const liveState = {
+    loaded: false,
+    productCount: null,
+    totalRevenue: null,
+    activeOrders: null,
+    pendingClaims: null,
+    lowStock: null,
+    orders: null
+  };
 
   function translate(key, fallback) {
     try {
@@ -65,6 +74,41 @@
       } catch (error) {}
     }
     return '';
+  }
+
+  function readAdminMfaSessionHeader() {
+    try {
+      const raw = window.localStorage.getItem('electromart_admin_2fa_session_v1');
+      if (!raw) return '';
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'string') return parsed;
+      if (parsed && typeof parsed === 'object') {
+        return String(parsed.sessionId || parsed.token || parsed.id || '');
+      }
+    } catch (error) {}
+    return '';
+  }
+
+  function isRealAdminToken(token) {
+    const value = String(token || '').trim();
+    return Boolean(value) && value !== 'demo_admin_jwt_token';
+  }
+
+  function safeText(value, fallback) {
+    if (value === null || value === undefined) return fallback || '';
+    if (typeof value === 'string') return value.trim() || (fallback || '');
+    if (typeof value === 'number') return String(value);
+    if (typeof value === 'object' && !Array.isArray(value)) {
+      let lang = 'en';
+      try {
+        lang = String(window.localStorage.getItem('electromart_lang_v1') || window.localStorage.getItem('electromart_lang') || 'en').toLowerCase();
+      } catch (error) {}
+      const candidates = [value[lang], value.en, ...Object.values(value)];
+      for (const candidate of candidates) {
+        if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+      }
+    }
+    return fallback || '';
   }
 
   function notify(message, type) {
@@ -121,7 +165,7 @@
       else if (stock <= limit) status = 'low';
       return {
         id: String(item.id || ''),
-        name: String(item.name || item.title || 'Product'),
+        name: safeText(item.name, '') || safeText(item.title, 'Product'),
         sku: String(item.sku || ''),
         category: String(item.category || ''),
         price: Number(item.price) || 0,
@@ -176,7 +220,7 @@
       const restockTarget = Math.max(1, normalizeThresholdValue(item.restockTarget, normalizeThresholdValue(payload.restockTarget, 10)));
       return {
         id: String(item.id || ''),
-        name: String(item.name || item.title || 'Product'),
+        name: safeText(item.name, '') || safeText(item.title, 'Product'),
         sku: String(item.sku || ''),
         category: String(item.category || ''),
         price: Number(item.price) || 0,
@@ -472,92 +516,257 @@
     }
   }
 
+  function renderActionQueue(activeOrders, lowStockCount, pendingClaimsCount) {
+    const queueContainer = document.getElementById('dashboardActionList');
+    const queueBadge = document.getElementById('queueCountBadge');
+    const actions = [
+      {
+        urgent: true,
+        title: `${activeOrders} active orders awaiting dispatch`,
+        desc: 'Courier pickup scheduled for today. Print labels and pack items.',
+        actionText: 'Fulfill Orders',
+        actionUrl: 'admin-orders.html'
+      },
+      {
+        warning: true,
+        title: `${lowStockCount} catalog products need restock attention`,
+        desc: 'Use the Inventory Alert Center below to restock low and out-of-stock products in one click.',
+        actionText: 'Restock Inventory',
+        actionUrl: 'admin-listing.html'
+      },
+      {
+        warning: false,
+        title: `${pendingClaimsCount} customer return claim${pendingClaimsCount === 1 ? '' : 's'} pending review`,
+        desc: 'Review open after-sales cases, RMA timelines and refund destinations.',
+        actionText: 'Review Returns',
+        actionUrl: 'admin-after-sales.html'
+      }
+    ];
+    if (queueBadge) queueBadge.textContent = `${actions.length} tasks requiring action`;
+    if (!queueContainer) return;
+    queueContainer.innerHTML = actions.map((act) => `
+      <div class="amz-action-item ${act.urgent ? 'urgent' : act.warning ? 'warning' : ''}">
+        <div class="action-info">
+          <strong>${act.title}</strong>
+          <span>${act.desc}</span>
+        </div>
+        <a href="${act.actionUrl}" class="amz-btn-secondary">${act.actionText} &rarr;</a>
+      </div>
+    `).join('');
+  }
+
+  function renderRecentOrders(orders) {
+    const recentTableBody = document.getElementById('recentOrdersTableBody');
+    if (!recentTableBody) return;
+    const list = Array.isArray(orders) ? orders.slice(0, 5) : [];
+    if (list.length === 0) {
+      recentTableBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding: 24px;">No recent orders.</td></tr>';
+      return;
+    }
+    recentTableBody.innerHTML = list.map((order) => {
+      const source = order && typeof order === 'object' ? order : {};
+      const customerName = safeText(source.customer && source.customer.name, '') ||
+        safeText(source.customerName, '') ||
+        safeText(source.customerEmail, 'Customer');
+      const items = Array.isArray(source.items) ? source.items : [];
+      const itemsSummary = items.length
+        ? items.map((item) => `${safeText(item && (item.name || item.title), 'Product')} (x${Number(item && item.quantity) || 1})`).join(', ')
+        : '1 Item';
+      const status = String(source.status || 'pending').toLowerCase();
+      const orderId = String(source.id || source.orderId || '');
+      const paymentMethod = safeText(source.paymentMethod || source.paymentMode, 'UPI');
+      const createdAt = source.createdAt || '';
+      const total = Number(source.total) || 0;
+      return `
+        <tr>
+          <td style="white-space: nowrap !important;"><strong><a href="admin-orders.html?search=${encodeURIComponent(orderId)}" style="color: var(--link); text-decoration: none; white-space: nowrap !important;">${orderId}</a></strong></td>
+          <td style="white-space: nowrap !important;">${window.EM_ADMIN.formatDate(createdAt)}</td>
+          <td style="white-space: nowrap !important;">${customerName}</td>
+          <td class="items-cell" style="max-width: 260px; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis;" title="${itemsSummary}">${itemsSummary}</td>
+          <td style="white-space: nowrap !important;"><strong>${window.EM_ADMIN.formatCurrency(total)}</strong></td>
+          <td style="white-space: nowrap !important;"><span style="font-size: 0.8rem; white-space: nowrap !important;">${paymentMethod}</span></td>
+          <td style="white-space: nowrap !important;"><span class="status-pill ${status}" style="white-space: nowrap !important;">${status}</span></td>
+          <td style="white-space: nowrap !important;">
+            <a href="admin-orders.html?search=${encodeURIComponent(orderId)}" class="amz-btn-secondary" style="padding: 4px 10px; font-size: 0.8rem; white-space: nowrap !important;">View Order</a>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
   function renderDashboard() {
     if (!window.EM_ADMIN) return;
-    const orders = window.EM_ADMIN.getOrders();
-    const catalog = window.EM_ADMIN.getCatalog();
-    const localAlerts = computeLocalAlerts(catalog);
-    const pendingOrders = orders.filter((order) => order.status === 'pending');
-    const todaysSales = orders.reduce((sum, order) => sum + (Number(order.total) || 0), 0);
-    const lowStockItems = localAlerts.lowStock;
+    const localOrders = (() => {
+      try {
+        const value = window.EM_ADMIN.getOrders();
+        return Array.isArray(value) ? value : [];
+      } catch (error) {
+        return [];
+      }
+    })();
+    const localCatalog = (() => {
+      try {
+        const value = window.EM_ADMIN.getCatalog();
+        return Array.isArray(value) ? value : [];
+      } catch (error) {
+        return [];
+      }
+    })();
+    const localAlerts = computeLocalAlerts(localCatalog);
+    const localPendingOrders = localOrders.filter((order) => String(order && order.status || '').toLowerCase() === 'pending');
+    const localSales = localOrders.reduce((sum, order) => sum + (Number(order && order.total) || 0), 0);
+
+    const orders = liveState.loaded && Array.isArray(liveState.orders) ? liveState.orders : localOrders;
+    const productCount = liveState.loaded && Number.isFinite(Number(liveState.productCount))
+      ? Number(liveState.productCount)
+      : localCatalog.length;
+    const totalRevenue = liveState.loaded && Number.isFinite(Number(liveState.totalRevenue))
+      ? Number(liveState.totalRevenue)
+      : localSales;
+    const activeOrders = liveState.loaded && Number.isFinite(Number(liveState.activeOrders))
+      ? Number(liveState.activeOrders)
+      : localPendingOrders.length;
+    const lowStockCount = liveState.loaded && Number.isFinite(Number(liveState.lowStock))
+      ? Number(liveState.lowStock)
+      : localAlerts.lowStock.length;
+    const pendingClaims = liveState.loaded && Number.isFinite(Number(liveState.pendingClaims))
+      ? Number(liveState.pendingClaims)
+      : 0;
 
     const elSales = document.getElementById('kpiTodaysSales');
+    const elSalesSub = document.getElementById('kpiSalesGrowth');
     const elPending = document.getElementById('kpiPendingOrders');
     const elLowStock = document.getElementById('kpiLowStock');
     const elClaims = document.getElementById('kpiPendingClaims');
     const elCardOrders = document.getElementById('cardOrdersBadge');
+    const elCardInventoryDesc = document.getElementById('cardInventoryDesc');
+    const elCardInventoryCount = document.getElementById('cardInventoryCount');
+    const elCardReturns = document.getElementById('cardReturnsBadge');
 
-    if (elSales) elSales.textContent = window.EM_ADMIN.formatCurrency(todaysSales);
-    if (elPending) elPending.textContent = String(pendingOrders.length);
-    if (elLowStock) elLowStock.textContent = String(lowStockItems.length);
-    if (elClaims) elClaims.textContent = '1';
-    if (elCardOrders) elCardOrders.textContent = `${pendingOrders.length} Unshipped`;
+    if (elSales) elSales.textContent = window.EM_ADMIN.formatCurrency(totalRevenue);
+    if (elSalesSub) elSalesSub.textContent = 'Live gross revenue';
+    if (elPending) elPending.textContent = String(activeOrders);
+    if (elLowStock) elLowStock.textContent = String(lowStockCount);
+    if (elClaims) elClaims.textContent = String(pendingClaims);
+    if (elCardOrders) elCardOrders.textContent = `${activeOrders} Active`;
+    if (elCardInventoryDesc) elCardInventoryDesc.textContent = `${productCount} active products, real-time stock levels, pricing, and new listings.`;
+    if (elCardInventoryCount) elCardInventoryCount.textContent = `${productCount} SKUs`;
+    if (elCardReturns) elCardReturns.textContent = `${pendingClaims} Pending`;
 
-    const queueContainer = document.getElementById('dashboardActionList');
-    if (queueContainer) {
-      const actions = [
-        {
-          urgent: true,
-          title: `${pendingOrders.length} orders awaiting Easy Ship dispatch`,
-          desc: 'Courier pickup scheduled for today. Print labels and pack items.',
-          actionText: 'Fulfill Orders',
-          actionUrl: 'admin-orders.html'
-        },
-        {
-          warning: true,
-          title: `${lowStockItems.length || localAlerts.counts.out} catalog products need restock attention`,
-          desc: 'Use the Inventory Alert Center below to restock low and out-of-stock products in one click.',
-          actionText: 'Restock Inventory',
-          actionUrl: 'admin-listing.html'
-        },
-        {
-          warning: false,
-          title: '1 customer return claim pending review',
-          desc: 'Order #ORD-IN-2026-9079: Customer requested replacement under 7-day policy.',
-          actionText: 'Review Return',
-          actionUrl: 'admin-after-sales.html'
-        }
-      ];
-      queueContainer.innerHTML = actions.map((act) => `
-        <div class="amz-action-item ${act.urgent ? 'urgent' : act.warning ? 'warning' : ''}">
-          <div class="action-info">
-            <strong>${act.title}</strong>
-            <span>${act.desc}</span>
-          </div>
-          <a href="${act.actionUrl}" class="amz-btn-secondary">${act.actionText} &rarr;</a>
-        </div>
-      `).join('');
+    if (liveState.loaded) {
+      const insightsGross = document.getElementById('emInsightsGross');
+      const insightsActive = document.getElementById('emInsightsActive');
+      if (insightsGross) insightsGross.textContent = formatMoney(totalRevenue);
+      if (insightsActive) insightsActive.textContent = String(activeOrders);
     }
 
-    const recentTableBody = document.getElementById('recentOrdersTableBody');
-    if (recentTableBody) {
-      const recentList = orders.slice(0, 5);
-      if (recentList.length === 0) {
-        recentTableBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding: 24px;">No recent orders.</td></tr>';
-      } else {
-        recentTableBody.innerHTML = recentList.map((order) => {
-          const customerName = order.customer ? order.customer.name : 'Customer';
-          const itemsSummary = Array.isArray(order.items)
-            ? order.items.map((item) => `${item.name || 'Product'} (x${item.quantity || 1})`).join(', ')
-            : '1 Item';
-          const status = String(order.status || 'pending').toLowerCase();
-          return `
-            <tr>
-              <td style="white-space: nowrap !important;"><strong><a href="admin-orders.html?search=${encodeURIComponent(order.id)}" style="color: var(--link); text-decoration: none; white-space: nowrap !important;">${order.id}</a></strong></td>
-              <td style="white-space: nowrap !important;">${window.EM_ADMIN.formatDate(order.createdAt)}</td>
-              <td style="white-space: nowrap !important;">${customerName}</td>
-              <td class="items-cell" style="max-width: 260px; white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis;" title="${itemsSummary}">${itemsSummary}</td>
-              <td style="white-space: nowrap !important;"><strong>${window.EM_ADMIN.formatCurrency(order.total)}</strong></td>
-              <td style="white-space: nowrap !important;"><span style="font-size: 0.8rem; white-space: nowrap !important;">${order.paymentMethod || 'UPI'}</span></td>
-              <td style="white-space: nowrap !important;"><span class="status-pill ${status}" style="white-space: nowrap !important;">${status}</span></td>
-              <td style="white-space: nowrap !important;">
-                <a href="admin-orders.html?search=${encodeURIComponent(order.id)}" class="amz-btn-secondary" style="padding: 4px 10px; font-size: 0.8rem; white-space: nowrap !important;">View Order</a>
-              </td>
-            </tr>
-          `;
-        }).join('');
+    renderActionQueue(activeOrders, lowStockCount, pendingClaims);
+    renderRecentOrders(orders);
+  }
+
+  function fetchAdminJson(path) {
+    const token = readSessionToken();
+    const headers = { Accept: 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    if (String(path).indexOf('/admin/after-sales') === 0) {
+      const mfaHeader = readAdminMfaSessionHeader();
+      if (mfaHeader) headers['X-Admin-2FA-Session'] = mfaHeader;
+    }
+    return window.fetch(apiBaseUrl() + path, {
+      method: 'GET',
+      headers,
+      cache: 'no-store'
+    }).then((response) => response.json().catch(() => ({})).then((payload) => ({
+      ok: Boolean(response && response.ok),
+      status: response ? response.status : 0,
+      payload: payload && typeof payload === 'object' ? payload : {}
+    }))).catch(() => ({ ok: false, status: 0, payload: {} }));
+  }
+
+  async function syncLiveDashboard() {
+    if (!window.EM_ADMIN || typeof window.fetch !== 'function') return null;
+    const token = readSessionToken();
+    if (!isRealAdminToken(token)) return null;
+
+    const [dashboardRes, ordersRes, salesRes, afterSalesRes, productsRes] = await Promise.all([
+      fetchAdminJson('/admin/dashboard'),
+      fetchAdminJson('/admin/orders'),
+      fetchAdminJson('/admin/sales'),
+      fetchAdminJson('/admin/after-sales'),
+      fetchAdminJson('/products?status=all')
+    ]);
+
+    const snapshot = {
+      productCount: null,
+      totalRevenue: null,
+      activeOrders: null,
+      pendingClaims: null,
+      lowStock: null,
+      orders: null
+    };
+    let hasData = false;
+
+    if (dashboardRes.ok) {
+      const dashboard = dashboardRes.payload || {};
+      if (Number.isFinite(Number(dashboard.products)) && Number(dashboard.products) >= 0) {
+        snapshot.productCount = Number(dashboard.products);
+        hasData = true;
+      }
+      if (Number.isFinite(Number(dashboard.totalRevenue))) {
+        snapshot.totalRevenue = Number(dashboard.totalRevenue);
+        hasData = true;
       }
     }
+    if (salesRes.ok && Number.isFinite(Number(salesRes.payload && salesRes.payload.totalRevenue))) {
+      snapshot.totalRevenue = Number(salesRes.payload.totalRevenue);
+      hasData = true;
+    }
+
+    if (productsRes.ok && productsRes.payload && Array.isArray(productsRes.payload.products)) {
+      const liveProducts = productsRes.payload.products;
+      snapshot.productCount = snapshot.productCount === null ? liveProducts.length : snapshot.productCount;
+      const liveAlerts = computeLocalAlerts(liveProducts);
+      snapshot.lowStock = liveAlerts.lowStock.length;
+      hasData = true;
+    }
+
+    if (ordersRes.ok && ordersRes.payload && Array.isArray(ordersRes.payload.orders)) {
+      const liveOrders = ordersRes.payload.orders;
+      snapshot.orders = liveOrders;
+      snapshot.activeOrders = liveOrders.filter((order) => {
+        const status = String(order && order.status || '').toLowerCase();
+        return !['delivered', 'cancelled', 'canceled', 'returned', 'refunded', 'closed'].includes(status);
+      }).length;
+      hasData = true;
+    } else if (Number.isFinite(Number(dashboardRes.payload && dashboardRes.payload.orders))) {
+      snapshot.activeOrders = Number(dashboardRes.payload.orders);
+      hasData = true;
+    }
+
+    if (afterSalesRes.ok && afterSalesRes.payload) {
+      const afterSales = afterSalesRes.payload;
+      const summary = afterSales.summary && typeof afterSales.summary === 'object' ? afterSales.summary : {};
+      const casesList = Array.isArray(afterSales.cases) ? afterSales.cases : [];
+      const pendingFromCases = casesList.filter((item) => ['requested', 'pending'].includes(String(item && item.status || '').toLowerCase())).length;
+      if (Number.isFinite(Number(summary.open))) {
+        snapshot.pendingClaims = Number(summary.open);
+        hasData = true;
+      } else if (Number.isFinite(Number(summary.requested)) || casesList.length) {
+        snapshot.pendingClaims = Number(summary.requested) || pendingFromCases;
+        hasData = true;
+      }
+    }
+
+    if (!hasData) return null;
+    liveState.loaded = true;
+    liveState.productCount = snapshot.productCount !== null ? snapshot.productCount : liveState.productCount;
+    liveState.totalRevenue = snapshot.totalRevenue !== null ? snapshot.totalRevenue : liveState.totalRevenue;
+    liveState.activeOrders = snapshot.activeOrders !== null ? snapshot.activeOrders : liveState.activeOrders;
+    liveState.pendingClaims = snapshot.pendingClaims !== null ? snapshot.pendingClaims : liveState.pendingClaims;
+    liveState.lowStock = snapshot.lowStock !== null ? snapshot.lowStock : liveState.lowStock;
+    liveState.orders = snapshot.orders !== null ? snapshot.orders : liveState.orders;
+    renderDashboard();
+    return snapshot;
   }
 
   function setActiveFilter(filter) {
@@ -579,7 +788,9 @@
       refreshBtn.onclick = () => {
         renderDashboard();
         loadAlerts();
-        window.EM_ADMIN.showToast('Dashboard data updated successfully.', 'success');
+        Promise.resolve(syncLiveDashboard()).then(() => {
+          window.EM_ADMIN.showToast('Dashboard data updated successfully.', 'success');
+        });
       };
     }
 
@@ -595,6 +806,7 @@
 
     renderAlertCenter(computeLocalAlerts(window.EM_ADMIN.getCatalog()));
     loadAlerts();
+    syncLiveDashboard();
   }
 
   window.EMAdminInventoryAlerts = {
