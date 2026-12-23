@@ -16,6 +16,13 @@
 
   var PANEL_SELECTOR = "#emInsightsPanel";
   var AUTH_STORAGE_KEY = "electromart_auth_v1";
+  var DEMO_TOKEN = "demo_admin_jwt_token";
+  var state = {
+    loaded: false,
+    locked: false,
+    fallback: false,
+    lastSummary: null
+  };
   var ANOMALY_LABEL_KEYS = {
     cancellation_spike: "p83_anomaly_cancellation_spike",
     refund_spike: "p83_anomaly_refund_spike",
@@ -55,16 +62,11 @@
       if (raw) {
         var parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object" && parsed.token) {
-          return String(parsed.token);
+          var token = String(parsed.token).trim();
+          if (token && token !== DEMO_TOKEN) return token;
         }
       }
     } catch (error) {}
-    if (global.EM_ADMIN && typeof global.EM_ADMIN.getSession === "function") {
-      try {
-        var session = global.EM_ADMIN.getSession();
-        if (session && session.token) return String(session.token);
-      } catch (error) {}
-    }
     return "";
   }
 
@@ -211,6 +213,10 @@
   }
 
   function renderSummary(panel, summary) {
+    state.loaded = true;
+    state.locked = false;
+    state.fallback = false;
+    state.lastSummary = summary || null;
     setLocked(panel, false);
     renderCards(panel, summary);
     renderRisk(panel, summary.riskLevel);
@@ -223,29 +229,64 @@
   }
 
   function showLocked(panel) {
+    state.loaded = false;
+    state.locked = true;
+    state.fallback = false;
     setLocked(panel, true);
     setMeta(panel, translate("p83_locked_2fa", "Sign in with your 6-digit code to unlock live insights."));
     renderInventory(panel, null);
     renderAnomalies(panel, null);
   }
 
+  function showLoadFailed(panel) {
+    state.loaded = false;
+    state.locked = false;
+    setLocked(panel, false);
+    setMeta(panel, translate("p83_load_failed", "Live insights could not be loaded. Please try again."));
+  }
+
+  function applyFallbackKpis(snapshot) {
+    var panel = global.document ? global.document.querySelector(PANEL_SELECTOR) : null;
+    if (!panel || !snapshot || state.loaded) return false;
+    var gross = panel.querySelector("#emInsightsGross");
+    var net = panel.querySelector("#emInsightsNet");
+    var active = panel.querySelector("#emInsightsActive");
+    var average = panel.querySelector("#emInsightsAverage");
+    if (gross && snapshot.gross !== undefined && snapshot.gross !== null) gross.textContent = money(snapshot.gross);
+    if (net && snapshot.net !== undefined && snapshot.net !== null) net.textContent = money(snapshot.net);
+    if (active && snapshot.active !== undefined && snapshot.active !== null) active.textContent = String(Number(snapshot.active || 0));
+    if (average && snapshot.average !== undefined && snapshot.average !== null) average.textContent = money(snapshot.average);
+    state.fallback = true;
+    state.locked = false;
+    setLocked(panel, false);
+    setMeta(
+      panel,
+      translate("p83_updated_at", "Last updated") + ": " + new Date(snapshot.generatedAt || Date.now()).toLocaleString("en-IN")
+    );
+    return true;
+  }
+
   async function load(panel) {
     var target = panel || global.document.querySelector(PANEL_SELECTOR);
     if (!target) return null;
+    var token = readSessionToken();
+    if (!token) {
+      showLocked(target);
+      return null;
+    }
     setMeta(target, translate("p83_loading", "Loading insights…"));
 
-    var token = readSessionToken();
     var response;
     try {
       response = await global.fetch(apiBaseUrl() + "/admin/analytics/summary", {
         method: "GET",
         headers: {
           Accept: "application/json",
-          ...(token ? { Authorization: "Bearer " + token } : {})
+          Authorization: "Bearer " + token
         }
       });
     } catch (error) {
-      setMeta(target, translate("p83_locked_2fa", "Sign in with your 6-digit code to unlock live insights."));
+      if (!state.fallback) showLoadFailed(target);
       return null;
     }
 
@@ -257,10 +298,13 @@
     }
 
     if (!response.ok) {
+      if (state.fallback) return null;
       if (data && data.code === "ADMIN_2FA_SESSION_REQUIRED") {
         showLocked(target);
+      } else if (response.status === 401) {
+        showLocked(target);
       } else {
-        setMeta(target, translate("p83_locked_2fa", "Sign in with your 6-digit code to unlock live insights."));
+        showLoadFailed(target);
       }
       return null;
     }
@@ -344,6 +388,15 @@
     init: init,
     load: function () {
       return load(global.document ? global.document.querySelector(PANEL_SELECTOR) : null);
+    },
+    applyFallbackKpis: applyFallbackKpis,
+    getState: function () {
+      return {
+        loaded: state.loaded,
+        locked: state.locked,
+        fallback: state.fallback,
+        lastSummary: state.lastSummary
+      };
     },
     restockPath: "/admin/products/:id/stock"
   };

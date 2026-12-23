@@ -1361,6 +1361,13 @@
     if (closeEditBtn) closeEditBtn.addEventListener('click', closeEditProductModal);
     if (cancelEditBtn) cancelEditBtn.addEventListener('click', closeEditProductModal);
     if (saveEditBtn) saveEditBtn.addEventListener('click', saveEditProduct);
+
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      if (params.get('action') === 'add') {
+        openAddProductModal();
+      }
+    } catch (error) {}
   }
 
   window.EMAdminBulkEditor = {

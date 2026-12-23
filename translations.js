@@ -46435,3 +46435,35 @@ const PHASE_ADMIN_DRAWER_I18N = {
   }
 })();
 /* PHASE_ADMIN_DRAWER_I18N_END */
+
+/* Phase 83 insights live-load failure label (11 Indian languages). */
+var PHASE_ADMIN_INSIGHTS_SYNC_I18N = {
+  en: { p83_load_failed: "Live insights could not be loaded. Please try again." },
+  hi: { p83_load_failed: "लाइव इनसाइट्स लोड नहीं हो सके। कृपया फिर से कोशिश करें।" },
+  ta: { p83_load_failed: "நேரடி நுண்ணறிவுகளை ஏற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்." },
+  te: { p83_load_failed: "లైవ్ ఇన్‌సైట్‌లు లోడ్ కాలేకపోయాయి. దయచేసి మళ్లీ ప్రయత్నించండి." },
+  kn: { p83_load_failed: "ಲೈವ್ ಒಳನೋಟಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ." },
+  ml: { p83_load_failed: "ലൈവ് ഇൻസൈറ്റുകൾ ലോഡ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക." },
+  bn: { p83_load_failed: "লাইভ ইনসাইট লোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।" },
+  mr: { p83_load_failed: "लाइव्ह इनसाइट्स लोड करता आल्या नाहीत. कृपया पुन्हा प्रयत्न करा." },
+  ur: { p83_load_failed: "لائیو بصیرتیں لوڈ نہیں ہو سکیں۔ براہ کرم دوبارہ کوشش کریں۔" },
+  pa: { p83_load_failed: "ਲਾਈਵ ਇਨਸਾਈਟਸ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੇ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।" },
+  gu: { p83_load_failed: "લાઇવ ઇનસાઇટ્સ લોડ થઈ શકી નથી. કૃપા કરીને ફરીથી પ્રયાસ કરો." }
+};
+
+(function attachAdminInsightsSyncI18n() {
+  if (typeof window !== "undefined") {
+    [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+      if (!dictionarySet) return;
+      Object.keys(PHASE_ADMIN_INSIGHTS_SYNC_I18N).forEach((lang) => {
+        if (!dictionarySet[lang]) dictionarySet[lang] = {};
+        Object.keys(PHASE_ADMIN_INSIGHTS_SYNC_I18N[lang]).forEach((key) => {
+          if (dictionarySet[lang][key] === undefined || dictionarySet[lang][key] === null || String(dictionarySet[lang][key]).trim() === "") {
+            dictionarySet[lang][key] = PHASE_ADMIN_INSIGHTS_SYNC_I18N[lang][key];
+          }
+        });
+      });
+    });
+    window.PHASE_ADMIN_INSIGHTS_SYNC_I18N = PHASE_ADMIN_INSIGHTS_SYNC_I18N;
+  }
+})();

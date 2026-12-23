@@ -24,10 +24,13 @@
     loaded: false,
     productCount: null,
     totalRevenue: null,
+    netRevenue: null,
     activeOrders: null,
     pendingClaims: null,
     lowStock: null,
-    orders: null
+    orders: null,
+    salesCount: null,
+    averageOrderValue: null
   };
 
   function translate(key, fallback) {
@@ -655,9 +658,33 @@
 
     if (liveState.loaded) {
       const insightsGross = document.getElementById('emInsightsGross');
+      const insightsNet = document.getElementById('emInsightsNet');
       const insightsActive = document.getElementById('emInsightsActive');
-      if (insightsGross) insightsGross.textContent = formatMoney(totalRevenue);
-      if (insightsActive) insightsActive.textContent = String(activeOrders);
+      const insightsAverage = document.getElementById('emInsightsAverage');
+      const insightsLocked = document.getElementById('emInsightsLocked');
+      const fallbackAverage = Number.isFinite(Number(liveState.averageOrderValue))
+        ? Number(liveState.averageOrderValue)
+        : (Number(liveState.salesCount) > 0 ? totalRevenue / Number(liveState.salesCount) : 0);
+      const fallbackPayload = {
+        gross: totalRevenue,
+        net: Number.isFinite(Number(liveState.netRevenue)) ? Number(liveState.netRevenue) : totalRevenue,
+        active: activeOrders,
+        average: fallbackAverage,
+        generatedAt: new Date().toISOString()
+      };
+      const insightsModule = window.EMAdminInsights;
+      const applied = insightsModule && typeof insightsModule.applyFallbackKpis === 'function'
+        ? insightsModule.applyFallbackKpis(fallbackPayload)
+        : false;
+      if (!insightsModule || applied) {
+        if (!insightsModule) {
+          if (insightsGross) insightsGross.textContent = formatMoney(fallbackPayload.gross);
+          if (insightsNet) insightsNet.textContent = formatMoney(fallbackPayload.net);
+          if (insightsActive) insightsActive.textContent = String(fallbackPayload.active);
+          if (insightsAverage) insightsAverage.textContent = formatMoney(fallbackPayload.average);
+        }
+        if (insightsLocked) insightsLocked.hidden = true;
+      }
     }
 
     renderActionQueue(activeOrders, lowStockCount, pendingClaims);
@@ -702,7 +729,9 @@
       activeOrders: null,
       pendingClaims: null,
       lowStock: null,
-      orders: null
+      orders: null,
+      salesCount: null,
+      averageOrderValue: null
     };
     let hasData = false;
 
@@ -717,9 +746,16 @@
         hasData = true;
       }
     }
-    if (salesRes.ok && Number.isFinite(Number(salesRes.payload && salesRes.payload.totalRevenue))) {
-      snapshot.totalRevenue = Number(salesRes.payload.totalRevenue);
-      hasData = true;
+    if (salesRes.ok && salesRes.payload) {
+      if (Number.isFinite(Number(salesRes.payload.totalRevenue))) {
+        snapshot.totalRevenue = Number(salesRes.payload.totalRevenue);
+        hasData = true;
+      }
+      if (Array.isArray(salesRes.payload.sales)) {
+        snapshot.salesCount = salesRes.payload.sales.length;
+      } else if (Number.isFinite(Number(salesRes.payload.count))) {
+        snapshot.salesCount = Number(salesRes.payload.count);
+      }
     }
 
     if (productsRes.ok && productsRes.payload && Array.isArray(productsRes.payload.products)) {
@@ -757,14 +793,28 @@
       }
     }
 
+    if (snapshot.salesCount === null && Array.isArray(snapshot.orders)) {
+      snapshot.salesCount = snapshot.orders.filter((order) => {
+        const status = String(order && order.paymentStatus || '').toLowerCase();
+        return status === 'paid' || status === 'authorized';
+      }).length;
+    }
+    if (snapshot.totalRevenue !== null) {
+      const count = Number(snapshot.salesCount) || 0;
+      snapshot.averageOrderValue = count > 0 ? snapshot.totalRevenue / count : 0;
+    }
+
     if (!hasData) return null;
     liveState.loaded = true;
     liveState.productCount = snapshot.productCount !== null ? snapshot.productCount : liveState.productCount;
     liveState.totalRevenue = snapshot.totalRevenue !== null ? snapshot.totalRevenue : liveState.totalRevenue;
+    liveState.netRevenue = snapshot.totalRevenue !== null ? snapshot.totalRevenue : liveState.netRevenue;
     liveState.activeOrders = snapshot.activeOrders !== null ? snapshot.activeOrders : liveState.activeOrders;
     liveState.pendingClaims = snapshot.pendingClaims !== null ? snapshot.pendingClaims : liveState.pendingClaims;
     liveState.lowStock = snapshot.lowStock !== null ? snapshot.lowStock : liveState.lowStock;
     liveState.orders = snapshot.orders !== null ? snapshot.orders : liveState.orders;
+    liveState.salesCount = snapshot.salesCount !== null ? snapshot.salesCount : liveState.salesCount;
+    liveState.averageOrderValue = snapshot.averageOrderValue !== null ? snapshot.averageOrderValue : liveState.averageOrderValue;
     renderDashboard();
     return snapshot;
   }

@@ -39,7 +39,12 @@
     { id: 'governance', key: 'admin_dept_group_governance', label: 'Governance' }
   ];
 
-  const QUICK_PRIMARY_IDS = ['dashboard', 'orders', 'listing', 'after-sales'];
+  const QUICK_ACTIONS = [
+    { id: 'orders', file: 'admin-orders.html', icon: '📦', key: 'nav_orders', label: 'Orders', deptIds: ['orders'] },
+    { id: 'catalog-studio', file: 'admin-catalog.html', icon: '🛠️', key: 'p102_catalog_studio', label: 'Catalog Studio', deptIds: ['catalog-studio'] },
+    { id: 'add-product', file: 'admin-listing.html?action=add', icon: '➕', key: 'add_product', label: 'Add Product', deptIds: [] },
+    { id: 'storefront', file: 'index.html', icon: '🛒', key: 'nav_storefront', label: 'Storefront', deptIds: [], external: true }
+  ];
 
   function getSession() {
     try {
@@ -149,14 +154,18 @@
       { code: 'gu', label: 'ગુજરાતી - GU' }
     ];
 
-    const quickTabsHtml = DEPARTMENTS.map(dept => {
-      const isActive = dept.id === activeDeptId;
-      const isPrimary = QUICK_PRIMARY_IDS.indexOf(dept.id) !== -1;
-      const label = t(dept.key, dept.label);
+    const activeDept = DEPARTMENTS.find(dept => dept.id === activeDeptId) || DEPARTMENTS[0];
+    const activeDeptLabel = t(activeDept.key, activeDept.label);
+    const quickActionsLabel = t('quick_actions', 'Quick Actions');
+
+    const quickActionsHtml = QUICK_ACTIONS.map(action => {
+      const isActive = action.deptIds.indexOf(activeDeptId) !== -1;
+      const label = t(action.key, action.label);
+      const targetAttrs = action.external ? ' target="_blank" rel="noopener noreferrer"' : '';
       return `
-        <a href="${dept.file}" class="dept-nav-item ${isPrimary ? 'dept-nav-primary' : 'dept-nav-secondary'} ${isActive ? 'active' : ''}" data-dept="${dept.id}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" ${isActive ? 'aria-current="page"' : ''}>
-          <span class="dept-icon" aria-hidden="true">${dept.icon}</span>
-          <span class="dept-label" data-i18n="${dept.key}">${escapeHtml(label)}</span>
+        <a href="${action.file}" class="dept-quick-action ${isActive ? 'active' : ''}" data-quick-action="${action.id}" title="${escapeHtml(label)}"${targetAttrs}>
+          <span class="dept-icon" aria-hidden="true">${action.icon}</span>
+          <span class="dept-label" data-i18n="${action.key}">${escapeHtml(label)}</span>
         </a>
       `;
     }).join('');
@@ -243,15 +252,20 @@
         </div>
       </header>
 
-      <!-- Department Navigation Bar: All Departments trigger + compact quick tabs -->
+      <!-- Seller Central Department Bar: All Departments trigger + breadcrumb + full-text quick actions -->
       <nav class="amz-seller-dept-nav" aria-label="${escapeHtml(navMenuLabel)}">
         <div class="dept-nav-bar">
           <button type="button" class="dept-drawer-trigger" id="adminDeptDrawerTrigger" aria-controls="adminDeptDrawer" aria-expanded="false" aria-haspopup="dialog">
             <span class="dept-trigger-icon" aria-hidden="true">☰</span>
             <span class="dept-trigger-label">${escapeHtml(allDepartmentsLabel)}</span>
           </button>
-          <div class="dept-nav-quick">
-            ${quickTabsHtml}
+          <div class="dept-nav-breadcrumb" aria-label="${escapeHtml(t('seller_central', 'Seller Central'))}">
+            <span class="dept-breadcrumb-root" data-i18n="seller_central">${escapeHtml(t('seller_central', 'Seller Central'))}</span>
+            <span class="dept-breadcrumb-sep" aria-hidden="true">›</span>
+            <span class="dept-breadcrumb-current" data-i18n="${activeDept.key}" aria-current="page">${escapeHtml(activeDeptLabel)}</span>
+          </div>
+          <div class="dept-nav-actions" role="group" aria-label="${escapeHtml(quickActionsLabel)}">
+            ${quickActionsHtml}
           </div>
         </div>
       </nav>
