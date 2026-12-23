@@ -46312,3 +46312,126 @@ var PHASE_ADMIN_LIVE_CATALOG_I18N = {
   }
 })();
 /* PHASE_ADMIN_LIVE_CATALOG_I18N_END */
+
+/* ==========================================================================
+   Shared Admin Shell — All Departments Drawer & Group Navigation (11 languages)
+   ========================================================================== */
+const PHASE_ADMIN_DRAWER_I18N = {
+  en: {
+    admin_all_departments: "All Departments",
+    admin_close_menu: "Close menu",
+    admin_nav_menu_label: "Seller Central navigation",
+    admin_dept_group_operations: "Operations",
+    admin_dept_group_catalog: "Catalog",
+    admin_dept_group_insights: "Insights & Support",
+    admin_dept_group_governance: "Governance"
+  },
+  hi: {
+    admin_all_departments: "सभी विभाग",
+    admin_close_menu: "मेनू बंद करें",
+    admin_nav_menu_label: "सेलर सेंट्रल नेविगेशन",
+    admin_dept_group_operations: "संचालन",
+    admin_dept_group_catalog: "कैटलॉग",
+    admin_dept_group_insights: "इनसाइट्स और सहायता",
+    admin_dept_group_governance: "प्रशासन"
+  },
+  ta: {
+    admin_all_departments: "அனைத்து துறைகள்",
+    admin_close_menu: "மெனுவை மூடு",
+    admin_nav_menu_label: "விற்பனையாளர் மைய வழிசெலுத்தல்",
+    admin_dept_group_operations: "செயல்பாடுகள்",
+    admin_dept_group_catalog: "பட்டியல்",
+    admin_dept_group_insights: "நுண்ணறிவு & ஆதரவு",
+    admin_dept_group_governance: "நிர்வாகம்"
+  },
+  te: {
+    admin_all_departments: "అన్ని విభాగాలు",
+    admin_close_menu: "మెనుని మూసివేయండి",
+    admin_nav_menu_label: "సెల్లర్ సెంట్రల్ నావిగేషన్",
+    admin_dept_group_operations: "కార్యాచరణలు",
+    admin_dept_group_catalog: "కేటలాగ్",
+    admin_dept_group_insights: "ఇన్‌సైట్స్ & సహాయం",
+    admin_dept_group_governance: "పాలన"
+  },
+  kn: {
+    admin_all_departments: "ಎಲ್ಲಾ ವಿಭಾಗಗಳು",
+    admin_close_menu: "ಮೆನು ಮುಚ್ಚಿ",
+    admin_nav_menu_label: "ಸೆಲ್ಲರ್ ಸೆಂಟ್ರಲ್ ನ್ಯಾವಿಗೇಶನ್",
+    admin_dept_group_operations: "ಕಾರ್ಯಾಚರಣೆಗಳು",
+    admin_dept_group_catalog: "ಕ್ಯಾಟಲಾಗ್",
+    admin_dept_group_insights: "ಒಳನೋಟಗಳು ಮತ್ತು ಬೆಂಬಲ",
+    admin_dept_group_governance: "ಆಡಳಿತ"
+  },
+  ml: {
+    admin_all_departments: "എല്ലാ വിഭാഗങ്ങളും",
+    admin_close_menu: "മെനു അടയ്ക്കുക",
+    admin_nav_menu_label: "സെല്ലർ സെൻട്രൽ നാവിഗേഷൻ",
+    admin_dept_group_operations: "പ്രവർത്തനങ്ങൾ",
+    admin_dept_group_catalog: "കാറ്റലോഗ്",
+    admin_dept_group_insights: "ഉൾക്കാഴ്ചകളും പിന്തുണയും",
+    admin_dept_group_governance: "ഭരണം"
+  },
+  bn: {
+    admin_all_departments: "সব বিভাগ",
+    admin_close_menu: "মেনু বন্ধ করুন",
+    admin_nav_menu_label: "সেলার সেন্ট্রাল নেভিগেশন",
+    admin_dept_group_operations: "কার্যক্রম",
+    admin_dept_group_catalog: "ক্যাটালগ",
+    admin_dept_group_insights: "ইনসাইট ও সহায়তা",
+    admin_dept_group_governance: "শাসন"
+  },
+  mr: {
+    admin_all_departments: "सर्व विभाग",
+    admin_close_menu: "मेनू बंद करा",
+    admin_nav_menu_label: "सेलर सेंट्रल नेव्हिगेशन",
+    admin_dept_group_operations: "कार्यसंचालन",
+    admin_dept_group_catalog: "कॅटलॉग",
+    admin_dept_group_insights: "इनसाइट्स आणि सहाय्य",
+    admin_dept_group_governance: "प्रशासन"
+  },
+  ur: {
+    admin_all_departments: "تمام محکمے",
+    admin_close_menu: "مینو بند کریں",
+    admin_nav_menu_label: "سیلر سینٹرل نیویگیشن",
+    admin_dept_group_operations: "آپریشنز",
+    admin_dept_group_catalog: "کیٹلاگ",
+    admin_dept_group_insights: "بصیرتیں اور مدد",
+    admin_dept_group_governance: "نظام"
+  },
+  pa: {
+    admin_all_departments: "ਸਾਰੇ ਵਿਭਾਗ",
+    admin_close_menu: "ਮੇਨੂ ਬੰਦ ਕਰੋ",
+    admin_nav_menu_label: "ਸੈਲਰ ਸੈਂਟਰਲ ਨੈਵੀਗੇਸ਼ਨ",
+    admin_dept_group_operations: "ਸੰਚਾਲਨ",
+    admin_dept_group_catalog: "ਕੈਟਾਲਾਗ",
+    admin_dept_group_insights: "ਇਨਸਾਈਟਸ ਅਤੇ ਸਹਾਇਤਾ",
+    admin_dept_group_governance: "ਸ਼ਾਸਨ"
+  },
+  gu: {
+    admin_all_departments: "બધા વિભાગો",
+    admin_close_menu: "મેનૂ બંધ કરો",
+    admin_nav_menu_label: "સેલર સેન્ટ્રલ નેવિગેશન",
+    admin_dept_group_operations: "ઓપરેશન્સ",
+    admin_dept_group_catalog: "કેટલોગ",
+    admin_dept_group_insights: "ઇનસાઇટ્સ અને સહાય",
+    admin_dept_group_governance: "શાસન"
+  }
+};
+
+(function attachAdminDrawerI18n() {
+  if (typeof window !== "undefined") {
+    [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+      if (!dictionarySet) return;
+      Object.keys(PHASE_ADMIN_DRAWER_I18N).forEach((lang) => {
+        if (!dictionarySet[lang]) dictionarySet[lang] = {};
+        Object.keys(PHASE_ADMIN_DRAWER_I18N[lang]).forEach((key) => {
+          if (dictionarySet[lang][key] === undefined || dictionarySet[lang][key] === null || String(dictionarySet[lang][key]).trim() === "") {
+            dictionarySet[lang][key] = PHASE_ADMIN_DRAWER_I18N[lang][key];
+          }
+        });
+      });
+    });
+    window.PHASE_ADMIN_DRAWER_I18N = PHASE_ADMIN_DRAWER_I18N;
+  }
+})();
+/* PHASE_ADMIN_DRAWER_I18N_END */

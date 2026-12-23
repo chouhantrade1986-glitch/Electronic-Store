@@ -19,18 +19,27 @@
   ).replace(/\/+$/, '');
 
   const DEPARTMENTS = [
-    { id: 'dashboard', file: 'admin-dashboard.html', icon: '🏠', key: 'dept_dashboard', label: 'Dashboard' },
-    { id: 'orders', file: 'admin-orders.html', icon: '📦', key: 'dept_orders', label: 'Orders & Fulfillment' },
-    { id: 'dispatch', file: 'admin-dispatch.html', icon: '🚚', key: 'p104_dispatch_desk', label: 'Dispatch Desk' },
-    { id: 'logistics', file: 'admin-logistics.html', icon: '🚚', key: 'p106_logistics_desk', label: 'Logistics & KYC' },
-    { id: 'listing', file: 'admin-listing.html', icon: '🏷️', key: 'dept_inventory', label: 'Inventory & Catalog' },
-    { id: 'catalog-studio', file: 'admin-catalog.html', icon: '🛠️', key: 'p102_catalog_studio', label: 'Catalog Studio' },
-    { id: 'analytics', file: 'admin-analytics.html', icon: '📊', key: 'dept_analytics', label: 'Sales & Analytics' },
-    { id: 'after-sales', file: 'admin-after-sales.html', icon: '🔄', key: 'dept_returns', label: 'Returns & Support' },
-    { id: 'users', file: 'admin-users.html', icon: '👥', key: 'dept_customers', label: 'Customer Accounts' },
-    { id: 'audit', file: 'admin-audit.html', icon: '🛡️', key: 'dept_audit', label: 'Audit Trail' },
-    { id: 'settings', file: 'admin-settings.html', icon: '⚙️', key: 'dept_settings', label: 'Store Settings' }
+    { id: 'dashboard', file: 'admin-dashboard.html', icon: '🏠', key: 'dept_dashboard', label: 'Dashboard', group: 'operations' },
+    { id: 'orders', file: 'admin-orders.html', icon: '📦', key: 'dept_orders', label: 'Orders & Fulfillment', group: 'operations' },
+    { id: 'dispatch', file: 'admin-dispatch.html', icon: '🚚', key: 'p104_dispatch_desk', label: 'Dispatch Desk', group: 'operations' },
+    { id: 'logistics', file: 'admin-logistics.html', icon: '🗺️', key: 'p106_logistics_desk', label: 'Logistics & KYC', group: 'operations' },
+    { id: 'listing', file: 'admin-listing.html', icon: '🏷️', key: 'dept_inventory', label: 'Inventory & Catalog', group: 'catalog' },
+    { id: 'catalog-studio', file: 'admin-catalog.html', icon: '🛠️', key: 'p102_catalog_studio', label: 'Catalog Studio', group: 'catalog' },
+    { id: 'analytics', file: 'admin-analytics.html', icon: '📊', key: 'dept_analytics', label: 'Sales & Analytics', group: 'insights' },
+    { id: 'after-sales', file: 'admin-after-sales.html', icon: '🔄', key: 'dept_returns', label: 'Returns & Support', group: 'insights' },
+    { id: 'users', file: 'admin-users.html', icon: '👥', key: 'dept_customers', label: 'Customer Accounts', group: 'insights' },
+    { id: 'audit', file: 'admin-audit.html', icon: '🛡️', key: 'dept_audit', label: 'Audit Trail', group: 'governance' },
+    { id: 'settings', file: 'admin-settings.html', icon: '⚙️', key: 'dept_settings', label: 'Store Settings', group: 'governance' }
   ];
+
+  const DEPARTMENT_GROUPS = [
+    { id: 'operations', key: 'admin_dept_group_operations', label: 'Operations' },
+    { id: 'catalog', key: 'admin_dept_group_catalog', label: 'Catalog' },
+    { id: 'insights', key: 'admin_dept_group_insights', label: 'Insights & Support' },
+    { id: 'governance', key: 'admin_dept_group_governance', label: 'Governance' }
+  ];
+
+  const QUICK_PRIMARY_IDS = ['dashboard', 'orders', 'listing', 'after-sales'];
 
   function getSession() {
     try {
@@ -77,7 +86,38 @@
     }
   }
 
+  function currentLanguage() {
+    try {
+      const raw = localStorage.getItem('electromart_lang_v1') || localStorage.getItem('electromart_lang') || 'en';
+      const lang = String(raw).toLowerCase();
+      return ['en', 'hi', 'ta', 'te', 'kn', 'ml', 'bn', 'mr', 'ur', 'pa', 'gu'].indexOf(lang) !== -1 ? lang : 'en';
+    } catch (e) {
+      return 'en';
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function t(key, fallback) {
+    try {
+      const lang = currentLanguage();
+      const dictionaries = [global.EM_TRANSLATIONS, global.TRANSLATIONS];
+      for (let i = 0; i < dictionaries.length; i++) {
+        const set = dictionaries[i];
+        if (!set) continue;
+        const dict = set[lang] || set.en;
+        if (dict && typeof dict[key] === 'string' && dict[key].trim()) return dict[key];
+      }
+    } catch (e) {
+      /* fall back to the English label */
+    }
     if (window.EM_I18N && typeof window.EM_I18N.t === 'function') {
       const val = window.EM_I18N.t(key);
       if (val && val !== key) return val;
@@ -90,7 +130,10 @@
     if (!container) return;
 
     const session = getSession();
-    const currentLang = localStorage.getItem('electromart_lang') || 'en';
+    const currentLang = currentLanguage();
+    const allDepartmentsLabel = t('admin_all_departments', 'All Departments');
+    const closeMenuLabel = t('admin_close_menu', 'Close menu');
+    const navMenuLabel = t('admin_nav_menu_label', 'Seller Central navigation');
 
     const languages = [
       { code: 'en', label: 'English - EN' },
@@ -106,12 +149,47 @@
       { code: 'gu', label: 'ગુજરાતી - GU' }
     ];
 
+    const quickTabsHtml = DEPARTMENTS.map(dept => {
+      const isActive = dept.id === activeDeptId;
+      const isPrimary = QUICK_PRIMARY_IDS.indexOf(dept.id) !== -1;
+      const label = t(dept.key, dept.label);
+      return `
+        <a href="${dept.file}" class="dept-nav-item ${isPrimary ? 'dept-nav-primary' : 'dept-nav-secondary'} ${isActive ? 'active' : ''}" data-dept="${dept.id}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" ${isActive ? 'aria-current="page"' : ''}>
+          <span class="dept-icon" aria-hidden="true">${dept.icon}</span>
+          <span class="dept-label" data-i18n="${dept.key}">${escapeHtml(label)}</span>
+        </a>
+      `;
+    }).join('');
+
+    const drawerGroupsHtml = DEPARTMENT_GROUPS.map(group => {
+      const groupDepartments = DEPARTMENTS.filter(dept => dept.group === group.id);
+      return `
+        <section class="admin-dept-group" aria-labelledby="adminDeptGroup_${group.id}">
+          <h3 class="admin-dept-group-title" id="adminDeptGroup_${group.id}">${escapeHtml(t(group.key, group.label))}</h3>
+          <ul class="admin-dept-group-list">
+            ${groupDepartments.map(dept => {
+              const isActive = dept.id === activeDeptId;
+              const label = t(dept.key, dept.label);
+              return `
+                <li>
+                  <a href="${dept.file}" class="admin-dept-link ${isActive ? 'active' : ''}" data-dept="${dept.id}" ${isActive ? 'aria-current="page"' : ''}>
+                    <span class="dept-icon" aria-hidden="true">${dept.icon}</span>
+                    <span class="dept-label">${escapeHtml(label)}</span>
+                  </a>
+                </li>
+              `;
+            }).join('')}
+          </ul>
+        </section>
+      `;
+    }).join('');
+
     container.innerHTML = `
       <header class="amz-seller-topbar" role="banner">
         <div class="amz-seller-topbar-left">
           <a href="admin-dashboard.html" class="amz-seller-brand" title="ElectroMart Seller Central">
             <span class="brand-text">ElectroMart</span>
-            <span class="seller-tag" data-i18n="seller_central">${t('seller_central', 'Seller Central')}</span>
+            <span class="seller-tag" data-i18n="seller_central">${escapeHtml(t('seller_central', 'Seller Central'))}</span>
           </a>
           <div class="amz-seller-marketplace" title="Marketplace: India">
             <span class="mp-flag">🇮🇳</span>
@@ -145,13 +223,13 @@
           <div class="amz-seller-profile" id="sellerProfileMenu">
             <button type="button" class="profile-btn" id="sellerProfileBtn" aria-expanded="false" aria-haspopup="true">
               <span class="avatar">👤</span>
-              <span class="staff-name">${session.name || 'Admin'}</span>
+              <span class="staff-name">${escapeHtml(session.name || 'Admin')}</span>
               <span class="chevron">▾</span>
             </button>
             <div class="profile-dropdown" id="sellerProfileDropdown" hidden>
               <div class="dropdown-header">
-                <strong>${session.name || 'Operations Staff'}</strong>
-                <small>${session.email || 'admin@electromart.in'}</small>
+                <strong>${escapeHtml(session.name || 'Operations Staff')}</strong>
+                <small>${escapeHtml(session.email || 'admin@electromart.in')}</small>
                 <span class="role-badge">Admin</span>
               </div>
               <ul class="dropdown-links">
@@ -165,20 +243,33 @@
         </div>
       </header>
 
-      <!-- Department Navigation Bar -->
-      <nav class="amz-seller-dept-nav" aria-label="Seller Central Departments">
-        <div class="dept-nav-scroll">
-          ${DEPARTMENTS.map(dept => {
-            const isActive = dept.id === activeDeptId;
-            return `
-              <a href="${dept.file}" class="dept-nav-item ${isActive ? 'active' : ''}" data-dept="${dept.id}">
-                <span class="dept-icon" aria-hidden="true">${dept.icon}</span>
-                <span class="dept-label" data-i18n="${dept.key}">${t(dept.key, dept.label)}</span>
-              </a>
-            `;
-          }).join('')}
+      <!-- Department Navigation Bar: All Departments trigger + compact quick tabs -->
+      <nav class="amz-seller-dept-nav" aria-label="${escapeHtml(navMenuLabel)}">
+        <div class="dept-nav-bar">
+          <button type="button" class="dept-drawer-trigger" id="adminDeptDrawerTrigger" aria-controls="adminDeptDrawer" aria-expanded="false" aria-haspopup="dialog">
+            <span class="dept-trigger-icon" aria-hidden="true">☰</span>
+            <span class="dept-trigger-label">${escapeHtml(allDepartmentsLabel)}</span>
+          </button>
+          <div class="dept-nav-quick">
+            ${quickTabsHtml}
+          </div>
         </div>
       </nav>
+
+      <!-- Shared All Departments Slide-Out Drawer -->
+      <div class="admin-dept-drawer-backdrop" id="adminDeptDrawerBackdrop" hidden></div>
+      <aside class="admin-dept-drawer" id="adminDeptDrawer" role="dialog" aria-modal="true" aria-labelledby="adminDeptDrawerTitle" hidden>
+        <div class="admin-dept-drawer-head">
+          <div>
+            <span class="admin-dept-drawer-eyebrow">ElectroMart Seller Central</span>
+            <h2 id="adminDeptDrawerTitle">${escapeHtml(allDepartmentsLabel)}</h2>
+          </div>
+          <button type="button" class="admin-dept-drawer-close" id="adminDeptDrawerClose" aria-label="${escapeHtml(closeMenuLabel)}">✕</button>
+        </div>
+        <div class="admin-dept-drawer-body">
+          ${drawerGroupsHtml}
+        </div>
+      </aside>
     `;
 
     // Hook events
@@ -210,6 +301,50 @@
           profileBtn.setAttribute('aria-expanded', 'false');
         }
       });
+    }
+
+    const drawerTrigger = document.getElementById('adminDeptDrawerTrigger');
+    const drawer = document.getElementById('adminDeptDrawer');
+    const drawerBackdrop = document.getElementById('adminDeptDrawerBackdrop');
+    const drawerClose = document.getElementById('adminDeptDrawerClose');
+    if (drawerTrigger && drawer && drawerBackdrop) {
+      const setDrawerOpen = (open) => {
+        drawer.hidden = !open;
+        drawerBackdrop.hidden = !open;
+        document.body.classList.toggle('admin-dept-drawer-open', open);
+        drawerTrigger.setAttribute('aria-expanded', String(open));
+        if (open) {
+          const focusTarget = drawer.querySelector('.admin-dept-link.active') || drawer.querySelector('.admin-dept-link') || drawerClose;
+          if (focusTarget && typeof focusTarget.focus === 'function') {
+            setTimeout(() => focusTarget.focus(), 0);
+          }
+        } else if (drawer.contains(document.activeElement) && typeof drawerTrigger.focus === 'function') {
+          drawerTrigger.focus();
+        }
+      };
+      drawerTrigger.addEventListener('click', () => setDrawerOpen(drawer.hidden));
+      if (drawerClose) drawerClose.addEventListener('click', () => setDrawerOpen(false));
+      drawerBackdrop.addEventListener('click', () => setDrawerOpen(false));
+      drawer.querySelectorAll('.admin-dept-link').forEach((link) => {
+        link.addEventListener('click', () => setDrawerOpen(false));
+      });
+      if (!global.__emAdminDeptDrawerKeydownBound) {
+        global.__emAdminDeptDrawerKeydownBound = true;
+        document.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape') return;
+          const openDrawer = document.getElementById('adminDeptDrawer');
+          const openBackdrop = document.getElementById('adminDeptDrawerBackdrop');
+          const trigger = document.getElementById('adminDeptDrawerTrigger');
+          if (!openDrawer || openDrawer.hidden) return;
+          openDrawer.hidden = true;
+          if (openBackdrop) openBackdrop.hidden = true;
+          document.body.classList.remove('admin-dept-drawer-open');
+          if (trigger) {
+            trigger.setAttribute('aria-expanded', 'false');
+            if (typeof trigger.focus === 'function') trigger.focus();
+          }
+        });
+      }
     }
 
     const signOutBtn = document.getElementById('sellerSignOutBtn');
