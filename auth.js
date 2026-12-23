@@ -318,7 +318,9 @@ function applyAuthModeUi() {
     return;
   }
 
+  authHeading.setAttribute("data-i18n", "admin_signin_title");
   authHeading.textContent = t.admin_signin_title || "Admin sign in";
+  authSubheading.setAttribute("data-i18n", "admin_signin_copy");
   authSubheading.textContent = t.admin_signin_copy || "Use an admin account to open Seller Central and manage store operations.";
   signupTab.hidden = true;
   // Seller Central never uses the customer OTP widget: every admin sign-in is

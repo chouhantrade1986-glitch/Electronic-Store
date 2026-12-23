@@ -65,6 +65,7 @@ assert.match(accountHtml, /id="adminDashboardLink"[^>]*\bhidden\b/, 'account.htm
 // 4. Only an authenticated admin may reveal the admin access card/links.
 assert.match(authJs, /const isAdminSession = Boolean\(session && String\(session\.role \|\| ""\)\.toLowerCase\(\) === "admin"\);/, 'auth.js must detect an authenticated admin session');
 assert.match(authJs, /adminAccessCard\.hidden = !\(isAdminMode && isAdminSession\);/, 'auth.js must reveal the admin card only for an admin in admin mode');
+assert.match(authJs, /authHeading\.setAttribute\("data-i18n", "admin_signin_title"\);/, 'auth.js must keep the admin sign-in heading translated in admin mode');
 assert.match(authStateJs, /if \(!session \|\| String\(session\.role \|\| ""\)\.toLowerCase\(\) !== "admin"\) \{\s*return null;/, 'auth-state.js must not build the header admin link for guests/customers');
 assert.match(authStateJs, /link\.hidden = true;/, 'auth-state.js must hide the admin link for non-admin sessions');
 assert.match(accountJs, /const isAdmin = session && session\.role === "admin";/, 'account.js must gate admin surfaces on role admin');
