@@ -29,6 +29,155 @@ if (typeof window !== "undefined") {
   };
 }
 
+/* ==========================================================================
+   Phase 109 - Server-backed flash deal scheduler (additive/optional)
+   Static deals above remain the offline fallback; when the API is reachable
+   the live schedule is merged in and each live deal can be claimed atomically.
+   ========================================================================== */
+let serverFlashSyncState = { synced: false, serverTime: "", count: 0 };
+
+function resolveFlashDealApiBase() {
+  const configured = window.__ELECTROMART_CONFIG__ && window.__ELECTROMART_CONFIG__.apiBaseUrl;
+  return String(configured || "/api").replace(/\/+$/, "");
+}
+
+function flashDealText(key, fallback) {
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+  const dict = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) || {};
+  return dict[key] || fallback;
+}
+
+function updateFlashDealSyncStatus(state) {
+  const el = document.getElementById("flashDealSyncStatus");
+  if (!el) return;
+  const message = state === "live"
+    ? flashDealText("p109_flash_deals_live", "Live flash deals synced with ElectroMart servers.")
+    : state === "unavailable"
+      ? flashDealText("p109_flash_deals_unavailable", "Live flash deals are temporarily unavailable. Showing scheduled deals.")
+      : "";
+  el.textContent = message;
+  el.hidden = !message;
+  if (typeof el.setAttribute === "function") el.setAttribute("data-sync-state", state || "idle");
+}
+
+function mapServerFlashDeal(record) {
+  const status = record && record.status === "upcoming"
+    ? "upcoming"
+    : record && record.status === "sold_out"
+      ? "waitlist"
+      : "live";
+  const dealPrice = Number(record && record.dealPrice) || 0;
+  const oldPrice = Number(record && record.originalPrice) || dealPrice;
+  const category = normalizeCategory(record && record.category ? record.category : "accessory");
+  return {
+    id: String(record && (record.id || record.productId) || "flash-deal"),
+    serverDealId: String(record && record.id || ""),
+    productId: String(record && (record.productId || record.id) || ""),
+    name: String(record && (record.productName || record.title) || "Flash Deal"),
+    brand: String(record && record.brand || "ElectroMart"),
+    category,
+    collections: [category],
+    oldPrice,
+    dealPrice,
+    image: String(record && record.image || ""),
+    status,
+    stockClaimed: Number(record && record.stockClaimed) || 0,
+    stockTotal: Number(record && record.stockTotal) || 0,
+    perUserLimit: Number(record && record.perUserLimit) || 1,
+    startsAt: record && record.startsAt ? record.startsAt : null,
+    endsAt: record && record.endsAt ? record.endsAt : null,
+    source: "server"
+  };
+}
+
+async function syncServerFlashDeals() {
+  if (typeof window.fetch !== "function") {
+    return null;
+  }
+  try {
+    const response = await window.fetch(`${resolveFlashDealApiBase()}/flash-deals`, {
+      headers: { Accept: "application/json" }
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data || data.ok !== true || !Array.isArray(data.deals)) {
+      updateFlashDealSyncStatus("unavailable");
+      return null;
+    }
+    for (let index = deals.length - 1; index >= 0; index -= 1) {
+      if (deals[index] && deals[index].source === "server") deals.splice(index, 1);
+    }
+    data.deals.forEach((record) => {
+      if (record && record.id) deals.push(mapServerFlashDeal(record));
+    });
+    window.EM_LIGHTNING_DEALS = deals;
+    serverFlashSyncState = {
+      synced: true,
+      serverTime: String(data.serverTime || ""),
+      count: data.deals.length
+    };
+    updateFlashDealSyncStatus("live");
+    if (typeof filterDeals === "function") filterDeals();
+    return data;
+  } catch (error) {
+    updateFlashDealSyncStatus("unavailable");
+    return null;
+  }
+}
+
+async function claimServerFlashDeal(dealId) {
+  const unavailable = flashDealText("p109_flash_deals_unavailable", "Live flash deals are temporarily unavailable. Showing scheduled deals.");
+  if (typeof window.fetch !== "function") {
+    showDealToast(unavailable);
+    return null;
+  }
+  let token = "";
+  try {
+    const raw = localStorage.getItem("electromart_auth_v1");
+    const parsed = raw ? JSON.parse(raw) : null;
+    token = parsed && parsed.token ? String(parsed.token) : "";
+  } catch (error) {
+    token = "";
+  }
+  if (!token) {
+    showDealToast(flashDealText("p109_flash_deals_login", "Please sign in to claim this flash deal."));
+    return null;
+  }
+  try {
+    const response = await window.fetch(`${resolveFlashDealApiBase()}/flash-deals/${encodeURIComponent(String(dealId))}/claim`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ quantity: 1 })
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data || data.ok !== true) {
+      const code = data && data.code;
+      const message = code === "FLASH_DEAL_SOLD_OUT"
+        ? flashDealText("p109_flash_deals_soldout", "This flash deal allocation is sold out.")
+        : (data && data.message) || unavailable;
+      showDealToast(message);
+      return data;
+    }
+    showDealToast(flashDealText("p109_flash_deals_claim", "Flash deal claimed successfully."));
+    await syncServerFlashDeals();
+    return data;
+  } catch (error) {
+    showDealToast(unavailable);
+    return null;
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.EM_FLASH_DEALS_SYNC = {
+    sync: syncServerFlashDeals,
+    claim: claimServerFlashDeal,
+    getState: () => ({ ...serverFlashSyncState })
+  };
+}
+
 const dealsGrid = document.getElementById("dealsGrid");
 const resultMeta = document.getElementById("resultMeta");
 const searchInput = document.getElementById("searchInput");
@@ -355,15 +504,25 @@ function getDealProgress(item) {
 }
 
 function getDealExpiry(item) {
+  if (item.endsAt) {
+    const endsMs = Date.parse(String(item.endsAt));
+    if (Number.isFinite(endsMs)) return endsMs;
+  }
   if (!item._expiry) {
-    item._expiry = Date.now() + 6 * 60 * 60 * 1000 + (item.id * 10000);
+    const numericId = Number(item.id) || 1;
+    item._expiry = Date.now() + 6 * 60 * 60 * 1000 + (numericId * 10000);
   }
   return item._expiry;
 }
 
 function getDealStartTime(item) {
+  if (item.startsAt) {
+    const startsMs = Date.parse(String(item.startsAt));
+    if (Number.isFinite(startsMs)) return startsMs;
+  }
   if (!item.startTime) {
-    item.startTime = Date.now() + 2 * 60 * 60 * 1000 + (item.id * 8000);
+    const numericId = Number(item.id) || 1;
+    item.startTime = Date.now() + 2 * 60 * 60 * 1000 + (numericId * 8000);
   }
   return item.startTime;
 }
@@ -388,8 +547,9 @@ function getPrimeTag(item) {
 }
 
 function getDealRating(item) {
-  const rating = (Math.round((4 + (item.id % 10) * 0.13) * 10) / 10).toFixed(1);
-  const reviews = 50 + (item.id * 13) % 350;
+  const numericId = Math.max(1, Math.floor(Number(item.id) || 1));
+  const rating = (Math.round((4 + (numericId % 10) * 0.13) * 10) / 10).toFixed(1);
+  const reviews = 50 + (numericId * 13) % 350;
   return { rating, reviews };
 }
 
@@ -409,7 +569,7 @@ function dealCard(item) {
   const t = (window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[currentLang]) ? window.EM_TRANSLATIONS[currentLang] : ((window.EM_TRANSLATIONS && window.EM_TRANSLATIONS.en) ? window.EM_TRANSLATIONS.en : {});
 
   const preview = `<div class='deal-preview-overlay' tabindex="-1"><strong>${t.quick_view || "Quick View"}:</strong> ${escapeHtml(item.name)}<br>${t.brands || "Brand"}: ${escapeHtml(item.brand)}<br>${t.discount || "Discount"}: ${discountPercent(item.oldPrice, item.dealPrice)}%</div>`;
-  const detailUrl = `product-detail.html?id=${encodeURIComponent(item.id)}`;
+  const detailUrl = `product-detail.html?id=${encodeURIComponent(item.productId || item.id)}`;
   const brandUrl = `brands.html?brand=${encodeURIComponent(String(item.brand || "").trim())}`;
   const discount = discountPercent(item.oldPrice, item.dealPrice);
 
@@ -492,8 +652,12 @@ function dealCard(item) {
       `;
     }
   } else {
+    const serverClaimButton = item.source === "server" && item.serverDealId
+      ? `<button class="flash-deal-claim-btn" data-flash-deal-id="${escapeHtml(item.serverDealId)}" type="button">${escapeHtml(t.p109_flash_deals_claim || "Claim flash deal")}</button>`
+      : "";
     actionButtonsHtml = `
-      <button class="add-btn" data-id="${escapeHtml(item.id)}" type="button">${t.add_to_cart || "Add to Cart"}</button>
+      ${serverClaimButton}
+      <button class="add-btn" data-id="${escapeHtml(item.productId || item.id)}" type="button">${t.add_to_cart || "Add to Cart"}</button>
       <a class="view-link" href="${detailUrl}">${t.view_details || "View details"}</a>
     `;
   }
@@ -1025,6 +1189,19 @@ document.addEventListener("click", (event) => {
     }
   }
 
+  const claimBtn = event.target.closest ? event.target.closest(".flash-deal-claim-btn") : null;
+  if (claimBtn) {
+    event.preventDefault();
+    const dealId = String(claimBtn.getAttribute("data-flash-deal-id") || "").trim();
+    if (dealId) {
+      claimBtn.disabled = true;
+      void claimServerFlashDeal(dealId).finally(() => {
+        claimBtn.disabled = false;
+      });
+    }
+    return;
+  }
+
   if (!event.target.classList.contains("add-btn")) {
     return;
   }
@@ -1068,3 +1245,4 @@ window.renderTodaysDeals = function() {
   filterDeals();
 };
 window.filterDeals = filterDeals;
+syncServerFlashDeals();

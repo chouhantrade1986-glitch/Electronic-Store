@@ -18,6 +18,17 @@ const {
   listBannerRecords,
   updateBannerRecord
 } = require("../lib/promoBanners");
+const {
+  getStoreSettings,
+  publicStoreSettings,
+  updateStoreSettings
+} = require("../lib/storeSettings");
+const {
+  createFlashDealRecord,
+  deleteFlashDealRecord,
+  listFlashDealRecords,
+  updateFlashDealRecord
+} = require("../lib/flashDealEngine");
 const { classifyStockState, validateStockUpdate } = require("../lib/sellerAnalytics");
 const catalogCache = require("../lib/catalogCache");
 const { isDriveConfigured, parseDataUrl, uploadBufferToDrive } = require("../lib/googleDrive");
@@ -556,6 +567,167 @@ router.delete("/banners/:id", requireAdminTwoFactorSession, piiEncryption, async
     return res.status(result.status || 400).json({
       ...(result.code ? { code: result.code } : {}),
       message: result.message || "Unable to delete this banner."
+    });
+  }
+  return res.json({ ok: true, deletedId: result.deletedId });
+});
+
+router.get("/store-settings", requireAdminTwoFactorSession, (req, res) => {
+  const db = readDb();
+  const settings = getStoreSettings(db);
+  res.setHeader("Cache-Control", "no-store");
+  return res.json({
+    ok: true,
+    storeSettings: publicStoreSettings(settings)
+  });
+});
+
+router.patch("/store-settings", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
+  const result = await withWriteLock(async () => {
+    const db = readDb();
+    const updated = updateStoreSettings(db, req.body || {});
+    if (!updated.ok) {
+      return updated;
+    }
+    db.storeSettings = updated.settings;
+    recordAdminAudit(db, req, {
+      category: "storefront",
+      actionKey: "store_settings_updated",
+      actionLabel: "Store settings updated",
+      entityType: "store_settings",
+      entityId: "store-settings",
+      summary: "Updated storefront shipping, COD, promo stacking and auto-apply settings.",
+      details: {
+        codEnabled: updated.settings.codEnabled,
+        codMaxAmount: updated.settings.codMaxAmount,
+        autoApplyEnabled: updated.settings.autoApplyEnabled,
+        autoApplyCoupon: updated.settings.autoApplyCoupon,
+        stackingEnabled: updated.settings.stackingEnabled,
+        campaigns: updated.settings.campaigns
+      }
+    });
+    writeDb(db);
+    return updated;
+  });
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      ...(result.code ? { code: result.code } : {}),
+      ...(result.errors ? { errors: result.errors } : {}),
+      message: result.message || "Unable to update store settings."
+    });
+  }
+  res.setHeader("Cache-Control", "no-store");
+  return res.json({ ok: true, storeSettings: result.publicSettings });
+});
+
+router.get("/flash-deals", requireAdminTwoFactorSession, (req, res) => {
+  const db = readDb();
+  const deals = listFlashDealRecords(db);
+  res.setHeader("Cache-Control", "no-store");
+  return res.json({ ok: true, count: deals.length, deals });
+});
+
+router.post("/flash-deals", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
+  const result = await withWriteLock(async () => {
+    const db = readDb();
+    const created = createFlashDealRecord(db, req.body || {});
+    if (!created.ok) {
+      return created;
+    }
+    recordAdminAudit(db, req, {
+      category: "storefront",
+      actionKey: "flash_deal_created",
+      actionLabel: "Flash deal scheduled",
+      entityType: "flash_deal",
+      entityId: created.deal.id,
+      summary: `Scheduled flash deal "${created.deal.title}" for ${created.deal.productId}.`,
+      details: {
+        dealId: created.deal.id,
+        productId: created.deal.productId,
+        dealPrice: created.deal.dealPrice,
+        stockTotal: created.deal.stockTotal,
+        startsAt: created.deal.startsAt,
+        endsAt: created.deal.endsAt,
+        perUserLimit: created.deal.perUserLimit
+      }
+    });
+    writeDb(db);
+    return created;
+  });
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      ...(result.code ? { code: result.code } : {}),
+      ...(result.errors ? { errors: result.errors } : {}),
+      message: result.message || "Unable to schedule this flash deal."
+    });
+  }
+  return res.status(201).json({ ok: true, deal: result.deal });
+});
+
+router.patch("/flash-deals/:id", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
+  const dealId = String(req.params.id || "").trim();
+  const result = await withWriteLock(async () => {
+    const db = readDb();
+    const updated = updateFlashDealRecord(db, dealId, req.body || {});
+    if (!updated.ok) {
+      return updated;
+    }
+    recordAdminAudit(db, req, {
+      category: "storefront",
+      actionKey: "flash_deal_updated",
+      actionLabel: "Flash deal updated",
+      entityType: "flash_deal",
+      entityId: updated.deal.id,
+      summary: `Updated flash deal "${updated.deal.title}" (active=${updated.deal.active}).`,
+      details: {
+        dealId: updated.deal.id,
+        dealPrice: updated.deal.dealPrice,
+        stockTotal: updated.deal.stockTotal,
+        startsAt: updated.deal.startsAt,
+        endsAt: updated.deal.endsAt,
+        active: updated.deal.active
+      }
+    });
+    writeDb(db);
+    return updated;
+  });
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      ...(result.code ? { code: result.code } : {}),
+      ...(result.errors ? { errors: result.errors } : {}),
+      message: result.message || "Unable to update this flash deal."
+    });
+  }
+  return res.json({ ok: true, deal: result.deal });
+});
+
+router.delete("/flash-deals/:id", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
+  const dealId = String(req.params.id || "").trim();
+  const result = await withWriteLock(async () => {
+    const db = readDb();
+    const deleted = deleteFlashDealRecord(db, dealId);
+    if (!deleted.ok) {
+      return deleted;
+    }
+    recordAdminAudit(db, req, {
+      category: "storefront",
+      actionKey: "flash_deal_deleted",
+      actionLabel: "Flash deal deleted",
+      entityType: "flash_deal",
+      entityId: deleted.deletedId,
+      summary: `Deleted flash deal ${deleted.deletedId}.`,
+      details: {
+        dealId: deleted.deletedId,
+        title: deleted.deal ? deleted.deal.title : ""
+      }
+    });
+    writeDb(db);
+    return deleted;
+  });
+  if (!result.ok) {
+    return res.status(result.status || 400).json({
+      ...(result.code ? { code: result.code } : {}),
+      message: result.message || "Unable to delete this flash deal."
     });
   }
   return res.json({ ok: true, deletedId: result.deletedId });

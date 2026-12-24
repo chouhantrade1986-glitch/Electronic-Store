@@ -125,6 +125,38 @@ const LOCK_BYPASS_RULES = [
   {
     method: "PATCH",
     pattern: /^\/api\/admin\/after-sales\/[^/]+\/?$/i
+  },
+  {
+    // Phase 109: promo engine reads (validate, auto-apply) are read-only POSTs,
+    // and EMI calculator lookups never mutate the datastore.
+    method: "POST",
+    pattern: /^\/api\/coupons\/auto-apply\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/emi\/(?:calculate|eligibility|mandate)\/?$/i
+  },
+  {
+    // Phase 109: flash deal claim and admin CRUD take the write lock inside
+    // their handlers so validation and stock/counter mutation stay atomic.
+    method: "POST",
+    pattern: /^\/api\/flash-deals\/[^/]+\/claim\/?$/i
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/api\/admin\/store-settings\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/flash-deals\/?$/i
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/api\/admin\/flash-deals\/[^/]+\/?$/i
+  },
+  {
+    method: "DELETE",
+    pattern: /^\/api\/admin\/flash-deals\/[^/]+\/?$/i
   }
 ];
 

@@ -142,6 +142,9 @@ if (!files.includes('test-amazon-phase107.js')) {
 if (!files.includes('test-amazon-phase108.js')) {
   throw new Error('Phase 108 unified self-service returns, RMA and idempotent refund contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase109.js')) {
+  throw new Error('Phase 109 promo engine, server-backed bank EMI calculator and flash deal scheduler contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

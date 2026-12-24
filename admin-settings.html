@@ -96,6 +96,66 @@
       </section>
     </div>
 
+    <!-- Phase 109: Server-backed store policy (COD, auto-apply, stacking, campaigns) -->
+    <section class="amz-seller-table-wrap" id="p109StorePolicySection" data-em-phase109-policy="true" style="margin-bottom: 28px;">
+      <div class="amz-table-toolbar">
+        <div>
+          <h2 style="margin: 0; font-size: 1.15rem; font-weight: 700;" data-i18n="p109_store_policy_title">Promo Engine, COD &amp; Stacking Policy</h2>
+          <small style="color: var(--subtle);" data-i18n="p109_store_policy_subtitle">Server-backed checkout controls for coupons, auto-apply and Cash on Delivery.</small>
+        </div>
+      </div>
+      <form id="storePolicyForm" style="padding: 20px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
+          <div class="amz-form-group">
+            <label for="codEnabled" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="checkbox" id="codEnabled" checked style="width: 16px; height: 16px;" />
+              <span data-i18n="p109_cod_enabled_label">Cash on Delivery is enabled</span>
+            </label>
+          </div>
+          <div class="amz-form-group">
+            <label for="codMaxAmount" data-i18n="p109_cod_max_label">Maximum COD Order Value (₹)</label>
+            <input type="number" id="codMaxAmount" min="0" step="1" value="50000" />
+          </div>
+          <div class="amz-form-group">
+            <label for="autoApplyEnabled" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="checkbox" id="autoApplyEnabled" style="width: 16px; height: 16px;" />
+              <span data-i18n="p109_auto_apply_label">Auto-apply the best eligible coupon at checkout</span>
+            </label>
+          </div>
+          <div class="amz-form-group">
+            <label for="autoApplyCoupon" data-i18n="p109_auto_apply_coupon_label">Preferred Auto-Apply Coupon Code</label>
+            <input type="text" id="autoApplyCoupon" maxlength="24" placeholder="ELECTRO10" style="text-transform: uppercase;" />
+          </div>
+          <div class="amz-form-group">
+            <label for="stackingEnabled" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="checkbox" id="stackingEnabled" checked style="width: 16px; height: 16px;" />
+              <span data-i18n="p109_stacking_label">Allow stackable coupons to combine at checkout</span>
+            </label>
+          </div>
+        </div>
+        <fieldset style="border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 6px 0 16px;">
+          <legend style="font-size: 0.86rem; font-weight: 700; padding: 0 6px;" data-i18n="p109_campaigns_label">Store Campaign Kill Switches</legend>
+          <div style="display: flex; flex-wrap: wrap; gap: 18px;">
+            <label for="campaignToggleELECTRO10" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="checkbox" id="campaignToggleELECTRO10" checked style="width: 16px; height: 16px;" />
+              <span data-i18n="p109_campaign_electro10">ELECTRO10 — 10% off up to ₹500</span>
+            </label>
+            <label for="campaignToggleFESTIVE500" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="checkbox" id="campaignToggleFESTIVE500" checked style="width: 16px; height: 16px;" />
+              <span data-i18n="p109_campaign_festive500">FESTIVE500 — ₹500 flat off</span>
+            </label>
+            <label for="campaignToggleFREESHIP" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="checkbox" id="campaignToggleFREESHIP" checked style="width: 16px; height: 16px;" />
+              <span data-i18n="p109_campaign_freeship">FREESHIP — free standard delivery</span>
+            </label>
+          </div>
+        </fieldset>
+        <button type="submit" class="amz-btn-primary" id="saveStorePolicyBtn">
+          <span data-i18n="p109_policy_save_btn">Save Store Policy</span>
+        </button>
+      </form>
+    </section>
+
     <!-- Phase 95: Promo Coupon Manager -->
     <section class="amz-seller-table-wrap" id="couponManagerSection" data-em-coupon-manager="phase95" aria-labelledby="couponManagerHeading">
       <div class="amz-table-toolbar">
@@ -210,6 +270,69 @@
             <span data-i18n="p95_coupon_active_label">Coupon is active and redeemable at checkout</span>
           </label>
         </div>
+
+        <!-- Phase 109: coupon stacking and targeting controls -->
+        <fieldset style="border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-top: 10px;">
+          <legend style="font-size: 0.86rem; font-weight: 700; padding: 0 6px;" data-i18n="p109_coupon_advanced_label">Stacking &amp; Rules</legend>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+            <div class="amz-form-group">
+              <label for="newCouponStackGroup" data-i18n="p109_coupon_stack_group_label">Stack Group</label>
+              <select id="newCouponStackGroup">
+                <option value="general">general</option>
+                <option value="category">category</option>
+                <option value="payment">payment</option>
+                <option value="campaign">campaign</option>
+                <option value="shipping">shipping</option>
+                <option value="festive">festive</option>
+              </select>
+            </div>
+            <div class="amz-form-group">
+              <label for="newCouponPriority" data-i18n="p109_coupon_priority_label">Auto-Apply Priority</label>
+              <input type="number" id="newCouponPriority" value="0" step="1" />
+            </div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 6px;">
+            <label for="newCouponStackable" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="checkbox" id="newCouponStackable" style="width: 16px; height: 16px;" />
+              <span data-i18n="p109_coupon_stackable_label">Stackable with other coupons</span>
+            </label>
+            <label for="newCouponExclusive" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="checkbox" id="newCouponExclusive" style="width: 16px; height: 16px;" />
+              <span data-i18n="p109_coupon_exclusive_label">Exclusive (cannot combine)</span>
+            </label>
+            <label for="newCouponAutoApply" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="checkbox" id="newCouponAutoApply" style="width: 16px; height: 16px;" />
+              <span data-i18n="p109_coupon_auto_apply_label">Candidate for auto-apply</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset style="border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-top: 10px;">
+          <legend style="font-size: 0.86rem; font-weight: 700; padding: 0 6px;" data-i18n="p109_coupon_targeting_title">Customer Targeting (optional)</legend>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+            <div class="amz-form-group">
+              <label for="newCouponCategories" data-i18n="p109_coupon_categories_label">Categories (comma-separated)</label>
+              <input type="text" id="newCouponCategories" placeholder="laptop, audio" />
+            </div>
+            <div class="amz-form-group">
+              <label for="newCouponBrands" data-i18n="p109_coupon_brands_label">Brands (comma-separated)</label>
+              <input type="text" id="newCouponBrands" placeholder="ElectroMart Audio" />
+            </div>
+            <div class="amz-form-group">
+              <label for="newCouponProductIds" data-i18n="p109_coupon_products_label">Product IDs (comma-separated)</label>
+              <input type="text" id="newCouponProductIds" placeholder="prod-101, prod-102" />
+            </div>
+            <div class="amz-form-group">
+              <label for="newCouponPaymentMethods" data-i18n="p109_coupon_payments_label">Payment Methods (comma-separated)</label>
+              <input type="text" id="newCouponPaymentMethods" placeholder="upi, card" />
+            </div>
+          </div>
+          <label for="newCouponFirstOrderOnly" style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 6px;">
+            <input type="checkbox" id="newCouponFirstOrderOnly" style="width: 16px; height: 16px;" />
+            <span data-i18n="p109_coupon_first_order_label">First order only</span>
+          </label>
+          <small style="color: var(--subtle); font-size: 0.78rem;" data-i18n="p109_coupon_targeting_hint">Leave fields blank to make this coupon available to every eligible cart.</small>
+        </fieldset>
       </div>
       <div class="amz-modal-footer">
         <button type="button" class="amz-btn-secondary" id="cancelCouponModalBtn" data-i18n="p95_cancel">Cancel</button>

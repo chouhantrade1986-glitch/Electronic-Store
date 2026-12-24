@@ -120,6 +120,163 @@
   var anchorDate = '';
 
   /* ---------------------------------------------------------------------
+   * Phase 109: optional server-backed EMI bridge
+   * The local engines above remain authoritative offline and deterministic;
+   * these helpers only verify against /api/emi/* when fetch is available.
+   * ------------------------------------------------------------------- */
+  var serverSyncState = {
+    available: false,
+    lastSyncedAt: '',
+    banks: [],
+    lastPlan: null,
+    lastEligibility: null,
+    lastMandate: null
+  };
+
+  function resolveEmiApiBase() {
+    var configured = root.__ELECTROMART_CONFIG__ && root.__ELECTROMART_CONFIG__.apiBaseUrl;
+    return String(configured || '/api').replace(/\/+$/, '');
+  }
+
+  function canUseServerFetch() {
+    return typeof root.fetch === 'function';
+  }
+
+  async function emiApiRequest(path, options) {
+    if (!canUseServerFetch()) return null;
+    var opts = options || {};
+    try {
+      var response = await root.fetch(resolveEmiApiBase() + path, {
+        method: opts.method || 'GET',
+        headers: {
+          Accept: 'application/json',
+          ...(opts.body ? { 'Content-Type': 'application/json' } : {})
+        },
+        ...(opts.body ? { body: JSON.stringify(opts.body) } : {})
+      });
+      var data = await response.json().catch(function () { return null; });
+      return {
+        ok: Boolean(response && response.ok),
+        status: response ? response.status : 0,
+        data: data
+      };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function updateServerSyncNote(serverBacked) {
+    var note = byId('emiServerSyncNote');
+    if (!note) return;
+    if (hasMethod(note, 'setAttribute')) {
+      note.setAttribute('data-server', serverBacked ? 'connected' : 'offline');
+      if (hasMethod(note, 'removeAttribute')) note.removeAttribute('hidden');
+    }
+    note.textContent = text(
+      serverBacked ? 'p109_emi_server_synced' : 'p109_emi_server_fallback',
+      serverBacked
+        ? 'Connected to ElectroMart EMI servers; partner bank offers are verified live.'
+        : 'Offline mode: EMI figures are calculated locally on this device.'
+    );
+  }
+
+  function syncServerBanks() {
+    if (!canUseServerFetch()) return Promise.resolve(null);
+    return emiApiRequest('/emi/banks').then(function (result) {
+      if (!result || !result.ok || !result.data || result.data.ok !== true || !Array.isArray(result.data.banks)) {
+        updateServerSyncNote(false);
+        return null;
+      }
+      serverSyncState.available = true;
+      serverSyncState.banks = result.data.banks.slice();
+      serverSyncState.lastSyncedAt = new Date().toISOString();
+      updateServerSyncNote(true);
+      return result.data;
+    });
+  }
+
+  function syncServerCalculation(input) {
+    if (!canUseServerFetch()) return Promise.resolve(null);
+    var safe = input && typeof input === 'object' ? input : {};
+    var payload = {
+      principal: safe.principal,
+      annualRate: safe.annualRate !== undefined ? safe.annualRate : safe.rate,
+      tenureMonths: safe.tenureMonths,
+      bankCode: safe.bankCode && safe.bankCode !== COMPARE_ALL ? safe.bankCode : ''
+    };
+    return emiApiRequest('/emi/calculate', { method: 'POST', body: payload }).then(function (result) {
+      if (result && result.ok && result.data && result.data.ok === true) {
+        serverSyncState.available = true;
+        serverSyncState.lastPlan = result.data.plan || null;
+        serverSyncState.lastSyncedAt = new Date().toISOString();
+        return result.data;
+      }
+      return null;
+    });
+  }
+
+  function syncServerEligibility(input) {
+    if (!canUseServerFetch()) return Promise.resolve(null);
+    var safe = input && typeof input === 'object' ? input : {};
+    return emiApiRequest('/emi/eligibility', {
+      method: 'POST',
+      body: {
+        pan: safe.pan,
+        phone: safe.phone,
+        email: safe.email,
+        amount: safe.amount
+      }
+    }).then(function (result) {
+      if (result && result.data && typeof result.data === 'object') {
+        serverSyncState.lastEligibility = {
+          eligible: result.data.eligible === true,
+          creditLimit: Number(result.data.creditLimit) || 0,
+          serverVerified: result.ok === true
+        };
+        return result.data;
+      }
+      return null;
+    });
+  }
+
+  function syncServerMandate(input) {
+    if (!canUseServerFetch()) return Promise.resolve(null);
+    var safe = input && typeof input === 'object' ? input : {};
+    return emiApiRequest('/emi/mandate', {
+      method: 'POST',
+      body: {
+        bankCode: safe.bankCode,
+        accountNumber: safe.accountNumber,
+        ifsc: safe.ifsc,
+        maxAmount: safe.maxAmount,
+        frequency: safe.frequency
+      }
+    }).then(function (result) {
+      if (result && result.data && typeof result.data === 'object') {
+        serverSyncState.lastMandate = {
+          ok: result.ok === true && result.data.ok === true,
+          mandateId: result.data.mandate && result.data.mandate.mandateId
+            ? String(result.data.mandate.mandateId)
+            : String(result.data.mandateId || '')
+        };
+        return result.data;
+      }
+      return null;
+    });
+  }
+
+  function getServerSyncState() {
+    return {
+      available: serverSyncState.available,
+      lastSyncedAt: serverSyncState.lastSyncedAt,
+      bankCount: serverSyncState.banks.length,
+      lastPlan: serverSyncState.lastPlan,
+      lastEligibility: serverSyncState.lastEligibility,
+      lastMandate: serverSyncState.lastMandate
+    };
+  }
+
+  /* ---------------------------------------------------------------------
    * Small utilities
    * ------------------------------------------------------------------- */
   function createMemoryStorage() {
@@ -1510,6 +1667,12 @@
         });
       setStatus(line, 'success', 'emiStatus');
       focusStatus('emiStatus');
+      syncServerCalculation({
+        principal: plan.principal,
+        annualRate: plan.annualRate,
+        tenureMonths: plan.tenureMonths,
+        bankCode: selectedBankCode
+      });
     }
     return plan;
   }
@@ -1532,6 +1695,7 @@
     renderEligibility(result);
     setStatus(result.reason, result.eligible ? 'success' : 'warn', 'emiStatus');
     focusStatus('emiStatus');
+    syncServerEligibility({ pan: pan, phone: phone, email: email, amount: principal });
     return result;
   }
 
@@ -1574,6 +1738,13 @@
       frequency: text(saved.frequency === 'quarterly' ? 'emi_frequency_quarterly' : 'emi_frequency_monthly', saved.frequency)
     }), 'success', 'emiMandateStatus');
     focusStatus('emiMandateStatus');
+    syncServerMandate({
+      bankCode: mandate.bankCode,
+      accountNumber: accountNumber,
+      ifsc: ifsc,
+      maxAmount: mandate.maxAmount,
+      frequency: mandate.frequency
+    });
     return mandate;
   }
 
@@ -1808,6 +1979,7 @@
     setupEventListeners();
     renderEligibility(eligibility);
     render();
+    syncServerBanks();
     return namespace;
   }
 
@@ -1855,6 +2027,12 @@
   namespace.syncLanguageStorage = syncLanguageStorage;
   namespace.tenureLabel = tenureLabel;
   namespace.getBanks = function () { return BANKS.map(function (bank) { return Object.assign({}, bank); }); };
+  namespace.syncServerBanks = syncServerBanks;
+  namespace.syncServerCalculation = syncServerCalculation;
+  namespace.syncServerEligibility = syncServerEligibility;
+  namespace.syncServerMandate = syncServerMandate;
+  namespace.getServerSyncState = getServerSyncState;
+  namespace.resolveEmiApiBase = resolveEmiApiBase;
   namespace.CALCULATIONS_STORAGE_KEY = CALCULATIONS_STORAGE_KEY;
   namespace.ELIGIBILITY_STORAGE_KEY = ELIGIBILITY_STORAGE_KEY;
   namespace.MANDATES_STORAGE_KEY = MANDATES_STORAGE_KEY;

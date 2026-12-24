@@ -50,6 +50,9 @@ const corporateRoutes = require("./routes/corporateRoutes");
 const loyaltyRoutes = require("./routes/loyaltyRoutes");
 const coinsRoutes = require("./routes/coinsRoutes");
 const seoRoutes = require("./routes/seoRoutes");
+const storeSettingsRoutes = require("./routes/storeSettingsRoutes");
+const emiRoutes = require("./routes/emiRoutes");
+const flashDealRoutes = require("./routes/flashDealRoutes");
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || "0.0.0.0";
@@ -138,6 +141,9 @@ function createApp(options = {}) {
   app.use("/api/corporate", corporateRoutes);
   app.use("/api/loyalty", loyaltyRoutes);
   app.use("/api/coins", coinsRoutes);
+  app.use("/api/settings", storeSettingsRoutes);
+  app.use("/api/emi", emiRoutes);
+  app.use("/api/flash-deals", flashDealRoutes);
   app.use("/api/payments", paymentRoutes);
   app.use("/api/admin/analytics", adminAnalyticsRoutes);
   app.use("/api", logisticsRoutes);

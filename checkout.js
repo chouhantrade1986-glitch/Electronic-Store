@@ -759,8 +759,128 @@ const COUPONS = {
     value: 300,
     minSubtotal: 3500,
     label: "Extra ₹300 off on orders above ₹3,500"
+  },
+  /* Phase 109 store campaign fallbacks (server remains authoritative). */
+  ELECTRO10: {
+    type: "percent",
+    value: 10,
+    minSubtotal: 999,
+    maxDiscount: 500,
+    label: "10% off up to ₹500"
+  },
+  FESTIVE500: {
+    type: "flat",
+    value: 500,
+    minSubtotal: 4999,
+    label: "₹500 off on orders above ₹4,999"
   }
 };
+
+/* ==========================================================================
+   Phase 109 — server store policy + COD guardrail
+   ========================================================================== */
+const STORE_POLICY_STORAGE_KEY = "electromart_checkout_store_policy_v1";
+const DEFAULT_STORE_POLICY = Object.freeze({
+  freeShippingThreshold: 499,
+  standardShippingFee: 40,
+  expressShippingFee: 99,
+  returnWindowDays: 7,
+  codEnabled: true,
+  codMaxAmount: 50000,
+  autoApplyEnabled: false,
+  autoApplyCoupon: "",
+  stackingEnabled: true,
+  campaigns: []
+});
+let storePolicyCache = null;
+
+function normalizeStorePolicy(input) {
+  const src = input && typeof input === "object" ? input : {};
+  const boolOr = (value, fallback) => {
+    if (value === true || value === "true") return true;
+    if (value === false || value === "false") return false;
+    return fallback;
+  };
+  const numOr = (value, fallback) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+  };
+  return {
+    freeShippingThreshold: numOr(src.freeShippingThreshold, DEFAULT_STORE_POLICY.freeShippingThreshold),
+    standardShippingFee: numOr(src.standardShippingFee, DEFAULT_STORE_POLICY.standardShippingFee),
+    expressShippingFee: numOr(src.expressShippingFee, DEFAULT_STORE_POLICY.expressShippingFee),
+    returnWindowDays: Math.max(1, Math.floor(numOr(src.returnWindowDays, DEFAULT_STORE_POLICY.returnWindowDays))),
+    codEnabled: boolOr(src.codEnabled, DEFAULT_STORE_POLICY.codEnabled),
+    codMaxAmount: numOr(src.codMaxAmount, DEFAULT_STORE_POLICY.codMaxAmount),
+    autoApplyEnabled: boolOr(src.autoApplyEnabled, DEFAULT_STORE_POLICY.autoApplyEnabled),
+    autoApplyCoupon: String(src.autoApplyCoupon || "").trim().toUpperCase(),
+    stackingEnabled: boolOr(src.stackingEnabled, DEFAULT_STORE_POLICY.stackingEnabled),
+    campaigns: Array.isArray(src.campaigns)
+      ? src.campaigns.map((entry) => ({
+          code: String(entry && entry.code || "").toUpperCase(),
+          enabled: !(entry && entry.enabled === false)
+        })).filter((entry) => entry.code)
+      : []
+  };
+}
+
+function getStorePolicy() {
+  if (storePolicyCache) return storePolicyCache;
+  try {
+    const raw = localStorage.getItem(STORE_POLICY_STORAGE_KEY);
+    if (raw) {
+      storePolicyCache = normalizeStorePolicy(JSON.parse(raw));
+      return storePolicyCache;
+    }
+  } catch (error) {}
+  storePolicyCache = normalizeStorePolicy(DEFAULT_STORE_POLICY);
+  return storePolicyCache;
+}
+
+function saveStorePolicyCache(policy) {
+  storePolicyCache = normalizeStorePolicy(policy);
+  try {
+    localStorage.setItem(STORE_POLICY_STORAGE_KEY, JSON.stringify(storePolicyCache));
+  } catch (error) {}
+  return storePolicyCache;
+}
+
+function evaluateCodAvailability(total, policy) {
+  const safePolicy = normalizeStorePolicy(policy || getStorePolicy());
+  const safeTotal = Math.max(0, Number(total) || 0);
+  const codEnabled = safePolicy.codEnabled !== false;
+  const hasLimit = Number(safePolicy.codMaxAmount) > 0;
+  const overLimit = hasLimit && safeTotal > Number(safePolicy.codMaxAmount);
+  return {
+    available: codEnabled && !overLimit,
+    codEnabled,
+    overLimit,
+    codMaxAmount: hasLimit ? Number(safePolicy.codMaxAmount) : 0,
+    reason: !codEnabled ? "cod_disabled" : overLimit ? "cod_limit" : ""
+  };
+}
+
+async function fetchStoreSettings() {
+  let apiBase = "";
+  try {
+    apiBase = await resolveApiBaseUrl();
+  } catch (error) {
+    return getStorePolicy();
+  }
+  try {
+    const response = await fetch(`${apiBase}/settings`, {
+      headers: { Accept: "application/json" }
+    });
+    if (!response || !response.ok) return getStorePolicy();
+    const data = await response.json().catch(() => null);
+    if (data && data.ok && data.storeSettings) {
+      return saveStorePolicyCache(data.storeSettings);
+    }
+  } catch (error) {
+    // Keep the cached/default policy offline.
+  }
+  return getStorePolicy();
+}
 
 function isOfflineDemoEnabled() {
   if (window.ELECTROMART_ALLOW_OFFLINE_DEMO === true) {
@@ -1529,7 +1649,7 @@ function clearCouponState() {
   }
 }
 
-function evaluateCoupon(code, subtotal, shipping) {
+function evaluateSingleCoupon(code, subtotal, shipping) {
   const normalized = normalizeCouponCode(code);
   const coupon = COUPONS[normalized];
   if (!normalized) {
@@ -1564,6 +1684,41 @@ function evaluateCoupon(code, subtotal, shipping) {
     valid: true,
     amount: Math.min(subtotal + shipping, Math.max(0, amount)),
     message: `${normalized} applied: ${coupon.label}`
+  };
+}
+
+function evaluateCoupon(code, subtotal, shipping) {
+  const normalized = normalizeCouponCode(code);
+  if (!normalized) {
+    return { code: "", valid: false, amount: 0, message: "" };
+  }
+  const codes = normalized.split(/[+,]/).map((part) => normalizeCouponCode(part)).filter(Boolean);
+  if (codes.length > 1 && getStorePolicy().stackingEnabled === false) {
+    return {
+      code: codes.join(","),
+      valid: false,
+      amount: 0,
+      message: checkoutT("p109_checkout_stacking_blocked", "Coupon stacking is disabled for this store. Apply one coupon at a time.")
+    };
+  }
+  if (codes.length <= 1) {
+    return evaluateSingleCoupon(normalized, subtotal, shipping);
+  }
+  let totalAmount = 0;
+  const labels = [];
+  for (const part of codes) {
+    const result = evaluateSingleCoupon(part, subtotal, shipping);
+    if (!result.valid) {
+      return { code: codes.join(","), valid: false, amount: 0, message: result.message };
+    }
+    totalAmount += result.amount;
+    labels.push(part);
+  }
+  return {
+    code: codes.join(","),
+    valid: true,
+    amount: Math.min(subtotal + shipping, Math.max(0, totalAmount)),
+    message: `${labels.join(" + ")} applied`
   };
 }
 
@@ -1621,6 +1776,60 @@ async function requestAvailableCoupons() {
         && (!Number.isFinite(usageLimit) || usageLimit <= 0 || Number(coupon.usedCount || 0) < usageLimit);
     });
   }
+
+async function requestAutoApplyCoupon(rows, shipping, paymentMethod) {
+  let apiBase = "";
+  try {
+    apiBase = await resolveApiBaseUrl();
+  } catch (error) {
+    return null;
+  }
+  try {
+    const response = await fetch(`${apiBase}/coupons/auto-apply`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        shipping,
+        paymentMethod: paymentMethod || getSelectedPaymentMethod(),
+        items: rows.map((row) => ({
+          productId: String(row.productId || row.id),
+          quantity: Math.max(1, Math.floor(Number(row.quantity) || 1))
+        }))
+      })
+    });
+    if (!response || !response.ok) return null;
+    const data = await response.json().catch(() => null);
+    return data && typeof data === "object" ? data : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+async function applyServerAutoCouponIfEligible() {
+  const policy = getStorePolicy();
+  if (policy.autoApplyEnabled !== true) return null;
+  const existing = loadCouponState();
+  if (existing && existing.code) return null;
+  const rows = getCartRows();
+  if (!rows.length) return null;
+  const breakdown = getPricingBreakdown(rows);
+  const auto = await requestAutoApplyCoupon(rows, breakdown.shipping, getSelectedPaymentMethod());
+  if (!auto || auto.autoApplied !== true || !auto.couponCode) return null;
+  const appliedCode = normalizeCouponCode(auto.couponCode);
+  saveCouponState({
+    code: appliedCode,
+    serverDiscount: Number(auto.discount || 0),
+    serverSubtotal: Number(auto.subtotal !== undefined ? auto.subtotal : breakdown.subtotal),
+    serverShipping: Number(auto.shipping !== undefined ? auto.shipping : breakdown.shipping),
+    serverMessage: auto.message || `${appliedCode} auto-applied`
+  });
+  renderSummary(rows);
+  if (couponMessage) {
+    couponMessage.textContent = checkoutT("p109_checkout_auto_apply_success", "Best offer auto-applied: {code}").replace("{code}", appliedCode);
+    couponMessage.classList.remove("error");
+  }
+  return auto;
+}
 
 function renderAvailableCoupons(coupons) {
     if (!availableCouponsList) return;
@@ -1980,8 +2189,15 @@ function getPricingBreakdown(rows) {
   const itemCount = rows.reduce((sum, row) => sum + row.quantity, 0);
   const subtotal = rows.reduce((sum, row) => sum + row.quantity * row.price + (row.protectionPlan ? row.quantity * row.protectionPlan.price : 0), 0);
   const primeActive = isPrimeActive();
-  const baseShipping = itemCount > 0 ? (primeActive || subtotal >= 499 ? 0 : 19) : 0;
-  const expressFee = itemCount > 0 && getDeliverySpeed() === "express" ? 99 : 0;
+  const policy = getStorePolicy();
+  const freeShippingThreshold = Number.isFinite(Number(policy.freeShippingThreshold))
+    ? Math.max(0, Number(policy.freeShippingThreshold))
+    : 499;
+  const expressShippingFee = Number.isFinite(Number(policy.expressShippingFee))
+    ? Math.max(0, Number(policy.expressShippingFee))
+    : 99;
+  const baseShipping = itemCount > 0 ? (primeActive || subtotal >= freeShippingThreshold ? 0 : 19) : 0;
+  const expressFee = itemCount > 0 && getDeliverySpeed() === "express" ? expressShippingFee : 0;
   const shipping = baseShipping + expressFee;
   const couponState = loadCouponState();
   const coupon = resolveCouponWithServerState(
@@ -1990,8 +2206,13 @@ function getPricingBreakdown(rows) {
     subtotal,
     shipping
   );
-  const appliedCoupon = COUPONS[coupon.code] || null;
-  const nonShippingDiscount = coupon.valid && appliedCoupon?.type !== "shipping" ? coupon.amount : 0;
+  const couponParts = coupon.valid ? String(coupon.code || "").split(/[+,]/).map((part) => normalizeCouponCode(part)).filter(Boolean) : [];
+  const shippingComponentDiscount = couponParts
+    .filter((part) => COUPONS[part] && COUPONS[part].type === "shipping")
+    .reduce((sum, part) => sum + Math.min(shipping, Number(COUPONS[part].value || 0)), 0);
+  const nonShippingDiscount = coupon.valid
+    ? Math.max(0, Number(coupon.amount || 0) - shippingComponentDiscount)
+    : 0;
   const discountRatio = subtotal > 0 ? Math.max(0, 1 - (nonShippingDiscount / subtotal)) : 1;
 
   let totalGst = 0;
@@ -2753,6 +2974,25 @@ async function handlePlaceOrder() {
   const deliverySlot = getSelectedDeliverySlot();
   const reservation = getReservationState(rows);
 
+  if (paymentMethod === "cod") {
+    const codCheck = evaluateCodAvailability(pricing.total, getStorePolicy());
+    if (!codCheck.available) {
+      if (typeof openAccordionStep === "function") {
+        openAccordionStep(2);
+      }
+      const codMessage = codCheck.reason === "cod_limit"
+        ? checkoutT("p109_cod_blocked_limit", "Cash on Delivery is available only up to ₹{max}. Choose a prepaid payment method to continue.").replace("{max}", money(codCheck.codMaxAmount))
+        : checkoutT("p109_cod_blocked_disabled", "Cash on Delivery is currently unavailable. Choose a prepaid payment method to continue.");
+      showCheckoutToast({
+        title: checkoutT("p109_cod_unavailable", "Cash on Delivery unavailable"),
+        message: codMessage,
+        tone: "warning",
+        timeoutMs: 5600
+      });
+      return;
+    }
+  }
+
   if (getSelectedFulfillment() === "pickup" && !String(pickupStoreSelect && pickupStoreSelect.value || "").trim()) {
     openAccordionStep(3);
     showCheckoutToast({
@@ -2979,6 +3219,21 @@ async function handlePlaceOrder() {
     }
     if (error.payload && error.payload.code === "COD_NOT_AVAILABLE") {
       orderOtpPanel && (orderOtpPanel.hidden = true);
+      const codReasons = Array.isArray(error.payload.reasons) ? error.payload.reasons : [];
+      const codServerMessage = codReasons.includes("store-settings-cod-limit")
+        ? checkoutT("p109_cod_blocked_limit", "Cash on Delivery is available only up to ₹{max}. Choose a prepaid payment method to continue.")
+          .replace("{max}", money(error.payload.codMaxAmount || getStorePolicy().codMaxAmount))
+        : checkoutT("p109_cod_blocked_disabled", "Cash on Delivery is currently unavailable. Choose a prepaid payment method to continue.");
+      showCheckoutToast({
+        title: checkoutT("p109_cod_unavailable", "Cash on Delivery unavailable"),
+        message: error.message || codServerMessage,
+        tone: "error",
+        timeoutMs: 5600
+      });
+      if (typeof openAccordionStep === "function") {
+        openAccordionStep(2);
+      }
+      return;
     }
     const retryHint = error.status === 402 || (error.payload && error.payload.retryable)
       ? " Update your payment details and try again."
@@ -3400,6 +3655,9 @@ async function initCheckout() {
   }
   if (apiAvailable) {
     try {
+      await fetchStoreSettings();
+    } catch (error) {}
+    try {
       await fetchAuthoritativeWalletBalance(session.token);
     } catch (error) {
       showCheckoutToast({
@@ -3431,6 +3689,11 @@ async function initCheckout() {
 
   const removedUnavailableItems = await fetchProducts();
   refreshCheckoutState();
+  if (apiAvailable) {
+    try {
+      await applyServerAutoCouponIfEligible();
+    } catch (error) {}
+  }
   if (removedUnavailableItems.length > 0) {
     showCheckoutToast({
       title: "Cart updated",
@@ -3579,7 +3842,9 @@ if (applyCouponBtn) {
         serverDiscount: Number(server.discount || 0),
         serverSubtotal: Number(server.subtotal !== undefined ? server.subtotal : breakdown.subtotal),
         serverShipping: Number(server.shipping !== undefined ? server.shipping : breakdown.shipping),
-        serverMessage: server.message || `${appliedCode} applied`
+        serverMessage: server.message || `${appliedCode} applied`,
+        ...(Array.isArray(server.coupons) ? { serverCoupons: server.coupons } : {}),
+        ...(Array.isArray(server.couponBreakdown) ? { serverCouponBreakdown: server.couponBreakdown } : {})
       });
       renderSummary(currentCheckoutRows);
       if (couponMessage) {
@@ -3681,6 +3946,7 @@ window.ElectroMartCheckout = Object.freeze({
   evaluateCheckoutPincode,
   evaluatePaymentSplitReadiness,
   evaluatePaymentGatewayReadiness,
+  evaluateCodAvailability,
   ensureCheckoutIdempotencyGuard,
   renderCheckoutPinEstimate,
   renderPaymentGatewayReadiness

@@ -101,8 +101,10 @@ const {
   consumeCouponUsage,
   listCouponRecords,
   listPublicCoupons: listEnginePublicCoupons,
+  resolveCouponList,
   validateCouponForCart
 } = require("../lib/couponEngine");
+const { getStoreSettings } = require("../lib/storeSettings");
 
 const piiEncryption = require("../middleware/piiEncryption");
 const { encryptPiiValue } = piiEncryption;
@@ -459,10 +461,18 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     }
   }
 
+  const storeSettings = getStoreSettings(db);
+  const normalizedPaymentMethod = String(paymentMethod || "cod").trim().toLowerCase();
+  const hasPriorOrder = (Array.isArray(db.orders) ? db.orders : [])
+    .some((entry) => entry && entry.userId === req.user.id);
+  const firstOrder = !hasPriorOrder;
   const pricing = buildOrderPricing(orderItems, [...db.products, ...giftCardPurchase.products], {
     couponCode,
     expressFee,
-    coupons: listCouponRecords(db)
+    coupons: resolveCouponList(db),
+    paymentMethod: normalizedPaymentMethod,
+    firstOrder,
+    stackingEnabled: storeSettings.stackingEnabled !== false
   });
   if (!pricing.ok) {
     return res.status(pricing.status || 400).json({
@@ -602,9 +612,29 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     }
   }
 
+  if (normalizedPaymentMethod === "cod") {
+    if (storeSettings.codEnabled === false) {
+      return res.status(403).json({
+        code: "COD_NOT_AVAILABLE",
+        message: "Cash on Delivery is disabled for this store right now.",
+        codDisabled: true,
+        reasons: ["store-settings-cod-disabled"]
+      });
+    }
+    if (storeSettings.codMaxAmount > 0 && pricing.total > storeSettings.codMaxAmount) {
+      return res.status(403).json({
+        code: "COD_NOT_AVAILABLE",
+        message: `Cash on Delivery is available only for orders up to Rs ${Number(storeSettings.codMaxAmount).toFixed(2)}. Choose a prepaid payment method to continue.`,
+        codDisabled: true,
+        codMaxAmount: storeSettings.codMaxAmount,
+        reasons: ["store-settings-cod-limit"]
+      });
+    }
+  }
+
   const guardrails = evaluateOrderGuardrails(db, req.user.id, {
     orderTotal: pricing.total,
-    paymentMethod
+    paymentMethod: normalizedPaymentMethod
   });
   if (guardrails.codBlocked) {
     return res.status(403).json({
@@ -1030,7 +1060,17 @@ router.post("/coupons/validate", (req, res) => {
   const code = String(body.code || "").trim();
   const subtotal = Number(body.subtotal || 0);
   const shipping = Number(body.shipping !== undefined ? body.shipping : 19);
-  const result = validateCouponForCart(readDb(), { code, subtotal, shipping });
+  const result = validateCouponForCart(readDb(), {
+    code,
+    subtotal,
+    shipping,
+    paymentMethod: body.paymentMethod,
+    categories: body.categories,
+    brands: body.brands,
+    productIds: body.productIds,
+    firstOrder: body.firstOrder === true,
+    stackingEnabled: body.stackingEnabled !== false
+  });
   return res.status(result.status || (result.valid ? 200 : 400)).json({
     ok: result.valid,
     valid: result.valid,

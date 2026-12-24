@@ -2,7 +2,7 @@ const TAX_RATE = 0.18;
 const BASE_SHIPPING_CHARGE = 19;
 
 const {
-  evaluateCouponAgainstList,
+  evaluateCouponStack,
   getDefaultCoupons
 } = require("./couponEngine");
 
@@ -111,18 +111,22 @@ function isPurchasableProduct(product) {
   return status === "active";
 }
 
-function evaluateCoupon(code, subtotal, shipping, coupons) {
+function evaluateCoupon(code, subtotal, shipping, coupons, options = {}) {
   const normalized = normalizeCouponCode(code);
   const list = Array.isArray(coupons) && coupons.length
     ? coupons
     : getDefaultCoupons();
-  const result = evaluateCouponAgainstList(normalized, subtotal, shipping, list);
+  const result = evaluateCouponStack(normalized, subtotal, shipping, list, options);
   return {
     code: result.code,
+    couponCode: result.couponCode || "",
+    couponCodes: result.couponCodes || [],
     valid: result.valid,
     amount: result.amount,
     reason: result.reason || "",
     coupon: result.coupon,
+    coupons: result.coupons || [],
+    breakdown: result.breakdown || [],
     message: result.message
   };
 }
@@ -203,6 +207,7 @@ function buildOrderPricing(items, products, options = {}) {
       sku: String(product.sku || ""),
       name: String(product.name || "Product"),
       brand: String(product.brand || ""),
+      category: String(product.category || "").trim().toLowerCase(),
       price,
       quantity,
       stockReserved: quantity,
@@ -215,13 +220,34 @@ function buildOrderPricing(items, products, options = {}) {
   const subtotal = roundCurrency(enrichedItems.reduce((sum, item) => sum + item.lineTotal, 0));
   const expressFee = roundCurrency(Math.max(0, Number(options.expressFee || 0)));
   const shipping = roundCurrency(enrichedItems.length ? BASE_SHIPPING_CHARGE + expressFee : 0);
-  const couponResult = evaluateCoupon(options.couponCode, subtotal, shipping, options.coupons);
+  const couponContext = {
+    ...(options.context && typeof options.context === "object" ? options.context : {}),
+    categories: Array.isArray(options.categories)
+      ? options.categories
+      : enrichedItems.map((item) => item.category).filter(Boolean),
+    brands: Array.isArray(options.brands)
+      ? options.brands
+      : enrichedItems.map((item) => item.brand).filter(Boolean),
+    productIds: Array.isArray(options.productIds)
+      ? options.productIds
+      : enrichedItems.map((item) => item.productId),
+    paymentMethod: options.paymentMethod || (options.context && options.context.paymentMethod) || "",
+    firstOrder: options.firstOrder !== undefined
+      ? options.firstOrder
+      : Boolean(options.context && options.context.firstOrder),
+    stackingEnabled: options.stackingEnabled !== false
+  };
+  const effectiveCouponCode = normalizeCouponCode(options.couponCode || options.autoApplyCoupon || "");
+  const couponResult = evaluateCoupon(effectiveCouponCode, subtotal, shipping, options.coupons, couponContext);
 
-  if (normalizeCouponCode(options.couponCode) && !couponResult.valid) {
+  if (effectiveCouponCode && !couponResult.valid) {
+    const stackingCode = String(couponResult.code || "").startsWith("STACKING_")
+      ? couponResult.code
+      : "";
     return {
       ok: false,
       status: 400,
-      code: couponResult.reason === "min_order" ? "COUPON_MIN_ORDER" : "INVALID_COUPON",
+      code: stackingCode || (couponResult.reason === "min_order" ? "COUPON_MIN_ORDER" : "INVALID_COUPON"),
       reason: couponResult.reason || "invalid",
       message: couponResult.message || "Invalid coupon code.",
       coupon: couponResult
@@ -260,9 +286,15 @@ function buildOrderPricing(items, products, options = {}) {
     tax,
     total,
     discount,
-    couponCode: couponResult.valid ? couponResult.code : "",
-    taxableSubtotal,
+    couponCode: couponResult.valid ? (couponResult.couponCode || (couponResult.coupon && couponResult.coupon.code) || couponResult.code) : "",
+    couponCodes: couponResult.valid
+      ? (couponResult.coupons && couponResult.coupons.length
+        ? couponResult.coupons.map((entry) => entry.code)
+        : [couponResult.code])
+      : [],
+    couponBreakdown: couponResult.breakdown || [],
     coupon: couponResult,
+    taxableSubtotal,
     gstBreakdownByRate
   };
 }

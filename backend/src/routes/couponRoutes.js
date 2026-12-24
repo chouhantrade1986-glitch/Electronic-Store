@@ -21,10 +21,15 @@ const { createMemoryRateLimiter } = require("../middleware/rateLimitMiddleware")
 const {
   INVALID_COUPON_CODE,
   MIN_ORDER_COUPON_CODE,
+  evaluateCouponStack,
+  listPublicCampaignCoupons,
   listPublicCoupons,
+  pickAutoApplyCoupon,
+  resolveCouponList,
   roundCurrency,
   validateCouponForCart
 } = require("../lib/couponEngine");
+const { getStoreSettings } = require("../lib/storeSettings");
 const { BASE_SHIPPING_CHARGE, buildOrderPricing } = require("../lib/orderCommerce");
 
 const COUPON_VALIDATE_MAX_ATTEMPTS = 5;
@@ -82,9 +87,82 @@ router.get("/", (req, res) => {
   });
 });
 
+router.get("/campaigns", (req, res) => {
+  const db = readDb();
+  const coupons = listPublicCampaignCoupons(db);
+  const settings = getStoreSettings(db);
+  return res.json({
+    ok: true,
+    count: coupons.length,
+    autoApplyEnabled: settings.autoApplyEnabled === true,
+    autoApplyCoupon: settings.autoApplyCoupon || "",
+    stackingEnabled: settings.stackingEnabled !== false,
+    coupons
+  });
+});
+
+function buildAutoApplyResponse(db, body) {
+  const items = normalizeItems(body.items);
+  const shipping = resolveShipping(body);
+  let subtotal = Math.max(0, Number(body.subtotal) || 0);
+  if (items.length) {
+    const pricing = buildOrderPricing(items, Array.isArray(db.products) ? db.products : [], {
+      coupons: resolveCouponList(db),
+      paymentMethod: body.paymentMethod,
+      firstOrder: body.firstOrder === true
+    });
+    if (pricing.ok) subtotal = pricing.subtotal;
+  }
+  const picked = pickAutoApplyCoupon(db, {
+    subtotal,
+    shipping,
+    paymentMethod: body.paymentMethod || "",
+    categories: body.categories,
+    brands: body.brands,
+    productIds: body.productIds,
+    firstOrder: body.firstOrder === true
+  });
+  if (!picked) {
+    return {
+      ok: true,
+      valid: false,
+      autoApplied: false,
+      coupon: null,
+      discount: 0,
+      amount: 0,
+      subtotal: roundCurrency(subtotal),
+      shipping: roundCurrency(shipping),
+      total: roundCurrency(subtotal + shipping),
+      message: "No automatic offer applies to this cart right now."
+    };
+  }
+  return {
+    ok: true,
+    valid: true,
+    autoApplied: true,
+    couponCode: picked.code,
+    code: picked.code,
+    coupon: picked.result.coupon,
+    discount: roundCurrency(picked.result.amount),
+    amount: roundCurrency(picked.result.amount),
+    subtotal: roundCurrency(picked.result.subtotal),
+    shipping: roundCurrency(picked.result.shipping),
+    total: roundCurrency(picked.result.total),
+    message: picked.result.message
+  };
+}
+
+router.post("/auto-apply", couponValidateLimiter, (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  return res.json(buildAutoApplyResponse(readDb(), body));
+});
+
 router.post("/validate", couponValidateLimiter, (req, res) => {
   const body = req.body && typeof req.body === "object" ? req.body : {};
-  const code = String(body.code || "").trim();
+  const rawCodes = body.codes !== undefined ? body.codes : body.code;
+  const code = Array.isArray(rawCodes)
+    ? rawCodes.map((entry) => String(entry || "").trim()).filter(Boolean).join(",")
+    : String(rawCodes || "").trim();
   const items = normalizeItems(body.items);
   const shipping = resolveShipping(body);
   const db = readDb();
@@ -93,7 +171,10 @@ router.post("/validate", couponValidateLimiter, (req, res) => {
   if (items.length) {
     const pricing = buildOrderPricing(items, Array.isArray(db.products) ? db.products : [], {
       couponCode: code,
-      coupons: Array.isArray(db.coupons) && db.coupons.length ? db.coupons : undefined
+      coupons: resolveCouponList(db),
+      paymentMethod: body.paymentMethod,
+      firstOrder: body.firstOrder === true,
+      stackingEnabled: body.stackingEnabled !== false
     });
 
     if (pricing.ok) {
@@ -112,11 +193,13 @@ router.post("/validate", couponValidateLimiter, (req, res) => {
         tax: roundCurrency(pricing.tax),
         total: roundCurrency(pricing.total),
         coupon: pricing.coupon && pricing.coupon.coupon ? pricing.coupon.coupon : null,
+        coupons: pricing.coupon && Array.isArray(pricing.coupon.coupons) ? pricing.coupon.coupons : undefined,
+        couponBreakdown: pricing.couponBreakdown || [],
         pricedFromCatalogue: true
       });
     }
 
-    if (pricing.code === INVALID_COUPON_CODE || pricing.code === MIN_ORDER_COUPON_CODE) {
+    if (pricing.code === INVALID_COUPON_CODE || pricing.code === MIN_ORDER_COUPON_CODE || String(pricing.code || "").startsWith("STACKING_")) {
       const couponResult = pricing.coupon || {};
       return res.status(pricing.status || 400).json({
         ...buildRejectionPayload({
@@ -127,17 +210,61 @@ router.post("/validate", couponValidateLimiter, (req, res) => {
           shipping: couponResult.shipping,
           total: couponResult.total
         }, pricing.code),
+        errorCode: pricing.code,
         pricedFromCatalogue: true
       });
     }
     // Catalogue problems (stock, unpurchasable item) must not block the promo
-    // box from explaining the offer — order creation still enforces them.
+    // box from explaining the offer - order creation still enforces them.
+  }
+
+  if (code.includes(",") || code.includes("+")) {
+    const stacked = evaluateCouponStack(code, body.subtotal, shipping, resolveCouponList(db), {
+      paymentMethod: body.paymentMethod,
+      categories: body.categories,
+      brands: body.brands,
+      productIds: body.productIds,
+      firstOrder: body.firstOrder === true,
+      stackingEnabled: body.stackingEnabled !== false
+    });
+    if (stacked.valid) {
+      return res.json({
+        ok: true,
+        valid: true,
+        couponCode: stacked.couponCode || stacked.code,
+        reason: "applied",
+        message: stacked.message,
+        discount: roundCurrency(stacked.discount),
+        amount: roundCurrency(stacked.amount),
+        subtotal: roundCurrency(stacked.subtotal),
+        shipping: roundCurrency(stacked.shipping),
+        total: roundCurrency(stacked.total),
+        coupon: stacked.coupon,
+        coupons: stacked.coupons,
+        couponBreakdown: stacked.breakdown || [],
+        pricedFromCatalogue: false
+      });
+    }
+    const rejectionCode = String(stacked.code || "").startsWith("STACKING_")
+      ? stacked.code
+      : stacked.reason === "min_order" ? MIN_ORDER_COUPON_CODE : INVALID_COUPON_CODE;
+    return res.status(400).json({
+      ...buildRejectionPayload(stacked, rejectionCode),
+      errorCode: rejectionCode,
+      pricedFromCatalogue: false
+    });
   }
 
   const result = validateCouponForCart(db, {
     code,
     subtotal: body.subtotal,
-    shipping
+    shipping,
+    paymentMethod: body.paymentMethod,
+    categories: body.categories,
+    brands: body.brands,
+    productIds: body.productIds,
+    firstOrder: body.firstOrder === true,
+    stackingEnabled: body.stackingEnabled !== false
   });
 
   if (result.valid) {
@@ -159,6 +286,7 @@ router.post("/validate", couponValidateLimiter, (req, res) => {
 
   return res.status(result.status || 400).json({
     ...buildRejectionPayload(result, result.errorCode || INVALID_COUPON_CODE),
+    ...(String(result.code || "").startsWith("STACKING_") ? { errorCode: result.code } : {}),
     pricedFromCatalogue: false
   });
 });

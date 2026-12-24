@@ -24,7 +24,17 @@
     freeShippingThreshold: 499,
     standardShippingFee: 40,
     expressShippingFee: 99,
-    returnWindowDays: 7
+    returnWindowDays: 7,
+    codEnabled: true,
+    codMaxAmount: 50000,
+    autoApplyEnabled: false,
+    autoApplyCoupon: '',
+    stackingEnabled: true,
+    campaigns: {
+      ELECTRO10: { enabled: true },
+      FESTIVE500: { enabled: true },
+      FREESHIP: { enabled: true }
+    }
   };
 
   let settings = Object.assign({}, DEFAULT_SETTINGS);
@@ -134,13 +144,69 @@
   /* ------------------------------------------------------------------------
      Local persistence & normalization
      ------------------------------------------------------------------------ */
+  function normalizeCampaignMap(rawCampaigns) {
+    const defaults = DEFAULT_SETTINGS.campaigns;
+    const result = {};
+    Object.keys(defaults).forEach((code) => {
+      let entry = null;
+      if (Array.isArray(rawCampaigns)) {
+        entry = rawCampaigns.find((item) => item && String(item.code || '').toUpperCase() === code);
+      } else if (rawCampaigns && typeof rawCampaigns === 'object') {
+        entry = rawCampaigns[code];
+      }
+      const enabled = typeof entry === 'boolean'
+        ? entry
+        : entry && typeof entry === 'object' && entry.enabled !== undefined
+          ? entry.enabled !== false
+          : true;
+      result[code] = { enabled };
+    });
+    return result;
+  }
+
+  function normalizeStorePolicySettings(input) {
+    const src = input && typeof input === 'object' ? input : {};
+    const merged = Object.assign({}, DEFAULT_SETTINGS, src);
+    const boolOr = (value, fallback) => {
+      if (value === true || value === 'true') return true;
+      if (value === false || value === 'false') return false;
+      return fallback;
+    };
+    const numOr = (value, fallback) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : fallback;
+    };
+    return {
+      freeShippingThreshold: Math.max(0, numOr(merged.freeShippingThreshold, DEFAULT_SETTINGS.freeShippingThreshold)),
+      standardShippingFee: Math.max(0, numOr(merged.standardShippingFee, DEFAULT_SETTINGS.standardShippingFee)),
+      expressShippingFee: Math.max(0, numOr(merged.expressShippingFee, DEFAULT_SETTINGS.expressShippingFee)),
+      returnWindowDays: Math.max(1, Math.floor(numOr(merged.returnWindowDays, DEFAULT_SETTINGS.returnWindowDays))),
+      codEnabled: boolOr(merged.codEnabled, DEFAULT_SETTINGS.codEnabled),
+      codMaxAmount: Math.max(0, numOr(merged.codMaxAmount, DEFAULT_SETTINGS.codMaxAmount)),
+      autoApplyEnabled: boolOr(merged.autoApplyEnabled, DEFAULT_SETTINGS.autoApplyEnabled),
+      autoApplyCoupon: String(merged.autoApplyCoupon || '').trim().toUpperCase(),
+      stackingEnabled: boolOr(merged.stackingEnabled, DEFAULT_SETTINGS.stackingEnabled),
+      campaigns: normalizeCampaignMap(merged.campaigns)
+    };
+  }
+
   function loadSettings() {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') settings = Object.assign({}, DEFAULT_SETTINGS, parsed);
+        if (parsed && typeof parsed === 'object') {
+          settings = normalizeStorePolicySettings(parsed);
+          return;
+        }
       }
+    } catch (error) {}
+    settings = normalizeStorePolicySettings(DEFAULT_SETTINGS);
+  }
+
+  function persistSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     } catch (error) {}
   }
 
@@ -242,6 +308,18 @@
         ? translate('p95_free_delivery', 'Free Delivery')
         : `${formatMoney(discountValue)} off`;
 
+    const normalizeList = (value) => {
+      if (Array.isArray(value)) {
+        return value.map((item) => String(item || '').trim()).filter(Boolean);
+      }
+      return String(value || '').split(',').map((item) => item.trim()).filter(Boolean);
+    };
+    const rawTargeting = src.targeting && typeof src.targeting === 'object' && !Array.isArray(src.targeting)
+      ? src.targeting
+      : {};
+    const rawPriority = Number(src.priority);
+    const stackGroup = String(src.stackGroup || 'general').trim().toLowerCase() || 'general';
+
     return {
       id: String(src.id || code),
       code,
@@ -254,7 +332,19 @@
       usedCount: Math.max(0, Math.floor(Number(src.usedCount) || 0)),
       active: src.active !== false,
       label: String(src.label || src.discount || fallbackLabel).trim(),
-      source: String(src.source || 'seller-central')
+      source: String(src.source || 'seller-central'),
+      stackable: src.stackable !== false,
+      stackGroup,
+      exclusive: src.exclusive === true,
+      autoApply: src.autoApply === true,
+      priority: Number.isFinite(rawPriority) ? rawPriority : 0,
+      targeting: {
+        categories: normalizeList(rawTargeting.categories),
+        brands: normalizeList(rawTargeting.brands),
+        productIds: normalizeList(rawTargeting.productIds),
+        paymentMethods: normalizeList(rawTargeting.paymentMethods).map((item) => item.toLowerCase()),
+        firstOrderOnly: rawTargeting.firstOrderOnly === true
+      }
     };
   }
 
@@ -383,6 +473,17 @@
     setVal('newCouponUsageLimit', '');
     const active = document.getElementById('newCouponActive');
     if (active) active.checked = true;
+    const setChecked = (id, value) => { const el = document.getElementById(id); if (el && el.tagName === 'INPUT') el.checked = Boolean(value); };
+    setChecked('newCouponStackable', false);
+    setVal('newCouponStackGroup', 'general');
+    setVal('newCouponPriority', '0');
+    setChecked('newCouponExclusive', false);
+    setChecked('newCouponAutoApply', false);
+    setVal('newCouponCategories', '');
+    setVal('newCouponBrands', '');
+    setVal('newCouponProductIds', '');
+    setVal('newCouponPaymentMethods', '');
+    setChecked('newCouponFirstOrderOnly', false);
     const title = document.getElementById('couponModalTitle');
     if (title) title.textContent = translate('p95_coupon_modal_title', 'Create Promotional Voucher');
     const saveBtn = document.getElementById('saveCouponBtn');
@@ -412,6 +513,18 @@
         setVal('newCouponUsageLimit', coupon.usageLimit !== null && coupon.usageLimit !== undefined ? coupon.usageLimit : '');
         const active = document.getElementById('newCouponActive');
         if (active) active.checked = coupon.active === true;
+        const setChecked = (id, value) => { const el = document.getElementById(id); if (el && el.tagName === 'INPUT') el.checked = Boolean(value); };
+        setChecked('newCouponStackable', coupon.stackable !== false);
+        setVal('newCouponStackGroup', coupon.stackGroup || 'general');
+        setVal('newCouponPriority', coupon.priority !== undefined && coupon.priority !== null ? coupon.priority : 0);
+        setChecked('newCouponExclusive', coupon.exclusive === true);
+        setChecked('newCouponAutoApply', coupon.autoApply === true);
+        const targeting = coupon.targeting && typeof coupon.targeting === 'object' ? coupon.targeting : {};
+        setVal('newCouponCategories', Array.isArray(targeting.categories) ? targeting.categories.join(',') : '');
+        setVal('newCouponBrands', Array.isArray(targeting.brands) ? targeting.brands.join(',') : '');
+        setVal('newCouponProductIds', Array.isArray(targeting.productIds) ? targeting.productIds.join(',') : '');
+        setVal('newCouponPaymentMethods', Array.isArray(targeting.paymentMethods) ? targeting.paymentMethods.join(',') : '');
+        setChecked('newCouponFirstOrderOnly', targeting.firstOrderOnly === true);
         const title = document.getElementById('couponModalTitle');
         if (title) title.textContent = translate('p95_coupon_edit_title', 'Edit Promotional Voucher');
         const saveBtn = document.getElementById('saveCouponBtn');
@@ -501,6 +614,51 @@
         ? `${roundCurrency(discountValue)}% off${maxDiscountCap ? ' up to ' + formatMoney(maxDiscountCap) : ''}`
         : `${formatMoney(discountValue)} off`
     };
+
+    /* Phase 109: advanced stacking/targeting controls are attached only when
+       the real form controls exist, so legacy servers/tests keep the exact
+       9-key voucher payload. */
+    const isRealControl = (id) => {
+      const el = document.getElementById(id);
+      return Boolean(el && typeof el.tagName === 'string' && ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName));
+    };
+    const splitList = (raw) => String(raw || '').split(',').map((item) => item.trim()).filter(Boolean);
+    if (isRealControl('newCouponStackable')) {
+      const stackableEl = document.getElementById('newCouponStackable');
+      payload.stackable = Boolean(stackableEl && stackableEl.checked === true);
+    }
+    if (isRealControl('newCouponStackGroup')) {
+      payload.stackGroup = val('newCouponStackGroup').toLowerCase() || 'general';
+    }
+    if (isRealControl('newCouponPriority')) {
+      const priorityRaw = val('newCouponPriority');
+      const priority = priorityRaw === '' ? 0 : Number(priorityRaw);
+      if (!Number.isFinite(priority)) {
+        errors.push(translate('p109_coupon_priority_invalid', 'Priority must be a number.'));
+      } else {
+        payload.priority = priority;
+      }
+    }
+    if (isRealControl('newCouponExclusive')) {
+      const exclusiveEl = document.getElementById('newCouponExclusive');
+      payload.exclusive = Boolean(exclusiveEl && exclusiveEl.checked === true);
+    }
+    if (isRealControl('newCouponAutoApply')) {
+      const autoApplyEl = document.getElementById('newCouponAutoApply');
+      payload.autoApply = Boolean(autoApplyEl && autoApplyEl.checked === true);
+    }
+    if (isRealControl('newCouponCategories') || isRealControl('newCouponBrands')
+      || isRealControl('newCouponProductIds') || isRealControl('newCouponPaymentMethods')
+      || isRealControl('newCouponFirstOrderOnly')) {
+      const firstOrderEl = document.getElementById('newCouponFirstOrderOnly');
+      payload.targeting = {
+        categories: splitList(val('newCouponCategories')),
+        brands: splitList(val('newCouponBrands')),
+        productIds: splitList(val('newCouponProductIds')),
+        paymentMethods: splitList(val('newCouponPaymentMethods')).map((item) => item.toLowerCase()),
+        firstOrderOnly: Boolean(firstOrderEl && firstOrderEl.checked === true)
+      };
+    }
     return { ok: errors.length === 0, errors, editCode, payload };
   }
 
@@ -514,6 +672,10 @@
     if (saveBtn) saveBtn.disabled = true;
     const editing = Boolean(form.editCode);
     const payload = form.payload;
+    const extraCouponFields = {};
+    ['stackable', 'stackGroup', 'exclusive', 'autoApply', 'priority', 'targeting'].forEach((field) => {
+      if (payload[field] !== undefined) extraCouponFields[field] = payload[field];
+    });
     try {
       const { response, payload: body } = editing
         ? await apiRequest('/admin/coupons/' + encodeURIComponent(form.editCode), {
@@ -526,7 +688,8 @@
               expiresAt: payload.expiresAt,
               usageLimit: payload.usageLimit,
               active: payload.active,
-              label: payload.label
+              label: payload.label,
+              ...extraCouponFields
             }
           })
         : await apiRequest('/admin/coupons', { method: 'POST', body: payload });
@@ -578,7 +741,8 @@
             expiresAt: payload.expiresAt,
             usageLimit: payload.usageLimit,
             active: payload.active,
-            label: payload.label
+            label: payload.label,
+            ...extraCouponFields
           });
         }
       } else {
@@ -1023,6 +1187,138 @@
     if (fStandard) fStandard.value = settings.standardShippingFee;
     if (fExpress) fExpress.value = settings.expressShippingFee;
     if (fReturn) fReturn.value = settings.returnWindowDays;
+    populateStorePolicyFields();
+  }
+
+  /* ------------------------------------------------------------------------
+     Phase 109: server-backed store policy (COD, auto-apply, stacking, campaigns)
+     ------------------------------------------------------------------------ */
+  function populateStorePolicyFields() {
+    const setChecked = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = value === true;
+    };
+    const setVal = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.value = value === null || value === undefined ? '' : String(value);
+    };
+    setChecked('codEnabled', settings.codEnabled !== false);
+    setVal('codMaxAmount', settings.codMaxAmount);
+    setChecked('autoApplyEnabled', settings.autoApplyEnabled === true);
+    setVal('autoApplyCoupon', settings.autoApplyCoupon || '');
+    setChecked('stackingEnabled', settings.stackingEnabled !== false);
+    const campaigns = settings.campaigns || DEFAULT_SETTINGS.campaigns;
+    setChecked('campaignToggleELECTRO10', !campaigns.ELECTRO10 || campaigns.ELECTRO10.enabled !== false);
+    setChecked('campaignToggleFESTIVE500', !campaigns.FESTIVE500 || campaigns.FESTIVE500.enabled !== false);
+    setChecked('campaignToggleFREESHIP', !campaigns.FREESHIP || campaigns.FREESHIP.enabled !== false);
+  }
+
+  function readStorePolicyForm() {
+    const val = (id) => {
+      const el = document.getElementById(id);
+      return el ? String(el.value || '').trim() : '';
+    };
+    const checked = (id, fallback) => {
+      const el = document.getElementById(id);
+      if (!el || typeof el.checked !== 'boolean') return fallback;
+      return el.checked === true;
+    };
+    const thresholdRaw = val('freeShippingThreshold');
+    const standardRaw = val('standardShippingFee');
+    const expressRaw = val('expressShippingFee');
+    const returnRaw = val('returnWindowDays');
+    const codMaxRaw = val('codMaxAmount');
+    const numeric = (raw, fallback) => {
+      if (raw === '') return fallback;
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) ? parsed : NaN;
+    };
+    const payload = {
+      freeShippingThreshold: numeric(thresholdRaw, settings.freeShippingThreshold),
+      standardShippingFee: numeric(standardRaw, settings.standardShippingFee),
+      expressShippingFee: numeric(expressRaw, settings.expressShippingFee),
+      returnWindowDays: numeric(returnRaw, settings.returnWindowDays),
+      codEnabled: checked('codEnabled', settings.codEnabled !== false),
+      codMaxAmount: numeric(codMaxRaw, settings.codMaxAmount),
+      autoApplyEnabled: checked('autoApplyEnabled', settings.autoApplyEnabled === true),
+      autoApplyCoupon: val('autoApplyCoupon').toUpperCase(),
+      stackingEnabled: checked('stackingEnabled', settings.stackingEnabled !== false),
+      campaigns: {
+        ELECTRO10: { enabled: checked('campaignToggleELECTRO10', true) },
+        FESTIVE500: { enabled: checked('campaignToggleFESTIVE500', true) },
+        FREESHIP: { enabled: checked('campaignToggleFREESHIP', true) }
+      }
+    };
+    const errors = [];
+    ['freeShippingThreshold', 'standardShippingFee', 'expressShippingFee', 'returnWindowDays', 'codMaxAmount'].forEach((field) => {
+      if (!Number.isFinite(payload[field]) || payload[field] < 0) {
+        errors.push(translate('p109_policy_invalid_number', 'Enter valid non-negative store policy values.'));
+      }
+    });
+    if (payload.autoApplyCoupon && !COUPON_CODE_PATTERN.test(payload.autoApplyCoupon)) {
+      errors.push(translate('p109_policy_invalid_coupon', 'Auto-apply coupon must be a valid promo code or left blank.'));
+    }
+    return { ok: errors.length === 0, errors, payload };
+  }
+
+  function applyServerStoreSettings(storeSettings) {
+    settings = normalizeStorePolicySettings(Object.assign({}, settings, storeSettings || {}));
+    persistSettings();
+    populateSettingsFields();
+    return settings;
+  }
+
+  async function loadServerStoreSettings() {
+    try {
+      const { response, payload: body } = await apiRequest('/settings', { method: 'GET' });
+      if (response && response.ok && body && body.ok && body.storeSettings) {
+        applyServerStoreSettings(body.storeSettings);
+        return { ok: true, storeSettings: settings };
+      }
+    } catch (error) {
+      // Offline fallback: cached/local policy values remain in force.
+    }
+    return { ok: false, storeSettings: settings, offline: true };
+  }
+
+  async function saveStorePolicy() {
+    const form = readStorePolicyForm();
+    if (!form.ok) {
+      notify(form.errors[0], 'error');
+      return { ok: false, errors: form.errors };
+    }
+    const saveBtn = document.getElementById('saveStorePolicyBtn');
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const { response, payload: body } = await apiRequest('/admin/store-settings', {
+        method: 'PATCH',
+        body: form.payload
+      });
+      if (!response || !response.ok) {
+        if (isTwoFactorLocked(response ? response.status : 0, body)) {
+          setLocked('coupons', true);
+          notify(translate('p109_policy_locked', 'Sign in with your 6-digit code to update store policy.'), 'error');
+          return { ok: false, locked: true };
+        }
+        const message = (body && (body.message || (Array.isArray(body.errors) && body.errors[0])))
+          || translate('p109_policy_save_failed', 'Unable to save store policy.');
+        notify(message, 'error');
+        return { ok: false, message };
+      }
+      applyServerStoreSettings((body && body.storeSettings) || form.payload);
+      setLocked('coupons', false);
+      audit('STORE_SETTINGS_UPDATE', 'store-policy', `COD ${settings.codEnabled ? 'enabled' : 'disabled'}, stacking ${settings.stackingEnabled ? 'enabled' : 'disabled'}, auto-apply ${settings.autoApplyEnabled ? 'enabled' : 'disabled'}.`);
+      notify(translate('p109_policy_saved', 'Store policy saved successfully.'), 'success');
+      return { ok: true, storeSettings: settings };
+    } catch (error) {
+      // Local fallback keeps the admin mirror usable offline.
+      applyServerStoreSettings(form.payload);
+      audit('STORE_SETTINGS_UPDATE', 'store-policy', 'Store policy saved locally (offline).');
+      notify(translate('p109_policy_saved', 'Store policy saved successfully.'), 'success');
+      return { ok: true, storeSettings: settings, offline: true };
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
   }
 
   function renderPincodeResult(pin) {
@@ -1066,9 +1362,18 @@
         settings.standardShippingFee = Number(fStandard ? fStandard.value : 40);
         settings.expressShippingFee = Number(fExpress ? fExpress.value : 99);
         settings.returnWindowDays = Number(fReturn ? fReturn.value : 7);
-        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (error) {}
+        settings = normalizeStorePolicySettings(settings);
+        persistSettings();
         audit('STORE_SETTINGS_UPDATE', 'shipping_policies', `Free delivery threshold set to ₹${settings.freeShippingThreshold}. Standard fee: ₹${settings.standardShippingFee}`);
         notify('Shipping policies updated successfully!', 'success');
+      });
+    }
+
+    const policyForm = document.getElementById('storePolicyForm');
+    if (policyForm) {
+      policyForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        void saveStorePolicy();
       });
     }
 
@@ -1128,6 +1433,7 @@
     setupEventListeners();
     loadCoupons();
     loadBanners();
+    void loadServerStoreSettings();
   }
 
   window.EMAdminPromoManager = {
@@ -1139,13 +1445,16 @@
     isSafeBannerLink,
     readCouponForm,
     readBannerForm,
+    readStorePolicyForm,
+    saveStorePolicy,
+    loadServerStoreSettings,
     saveCoupon,
     toggleCoupon,
     deleteCoupon,
     saveBanner,
     toggleBanner,
     deleteBanner,
-    getState: () => ({ coupons, banners, locked: { ...locked } })
+    getState: () => ({ coupons, banners, locked: { ...locked }, settings: normalizeStorePolicySettings(settings) })
   };
 
   if (document.readyState === 'loading') {

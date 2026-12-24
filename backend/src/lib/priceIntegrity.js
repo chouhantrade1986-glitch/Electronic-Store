@@ -65,7 +65,17 @@ function toMoney(value) {
 }
 
 function normalizeCouponCode(value) {
-  return String(value === null || value === undefined ? "" : value).trim().toUpperCase();
+  const raw = String(value === null || value === undefined ? "" : value).trim().toUpperCase();
+  if (!raw) return "";
+  const seen = new Set();
+  const codes = [];
+  raw.split(/[,+]/).forEach((entry) => {
+    const code = entry.trim();
+    if (!code || seen.has(code)) return;
+    seen.add(code);
+    codes.push(code);
+  });
+  return codes.join(",");
 }
 
 function amountsDiffer(clientValue, serverValue) {
