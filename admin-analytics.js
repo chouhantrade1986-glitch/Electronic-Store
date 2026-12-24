@@ -11,9 +11,14 @@
 
     const orders = window.EM_ADMIN.getOrders();
     const catalog = window.EM_ADMIN.getCatalog();
+    const EXCLUDED_ORDER_STATUSES = ['cancelled', 'canceled', 'returned', 'refunded', 'failed'];
+    const validOrders = orders.filter((order) => {
+      const status = String(order && (order.status || order.orderStatus) || '').toLowerCase();
+      return !EXCLUDED_ORDER_STATUSES.includes(status);
+    });
 
-    const grossRev = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
-    const paidCount = orders.filter(o => o.paymentStatus === 'paid' || o.status !== 'cancelled').length || orders.length;
+    const grossRev = validOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+    const paidCount = validOrders.length;
     const aov = paidCount > 0 ? Math.round(grossRev / paidCount) : 0;
 
     const elRev = document.getElementById('kpiGrossRevenue');

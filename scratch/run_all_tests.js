@@ -145,6 +145,9 @@ if (!files.includes('test-amazon-phase108.js')) {
 if (!files.includes('test-amazon-phase109.js')) {
   throw new Error('Phase 109 promo engine, server-backed bank EMI calculator and flash deal scheduler contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase110.js')) {
+  throw new Error('Phase 110 B2B RFQ quotes, GST ITC portal and admin storefront CMS contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

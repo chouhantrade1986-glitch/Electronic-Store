@@ -28,6 +28,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="pwa.css?v=20261218a" />
   <link rel="stylesheet" href="admin-shared.css?v=20261223b" />
+  <link rel="stylesheet" href="admin-cms.css?v=20261224a" />
 </head>
 <body>
   <div id="sellerHeaderContainer"></div>
@@ -220,6 +221,58 @@
         </tbody>
       </table>
     </section>
+
+    <!-- Phase 110: Storefront CMS / Website Editor -->
+    <section class="amz-seller-table-wrap" id="p110CmsEditorSection" data-em-cms-editor="phase110" aria-labelledby="p110CmsHeading">
+      <div class="amz-table-toolbar">
+        <div>
+          <h2 id="p110CmsHeading" style="margin: 0; font-size: 1.15rem; font-weight: 700;" data-i18n="p110_cms_title">Website Editor &amp; Storefront CMS</h2>
+          <small style="color: var(--subtle);" data-i18n="p110_cms_subtitle">Edit hero banners, announcements, departments, featured blocks and footer in 11 languages. Save drafts, preview, publish and roll back.</small>
+          <div class="em-manager-toolbar-meta" id="p110CmsStatus" data-i18n="p110_cms_loading">Loading storefront draft...</div>
+        </div>
+        <div class="em-cms-toolbar-actions">
+          <button type="button" class="amz-btn-secondary" id="p110CmsReloadBtn" data-i18n="p110_cms_reload">Reload</button>
+          <button type="button" class="amz-btn-secondary" id="p110CmsPreviewBtn" data-i18n="p110_cms_preview">Preview</button>
+          <button type="button" class="amz-btn-primary" id="p110CmsSaveDraftBtn" data-i18n="p110_cms_save_draft">Save Draft</button>
+          <button type="button" class="amz-btn-primary" id="p110CmsPublishBtn" data-i18n="p110_cms_publish">Publish Live</button>
+        </div>
+      </div>
+
+      <p class="em-manager-locked" id="p110CmsLocked" hidden data-i18n="p110_cms_locked">Sign in with your 6-digit code to edit and publish the storefront.</p>
+
+      <div class="em-cms-language-bar">
+        <label for="p110CmsLanguageSelect" data-i18n="p110_cms_language_label">Editing language</label>
+        <select id="p110CmsLanguageSelect" aria-label="Editing language">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+          <option value="ta">தமிழ்</option>
+          <option value="te">తెలుగు</option>
+          <option value="kn">ಕನ್ನಡ</option>
+          <option value="ml">മലയാളം</option>
+          <option value="bn">বাংলা</option>
+          <option value="mr">मराठी</option>
+          <option value="ur">اردو</option>
+          <option value="pa">ਪੰਜਾਬੀ</option>
+          <option value="gu">ગુજરાતી</option>
+        </select>
+        <label for="p110CmsChangeNote" data-i18n="p110_cms_note_label">Change note</label>
+        <input type="text" id="p110CmsChangeNote" maxlength="300" style="flex: 1 1 220px; padding: 6px 10px; border: 1px solid var(--card-border, #d5d9d9); border-radius: 6px;" placeholder="Optional note for the audit history" />
+        <span class="em-cms-dirty-badge" id="p110CmsDirtyBadge" hidden data-i18n="p110_cms_unsaved">Unsaved changes</span>
+      </div>
+
+      <div class="em-cms-tabs" id="p110CmsTabs" role="tablist" aria-label="Website sections">
+        <button type="button" role="tab" data-cms-tab="hero" class="is-active" data-i18n="p110_cms_tab_hero">Hero Banners</button>
+        <button type="button" role="tab" data-cms-tab="announcements" data-i18n="p110_cms_tab_announcements">Announcements</button>
+        <button type="button" role="tab" data-cms-tab="departments" data-i18n="p110_cms_tab_departments">Departments</button>
+        <button type="button" role="tab" data-cms-tab="featured" data-i18n="p110_cms_tab_featured">Featured Blocks</button>
+        <button type="button" role="tab" data-cms-tab="footer" data-i18n="p110_cms_tab_footer">Footer</button>
+        <button type="button" role="tab" data-cms-tab="history" data-i18n="p110_cms_tab_history">History</button>
+      </div>
+
+      <div class="em-cms-panel" id="p110CmsPanels"></div>
+      <div class="em-cms-preview" id="p110CmsPreviewPanel" hidden></div>
+      <div class="em-cms-panel" id="p110CmsHistoryPanel" hidden></div>
+    </section>
   </main>
 
   <!-- Phase 95: Add Coupon Modal -->
@@ -391,6 +444,7 @@
   <script src="/api/config.js"></script>
   <script src="admin-shared.js?v=20261223b"></script>
   <script src="admin-settings.js?v=20261218a"></script>
+  <script src="admin-cms.js?v=20261224a"></script>
   <script src="pwa.js?v=20261218a" defer></script>
 </body>
 </html>

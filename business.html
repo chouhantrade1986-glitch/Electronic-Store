@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="styles.css?v=20260424a" />
   <link rel="stylesheet" href="amazon-theme.css?v=20260411a" />
   <link rel="stylesheet" href="shared-search.css?v=20261218a" />
-  <link rel="stylesheet" href="business.css?v=20260908a" />
+  <link rel="stylesheet" href="business.css?v=20261224a" />
   <script src="android-compat.js?v=20260410a"></script>
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#0f172a" />
@@ -257,7 +257,25 @@
       </button>
     </section>
 
-    <!-- 5. Curated B2B Products Catalog -->
+    <!-- 5. Server-backed RFQ Tracker & Negotiation Timeline -->
+    <section class="b2b-card" id="b2bRfqTrackerSection" data-em-b2b-rfq-tracker="phase110">
+      <div class="b2b-card-header">
+        <h2 class="b2b-card-title" data-i18n="p110_rfq_tracker_title">My B2B Quote Requests</h2>
+        <p class="b2b-card-desc" data-i18n="p110_rfq_tracker_subtitle">
+          Track formal ElectroMart quotes, review negotiation history and accept or counter offers.
+        </p>
+      </div>
+      <div class="b2b-portal-toolbar">
+        <p id="b2bRfqAuthNote" class="b2b-portal-note" data-i18n="p110_rfq_auth_note">
+          Sign in to sync your RFQs with the ElectroMart Enterprise Desk.
+        </p>
+        <button type="button" id="refreshRfqListBtn" class="b2b-btn-secondary" data-i18n="p110_rfq_refresh_btn">Refresh Quotes</button>
+      </div>
+      <div id="b2bRfqList" class="b2b-rfq-list"></div>
+      <p id="b2bRfqEmpty" class="b2b-empty-badge" hidden data-i18n="p110_rfq_empty">No RFQ requests yet. Submit a quote request to begin.</p>
+    </section>
+
+    <!-- 6. Curated B2B Products Catalog -->
     <section class="b2b-card" id="b2bCatalogSection">
       <div class="b2b-card-header">
         <h2 class="b2b-card-title">
@@ -274,6 +292,97 @@
       </div>
 
       <div id="b2bProductsGrid" class="b2b-products-grid"></div>
+    </section>
+
+    <!-- 7. GST Input Tax Credit (ITC) Corporate Portal -->
+    <section class="b2b-card" id="b2bItcPortalSection" data-em-itc-portal="phase110">
+      <div class="b2b-card-header">
+        <h2 class="b2b-card-title" data-i18n="p110_itc_portal_title">GST Input Tax Credit (ITC) Corporate Portal</h2>
+        <p class="b2b-card-desc" data-i18n="p110_itc_portal_subtitle">
+          View eligible GST invoices, file period-wise ITC claims and track your corporate tax credit ledger.
+        </p>
+      </div>
+      <p id="b2bItcAuthNote" class="b2b-portal-note" data-i18n="p110_itc_auth_note">
+        Sign in to sync your GSTIN ledger and file ITC claims with ElectroMart.
+      </p>
+
+      <form id="itcProfileForm" class="b2b-itc-profile-form">
+        <h3 class="b2b-subsection-title" data-i18n="p110_itc_profile_title">Corporate GSTIN Profile</h3>
+        <div class="b2b-form-row two-col">
+          <div class="b2b-input-group">
+            <label class="b2b-input-label" for="itcGstinInput" data-i18n="p110_itc_gstin_label">Registered GSTIN *</label>
+            <input type="text" id="itcGstinInput" class="b2b-text-input" maxlength="15" placeholder="07ABCDE1234F1Z5" required />
+          </div>
+          <div class="b2b-input-group">
+            <label class="b2b-input-label" for="itcCompanyNameInput" data-i18n="p110_itc_company_label">Company / Trade Name *</label>
+            <input type="text" id="itcCompanyNameInput" class="b2b-text-input" maxlength="160" placeholder="Apex Technologies Pvt Ltd" required />
+          </div>
+        </div>
+        <div class="b2b-form-row two-col">
+          <div class="b2b-input-group">
+            <label class="b2b-input-label" for="itcLegalNameInput" data-i18n="p110_itc_legal_label">Legal Entity Name</label>
+            <input type="text" id="itcLegalNameInput" class="b2b-text-input" maxlength="160" placeholder="Apex Technologies Private Limited" />
+          </div>
+          <div class="b2b-input-group b2b-input-group-action">
+            <button type="submit" id="itcSaveProfileBtn" class="b2b-btn-primary" data-i18n="p110_itc_save_profile_btn">Save GSTIN Profile</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="b2b-portal-toolbar">
+        <div class="b2b-period-filter">
+          <label class="b2b-input-label" for="itcPeriodInput" data-i18n="p110_itc_period_label">ITC Period (YYYY-MM)</label>
+          <input type="month" id="itcPeriodInput" class="b2b-text-input" />
+        </div>
+        <button type="button" id="itcRefreshBtn" class="b2b-btn-secondary" data-i18n="p110_itc_refresh_btn">Refresh ITC Ledger</button>
+      </div>
+
+      <div id="itcProfileSummary" class="b2b-itc-profile-summary"></div>
+
+      <h3 class="b2b-subsection-title" data-i18n="p110_itc_summary_title">Input Tax Credit Summary</h3>
+      <div class="b2b-itc-summary-grid" id="itcSummaryGrid">
+        <div class="b2b-itc-summary-card">
+          <span data-i18n="p110_itc_available">Available ITC</span>
+          <strong id="itcSummaryAvailable">₹0</strong>
+        </div>
+        <div class="b2b-itc-summary-card">
+          <span data-i18n="p110_itc_claimed">Claimed ITC</span>
+          <strong id="itcSummaryClaimed">₹0</strong>
+        </div>
+        <div class="b2b-itc-summary-card">
+          <span data-i18n="p110_itc_total">Total ITC</span>
+          <strong id="itcSummaryTotal">₹0</strong>
+        </div>
+      </div>
+
+      <h3 class="b2b-subsection-title" data-i18n="p110_itc_ledger_title">Eligible GST Invoice Ledger</h3>
+      <div class="b2b-table-wrap">
+        <table class="b2b-ledger-table">
+          <thead>
+            <tr>
+              <th scope="col"><span class="b2b-sr-only">Select</span></th>
+              <th scope="col">Order</th>
+              <th scope="col">Invoice</th>
+              <th scope="col">Period</th>
+              <th scope="col">Taxable</th>
+              <th scope="col">CGST</th>
+              <th scope="col">SGST</th>
+              <th scope="col">IGST</th>
+              <th scope="col">Total ITC</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="itcLedgerBody"></tbody>
+        </table>
+      </div>
+      <p id="itcLedgerEmpty" class="b2b-empty-badge" hidden data-i18n="p110_itc_ledger_empty">No eligible GST invoices found for this period.</p>
+      <div class="b2b-itc-actions">
+        <button type="button" id="itcFileClaimBtn" class="b2b-btn-primary" data-i18n="p110_itc_file_claim_btn">File ITC Claim</button>
+      </div>
+
+      <h3 class="b2b-subsection-title" data-i18n="p110_itc_claims_title">Filed ITC Claims</h3>
+      <div id="itcClaimsList" class="b2b-claims-list"></div>
+      <p id="itcClaimsEmpty" class="b2b-empty-badge" hidden data-i18n="p110_itc_claims_empty">No ITC claims filed yet.</p>
     </section>
   </main>
 
@@ -300,11 +409,58 @@
         <div class="b2b-form-row two-col">
           <div class="b2b-input-group">
             <label class="b2b-input-label" for="rfqQtyInput" data-i18n="rfq_qty_label">Estimated Quantity (Min 5) *</label>
-            <input type="number" id="rfqQtyInput" class="b2b-text-input" value="10" min="5" max="5000" required />
+            <input type="number" id="rfqQtyInput" class="b2b-text-input" value="10" min="5" max="100000" required />
           </div>
           <div class="b2b-input-group">
             <label class="b2b-input-label" for="rfqCityInput" data-i18n="rfq_city_label">Delivery City / State *</label>
             <input type="text" id="rfqCityInput" class="b2b-text-input" placeholder="e.g. Bengaluru, Karnataka" required />
+          </div>
+        </div>
+
+        <div class="b2b-form-row two-col">
+          <div class="b2b-input-group">
+            <label class="b2b-input-label" for="rfqContactName" data-i18n="p110_rfq_contact_label">Contact Person Name *</label>
+            <input type="text" id="rfqContactName" class="b2b-text-input" placeholder="e.g. Priya Sharma" maxlength="120" required />
+          </div>
+          <div class="b2b-input-group">
+            <label class="b2b-input-label" for="rfqStateSelect" data-i18n="p110_rfq_state_label">Delivery State *</label>
+            <select id="rfqStateSelect" class="b2b-select" required>
+              <option value="Andhra Pradesh">Andhra Pradesh</option>
+              <option value="Arunachal Pradesh">Arunachal Pradesh</option>
+              <option value="Assam">Assam</option>
+              <option value="Bihar">Bihar</option>
+              <option value="Chhattisgarh">Chhattisgarh</option>
+              <option value="Chandigarh">Chandigarh</option>
+              <option value="Dadra & Nagar Haveli and Daman & Diu">Dadra &amp; Nagar Haveli and Daman &amp; Diu</option>
+              <option value="Delhi">Delhi</option>
+              <option value="Goa">Goa</option>
+              <option value="Gujarat">Gujarat</option>
+              <option value="Haryana">Haryana</option>
+              <option value="Himachal Pradesh">Himachal Pradesh</option>
+              <option value="Jammu & Kashmir">Jammu &amp; Kashmir</option>
+              <option value="Jharkhand">Jharkhand</option>
+              <option value="Karnataka">Karnataka</option>
+              <option value="Kerala">Kerala</option>
+              <option value="Ladakh">Ladakh</option>
+              <option value="Lakshadweep">Lakshadweep</option>
+              <option value="Madhya Pradesh">Madhya Pradesh</option>
+              <option value="Maharashtra">Maharashtra</option>
+              <option value="Manipur">Manipur</option>
+              <option value="Meghalaya">Meghalaya</option>
+              <option value="Mizoram">Mizoram</option>
+              <option value="Nagaland">Nagaland</option>
+              <option value="Odisha">Odisha</option>
+              <option value="Puducherry">Puducherry</option>
+              <option value="Punjab">Punjab</option>
+              <option value="Rajasthan">Rajasthan</option>
+              <option value="Sikkim">Sikkim</option>
+              <option value="Tamil Nadu">Tamil Nadu</option>
+              <option value="Telangana">Telangana</option>
+              <option value="Tripura">Tripura</option>
+              <option value="Uttar Pradesh">Uttar Pradesh</option>
+              <option value="Uttarakhand">Uttarakhand</option>
+              <option value="West Bengal">West Bengal</option>
+            </select>
           </div>
         </div>
 
@@ -326,7 +482,7 @@
 
         <div class="b2b-input-group">
           <label class="b2b-input-label" for="rfqGstinInput" data-i18n="rfq_gstin_label">GSTIN (Optional / Recommended)</label>
-          <input type="text" id="rfqGstinInput" class="b2b-text-input" placeholder="15-digit GSTIN" maxlength="15" />
+          <input type="text" id="rfqGstinInput" class="b2b-text-input" placeholder="15-digit GSTIN (required for B2B quote)" maxlength="15" />
         </div>
 
         <button type="submit" id="rfqSubmitBtn" class="b2b-btn-primary" style="margin-top:8px;" data-i18n="rfq_submit_btn">
@@ -338,13 +494,14 @@
 
   <!-- Mandatory Script Loading Order (AGENT_INSTRUCTIONS.md) -->
   <script src="translations.js"></script>
+  <script src="/api/config.js"></script>
   <script src="products-data.js"></script>
   <script src="universal-i18n-bus.js"></script>
   <script src="header.js"></script>
   <script src="menu-manager.js"></script>
   <script src="auth-state.js"></script>
   <script src="shared-search.js?v=20261218a"></script>
-  <script src="business.js?v=20260908a"></script>
+  <script src="business.js?v=20261224a"></script>
   <script src="footer.js"></script>
   <script src="pwa.js?v=20261218a" defer></script>
 </body>

@@ -50,6 +50,176 @@
   // Statutory 15-character Indian GSTIN Regex
   const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 
+  const LOCAL_RFQ_KEY = "electromart_rfq_requests_v1";
+  const LOCAL_ITC_KEY = "electromart_itc_portal_v1";
+  const BUSINESS_PROFILE_KEY = "electromart_business_profile_v1";
+  const RFQ_FINAL_STATUSES = new Set(["accepted", "rejected", "cancelled", "expired"]);
+  const RFQ_ACTIONABLE_STATUSES = new Set(["quoted", "negotiating"]);
+
+  const rfqState = { items: [], loaded: false, offline: false };
+  const itcState = {
+    profiles: [],
+    activeGstin: "",
+    summary: null,
+    ledger: [],
+    claims: [],
+    offline: false,
+    selectedOrderIds: new Set()
+  };
+
+  function translate(key, fallback) {
+    try {
+      const lang = String(
+        localStorage.getItem("electromart_lang_v1") ||
+        localStorage.getItem("electromart_lang") ||
+        "en"
+      ).toLowerCase();
+      const dictionaries = [window.EM_TRANSLATIONS, window.TRANSLATIONS];
+      for (const set of dictionaries) {
+        if (set && set[lang] && typeof set[lang][key] === "string" && set[lang][key]) {
+          return set[lang][key];
+        }
+        if (set && set.en && typeof set.en[key] === "string" && set.en[key]) {
+          return set.en[key];
+        }
+      }
+    } catch (error) {
+      // Ignore translation lookup failures and use the fallback.
+    }
+    return fallback || key;
+  }
+
+  function escapeHtml(value) {
+    return String(value === null || value === undefined ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function formatCurrency(value) {
+    const amount = Number(value) || 0;
+    try {
+      return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 0
+      }).format(amount);
+    } catch (error) {
+      return "₹" + Math.round(amount).toLocaleString("en-IN");
+    }
+  }
+
+  function formatDate(value) {
+    if (!value) return "";
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return String(value);
+    try {
+      return parsed.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    } catch (error) {
+      return parsed.toISOString().slice(0, 10);
+    }
+  }
+
+  function getB2bApiBaseUrl() {
+    const configured = String(
+      (window.__ELECTROMART_CONFIG__ && window.__ELECTROMART_CONFIG__.apiBaseUrl) || "/api"
+    ).trim().replace(/\/+$/, "");
+    return configured || "/api";
+  }
+
+  function readAuthToken() {
+    try {
+      if (window.ElectroMartAuth && typeof window.ElectroMartAuth.getToken === "function") {
+        const token = String(window.ElectroMartAuth.getToken() || "").trim();
+        if (token && token !== "demo_admin_jwt_token") return token;
+      }
+    } catch (error) {
+      // Fall through to the raw session payload.
+    }
+    try {
+      const raw = localStorage.getItem("electromart_auth_v1");
+      if (raw) {
+        const session = JSON.parse(raw);
+        const token = String(
+          (session && (session.token || session.accessToken || (session.credentials && session.credentials.token))) || ""
+        ).trim();
+        if (token && token !== "demo_admin_jwt_token" && !token.startsWith("em_token_")) {
+          return token;
+        }
+      }
+    } catch (error) {
+      // Ignore malformed local session storage.
+    }
+    return "";
+  }
+
+  async function apiRequest(path, options) {
+    const token = readAuthToken();
+    const opts = options || {};
+    const headers = {
+      Accept: "application/json",
+      ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {})
+    };
+    if (token) headers.Authorization = "Bearer " + token;
+    const response = await window.fetch(getB2bApiBaseUrl() + path, {
+      method: opts.method || "GET",
+      headers,
+      ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {})
+    });
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      payload = null;
+    }
+    return { response, payload: payload && typeof payload === "object" ? payload : {} };
+  }
+
+  function readLocalRfqs() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LOCAL_RFQ_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function writeLocalRfqs(list) {
+    try {
+      localStorage.setItem(LOCAL_RFQ_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+    } catch (error) {
+      console.warn("Could not persist RFQ records", error);
+    }
+  }
+
+  function readLocalItc() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LOCAL_ITC_KEY) || "null");
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return {
+          profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
+          claims: Array.isArray(parsed.claims) ? parsed.claims : []
+        };
+      }
+    } catch (error) {
+      // Ignore malformed local portal data.
+    }
+    return { profiles: [], claims: [] };
+  }
+
+  function writeLocalItc(data) {
+    try {
+      localStorage.setItem(LOCAL_ITC_KEY, JSON.stringify({
+        profiles: Array.isArray(data && data.profiles) ? data.profiles : [],
+        claims: Array.isArray(data && data.claims) ? data.claims : []
+      }));
+    } catch (error) {
+      console.warn("Could not persist local ITC data", error);
+    }
+  }
+
   // Fallback B2B Products if catalog is loading
   const FALLBACK_B2B_PRODUCTS = [
     {
@@ -526,6 +696,410 @@
   // ==========================================
   // 5. RFQ (REQUEST FOR QUOTE) CONTROLLER
   // ==========================================
+  function normalizeRfqStatus(value) {
+    const raw = String(value || "submitted").trim().toLowerCase();
+    if (raw === "under review") return "submitted";
+    return ["submitted", "quoted", "negotiating", "accepted", "rejected", "cancelled", "expired"].includes(raw)
+      ? raw
+      : "submitted";
+  }
+
+  function normalizeRfqRecord(raw) {
+    const source = raw && typeof raw === "object" ? raw : {};
+    const id = String(source.id || source.rfqId || "");
+    const record = Object.assign({}, source, {
+      id: id || `EM-RFQ-${Math.floor(100000 + Math.random() * 900000)}`,
+      status: normalizeRfqStatus(source.status),
+      items: Array.isArray(source.items) && source.items.length
+        ? source.items
+        : [{
+            name: source.hardware || "Custom Enterprise Hardware",
+            quantity: Number(source.quantity) || 5
+          }]
+    });
+    record.companyName = source.companyName || source.company || "B2B Buyer";
+    record.contactName = source.contactName || source.name || "";
+    record.contactEmail = source.contactEmail || source.email || "";
+    record.contactPhone = source.contactPhone || source.phone || "";
+    record.deliveryCity = source.deliveryCity || source.city || "";
+    record.deliveryState = source.deliveryState || source.state || "";
+    record.negotiation = Array.isArray(source.negotiation) && source.negotiation.length
+      ? source.negotiation
+      : [{
+          id: "NEG-LOCAL",
+          actorRole: "buyer",
+          actorName: record.contactName || "Buyer",
+          action: "submitted",
+          message: "",
+          createdAt: source.createdAt || source.submittedAt || new Date().toISOString()
+        }];
+    record.localOnly = source.localOnly !== undefined ? Boolean(source.localOnly) : true;
+    record.createdAt = source.createdAt || source.submittedAt || new Date().toISOString();
+    record.updatedAt = source.updatedAt || record.createdAt;
+    return record;
+  }
+
+  function saveLocalRfq(record, localOnly) {
+    const list = readLocalRfqs();
+    const entry = normalizeRfqRecord(Object.assign({}, record, { localOnly: Boolean(localOnly) }));
+    const index = list.findIndex((item) => String(item && (item.id || item.rfqId)) === String(entry.id));
+    const stored = Object.assign({}, entry);
+    delete stored.localOnly;
+    if (localOnly) stored.localOnly = true;
+    if (index >= 0) list[index] = stored;
+    else list.unshift(stored);
+    writeLocalRfqs(list);
+  }
+
+  function rfqStatusLabel(status) {
+    const normalized = normalizeRfqStatus(status);
+    const labels = {
+      submitted: ["p110_rfq_status_submitted", "Submitted"],
+      quoted: ["p110_rfq_status_quoted", "Quoted"],
+      negotiating: ["p110_rfq_status_negotiating", "Negotiating"],
+      accepted: ["p110_rfq_status_accepted", "Accepted"],
+      rejected: ["p110_rfq_status_rejected", "Rejected"],
+      cancelled: ["p110_rfq_status_cancelled", "Cancelled"],
+      expired: ["p110_rfq_status_expired", "Expired"]
+    };
+    const pair = labels[normalized] || labels.submitted;
+    return translate(pair[0], pair[1]);
+  }
+
+  function negotiationActionLabel(action) {
+    const keyMap = {
+      submitted: "p110_rfq_status_submitted",
+      quote: "p110_rfq_status_quoted",
+      counter: "p110_rfq_status_negotiating",
+      accept: "p110_rfq_status_accepted",
+      cancel: "p110_rfq_status_cancelled",
+      reject: "p110_rfq_status_rejected"
+    };
+    const key = keyMap[String(action || "").toLowerCase()];
+    return key ? translate(key, action) : String(action || "");
+  }
+
+  function buildRfqProductOptions() {
+    const select = document.getElementById("rfqProductSelect");
+    if (!select) return;
+    const previous = select.value;
+    const catalog = getB2bCatalog();
+    const options = catalog.map((product) => (
+      `<option value="${escapeHtml(product.id)}">${escapeHtml(product.name)} (MOQ ${Number(product.moq) || 5})</option>`
+    ));
+    options.push('<option value="custom-hardware">Custom Enterprise Hardware / Custom Infrastructure</option>');
+    select.innerHTML = options.join("");
+    if (previous && Array.from(select.options).some((option) => option.value === previous)) {
+      select.value = previous;
+    }
+  }
+
+  function renderRfqList() {
+    const container = document.getElementById("b2bRfqList");
+    const emptyBadge = document.getElementById("b2bRfqEmpty");
+    if (!container) return;
+    const items = Array.isArray(rfqState.items) ? rfqState.items : [];
+    if (emptyBadge) emptyBadge.hidden = items.length > 0;
+    if (!items.length) {
+      container.innerHTML = "";
+      return;
+    }
+
+    container.innerHTML = items.map((rfq) => {
+      const status = normalizeRfqStatus(rfq.status);
+      const quote = rfq.currentQuote && typeof rfq.currentQuote === "object" ? rfq.currentQuote : null;
+      const itemsText = (Array.isArray(rfq.items) ? rfq.items : []).map((item) => (
+        `${escapeHtml(item && (item.name || "Hardware"))} x${Number(item && item.quantity) || 0}`
+      )).join(", ");
+      const locationText = [rfq.deliveryCity, rfq.deliveryState].filter(Boolean).map(escapeHtml).join(", ");
+      const quoteHtml = quote ? `
+        <div class="b2b-rfq-quote-box">
+          <div>
+            <span>${escapeHtml(translate("p110_rfq_quote_label", "ElectroMart Quote"))} ${escapeHtml(quote.quoteId || "")}</span>
+            <strong class="b2b-rfq-quote-total">${escapeHtml(formatCurrency(quote.total))}</strong>
+          </div>
+          <div>
+            <span>${escapeHtml(translate("p110_rfq_valid_until", "Valid until"))}</span>
+            <strong>${escapeHtml(formatDate(quote.validUntil))}</strong>
+          </div>
+          <div>
+            <span>${escapeHtml(quote.paymentTerms || "")}</span>
+            <strong>${escapeHtml(quote.deliveryTerms || "")}</strong>
+          </div>
+        </div>
+      ` : "";
+      const timeline = (Array.isArray(rfq.negotiation) ? rfq.negotiation.slice(-6) : []).map((entry) => `
+        <li>
+          <strong>${escapeHtml(negotiationActionLabel(entry.action))}</strong>
+          <span>${escapeHtml(entry.actorName || entry.actorRole || "")} ${escapeHtml(formatDate(entry.createdAt))}</span>
+          ${entry.message ? `<div>${escapeHtml(entry.message)}</div>` : ""}
+          ${entry.proposedTotal !== null && entry.proposedTotal !== undefined ? `<div>${escapeHtml(formatCurrency(entry.proposedTotal))}</div>` : ""}
+        </li>
+      `).join("");
+
+      let actionsHtml = "";
+      if (!RFQ_FINAL_STATUSES.has(status)) {
+        if (RFQ_ACTIONABLE_STATUSES.has(status)) {
+          actionsHtml += `
+            <div class="b2b-rfq-action-field">
+              <label class="b2b-input-label" for="rfqCounterTotal_${escapeHtml(rfq.id)}">${escapeHtml(translate("p110_rfq_counter_placeholder", "Counter offer total (INR)"))}</label>
+              <input type="number" id="rfqCounterTotal_${escapeHtml(rfq.id)}" class="b2b-text-input" data-rfq-counter-total min="1" step="1" placeholder="INR" />
+            </div>
+            <div class="b2b-rfq-action-field">
+              <label class="b2b-input-label" for="rfqCounterMessage_${escapeHtml(rfq.id)}">${escapeHtml(translate("p110_rfq_message_placeholder", "Message to ElectroMart"))}</label>
+              <input type="text" id="rfqCounterMessage_${escapeHtml(rfq.id)}" class="b2b-text-input" data-rfq-counter-message maxlength="1000" placeholder="${escapeHtml(translate("p110_rfq_message_placeholder", "Message to ElectroMart"))}" />
+            </div>
+          `;
+        }
+        const buttons = [];
+        if (RFQ_ACTIONABLE_STATUSES.has(status)) {
+          buttons.push(`<button type="button" class="b2b-btn-secondary" data-rfq-action="counter" data-rfq-id="${escapeHtml(rfq.id)}">${escapeHtml(translate("p110_rfq_counter_btn", "Send Counter Offer"))}</button>`);
+          buttons.push(`<button type="button" class="b2b-btn-primary" data-rfq-action="accept" data-rfq-id="${escapeHtml(rfq.id)}">${escapeHtml(translate("p110_rfq_accept_btn", "Accept Quote"))}</button>`);
+        }
+        buttons.push(`<button type="button" class="b2b-btn-secondary" data-rfq-action="cancel" data-rfq-id="${escapeHtml(rfq.id)}">${escapeHtml(translate("p110_rfq_cancel_btn", "Cancel RFQ"))}</button>`);
+        actionsHtml += `<div class="b2b-rfq-action-buttons">${buttons.join("")}</div>`;
+      }
+
+      return `
+        <article class="b2b-rfq-card" data-rfq-id="${escapeHtml(rfq.id)}">
+          <div class="b2b-rfq-card-head">
+            <div>
+              <h3 class="b2b-rfq-card-title">${escapeHtml(rfq.id)} - ${escapeHtml(rfq.companyName || "B2B Buyer")}</h3>
+              <p class="b2b-rfq-meta">${escapeHtml(itemsText)}${locationText ? ` | ${locationText}` : ""} | ${escapeHtml(rfq.gstin || "")}</p>
+            </div>
+            <span class="b2b-status-badge status-${escapeHtml(status)}">${escapeHtml(rfqStatusLabel(status))}</span>
+          </div>
+          ${quoteHtml}
+          <div>
+            <strong class="b2b-rfq-card-title">${escapeHtml(translate("p110_rfq_negotiation_title", "Negotiation Timeline"))}</strong>
+            <ul class="b2b-rfq-timeline">${timeline}</ul>
+          </div>
+          ${actionsHtml ? `<div class="b2b-rfq-actions">${actionsHtml}</div>` : ""}
+        </article>
+      `;
+    }).join("");
+
+    container.querySelectorAll("[data-rfq-action]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const action = button.getAttribute("data-rfq-action");
+        const rfqId = button.getAttribute("data-rfq-id");
+        const card = button.closest(".b2b-rfq-card");
+        void performRfqAction(action, rfqId, card);
+      });
+    });
+  }
+
+  async function loadRfqs() {
+    const authNote = document.getElementById("b2bRfqAuthNote");
+    const token = readAuthToken();
+    const locals = readLocalRfqs().map((raw) => normalizeRfqRecord(raw));
+    if (!token) {
+      rfqState.items = locals;
+      rfqState.offline = true;
+      if (authNote) {
+        authNote.hidden = false;
+        authNote.textContent = translate("p110_rfq_auth_note", "Sign in to sync your RFQs with the ElectroMart Enterprise Desk.");
+      }
+      renderRfqList();
+      return rfqState.items;
+    }
+
+    try {
+      const { response, payload } = await apiRequest("/b2b/rfqs", { method: "GET" });
+      if (!response.ok || !payload.ok || !Array.isArray(payload.rfqs)) {
+        throw new Error((payload && payload.message) || "RFQ sync unavailable");
+      }
+      const serverItems = payload.rfqs.map((raw) => normalizeRfqRecord(Object.assign({}, raw, { localOnly: false })));
+      const serverIds = new Set(serverItems.map((item) => item.id));
+      const unsyncedLocal = locals.filter((item) => item.localOnly && !serverIds.has(item.id));
+      rfqState.items = unsyncedLocal.concat(serverItems);
+      rfqState.offline = false;
+      if (authNote) {
+        authNote.hidden = true;
+        authNote.classList.remove("is-offline");
+      }
+      renderRfqList();
+      return rfqState.items;
+    } catch (error) {
+      rfqState.items = locals;
+      rfqState.offline = true;
+      if (authNote) {
+        authNote.hidden = false;
+        authNote.classList.add("is-offline");
+        authNote.textContent = translate("p110_rfq_offline_note", "Server sync is unavailable. Showing locally saved RFQ requests.");
+      }
+      renderRfqList();
+      return rfqState.items;
+    }
+  }
+
+  async function performRfqAction(action, rfqId, card) {
+    if (!rfqId || !["counter", "accept", "cancel"].includes(action)) return false;
+    const token = readAuthToken();
+    const localList = readLocalRfqs();
+    const localRecord = localList.find((item) => String(item && (item.id || item.rfqId)) === String(rfqId));
+    const isLocalOnly = Boolean(localRecord && (localRecord.localOnly === true || localRecord.rfqId));
+
+    if (action === "counter") {
+      const totalInput = card ? card.querySelector("[data-rfq-counter-total]") : null;
+      const messageInput = card ? card.querySelector("[data-rfq-counter-message]") : null;
+      const proposedTotal = totalInput && totalInput.value !== "" ? Number(totalInput.value) : null;
+      const message = messageInput ? String(messageInput.value || "").trim() : "";
+      if ((proposedTotal === null || !Number.isFinite(proposedTotal) || proposedTotal <= 0) && !message) {
+        showToast(translate("p110_rfq_action_failed", "Could not update the RFQ."), true);
+        return false;
+      }
+      if (token && !isLocalOnly) {
+        try {
+          const { response, payload } = await apiRequest(`/b2b/rfqs/${encodeURIComponent(rfqId)}/counter`, {
+            method: "POST",
+            body: {
+              ...(proposedTotal !== null && Number.isFinite(proposedTotal) ? { proposedTotal } : {}),
+              ...(message ? { message } : {})
+            }
+          });
+          if (!response.ok || !payload.ok) {
+            showToast((payload && payload.message) || translate("p110_rfq_action_failed", "Could not update the RFQ."), true);
+            return false;
+          }
+          showToast(translate("p110_rfq_action_done", "RFQ updated successfully."));
+          await loadRfqs();
+          return true;
+        } catch (error) {
+          showToast(translate("p110_rfq_action_failed", "Could not update the RFQ."), true);
+          return false;
+        }
+      }
+      if (!localRecord) {
+        showToast(translate("p110_rfq_action_failed", "Could not update the RFQ."), true);
+        return false;
+      }
+      const normalized = normalizeRfqRecord(localRecord);
+      if (!RFQ_ACTIONABLE_STATUSES.has(normalized.status)) {
+        showToast(translate("p110_rfq_action_failed", "Could not update the RFQ."), true);
+        return false;
+      }
+      normalized.status = "negotiating";
+      normalized.negotiation.push({
+        id: "NEG-" + Math.random().toString(16).slice(2, 10).toUpperCase(),
+        actorRole: "buyer",
+        actorName: normalized.contactName || "Buyer",
+        action: "counter",
+        message: message.slice(0, 1000),
+        proposedTotal,
+        createdAt: new Date().toISOString()
+      });
+      normalized.updatedAt = new Date().toISOString();
+      saveLocalRfq(normalized, true);
+      showToast(translate("p110_rfq_action_done", "RFQ updated successfully."));
+      await loadRfqs();
+      return true;
+    }
+
+    if (token && !isLocalOnly) {
+      try {
+        const { response, payload } = await apiRequest(`/b2b/rfqs/${encodeURIComponent(rfqId)}/${action}`, {
+          method: "POST",
+          body: action === "cancel" ? { message: "Buyer cancelled the RFQ." } : {}
+        });
+        if (!response.ok || !payload.ok) {
+          showToast((payload && payload.message) || translate("p110_rfq_action_failed", "Could not update the RFQ."), true);
+          return false;
+        }
+        showToast(translate("p110_rfq_action_done", "RFQ updated successfully."));
+        await loadRfqs();
+        return true;
+      } catch (error) {
+        showToast(translate("p110_rfq_action_failed", "Could not update the RFQ."), true);
+        return false;
+      }
+    }
+
+    if (!localRecord) {
+      showToast(translate("p110_rfq_action_failed", "Could not update the RFQ."), true);
+      return false;
+    }
+    const normalized = normalizeRfqRecord(localRecord);
+    if (action === "accept") {
+      if (!RFQ_ACTIONABLE_STATUSES.has(normalized.status) || !normalized.currentQuote) {
+        showToast(translate("p110_rfq_action_failed", "Could not update the RFQ."), true);
+        return false;
+      }
+      normalized.status = "accepted";
+      normalized.acceptedAt = new Date().toISOString();
+    } else {
+      if (RFQ_FINAL_STATUSES.has(normalized.status)) {
+        showToast(translate("p110_rfq_action_failed", "Could not update the RFQ."), true);
+        return false;
+      }
+      normalized.status = "cancelled";
+      normalized.cancelledAt = new Date().toISOString();
+    }
+    normalized.updatedAt = new Date().toISOString();
+    normalized.negotiation.push({
+      id: "NEG-" + Math.random().toString(16).slice(2, 10).toUpperCase(),
+      actorRole: "buyer",
+      actorName: normalized.contactName || "Buyer",
+      action: action === "accept" ? "accept" : "cancel",
+      message: action === "accept" ? "Buyer accepted the ElectroMart quote." : "Buyer cancelled the RFQ.",
+      proposedTotal: action === "accept" && normalized.currentQuote ? normalized.currentQuote.total : null,
+      createdAt: new Date().toISOString()
+    });
+    saveLocalRfq(normalized, true);
+    showToast(translate("p110_rfq_action_done", "RFQ updated successfully."));
+    await loadRfqs();
+    return true;
+  }
+
+  async function submitRfqRequest(payload) {
+    const token = readAuthToken();
+    if (token) {
+      try {
+        const { response, payload: result } = await apiRequest("/b2b/rfqs", { method: "POST", body: payload });
+        if (response.ok && result.ok && result.rfq) {
+          const saved = normalizeRfqRecord(Object.assign({}, result.rfq, { localOnly: false }));
+          saveLocalRfq(saved, false);
+          return { ok: true, rfq: saved, offline: false };
+        }
+        return {
+          ok: false,
+          message: (result && result.message) || translate("p110_rfq_action_failed", "Could not update the RFQ.")
+        };
+      } catch (error) {
+        // Fall through to local offline storage when the network is unreachable.
+      }
+    }
+    const now = new Date().toISOString();
+    const firstItem = payload.items && payload.items[0] ? payload.items[0] : {};
+    const localRfq = normalizeRfqRecord({
+      id: `EM-RFQ-${Math.floor(100000 + Math.random() * 900000)}`,
+      companyName: payload.companyName,
+      contactName: payload.contactName,
+      contactEmail: payload.contactEmail,
+      contactPhone: payload.contactPhone,
+      gstin: payload.gstin,
+      deliveryCity: payload.deliveryCity,
+      deliveryState: payload.deliveryState,
+      items: payload.items,
+      status: "submitted",
+      currentQuote: null,
+      negotiation: [{
+        id: "NEG-LOCAL-" + Math.floor(1000 + Math.random() * 9000),
+        actorRole: "buyer",
+        actorName: payload.contactName,
+        action: "submitted",
+        message: `RFQ submitted for ${firstItem.name || "ElectroMart Enterprise quotation"}.`,
+        proposedTotal: null,
+        createdAt: now
+      }],
+      createdAt: now,
+      updatedAt: now,
+      localOnly: true
+    });
+    saveLocalRfq(localRfq, true);
+    return { ok: true, rfq: localRfq, offline: true };
+  }
+
   function initRfqModal() {
     const openBtn = document.getElementById("openRfqModalBtn");
     const overlay = document.getElementById("rfqModalOverlay");
@@ -534,9 +1108,11 @@
 
     if (!overlay) return;
 
+    buildRfqProductOptions();
+
     function openModal() {
+      buildRfqProductOptions();
       overlay.classList.add("open");
-      // Auto-focus first field
       const firstInput = document.getElementById("rfqProductSelect");
       if (firstInput) firstInput.focus();
     }
@@ -545,74 +1121,490 @@
       overlay.classList.remove("open");
     }
 
-    if (openBtn) {
-      openBtn.addEventListener("click", openModal);
-    }
+    if (openBtn) openBtn.addEventListener("click", openModal);
+    if (closeBtn) closeBtn.addEventListener("click", closeModal);
 
-    if (closeBtn) {
-      closeBtn.addEventListener("click", closeModal);
-    }
-
-    // Close on overlay backdrop click
     overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) {
-        closeModal();
-      }
+      if (e.target === overlay) closeModal();
     });
 
-    // Close on Escape key
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && overlay.classList.contains("open")) {
         closeModal();
       }
     });
 
-    // Handle RFQ Form submission
     if (rfqForm) {
-      rfqForm.addEventListener("submit", (e) => {
+      rfqForm.addEventListener("submit", async (e) => {
         e.preventDefault();
+        const productSelect = document.getElementById("rfqProductSelect");
+        const qtyInput = document.getElementById("rfqQtyInput");
+        const companyInput = document.getElementById("rfqCompanyName");
+        const contactInput = document.getElementById("rfqContactName");
+        const gstinInput = document.getElementById("rfqGstinInput");
+        const emailInput = document.getElementById("rfqEmailInput");
+        const phoneInput = document.getElementById("rfqPhoneInput");
+        const cityInput = document.getElementById("rfqCityInput");
+        const stateInput = document.getElementById("rfqStateSelect");
+        const submitBtn = document.getElementById("rfqSubmitBtn");
 
-        const hardware = document.getElementById("rfqProductSelect").value;
-        const qty = parseInt(document.getElementById("rfqQtyInput").value, 10);
-        const company = (document.getElementById("rfqCompanyName").value || "").trim();
-        const gstin = (document.getElementById("rfqGstinInput").value || "").trim();
-        const email = (document.getElementById("rfqEmailInput").value || "").trim();
-        const phone = (document.getElementById("rfqPhoneInput").value || "").trim();
-        const city = (document.getElementById("rfqCityInput").value || "").trim();
+        const selectedValue = productSelect ? productSelect.value : "";
+        const selectedOption = productSelect ? productSelect.options[productSelect.selectedIndex] : null;
+        const qty = parseInt(qtyInput ? qtyInput.value : "0", 10);
+        const company = (companyInput ? companyInput.value : "").trim();
+        const contactName = (contactInput ? contactInput.value : "").trim();
+        const gstin = (gstinInput ? gstinInput.value : "").trim().toUpperCase();
+        const email = (emailInput ? emailInput.value : "").trim();
+        const phone = (phoneInput ? phoneInput.value : "").trim();
+        const city = (cityInput ? cityInput.value : "").trim();
+        const state = (stateInput ? stateInput.value : "").trim();
 
-        if (!company || !email || !phone || isNaN(qty) || qty < 5) {
-          alert("Please fill in all required fields (Minimum 5 units).");
+        if (!company || !contactName || !email || !phone || !city || !state || !Number.isInteger(qty) || qty < 5) {
+          showToast(translate("p110_rfq_invalid_fields", "Please complete all required RFQ fields."), true);
+          return;
+        }
+        if (!GSTIN_REGEX.test(gstin)) {
+          showToast(translate("p110_rfq_invalid_fields", "Please complete all required RFQ fields."), true);
+          if (gstinInput) gstinInput.focus();
           return;
         }
 
-        const rfqId = `EM-RFQ-${Math.floor(100000 + Math.random() * 900000)}`;
-        const rfqRecord = {
-          rfqId: rfqId,
-          hardware: hardware,
-          quantity: qty,
-          company: company,
-          gstin: gstin,
-          email: email,
-          phone: phone,
-          city: city,
-          status: "Under Review",
-          submittedAt: new Date().toISOString()
-        };
-
-        // Persist RFQ list
-        try {
-          const existing = JSON.parse(localStorage.getItem("electromart_rfq_requests_v1") || "[]");
-          existing.unshift(rfqRecord);
-          localStorage.setItem("electromart_rfq_requests_v1", JSON.stringify(existing));
-        } catch (err) {
-          console.warn("Could not persist RFQ record", err);
+        const catalog = getB2bCatalog();
+        const matchedProduct = catalog.find((product) => String(product.id) === String(selectedValue));
+        let item;
+        if (matchedProduct) {
+          item = { productId: matchedProduct.id, quantity: qty };
+        } else if (selectedValue === "custom-hardware" || !selectedValue) {
+          item = { name: "Custom Enterprise Hardware", category: "Custom B2B Hardware", quantity: qty, gstRate: 0.18 };
+        } else {
+          item = {
+            name: selectedOption ? selectedOption.textContent : selectedValue,
+            category: "Custom B2B Hardware",
+            quantity: qty,
+            gstRate: 0.18
+          };
         }
 
-        closeModal();
-        rfqForm.reset();
-        showToast(`Quote Request Generated! Tracking ID: ${rfqId}`);
+        const payload = {
+          companyName: company,
+          contactName,
+          contactEmail: email,
+          contactPhone: phone,
+          gstin,
+          deliveryCity: city,
+          deliveryState: state,
+          items: [item]
+        };
+
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+          const result = await submitRfqRequest(payload);
+          if (!result.ok) {
+            showToast(result.message || translate("p110_rfq_action_failed", "Could not update the RFQ."), true);
+            return;
+          }
+          closeModal();
+          rfqForm.reset();
+          buildRfqProductOptions();
+          showToast(
+            result.offline
+              ? `${translate("p110_rfq_offline_saved", "RFQ saved locally.")} ${result.rfq.id}`
+              : `${translate("p110_rfq_submitted", "RFQ submitted successfully.")} ${result.rfq.id}`
+          );
+          await loadRfqs();
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
       });
     }
+  }
+
+  function initRfqTracker() {
+    const refreshBtn = document.getElementById("refreshRfqListBtn");
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", () => {
+        void loadRfqs();
+      });
+    }
+    void loadRfqs();
+  }
+
+  // ==========================================
+  // 6. GST INPUT TAX CREDIT (ITC) PORTAL
+  // ==========================================
+  function setItcAuthNote(text, offline) {
+    const note = document.getElementById("b2bItcAuthNote");
+    if (!note) return;
+    note.hidden = false;
+    note.classList.toggle("is-offline", Boolean(offline));
+    note.textContent = text;
+  }
+
+  function hideItcAuthNote() {
+    const note = document.getElementById("b2bItcAuthNote");
+    if (note) note.hidden = true;
+  }
+
+  function applyItcSummary(payload) {
+    const data = payload && typeof payload === "object" ? payload : {};
+    itcState.activeGstin = String(data.gstin || itcState.activeGstin || "").toUpperCase();
+    itcState.summary = data.summary && typeof data.summary === "object" ? data.summary : {};
+    itcState.ledger = Array.isArray(data.ledger) ? data.ledger : [];
+    itcState.claims = Array.isArray(data.claims) ? data.claims : [];
+    itcState.selectedOrderIds = new Set();
+    if (data.profile && typeof data.profile === "object") {
+      const exists = itcState.profiles.some((profile) => String(profile && profile.gstin).toUpperCase() === String(data.profile.gstin).toUpperCase());
+      if (!exists) itcState.profiles.unshift(data.profile);
+    }
+    const activeProfile = itcState.profiles.find((profile) => String(profile && profile.gstin).toUpperCase() === itcState.activeGstin);
+    if (activeProfile) {
+      const gstinInput = document.getElementById("itcGstinInput");
+      const companyInput = document.getElementById("itcCompanyNameInput");
+      const legalInput = document.getElementById("itcLegalNameInput");
+      if (gstinInput && !gstinInput.value) gstinInput.value = activeProfile.gstin || "";
+      if (companyInput && !companyInput.value) companyInput.value = activeProfile.companyName || "";
+      if (legalInput && !legalInput.value) legalInput.value = activeProfile.legalName || activeProfile.companyName || "";
+    }
+  }
+
+  function renderItcPortal() {
+    const summary = itcState.summary && typeof itcState.summary === "object" ? itcState.summary : {};
+    const availableEl = document.getElementById("itcSummaryAvailable");
+    const claimedEl = document.getElementById("itcSummaryClaimed");
+    const totalEl = document.getElementById("itcSummaryTotal");
+    if (availableEl) availableEl.textContent = formatCurrency(summary.availableItc || 0);
+    if (claimedEl) claimedEl.textContent = formatCurrency(summary.claimedItc || 0);
+    if (totalEl) totalEl.textContent = formatCurrency(summary.totalItc || 0);
+
+    const profileSummary = document.getElementById("itcProfileSummary");
+    const activeProfile = itcState.profiles.find((profile) => String(profile && profile.gstin).toUpperCase() === String(itcState.activeGstin || "").toUpperCase());
+    if (profileSummary) {
+      if (activeProfile) {
+        profileSummary.innerHTML = `<strong>${escapeHtml(activeProfile.companyName || "Corporate Buyer")}</strong> - ${escapeHtml(activeProfile.gstin || "")}${activeProfile.state ? ` (${escapeHtml(activeProfile.state)})` : ""}`;
+      } else if (itcState.offline) {
+        profileSummary.textContent = translate("p110_itc_offline_note", "Sign in to sync your GSTIN ledger and file ITC claims with ElectroMart.");
+      } else {
+        profileSummary.textContent = "";
+      }
+    }
+
+    const ledgerBody = document.getElementById("itcLedgerBody");
+    const ledgerEmpty = document.getElementById("itcLedgerEmpty");
+    const ledger = Array.isArray(itcState.ledger) ? itcState.ledger : [];
+    if (ledgerBody) {
+      if (!ledger.length) {
+        ledgerBody.innerHTML = "";
+      } else {
+        ledgerBody.innerHTML = ledger.map((entry) => {
+          const orderId = String(entry.orderId || "");
+          const available = entry.claimStatus === "available";
+          const checked = itcState.selectedOrderIds.has(orderId) ? " checked" : "";
+          const statusText = available
+            ? translate("p110_itc_available", "Available ITC")
+            : translate("p110_itc_claimed", "Claimed ITC");
+          return `
+            <tr>
+              <td><input type="checkbox" data-itc-order="${escapeHtml(orderId)}" ${available ? "" : "disabled"}${checked} aria-label="${escapeHtml(orderId)}" /></td>
+              <td><strong>${escapeHtml(orderId)}</strong></td>
+              <td>${escapeHtml(entry.invoiceNumber || "")}</td>
+              <td>${escapeHtml(entry.period || "")}</td>
+              <td>${escapeHtml(formatCurrency(entry.taxableValue))}</td>
+              <td>${escapeHtml(formatCurrency(entry.cgst))}</td>
+              <td>${escapeHtml(formatCurrency(entry.sgst))}</td>
+              <td>${escapeHtml(formatCurrency(entry.igst))}</td>
+              <td><strong>${escapeHtml(formatCurrency(entry.totalItc))}</strong></td>
+              <td><span class="b2b-status-badge ${available ? "status-accepted" : "status-quoted"}">${escapeHtml(statusText)}</span></td>
+            </tr>
+          `;
+        }).join("");
+        ledgerBody.querySelectorAll("[data-itc-order]").forEach((checkbox) => {
+          checkbox.addEventListener("change", () => {
+            const orderId = checkbox.getAttribute("data-itc-order");
+            if (!orderId) return;
+            if (checkbox.checked) itcState.selectedOrderIds.add(orderId);
+            else itcState.selectedOrderIds.delete(orderId);
+            updateItcFileButton();
+          });
+        });
+      }
+    }
+    if (ledgerEmpty) ledgerEmpty.hidden = ledger.length > 0;
+    updateItcFileButton();
+
+    const claimsContainer = document.getElementById("itcClaimsList");
+    const claimsEmpty = document.getElementById("itcClaimsEmpty");
+    const claims = Array.isArray(itcState.claims) ? itcState.claims : [];
+    if (claimsEmpty) claimsEmpty.hidden = claims.length > 0;
+    if (claimsContainer) {
+      if (!claims.length) {
+        claimsContainer.innerHTML = "";
+      } else {
+        claimsContainer.innerHTML = claims.map((claim) => {
+          const reversed = claim.status === "reversed";
+          const claimId = String(claim.id || "");
+          return `
+            <div class="b2b-claim-card ${reversed ? "status-reversed" : ""}">
+              <div>
+                <strong>${escapeHtml(claimId)} - ${escapeHtml(formatCurrency(claim.totalItc))}</strong>
+                <div class="b2b-claim-meta">${escapeHtml(claim.period || "")} | ${escapeHtml((claim.orderIds || []).join(", "))} | ${escapeHtml(reversed ? translate("p110_itc_reversed", "Reversed") : translate("p110_itc_claimed", "Claimed ITC"))}</div>
+              </div>
+              ${reversed ? "" : `<button type="button" class="b2b-btn-secondary" data-itc-reverse="${escapeHtml(claimId)}">${escapeHtml(translate("p110_itc_reverse_btn", "Reverse Claim"))}</button>`}
+            </div>
+          `;
+        }).join("");
+        claimsContainer.querySelectorAll("[data-itc-reverse]").forEach((button) => {
+          button.addEventListener("click", () => {
+            void reverseItcClaim(button.getAttribute("data-itc-reverse"));
+          });
+        });
+      }
+    }
+  }
+
+  function updateItcFileButton() {
+    const button = document.getElementById("itcFileClaimBtn");
+    if (button) button.disabled = itcState.selectedOrderIds.size === 0;
+  }
+
+  function applyLocalItcPortal() {
+    const local = readLocalItc();
+    itcState.profiles = local.profiles;
+    let gstin = String(itcState.activeGstin || "").toUpperCase();
+    if (!gstin) {
+      const input = document.getElementById("itcGstinInput");
+      gstin = String(input ? input.value : "").trim().toUpperCase();
+    }
+    if (!gstin && local.profiles[0]) gstin = String(local.profiles[0].gstin || "").toUpperCase();
+    itcState.activeGstin = gstin;
+    const profile = local.profiles.find((item) => String(item && item.gstin).toUpperCase() === gstin)
+      || local.profiles[0]
+      || null;
+    if (profile) {
+      itcState.activeGstin = String(profile.gstin || "").toUpperCase();
+      const gstinInput = document.getElementById("itcGstinInput");
+      const companyInput = document.getElementById("itcCompanyNameInput");
+      const legalInput = document.getElementById("itcLegalNameInput");
+      if (gstinInput && !gstinInput.value) gstinInput.value = profile.gstin || "";
+      if (companyInput && !companyInput.value) companyInput.value = profile.companyName || "";
+      if (legalInput && !legalInput.value) legalInput.value = profile.legalName || profile.companyName || "";
+    }
+    itcState.summary = { availableItc: 0, claimedItc: 0, totalItc: 0 };
+    itcState.ledger = [];
+    itcState.claims = local.claims.filter((claim) => !itcState.activeGstin || String(claim && claim.gstin).toUpperCase() === itcState.activeGstin);
+    itcState.offline = true;
+    itcState.selectedOrderIds = new Set();
+    setItcAuthNote(translate("p110_itc_offline_note", "Sign in to sync your GSTIN ledger and file ITC claims with ElectroMart."), true);
+    renderItcPortal();
+  }
+
+  async function loadItcPortal() {
+    const token = readAuthToken();
+    if (!token) {
+      applyLocalItcPortal();
+      return;
+    }
+    const periodInput = document.getElementById("itcPeriodInput");
+    const period = periodInput ? String(periodInput.value || "").trim() : "";
+    try {
+      const profilesRes = await apiRequest("/corporate/itc/profiles", { method: "GET" });
+      if (!profilesRes.response.ok || !profilesRes.payload.ok) throw new Error("ITC profiles unavailable");
+      itcState.profiles = Array.isArray(profilesRes.payload.profiles) ? profilesRes.payload.profiles : [];
+      let gstin = String(itcState.activeGstin || "").toUpperCase();
+      if (!gstin) {
+        const input = document.getElementById("itcGstinInput");
+        gstin = String(input ? input.value : "").trim().toUpperCase();
+      }
+      if (gstin && !itcState.profiles.some((profile) => String(profile && profile.gstin).toUpperCase() === gstin)) {
+        gstin = itcState.profiles[0] ? String(itcState.profiles[0].gstin || "").toUpperCase() : "";
+      }
+      if (!gstin && itcState.profiles[0]) gstin = String(itcState.profiles[0].gstin || "").toUpperCase();
+      if (!gstin) {
+        itcState.activeGstin = "";
+        itcState.summary = { availableItc: 0, claimedItc: 0, totalItc: 0 };
+        itcState.ledger = [];
+        itcState.claims = [];
+        itcState.offline = false;
+        itcState.selectedOrderIds = new Set();
+        hideItcAuthNote();
+        renderItcPortal();
+        return;
+      }
+      itcState.activeGstin = gstin;
+      const query = `?gstin=${encodeURIComponent(gstin)}${period ? `&period=${encodeURIComponent(period)}` : ""}`;
+      const summaryRes = await apiRequest("/corporate/itc/summary" + query, { method: "GET" });
+      if (!summaryRes.response.ok || !summaryRes.payload.ok) throw new Error("ITC summary unavailable");
+      applyItcSummary(summaryRes.payload);
+      itcState.offline = false;
+      hideItcAuthNote();
+      renderItcPortal();
+    } catch (error) {
+      applyLocalItcPortal();
+    }
+  }
+
+  async function saveItcProfile() {
+    const gstinInput = document.getElementById("itcGstinInput");
+    const companyInput = document.getElementById("itcCompanyNameInput");
+    const legalInput = document.getElementById("itcLegalNameInput");
+    const gstin = String(gstinInput ? gstinInput.value : "").trim().toUpperCase();
+    const companyName = String(companyInput ? companyInput.value : "").trim();
+    const legalName = String(legalInput ? legalInput.value : "").trim();
+    if (!GSTIN_REGEX.test(gstin) || companyName.length < 2) {
+      showToast(translate("p110_itc_action_failed", "Could not update the ITC portal."), true);
+      return false;
+    }
+    const token = readAuthToken();
+    if (token) {
+      try {
+        const { response, payload } = await apiRequest("/corporate/itc/profile", {
+          method: "POST",
+          body: { gstin, companyName, legalName }
+        });
+        if (!response.ok || !payload.ok) {
+          showToast((payload && payload.message) || translate("p110_itc_action_failed", "Could not update the ITC portal."), true);
+          return false;
+        }
+        itcState.activeGstin = String((payload.profile && payload.profile.gstin) || gstin).toUpperCase();
+        showToast(translate("p110_itc_profile_saved", "GSTIN profile saved successfully."));
+        await loadItcPortal();
+        return true;
+      } catch (error) {
+        // Offline fallback below.
+      }
+    }
+    const local = readLocalItc();
+    const existing = local.profiles.find((profile) => String(profile && profile.gstin).toUpperCase() === gstin);
+    const profile = {
+      id: (existing && existing.id) || `EM-ITC-PROFILE-LOCAL-${Math.floor(1000 + Math.random() * 9000)}`,
+      gstin,
+      companyName,
+      legalName: legalName || companyName,
+      state: GST_STATE_MAP[gstin.substring(0, 2)] || "",
+      registrationStatus: "local",
+      updatedAt: new Date().toISOString()
+    };
+    if (existing) Object.assign(existing, profile);
+    else local.profiles.push(profile);
+    writeLocalItc(local);
+    itcState.activeGstin = gstin;
+    showToast(translate("p110_itc_offline_saved", "GSTIN profile saved locally."));
+    applyLocalItcPortal();
+    return true;
+  }
+
+  async function fileItcClaim() {
+    const gstinInput = document.getElementById("itcGstinInput");
+    const periodInput = document.getElementById("itcPeriodInput");
+    const gstin = String(itcState.activeGstin || (gstinInput ? gstinInput.value : "")).trim().toUpperCase();
+    const orderIds = Array.from(itcState.selectedOrderIds);
+    if (!orderIds.length) {
+      showToast(translate("p110_itc_select_invoice", "Select at least one eligible invoice."), true);
+      return false;
+    }
+    const period = periodInput ? String(periodInput.value || "").trim() : "";
+    const token = readAuthToken();
+    if (!token) {
+      showToast(translate("p110_itc_offline_note", "Sign in to sync your GSTIN ledger and file ITC claims with ElectroMart."), true);
+      return false;
+    }
+    try {
+      const { response, payload } = await apiRequest("/corporate/itc/claims", {
+        method: "POST",
+        body: { gstin, orderIds, ...(period ? { period } : {}) }
+      });
+      if (!response.ok || !payload.ok) {
+        showToast((payload && payload.message) || translate("p110_itc_action_failed", "Could not update the ITC portal."), true);
+        return false;
+      }
+      showToast(translate("p110_itc_claim_success", "ITC claim filed successfully."));
+      itcState.selectedOrderIds = new Set();
+      await loadItcPortal();
+      return true;
+    } catch (error) {
+      showToast(translate("p110_itc_action_failed", "Could not update the ITC portal."), true);
+      return false;
+    }
+  }
+
+  async function reverseItcClaim(claimId) {
+    if (!claimId) return false;
+    const gstin = String(itcState.activeGstin || "").toUpperCase();
+    const token = readAuthToken();
+    if (token) {
+      try {
+        const { response, payload } = await apiRequest(`/corporate/itc/claims/${encodeURIComponent(claimId)}/reverse`, {
+          method: "POST",
+          body: { gstin }
+        });
+        if (!response.ok || !payload.ok) {
+          showToast((payload && payload.message) || translate("p110_itc_action_failed", "Could not update the ITC portal."), true);
+          return false;
+        }
+        showToast(translate("p110_itc_claim_reversed", "ITC claim reversed successfully."));
+        await loadItcPortal();
+        return true;
+      } catch (error) {
+        showToast(translate("p110_itc_action_failed", "Could not update the ITC portal."), true);
+        return false;
+      }
+    }
+    const local = readLocalItc();
+    const claim = local.claims.find((item) => String(item && item.id) === String(claimId));
+    if (!claim || claim.status === "reversed") {
+      showToast(translate("p110_itc_action_failed", "Could not update the ITC portal."), true);
+      return false;
+    }
+    claim.status = "reversed";
+    claim.reversedAt = new Date().toISOString();
+    writeLocalItc(local);
+    showToast(translate("p110_itc_claim_reversed", "ITC claim reversed successfully."));
+    applyLocalItcPortal();
+    return true;
+  }
+
+  function initItcPortal() {
+    const profileForm = document.getElementById("itcProfileForm");
+    const refreshBtn = document.getElementById("itcRefreshBtn");
+    const periodInput = document.getElementById("itcPeriodInput");
+    const fileClaimBtn = document.getElementById("itcFileClaimBtn");
+
+    if (profileForm) {
+      profileForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        void saveItcProfile();
+      });
+    }
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", () => {
+        void loadItcPortal();
+      });
+    }
+    if (periodInput) {
+      periodInput.addEventListener("change", () => {
+        void loadItcPortal();
+      });
+    }
+    if (fileClaimBtn) {
+      fileClaimBtn.addEventListener("click", () => {
+        void fileItcClaim();
+      });
+    }
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(BUSINESS_PROFILE_KEY) || "null");
+      if (saved && typeof saved === "object") {
+        const gstinInput = document.getElementById("itcGstinInput");
+        const companyInput = document.getElementById("itcCompanyNameInput");
+        const legalInput = document.getElementById("itcLegalNameInput");
+        if (gstinInput && !gstinInput.value && saved.gstin) gstinInput.value = String(saved.gstin).toUpperCase();
+        if (companyInput && !companyInput.value && saved.companyName) companyInput.value = saved.companyName;
+        if (legalInput && !legalInput.value && saved.companyName) legalInput.value = saved.companyName;
+      }
+    } catch (error) {
+      // Ignore business profile parse failures.
+    }
+
+    void loadItcPortal();
   }
 
   // ==========================================
@@ -641,10 +1633,14 @@
     initBulkCalculator();
     renderB2bProducts();
     initRfqModal();
+    initRfqTracker();
+    initItcPortal();
 
     // Re-render when language bus triggers
     document.addEventListener("electromart-lang-changed", () => {
-      renderB2bProducts();
+      buildRfqProductOptions();
+      renderRfqList();
+      renderItcPortal();
     });
   }
 
@@ -657,7 +1653,9 @@
       getTierLabel,
       getB2bCatalog,
       addBulkItemToCart,
-      initB2bPortal
+      initB2bPortal,
+      loadRfqs,
+      loadItcPortal
     };
   }
 

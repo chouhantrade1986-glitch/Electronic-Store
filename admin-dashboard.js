@@ -14,6 +14,14 @@
   'use strict';
 
   const ALERTS_FILTERS = ['all', 'low', 'out'];
+  const REVENUE_EXCLUDED_ORDER_STATUSES = ['cancelled', 'canceled', 'returned', 'refunded', 'failed'];
+
+  function isRevenueExcludedOrder(order) {
+    if (!order || typeof order !== 'object') return false;
+    const status = String(order.status || order.orderStatus || '').toLowerCase();
+    return REVENUE_EXCLUDED_ORDER_STATUSES.includes(status);
+  }
+
   const inventoryState = {
     data: null,
     filter: 'all',
@@ -617,7 +625,9 @@
     })();
     const localAlerts = computeLocalAlerts(localCatalog);
     const localPendingOrders = localOrders.filter((order) => String(order && order.status || '').toLowerCase() === 'pending');
-    const localSales = localOrders.reduce((sum, order) => sum + (Number(order && order.total) || 0), 0);
+    const localSales = localOrders.reduce((sum, order) => (
+      isRevenueExcludedOrder(order) ? sum : sum + (Number(order && order.total) || 0)
+    ), 0);
 
     const orders = liveState.loaded && Array.isArray(liveState.orders) ? liveState.orders : localOrders;
     const productCount = liveState.loaded && Number.isFinite(Number(liveState.productCount))
@@ -731,7 +741,10 @@
       lowStock: null,
       orders: null,
       salesCount: null,
-      averageOrderValue: null
+      averageOrderValue: null,
+      salesRevenue: null,
+      ordersRevenue: null,
+      ordersSalesCount: null
     };
     let hasData = false;
 
@@ -752,7 +765,10 @@
         hasData = true;
       }
       if (Array.isArray(salesRes.payload.sales)) {
-        snapshot.salesCount = salesRes.payload.sales.length;
+        const eligibleSales = salesRes.payload.sales.filter((sale) => !isRevenueExcludedOrder(sale));
+        snapshot.salesCount = eligibleSales.length;
+        snapshot.salesRevenue = eligibleSales.reduce((sum, sale) => sum + (Number(sale && sale.total) || 0), 0);
+        hasData = true;
       } else if (Number.isFinite(Number(salesRes.payload.count))) {
         snapshot.salesCount = Number(salesRes.payload.count);
       }
@@ -773,6 +789,13 @@
         const status = String(order && order.status || '').toLowerCase();
         return !['delivered', 'cancelled', 'canceled', 'returned', 'refunded', 'closed'].includes(status);
       }).length;
+      const paidOrders = liveOrders.filter((order) => {
+        if (isRevenueExcludedOrder(order)) return false;
+        const payment = String(order && order.paymentStatus || '').toLowerCase();
+        return payment === 'paid' || payment === 'authorized';
+      });
+      snapshot.ordersSalesCount = paidOrders.length;
+      snapshot.ordersRevenue = paidOrders.reduce((sum, order) => sum + (Number(order && order.total) || 0), 0);
       hasData = true;
     } else if (Number.isFinite(Number(dashboardRes.payload && dashboardRes.payload.orders))) {
       snapshot.activeOrders = Number(dashboardRes.payload.orders);
@@ -793,11 +816,12 @@
       }
     }
 
-    if (snapshot.salesCount === null && Array.isArray(snapshot.orders)) {
-      snapshot.salesCount = snapshot.orders.filter((order) => {
-        const status = String(order && order.paymentStatus || '').toLowerCase();
-        return status === 'paid' || status === 'authorized';
-      }).length;
+    if (snapshot.salesRevenue !== null) {
+      snapshot.totalRevenue = snapshot.salesRevenue;
+      snapshot.salesCount = Number(snapshot.salesCount) || 0;
+    } else if (snapshot.ordersRevenue !== null) {
+      snapshot.totalRevenue = snapshot.ordersRevenue;
+      snapshot.salesCount = snapshot.ordersSalesCount;
     }
     if (snapshot.totalRevenue !== null) {
       const count = Number(snapshot.salesCount) || 0;

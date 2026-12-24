@@ -1,0 +1,452 @@
+/* ==========================================================================
+   ElectroMart Seller Central - Phase 110 Storefront CMS & Website Editor
+   --------------------------------------------------------------------------
+   Styles for the Website Editor hosted inside admin-settings.html. Supports
+   hero banners, announcements, departments, featured blocks, footer columns,
+   preview, publish/rollback controls and the history table.
+   ========================================================================== */
+
+.em-cms-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.em-cms-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.em-cms-toolbar-actions .amz-btn-primary,
+.em-cms-toolbar-actions .amz-btn-secondary {
+  cursor: pointer !important;
+  padding: 8px 14px;
+  font-size: 0.82rem;
+}
+
+.em-cms-language-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+  background: #f7fafa;
+}
+
+.em-cms-language-bar label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text, #0f172a);
+}
+
+.em-cms-language-bar select {
+  padding: 6px 10px;
+  border: 1px solid var(--card-border, #d5d9d9);
+  border-radius: 6px;
+  background: #ffffff;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.em-cms-dirty-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fff4e5;
+  color: #8a5300;
+  border: 1px solid #ffd8a8;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.em-cms-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+  background: #ffffff;
+}
+
+.em-cms-tabs button {
+  padding: 7px 14px;
+  border: 1px solid var(--card-border, #d5d9d9);
+  border-radius: 18px;
+  background: #ffffff;
+  color: #0f1111;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer !important;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.em-cms-tabs button:hover {
+  background: #f0f2f2;
+}
+
+.em-cms-tabs button.is-active {
+  background: #131921;
+  border-color: #131921;
+  color: #ffffff;
+}
+
+.em-cms-panel {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.em-cms-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.em-cms-section-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0f1111;
+}
+
+.em-cms-section-head p {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--subtle, #565959);
+}
+
+.em-cms-item-card {
+  border: 1px solid #d5d9d9;
+  border-radius: 10px;
+  padding: 16px;
+  background: #fbfcfc;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.em-cms-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.em-cms-item-head strong {
+  font-size: 0.88rem;
+  color: #0f1111;
+}
+
+.em-cms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.em-cms-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.em-cms-field label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #374151;
+}
+
+.em-cms-field input[type="text"],
+.em-cms-field input[type="url"],
+.em-cms-field input[type="number"],
+.em-cms-field textarea,
+.em-cms-field select {
+  padding: 8px 10px;
+  border: 1px solid var(--card-border, #d5d9d9);
+  border-radius: 6px;
+  font-size: 0.84rem;
+  font-family: inherit;
+  background: #ffffff;
+}
+
+.em-cms-field textarea {
+  min-height: 66px;
+  resize: vertical;
+}
+
+.em-cms-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f1111;
+  cursor: pointer !important;
+}
+
+.em-cms-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer !important;
+}
+
+.em-cms-item-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.em-cms-item-actions button,
+.em-cms-add-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer !important;
+  border: 1px solid #d5d9d9;
+  background: #ffffff;
+  color: #0f1111;
+}
+
+.em-cms-add-btn {
+  background: #131921;
+  border-color: #131921;
+  color: #ffffff;
+  align-self: flex-start;
+}
+
+.em-cms-remove-btn {
+  border-color: #f5c2c7;
+  background: #fff5f5;
+  color: #b12704;
+}
+
+.em-cms-empty-badge {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed #b6bec9;
+  border-radius: 8px;
+  background: #f7fafa;
+  color: #565959;
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.em-cms-footer-column {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 14px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.em-cms-footer-link {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(140px, 1fr) minmax(160px, 1.4fr) auto;
+  gap: 8px;
+  align-items: end;
+  padding: 10px;
+  border: 1px dashed #d5d9d9;
+  border-radius: 6px;
+  background: #f9fafb;
+}
+
+.em-cms-preview {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: #f7fafa;
+}
+
+.em-cms-preview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.em-cms-preview-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e7f4f7;
+  color: #007185;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.em-cms-preview-hero {
+  border-radius: 10px;
+  padding: 22px;
+  background: linear-gradient(135deg, #131921 0%, #232f3e 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.em-cms-preview-hero h4 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.em-cms-preview-hero p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #d5d9d9;
+}
+
+.em-cms-preview-hero span {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 6px 14px;
+  border-radius: 18px;
+  background: #ff9900;
+  color: #111827;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.em-cms-preview-strip {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fff4e5;
+  border: 1px solid #ffd8a8;
+  color: #6b4e00;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.em-cms-preview-departments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.em-cms-preview-dept {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0f1111;
+}
+
+.em-cms-preview-block {
+  padding: 14px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #d5d9d9;
+}
+
+.em-cms-preview-block h4 {
+  margin: 0 0 4px;
+  font-size: 0.92rem;
+  color: #0f1111;
+}
+
+.em-cms-preview-block p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #565959;
+}
+
+.em-cms-preview-footer {
+  padding: 14px;
+  border-radius: 8px;
+  background: #131921;
+  color: #d5d9d9;
+  font-size: 0.78rem;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.em-cms-preview-footer strong {
+  color: #ffffff;
+}
+
+.em-cms-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.em-cms-history-table th,
+.em-cms-history-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line, #e7e7e7);
+  vertical-align: top;
+}
+
+.em-cms-history-table th {
+  background: #f0f2f2;
+  color: #0f1111;
+  font-weight: 700;
+}
+
+.em-cms-action-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #e7f4f7;
+  color: #007185;
+  white-space: nowrap;
+}
+
+.em-cms-action-pill.action-published {
+  background: #e7f6e7;
+  color: #007600;
+}
+
+.em-cms-action-pill.action-rolled_back {
+  background: #fff4e5;
+  color: #8a5300;
+}
+
+.em-cms-meta-line {
+  font-size: 0.78rem;
+  color: var(--subtle, #565959);
+}
+
+.em-cms-error-badge {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #f5c2c7;
+  background: #fff5f5;
+  color: #b12704;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 760px) {
+  .em-cms-footer-link {
+    grid-template-columns: 1fr;
+  }
+  .em-cms-toolbar-actions {
+    width: 100%;
+  }
+  .em-cms-toolbar-actions button {
+    flex: 1 1 auto;
+  }
+}

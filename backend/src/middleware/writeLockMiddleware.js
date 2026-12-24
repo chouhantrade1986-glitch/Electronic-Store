@@ -157,6 +157,29 @@ const LOCK_BYPASS_RULES = [
   {
     method: "DELETE",
     pattern: /^\/api\/admin\/flash-deals\/[^/]+\/?$/i
+  },
+  {
+    // Phase 110: B2B RFQ submit/negotiate, ITC claims and CMS draft/publish/
+    // rollback acquire the global write lock inside their handlers after 2FA
+    // and validation, so the request middleware must not hold it twice.
+    method: "POST",
+    pattern: /^\/api\/b2b\/rfqs(?:\/[^/]+\/(?:counter|accept|cancel))?\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/b2b\/rfqs\/[^/]+\/(?:quote|negotiate|reject)\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/corporate\/itc\/(?:profile|claims(?:\/[^/]+\/reverse)?)\/?$/i
+  },
+  {
+    method: "PUT",
+    pattern: /^\/api\/admin\/cms\/draft\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/cms\/(?:publish|rollback)\/?$/i
   }
 ];
 
