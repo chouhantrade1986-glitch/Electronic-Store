@@ -16,10 +16,25 @@
   const ALERTS_FILTERS = ['all', 'low', 'out'];
   const REVENUE_EXCLUDED_ORDER_STATUSES = ['cancelled', 'canceled', 'returned', 'refunded', 'failed'];
 
+  function normalizeOrderToken(value) {
+    return String(value || '').trim().toLowerCase();
+  }
+
   function isRevenueExcludedOrder(order) {
+    if (!order || typeof order !== 'object') return true;
+    const status = normalizeOrderToken(order.status || order.orderStatus);
+    if (REVENUE_EXCLUDED_ORDER_STATUSES.includes(status)) return true;
+    if (order.refunded === true) return true;
+    const refundStatus = normalizeOrderToken(order.refundStatus);
+    if (refundStatus === 'refunded' || refundStatus === 'partial_refund') return true;
+    return false;
+  }
+
+  function isRevenueEligibleOrder(order) {
     if (!order || typeof order !== 'object') return false;
-    const status = String(order.status || order.orderStatus || '').toLowerCase();
-    return REVENUE_EXCLUDED_ORDER_STATUSES.includes(status);
+    if (isRevenueExcludedOrder(order)) return false;
+    const paymentStatus = normalizeOrderToken(order.paymentStatus);
+    return paymentStatus === 'paid' || paymentStatus === 'authorized';
   }
 
   const inventoryState = {
@@ -38,7 +53,10 @@
     lowStock: null,
     orders: null,
     salesCount: null,
-    averageOrderValue: null
+    averageOrderValue: null,
+    releaseTag: null,
+    healthStatus: null,
+    source: 'local'
   };
 
   function translate(key, fallback) {
@@ -88,16 +106,52 @@
   }
 
   function readAdminMfaSessionHeader() {
+    const storageKeys = ['electromart_admin_2fa_session_v1', 'electromart_admin_2fa_session'];
     try {
-      const raw = window.localStorage.getItem('electromart_admin_2fa_session_v1');
-      if (!raw) return '';
-      const parsed = JSON.parse(raw);
-      if (typeof parsed === 'string') return parsed;
-      if (parsed && typeof parsed === 'object') {
-        return String(parsed.sessionId || parsed.token || parsed.id || '');
+      for (const key of storageKeys) {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (typeof parsed === 'string' && parsed.trim()) return parsed.trim();
+        if (parsed && typeof parsed === 'object') {
+          const value = String(
+            parsed.sessionId || parsed.session || parsed.token || parsed.id || parsed.mfaSessionId || ''
+          ).trim();
+          if (value) return value;
+        }
+      }
+    } catch (error) {}
+    try {
+      const rawAuth = window.localStorage.getItem('electromart_auth_v1');
+      if (rawAuth) {
+        const auth = JSON.parse(rawAuth);
+        if (auth && typeof auth === 'object') {
+          const value = String(
+            auth.adminMfaSession || auth.adminMfaSessionId || auth.twoFactorSession ||
+            auth.twoFactorSessionId || auth.mfaSessionId || ''
+          ).trim();
+          if (value) return value;
+        }
       }
     } catch (error) {}
     return '';
+  }
+
+  function buildAdminHeaders(extraHeaders) {
+    const token = readSessionToken();
+    const headers = Object.assign({ Accept: 'application/json' }, extraHeaders || {});
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const mfaHeader = readAdminMfaSessionHeader();
+    if (mfaHeader) headers['X-Admin-2FA-Session'] = mfaHeader;
+    return headers;
+  }
+
+  function reportBoundaryError(error, action) {
+    try {
+      if (window.EMErrorBoundary && typeof window.EMErrorBoundary.captureBoundary === 'function') {
+        window.EMErrorBoundary.captureBoundary('admin-dashboard', error, action || '');
+      }
+    } catch (reportError) {}
   }
 
   function isRealAdminToken(token) {
@@ -441,17 +495,12 @@
       return;
     }
     if (button) button.disabled = true;
-    const token = readSessionToken();
     try {
       const response = await window.fetch(
         apiBaseUrl() + '/admin/products/' + encodeURIComponent(String(row.id || '')) + '/stock',
         {
           method: 'PATCH',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: 'Bearer ' + token } : {})
-          },
+          headers: buildAdminHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             stock: nextStock,
             ...(Number.isFinite(Number(row.lowStockThreshold)) ? { lowStockThreshold: Number(row.lowStockThreshold) } : {})
@@ -476,11 +525,12 @@
       updateLocalStock(row.id, nextStock);
       await loadAlerts();
     } catch (error) {
+      reportBoundaryError(error, 'restockAlert');
       // Offline fallback: keep local catalog consistent when the API is unreachable.
       updateLocalStock(row.id, nextStock);
       const local = computeLocalAlerts(window.EM_ADMIN && window.EM_ADMIN.getCatalog ? window.EM_ADMIN.getCatalog() : []);
       renderAlertCenter(local);
-      setAlertMeta(translate('p95_updated_at', 'Updated') + ': ' + new Date().toLocaleString('en-IN'));
+      setAlertMeta(translate('p113_local_fallback', 'Local fallback') + ': ' + translate('p95_updated_at', 'Updated') + ': ' + new Date().toLocaleString('en-IN'));
       notify(translate('p95_restock_success', 'Stock updated successfully.'), 'success');
     } finally {
       if (button) button.disabled = false;
@@ -491,19 +541,11 @@
     if (inventoryState.loading) return inventoryState.data;
     inventoryState.loading = true;
     setAlertMeta(translate('p95_loading', 'Loading inventory alerts.'));
-    const token = readSessionToken();
     try {
-      const response = await window.fetch(apiBaseUrl() + '/admin/inventory/alerts', {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          ...(token ? { Authorization: 'Bearer ' + token } : {})
-        }
-      });
-      let payload = null;
-      try { payload = await response.json(); } catch (error) { payload = null; }
-      if (!response.ok) {
-        if (response.status === 403 || (payload && payload.code === 'ADMIN_2FA_SESSION_REQUIRED')) {
+      const result = await fetchAdminJson('/admin/inventory/alerts');
+      if (!result.ok) {
+        const payload = result.payload || {};
+        if (result.status === 403 || payload.code === 'ADMIN_2FA_SESSION_REQUIRED') {
           setLockedNotice(true);
           inventoryState.locked = true;
         } else {
@@ -512,18 +554,23 @@
         }
         const local = computeLocalAlerts(window.EM_ADMIN && window.EM_ADMIN.getCatalog ? window.EM_ADMIN.getCatalog() : []);
         renderAlertCenter(local);
-        setAlertMeta(translate('p95_updated_at', 'Updated') + ': ' + new Date().toLocaleString('en-IN'));
+        const sourceLabel = result.status === 403
+          ? translate('p95_locked_2fa', 'Sign in with your 6-digit code to unlock this management action.')
+          : translate('p113_local_fallback', 'Local fallback');
+        setAlertMeta(sourceLabel + ' · ' + translate('p95_updated_at', 'Updated') + ': ' + new Date().toLocaleString('en-IN'));
         return local;
       }
       setLockedNotice(false);
       inventoryState.locked = false;
-      renderAlertCenter(payload || {});
-      setAlertMeta(translate('p95_updated_at', 'Updated') + ': ' + new Date(payload && payload.generatedAt || Date.now()).toLocaleString('en-IN'));
+      const payload = result.payload || {};
+      renderAlertCenter(payload);
+      setAlertMeta(translate('p113_server_synced', 'Server synced') + ' · ' + translate('p95_updated_at', 'Updated') + ': ' + new Date(payload.generatedAt || Date.now()).toLocaleString('en-IN'));
       return inventoryState.data;
     } catch (error) {
+      reportBoundaryError(error, 'loadAlerts');
       const local = computeLocalAlerts(window.EM_ADMIN && window.EM_ADMIN.getCatalog ? window.EM_ADMIN.getCatalog() : []);
       renderAlertCenter(local);
-      setAlertMeta(translate('p95_updated_at', 'Updated') + ': ' + new Date().toLocaleString('en-IN'));
+      setAlertMeta(translate('p113_local_fallback', 'Local fallback') + ' · ' + translate('p95_updated_at', 'Updated') + ': ' + new Date().toLocaleString('en-IN'));
       return local;
     } finally {
       inventoryState.loading = false;
@@ -533,31 +580,54 @@
   function renderActionQueue(activeOrders, lowStockCount, pendingClaimsCount) {
     const queueContainer = document.getElementById('dashboardActionList');
     const queueBadge = document.getElementById('queueCountBadge');
-    const actions = [
-      {
+    const ordersCount = Math.max(0, Number(activeOrders) || 0);
+    const stockCount = Math.max(0, Number(lowStockCount) || 0);
+    const claimsCount = Math.max(0, Number(pendingClaimsCount) || 0);
+    const actions = [];
+    if (ordersCount > 0) {
+      actions.push({
         urgent: true,
-        title: `${activeOrders} active orders awaiting dispatch`,
-        desc: 'Courier pickup scheduled for today. Print labels and pack items.',
-        actionText: 'Fulfill Orders',
+        title: `${ordersCount} ${translate('p113_active_orders_awaiting_dispatch', 'active orders awaiting dispatch')}`,
+        desc: translate('p113_orders_action_desc', 'Print labels, pack items and hand over to the courier.'),
+        actionText: translate('p113_fulfill_orders', 'Fulfill Orders'),
         actionUrl: 'admin-orders.html'
-      },
-      {
+      });
+    }
+    if (stockCount > 0) {
+      actions.push({
         warning: true,
-        title: `${lowStockCount} catalog products need restock attention`,
-        desc: 'Use the Inventory Alert Center below to restock low and out-of-stock products in one click.',
-        actionText: 'Restock Inventory',
+        title: `${stockCount} ${translate('p113_products_need_restock', 'catalog products need restock attention')}`,
+        desc: translate('p113_restock_action_desc', 'Use the Inventory Alert Center below to restock low and out-of-stock products.'),
+        actionText: translate('p113_restock_inventory', 'Restock Inventory'),
         actionUrl: 'admin-listing.html'
-      },
-      {
+      });
+    }
+    if (claimsCount > 0) {
+      actions.push({
         warning: false,
-        title: `${pendingClaimsCount} customer return claim${pendingClaimsCount === 1 ? '' : 's'} pending review`,
-        desc: 'Review open after-sales cases, RMA timelines and refund destinations.',
-        actionText: 'Review Returns',
+        title: `${claimsCount} ${translate('p113_claims_pending_review', 'customer return claims pending review')}`,
+        desc: translate('p113_claims_action_desc', 'Review open after-sales cases, RMA timelines and refund destinations.'),
+        actionText: translate('p113_review_returns', 'Review Returns'),
         actionUrl: 'admin-after-sales.html'
-      }
-    ];
-    if (queueBadge) queueBadge.textContent = `${actions.length} tasks requiring action`;
+      });
+    }
+    if (queueBadge) {
+      queueBadge.textContent = actions.length > 0
+        ? `${actions.length} ${translate('p113_tasks_requiring_action', 'tasks requiring action')}`
+        : translate('p113_no_pending_actions', 'No pending actions');
+    }
     if (!queueContainer) return;
+    if (!actions.length) {
+      queueContainer.innerHTML = `
+        <div class="amz-action-item">
+          <div class="action-info">
+            <strong>${translate('p113_no_urgent_actions_title', 'No urgent actions right now')}</strong>
+            <span>${translate('p113_no_urgent_actions_desc', 'Live orders, inventory and return queues are clear.')}</span>
+          </div>
+        </div>
+      `;
+      return;
+    }
     queueContainer.innerHTML = actions.map((act) => `
       <div class="amz-action-item ${act.urgent ? 'urgent' : act.warning ? 'warning' : ''}">
         <div class="action-info">
@@ -649,25 +719,70 @@
       ? Number(liveState.pendingClaims)
       : 0;
 
+    const localInventoryCounts = inventoryState.data && inventoryState.data.counts
+      ? inventoryState.data.counts
+      : localAlerts.counts;
+    const inventoryTotalCount = Math.max(0, Number(localInventoryCounts.total) || productCount || 0);
+    const inventoryHealthyCount = Math.max(0, Number(localInventoryCounts.healthy) || 0);
+    const inventoryOutCount = Math.max(0, Number(localInventoryCounts.out) || 0);
+    const inventoryThreshold = inventoryState.data && inventoryState.data.threshold !== undefined
+      ? inventoryState.data.threshold
+      : localAlerts.threshold;
+    const accountHealthPct = inventoryTotalCount > 0
+      ? Math.max(0, Math.round((inventoryHealthyCount / inventoryTotalCount) * 100))
+      : null;
+
     const elSales = document.getElementById('kpiTodaysSales');
     const elSalesSub = document.getElementById('kpiSalesGrowth');
     const elPending = document.getElementById('kpiPendingOrders');
+    const elPendingSub = document.getElementById('kpiPendingOrdersSubtext');
     const elLowStock = document.getElementById('kpiLowStock');
+    const elLowStockSub = document.getElementById('kpiLowStockSubtext');
     const elClaims = document.getElementById('kpiPendingClaims');
+    const elClaimsSub = document.getElementById('kpiPendingClaimsSubtext');
+    const elAccountHealth = document.getElementById('kpiAccountHealth');
+    const elAccountHealthSub = document.getElementById('kpiAccountHealthSubtext');
     const elCardOrders = document.getElementById('cardOrdersBadge');
     const elCardInventoryDesc = document.getElementById('cardInventoryDesc');
     const elCardInventoryCount = document.getElementById('cardInventoryCount');
     const elCardReturns = document.getElementById('cardReturnsBadge');
+    const elCardAnalyticsBadge = document.getElementById('cardAnalyticsBadge');
 
     if (elSales) elSales.textContent = window.EM_ADMIN.formatCurrency(totalRevenue);
-    if (elSalesSub) elSalesSub.textContent = 'Live gross revenue';
+    if (elSalesSub) elSalesSub.textContent = translate('p113_live_gross_revenue', 'Live gross revenue (excludes cancelled, returned and refunded orders)');
     if (elPending) elPending.textContent = String(activeOrders);
+    if (elPendingSub) {
+      elPendingSub.textContent = activeOrders > 0
+        ? `${activeOrders} ${translate('p113_orders_awaiting_dispatch', 'orders awaiting dispatch')}`
+        : translate('p113_no_orders_awaiting_dispatch', 'No orders awaiting dispatch');
+    }
     if (elLowStock) elLowStock.textContent = String(lowStockCount);
+    if (elLowStockSub) {
+      elLowStockSub.textContent = `${translate('p113_low_stock_threshold', 'Low-stock threshold')}: ${inventoryThreshold} · ${inventoryOutCount} ${translate('p113_out_of_stock_short', 'out of stock')}`;
+    }
     if (elClaims) elClaims.textContent = String(pendingClaims);
-    if (elCardOrders) elCardOrders.textContent = `${activeOrders} Active`;
-    if (elCardInventoryDesc) elCardInventoryDesc.textContent = `${productCount} active products, real-time stock levels, pricing, and new listings.`;
-    if (elCardInventoryCount) elCardInventoryCount.textContent = `${productCount} SKUs`;
-    if (elCardReturns) elCardReturns.textContent = `${pendingClaims} Pending`;
+    if (elClaimsSub) {
+      elClaimsSub.textContent = pendingClaims > 0
+        ? `${pendingClaims} ${translate('p113_open_return_claims', 'open return claims')}`
+        : translate('p113_no_open_return_claims', 'No open return claims');
+    }
+    if (elAccountHealth) elAccountHealth.textContent = accountHealthPct === null ? '—' : `${accountHealthPct}%`;
+    if (elAccountHealthSub) {
+      elAccountHealthSub.textContent = liveState.loaded
+        ? translate('p113_health_live_catalog', 'Live catalog health')
+        : translate('p113_local_fallback', 'Local fallback');
+    }
+    if (elCardOrders) elCardOrders.textContent = `${activeOrders} ${translate('p113_active', 'Active')}`;
+    if (elCardInventoryDesc) elCardInventoryDesc.textContent = `${productCount} ${translate('p113_active_products_desc', 'active products with live stock levels, pricing and listings.')}`;
+    if (elCardInventoryCount) elCardInventoryCount.textContent = `${productCount} ${translate('p113_skus', 'SKUs')}`;
+    if (elCardReturns) elCardReturns.textContent = pendingClaims > 0
+      ? `${pendingClaims} ${translate('p113_pending', 'Pending')}`
+      : translate('p113_clear', 'Clear');
+    if (elCardAnalyticsBadge) {
+      elCardAnalyticsBadge.textContent = liveState.loaded
+        ? translate('p113_server_synced', 'Server synced')
+        : translate('p113_local_fallback', 'Local fallback');
+    }
 
     if (liveState.loaded) {
       const insightsGross = document.getElementById('emInsightsGross');
@@ -704,23 +819,85 @@
     renderRecentOrders(orders);
   }
 
-  function fetchAdminJson(path) {
-    const token = readSessionToken();
-    const headers = { Accept: 'application/json' };
-    if (token) headers.Authorization = 'Bearer ' + token;
-    if (String(path).indexOf('/admin/after-sales') === 0) {
-      const mfaHeader = readAdminMfaSessionHeader();
-      if (mfaHeader) headers['X-Admin-2FA-Session'] = mfaHeader;
-    }
-    return window.fetch(apiBaseUrl() + path, {
+  function waitForRetry(ms) {
+    return new Promise((resolve) => {
+      const timer = (window && typeof window.setTimeout === 'function') ? window.setTimeout : setTimeout;
+      if (typeof timer === 'function') timer(resolve, ms);
+      else resolve();
+    });
+  }
+
+  function fetchAdminJson(path, options) {
+    const requestOptions = options && typeof options === 'object' ? options : {};
+    const url = apiBaseUrl() + path;
+    const makeRequest = () => window.fetch(url, {
       method: 'GET',
-      headers,
+      headers: buildAdminHeaders(),
       cache: 'no-store'
     }).then((response) => response.json().catch(() => ({})).then((payload) => ({
       ok: Boolean(response && response.ok),
       status: response ? response.status : 0,
       payload: payload && typeof payload === 'object' ? payload : {}
-    }))).catch(() => ({ ok: false, status: 0, payload: {} }));
+    }))).catch((error) => {
+      reportBoundaryError(error, 'fetchAdminJson');
+      return { ok: false, status: 0, payload: {} };
+    });
+    const retries = Number.isFinite(Number(requestOptions.retries)) ? Math.max(0, Number(requestOptions.retries)) : 1;
+    return makeRequest().then((result) => {
+      if (result && [502, 503, 504].includes(result.status) && retries > 0) {
+        return waitForRetry(450).then(makeRequest);
+      }
+      return result;
+    });
+  }
+
+  function applyReleaseHealth(release, healthStatus) {
+    if (release && typeof release === 'object') {
+      if (release.releaseTag) liveState.releaseTag = String(release.releaseTag);
+      else if (release.serviceVersion) liveState.releaseTag = 'v' + String(release.serviceVersion);
+    }
+    if (healthStatus) liveState.healthStatus = String(healthStatus);
+    const tagEl = document.getElementById('emDashboardReleaseTag');
+    const healthEl = document.getElementById('emDashboardHealthStatus');
+    if (tagEl) tagEl.textContent = liveState.releaseTag || translate('p113_unavailable_offline', 'Unavailable offline');
+    if (healthEl) {
+      healthEl.textContent = liveState.healthStatus === 'ok'
+        ? translate('p113_health_ok', 'Healthy')
+        : (liveState.healthStatus === 'degraded'
+          ? translate('p113_health_degraded', 'Degraded')
+          : translate('p113_unavailable_offline', 'Unavailable offline'));
+    }
+  }
+
+  async function syncReleaseHealth() {
+    if (window.EM_ADMIN && typeof window.fetch !== 'function') return null;
+    try {
+      let response = await window.fetch(apiBaseUrl() + '/health', {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store'
+      });
+      if ([502, 503, 504].includes(Number(response && response.status))) {
+        await waitForRetry(450);
+        response = await window.fetch(apiBaseUrl() + '/health', {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store'
+        });
+      }
+      let payload = {};
+      try { payload = await response.json(); } catch (error) { payload = {}; }
+      if (!response.ok || !payload || typeof payload !== 'object') {
+        applyReleaseHealth(null, 'unavailable');
+        return null;
+      }
+      applyReleaseHealth(payload.build || payload.release || null, String(payload.status || (payload.ok ? 'ok' : 'degraded')));
+      return payload;
+    } catch (error) {
+      reportBoundaryError(error, 'syncReleaseHealth');
+      applyReleaseHealth(null, 'unavailable');
+      return null;
+    }
   }
 
   async function syncLiveDashboard() {
@@ -753,6 +930,7 @@
 
     if (dashboardRes.ok) {
       const dashboard = dashboardRes.payload || {};
+      if (dashboard.release) applyReleaseHealth(dashboard.release, null);
       if (Number.isFinite(Number(dashboard.products)) && Number(dashboard.products) >= 0) {
         snapshot.productCount = Number(dashboard.products);
         hasData = true;
@@ -760,6 +938,12 @@
       if (Number.isFinite(Number(dashboard.totalRevenue))) {
         snapshot.totalRevenue = Number(dashboard.totalRevenue);
         hasData = true;
+      }
+      if (Number.isFinite(Number(dashboard.averageOrderValue))) {
+        snapshot.averageOrderValue = Number(dashboard.averageOrderValue);
+      }
+      if (Number.isFinite(Number(dashboard.revenueEligibleOrders))) {
+        snapshot.salesCount = Number(dashboard.revenueEligibleOrders);
       }
     }
     if (salesRes.ok && salesRes.payload) {
@@ -775,6 +959,9 @@
       } else if (Number.isFinite(Number(salesRes.payload.count))) {
         snapshot.salesCount = Number(salesRes.payload.count);
       }
+      if (Number.isFinite(Number(salesRes.payload.averageOrderValue))) {
+        snapshot.averageOrderValue = Number(salesRes.payload.averageOrderValue);
+      }
     }
 
     if (productsRes.ok && productsRes.payload && Array.isArray(productsRes.payload.products)) {
@@ -789,14 +976,10 @@
       const liveOrders = ordersRes.payload.orders;
       snapshot.orders = liveOrders;
       snapshot.activeOrders = liveOrders.filter((order) => {
-        const status = String(order && order.status || '').toLowerCase();
-        return !['delivered', 'cancelled', 'canceled', 'returned', 'refunded', 'closed'].includes(status);
+        const status = normalizeOrderToken(order && order.status);
+        return !['delivered', 'cancelled', 'canceled', 'returned', 'refunded', 'failed', 'closed'].includes(status);
       }).length;
-      const paidOrders = liveOrders.filter((order) => {
-        if (isRevenueExcludedOrder(order)) return false;
-        const payment = String(order && order.paymentStatus || '').toLowerCase();
-        return payment === 'paid' || payment === 'authorized';
-      });
+      const paidOrders = liveOrders.filter((order) => isRevenueEligibleOrder(order));
       snapshot.ordersSalesCount = paidOrders.length;
       snapshot.ordersRevenue = paidOrders.reduce((sum, order) => sum + (Number(order && order.total) || 0), 0);
       hasData = true;
@@ -826,13 +1009,17 @@
       snapshot.totalRevenue = snapshot.ordersRevenue;
       snapshot.salesCount = snapshot.ordersSalesCount;
     }
-    if (snapshot.totalRevenue !== null) {
+    if (snapshot.totalRevenue !== null && snapshot.averageOrderValue === null) {
       const count = Number(snapshot.salesCount) || 0;
       snapshot.averageOrderValue = count > 0 ? snapshot.totalRevenue / count : 0;
     }
 
-    if (!hasData) return null;
+    if (!hasData) {
+      liveState.source = 'local';
+      return null;
+    }
     liveState.loaded = true;
+    liveState.source = 'server';
     liveState.productCount = snapshot.productCount !== null ? snapshot.productCount : liveState.productCount;
     liveState.totalRevenue = snapshot.totalRevenue !== null ? snapshot.totalRevenue : liveState.totalRevenue;
     liveState.netRevenue = snapshot.totalRevenue !== null ? snapshot.totalRevenue : liveState.netRevenue;
@@ -864,7 +1051,8 @@
     if (refreshBtn) {
       refreshBtn.onclick = () => {
         renderDashboard();
-        loadAlerts();
+        loadAlerts().then(() => renderDashboard());
+        syncReleaseHealth();
         Promise.resolve(syncLiveDashboard()).then(() => {
           window.EM_ADMIN.showToast('Dashboard data updated successfully.', 'success');
         });
@@ -873,7 +1061,7 @@
 
     const alertRefresh = document.getElementById('emAlertRefresh');
     if (alertRefresh) {
-      alertRefresh.onclick = () => { loadAlerts(); };
+      alertRefresh.onclick = () => { loadAlerts().then(() => renderDashboard()); };
     }
 
     const chips = document.querySelectorAll('[data-alert-filter]');
@@ -882,7 +1070,9 @@
     });
 
     renderAlertCenter(computeLocalAlerts(window.EM_ADMIN.getCatalog()));
-    loadAlerts();
+    renderDashboard();
+    loadAlerts().then(() => renderDashboard());
+    syncReleaseHealth();
     syncLiveDashboard();
   }
 
@@ -893,7 +1083,12 @@
     normalizePayload: normalizeAlertsPayload,
     render: renderAlertCenter,
     setFilter: setActiveFilter,
-    getState: () => inventoryState
+    getState: () => inventoryState,
+    getLiveState: () => liveState,
+    isRevenueExcludedOrder,
+    isRevenueEligibleOrder,
+    buildAdminHeaders,
+    refreshReleaseHealth: syncReleaseHealth
   };
 
   if (document.readyState === 'loading') {

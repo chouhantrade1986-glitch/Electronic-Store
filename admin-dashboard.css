@@ -3849,3 +3849,24 @@ tbody td {
   padding: 3px 8px;
   font-size: 0.72rem;
 }
+/* Phase 113: release, health and observability strip */
+.em-release-health-card {
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 8px;
+  background: #fff;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.em-release-health-card span {
+  font-size: 0.76rem;
+  color: var(--subtle, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.em-release-health-card strong {
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}

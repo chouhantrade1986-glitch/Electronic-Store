@@ -115,6 +115,7 @@ const {
   listSqliteOrders,
   writeSqliteOrderPaymentCollections
 } = require("../lib/sqliteOrdersPayments");
+const { buildBuildMetadata } = require("../lib/runtimeHealth");
 
 const piiEncryption = require("../middleware/piiEncryption");
 const router = express.Router();
@@ -124,6 +125,42 @@ router.use(requireAuth, requireAdmin);
 const MAX_MEDIA_UPLOAD_ITEMS = 15;
 const MAX_IMAGE_UPLOAD_BYTES = 15 * 1024 * 1024;
 const MAX_VIDEO_UPLOAD_BYTES = 50 * 1024 * 1024;
+/**
+ * Phase 113 - single source of truth for revenue eligibility. Cancelled,
+ * canceled, returned, refunded and failed orders never count as revenue even
+ * when a payment was previously authorised. Dashboard, sales and analytics
+ * read this helper so client/server totals cannot drift.
+ */
+const REVENUE_EXCLUDED_ORDER_STATUSES = ["cancelled", "canceled", "returned", "refunded", "failed"];
+
+function normalizeOrderToken(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function isRevenueExcludedOrder(order) {
+  if (!order || typeof order !== "object") return true;
+  const status = normalizeOrderToken(order.status || order.orderStatus);
+  if (REVENUE_EXCLUDED_ORDER_STATUSES.includes(status)) return true;
+  if (order.refunded === true) return true;
+  const paymentStatus = normalizeOrderToken(order.paymentStatus);
+  if (paymentStatus === "refunded" || paymentStatus === "cancelled" || paymentStatus === "canceled" || paymentStatus === "failed") {
+    return true;
+  }
+  const refundStatus = normalizeOrderToken(order.refundStatus);
+  if (refundStatus === "refunded" || refundStatus === "partial_refund") return true;
+  return false;
+}
+
+function isRevenueEligibleOrder(order) {
+  if (!order || typeof order !== "object") return false;
+  if (isRevenueExcludedOrder(order)) return false;
+  const paymentStatus = normalizeOrderToken(order.paymentStatus);
+  return paymentStatus === "paid" || paymentStatus === "authorized";
+}
+
+function buildReleaseMetadata() {
+  return buildBuildMetadata(process.env);
+}
 
 function createHttpError(status, message) {
   const error = new Error(message);
@@ -737,17 +774,29 @@ router.get("/dashboard", (req, res) => {
   const db = readDb();
   ensureBackInStockCollections(db);
   const orderSource = isSqliteOrderPaymentQueriesEnabled() ? listSqliteOrders({}) : db.orders;
-  const totalRevenue = orderSource
-    .filter((order) => order.paymentStatus === "paid" || order.paymentStatus === "authorized")
-    .reduce((sum, order) => sum + Number(order.total || 0), 0);
+  const eligibleRevenueOrders = orderSource.filter((order) => isRevenueEligibleOrder(order));
+  const excludedRevenueOrders = orderSource.filter((order) => {
+    const paymentStatus = normalizeOrderToken(order && order.paymentStatus);
+    const paidLike = paymentStatus === "paid" || paymentStatus === "authorized";
+    return paidLike && !isRevenueEligibleOrder(order);
+  });
+  const totalRevenue = eligibleRevenueOrders.reduce((sum, order) => sum + Number(order.total || 0), 0);
+  const averageOrderValue = eligibleRevenueOrders.length > 0 ? totalRevenue / eligibleRevenueOrders.length : 0;
 
   const summary = {
+    ok: true,
+    generatedAt: new Date().toISOString(),
     users: db.users.length,
     products: db.products.length,
     orders: orderSource.length,
     payments: db.payments.length,
     totalRevenue,
-    openBackInStockRequests: db.backInStockRequests.filter((item) => String(item.status || "open") === "open").length
+    revenueEligibleOrders: eligibleRevenueOrders.length,
+    excludedRevenueOrders: excludedRevenueOrders.length,
+    averageOrderValue,
+    revenueExcludedStatuses: REVENUE_EXCLUDED_ORDER_STATUSES.slice(),
+    openBackInStockRequests: db.backInStockRequests.filter((item) => String(item.status || "open") === "open").length,
+    release: buildReleaseMetadata()
   };
 
   return res.json(summary);
@@ -804,9 +853,13 @@ router.get("/audit-trail", (req, res) => {
     search: req.query.search
   });
   return res.json({
+    ok: true,
+    generatedAt: new Date().toISOString(),
+    source: "server",
     count: payload.filteredCount,
     totalCount: payload.totalCount,
     summary: summarizeAdminAuditTrail(ensureAdminAuditTrailCollection(db)),
+    release: buildReleaseMetadata(),
     entries: payload.entries
   });
 });
@@ -1209,8 +1262,12 @@ router.get("/sales", (req, res) => {
   const db = readDb();
   const usersById = new Map(db.users.map((user) => [user.id, user]));
   const orderSource = isSqliteOrderPaymentQueriesEnabled() ? listSqliteOrders({}) : db.orders;
-  const salesOrders = orderSource
-    .filter((order) => order.paymentStatus === "paid" || order.paymentStatus === "authorized")
+  const paidLikeOrders = orderSource.filter((order) => {
+    const paymentStatus = normalizeOrderToken(order && order.paymentStatus);
+    return paymentStatus === "paid" || paymentStatus === "authorized";
+  });
+  const salesOrders = paidLikeOrders
+    .filter((order) => isRevenueEligibleOrder(order))
     .map((order) => {
       const customer = usersById.get(order.userId) || {};
       return {
@@ -1235,8 +1292,13 @@ router.get("/sales", (req, res) => {
 
   const totalRevenue = salesOrders.reduce((sum, sale) => sum + asNumber(sale.total), 0);
   return res.json({
+    ok: true,
+    generatedAt: new Date().toISOString(),
     count: salesOrders.length,
     totalRevenue,
+    averageOrderValue: salesOrders.length > 0 ? totalRevenue / salesOrders.length : 0,
+    excludedRevenueOrders: Math.max(0, paidLikeOrders.length - salesOrders.length),
+    revenueExcludedStatuses: REVENUE_EXCLUDED_ORDER_STATUSES.slice(),
     sales: salesOrders
   });
 });
@@ -1494,7 +1556,7 @@ router.get("/analytics", (req, res) => {
   ensureBackInStockCollections(db);
   const productSource = isSqliteProductQueriesEnabled() ? listSqliteProducts({ status: "all" }) : db.products;
   const orderSource = isSqliteOrderPaymentQueriesEnabled() ? listSqliteOrders({}) : db.orders;
-  const paidOrders = orderSource.filter((order) => order.paymentStatus === "paid" || order.paymentStatus === "authorized");
+  const paidOrders = orderSource.filter((order) => isRevenueEligibleOrder(order));
   const totalRevenue = paidOrders.reduce((sum, order) => sum + asNumber(order.total), 0);
   const totalOrders = orderSource.length;
   const deliveredOrders = orderSource.filter((order) => order.status === "delivered").length;

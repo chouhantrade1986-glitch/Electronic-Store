@@ -42,7 +42,7 @@
     <div class="amz-page-header">
       <div>
         <h1 data-i18n="dept_audit">Staff Security & Audit Trail</h1>
-        <p>Immutable operational activity logs tracking order fulfillment, inventory changes, and refund issuance.</p>
+        <p>Server-backed operational activity logs tracking order fulfillment, inventory changes and refund issuance, with safe local fallback.</p>
       </div>
       <div class="amz-header-actions">
         <button type="button" class="amz-btn-secondary" id="refreshAuditBtn">
@@ -51,6 +51,40 @@
         </button>
       </div>
     </div>
+
+    <!-- Phase 113: Release, Health & Observability panel -->
+    <section class="amz-seller-table-wrap" id="emReleaseHealthPanel" data-em-release-health="phase113" aria-labelledby="emReleaseHealthHeading" style="padding: 18px 20px; margin-bottom: 22px;">
+      <div style="margin-bottom: 14px;">
+        <h2 id="emReleaseHealthHeading" style="margin: 0 0 4px; font-size: 1.15rem; font-weight: 700;" data-i18n="p113_release_health_title">Release &amp; Observability</h2>
+        <p style="margin: 0; font-size: 0.85rem; color: var(--subtle);" data-i18n="p113_release_health_subtitle">Live backend health, release tag, version and sanitized error-boundary telemetry.</p>
+      </div>
+      <div class="em-release-health-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;">
+        <article class="em-release-health-card" data-release-field="tag">
+          <span data-i18n="p113_release_tag">Release tag</span>
+          <strong id="emReleaseTag">…</strong>
+        </article>
+        <article class="em-release-health-card" data-release-field="version">
+          <span data-i18n="p113_service_version">Service version</span>
+          <strong id="emReleaseVersion">…</strong>
+        </article>
+        <article class="em-release-health-card" data-release-field="commit">
+          <span data-i18n="p113_commit_sha">Commit SHA</span>
+          <strong id="emReleaseCommit">…</strong>
+        </article>
+        <article class="em-release-health-card" data-release-field="health">
+          <span data-i18n="p113_health_status">Health status</span>
+          <strong id="emHealthStatus">…</strong>
+        </article>
+        <article class="em-release-health-card" data-release-field="checked">
+          <span data-i18n="p113_last_checked">Last checked</span>
+          <strong id="emHealthUpdatedAt">…</strong>
+        </article>
+        <article class="em-release-health-card" data-release-field="telemetry">
+          <span data-i18n="p113_error_telemetry">Error telemetry</span>
+          <strong id="emErrorTelemetryStatus">…</strong>
+        </article>
+      </div>
+    </section>
 
     <!-- Audit KPIs -->
     <section class="amz-kpi-grid" aria-label="Audit Metrics">
@@ -94,10 +128,11 @@
           </select>
         </div>
 
-        <div style="font-size: 0.85rem; color: var(--subtle);" id="auditCountMeta">
-          Showing 0 log entries
+        <div style="font-size: 0.85rem; color: var(--subtle);" id="auditCountMeta" data-i18n="p113_loading_live_data">
+          Loading audit trail…
         </div>
       </div>
+      <p id="emAuditSourceStatus" style="margin: 0 0 12px; font-size: 0.82rem; color: var(--subtle);" data-i18n="p113_loading_live_data">Loading audit trail…</p>
 
       <table class="amz-seller-table">
         <thead>
@@ -117,11 +152,12 @@
     </section>
   </main>
 
-  <script src="translations.js?v=20260412a"></script>
+  <script src="translations.js?v=20261227a"></script>
   <script src="/api/config.js"></script>
   <script src="admin-shared.js?v=20261223b"></script>
   <script src="inr-format.js?v=20261225a"></script>
-  <script src="admin-audit.js?v=20260412a"></script>
+  <script src="error-boundary.js?v=20261227a"></script>
+  <script src="admin-audit.js?v=20261227a"></script>
   <script src="pwa.js?v=20261218a" defer></script>
   <script src="bundle-split.js?v=20261226a" defer></script>
   <script src="web-vitals.js?v=20261226a" defer></script>

@@ -1,6 +1,7 @@
 const { randomUUID } = require("crypto");
 const { logError, logInfo, logWarn, sanitizeLogValue } = require("../lib/logger");
 const { recordHttpRequest } = require("../lib/monitoring");
+const { recordServerError } = require("../lib/errorBoundaryStore");
 
 function normalizeRequestId(value) {
   const raw = String(value || "").trim();
@@ -72,6 +73,14 @@ function errorHandler(error, req, res, next) {
   };
 
   logError(payload.event, payload, { requestId: payload.requestId });
+  // Phase 113: feed the bounded error-boundary store with a redacted event.
+  try {
+    recordServerError(error, {
+      route: payload.path,
+      code: payload.errorCode,
+      action: payload.method
+    });
+  } catch (recordError) {}
   return res.status(500).json({
     message: "Internal server error",
     requestId: String(req && req.requestId ? req.requestId : "")

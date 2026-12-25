@@ -30,8 +30,12 @@ function resolvePackageVersion() {
  * artefact is actually serving traffic?" straight from a probe.
  */
 function buildBuildMetadata(env = process.env) {
+  const serviceVersion = resolvePackageVersion();
+  const releaseTag = String(env.RELEASE_TAG || env.APP_RELEASE_TAG || "").trim()
+    || (serviceVersion && serviceVersion !== "unknown" ? `v${serviceVersion}` : "unknown");
   return {
-    serviceVersion: resolvePackageVersion(),
+    serviceVersion,
+    releaseTag,
     commitSha: String(env.GIT_COMMIT_SHA || env.GITHUB_SHA || env.SOURCE_COMMIT_SHA || "").trim() || "unknown",
     buildTimestamp: String(env.BUILD_TIMESTAMP || env.BUILD_TIME || "").trim() || "unknown",
     nodeVersion: process.version,

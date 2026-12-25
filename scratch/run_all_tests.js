@@ -154,6 +154,9 @@ if (!files.includes('test-amazon-phase111.js')) {
 if (!files.includes('test-amazon-phase112.js')) {
   throw new Error('Phase 112 Core Web Vitals, bundle splitting, safe offline PWA caching and final enterprise grand audit contract must be registered in the frontend regression run.');
 }
+if (!files.includes('test-amazon-phase113.js')) {
+  throw new Error('Phase 113 production truth and observability contract must be registered in the frontend regression run.');
+}
 
 console.log(`Running ${files.length} test suites...`);
 let passed = 0;

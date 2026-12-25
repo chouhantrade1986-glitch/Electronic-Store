@@ -167,32 +167,38 @@
       <article class="amz-kpi-card highlight">
         <div class="kpi-title" data-i18n="kpi_todays_sales">Today's Sales</div>
         <div class="kpi-value" id="kpiTodaysSales">₹0</div>
-        <div class="kpi-subtext" id="kpiSalesGrowth">+14% vs yesterday</div>
+        <div class="kpi-subtext" id="kpiSalesGrowth" data-i18n="p113_loading_live_data">Loading live revenue…</div>
       </article>
 
       <article class="amz-kpi-card urgent">
         <div class="kpi-title" data-i18n="kpi_pending_orders">Orders to Dispatch</div>
         <div class="kpi-value" id="kpiPendingOrders">0</div>
-        <div class="kpi-subtext">Awaiting Easy Ship pickup</div>
+        <div class="kpi-subtext" id="kpiPendingOrdersSubtext" data-i18n="p113_loading_live_data">Loading dispatch queue…</div>
       </article>
 
       <article class="amz-kpi-card">
         <div class="kpi-title" data-i18n="kpi_low_stock">Low Stock Items</div>
         <div class="kpi-value" id="kpiLowStock">0</div>
-        <div class="kpi-subtext">Units below threshold (&lt; 5)</div>
+        <div class="kpi-subtext" id="kpiLowStockSubtext" data-i18n="p113_loading_live_data">Loading low-stock threshold…</div>
       </article>
 
       <article class="amz-kpi-card">
         <div class="kpi-title" data-i18n="kpi_open_claims">Pending Return Claims</div>
         <div class="kpi-value" id="kpiPendingClaims">0</div>
-        <div class="kpi-subtext">Requires staff inspection</div>
+        <div class="kpi-subtext" id="kpiPendingClaimsSubtext" data-i18n="p113_loading_live_data">Loading return claims…</div>
       </article>
 
       <article class="amz-kpi-card success">
         <div class="kpi-title" data-i18n="kpi_account_health">Account Health</div>
-        <div class="kpi-value" id="kpiAccountHealth">100%</div>
-        <div class="kpi-subtext">Good Standing | Top Rated</div>
+        <div class="kpi-value" id="kpiAccountHealth">—</div>
+        <div class="kpi-subtext" id="kpiAccountHealthSubtext" data-i18n="p113_loading_live_data">Loading catalog health…</div>
       </article>
+    </section>
+
+    <!-- Phase 113: Release & Health quick status -->
+    <section class="em-release-health-strip" id="emDashboardReleaseStrip" data-em-release-health="phase113" aria-label="Release and health status" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:18px; font-size:0.82rem; color:var(--subtle);">
+      <span><strong data-i18n="p113_health_status">Health</strong>: <span id="emDashboardHealthStatus">…</span></span>
+      <span><strong data-i18n="p113_release_tag">Release</strong>: <span id="emDashboardReleaseTag">…</span></span>
     </section>
 
     <!-- Priority Action Queue -->
@@ -202,7 +208,7 @@
           <span>⚡</span>
           <span>Priority Action Queue</span>
         </h2>
-        <span class="dept-badge" id="queueCountBadge">3 tasks requiring action</span>
+        <span class="dept-badge" id="queueCountBadge" data-i18n="p113_loading_live_data">Loading tasks…</span>
       </div>
       <div class="amz-action-list" id="dashboardActionList">
         <!-- Injected via JavaScript -->
@@ -223,12 +229,12 @@
             <div class="dept-card-icon">📦</div>
             <div>
               <h3 class="dept-card-title" data-i18n="dept_orders">Orders & Fulfillment</h3>
-              <p class="dept-card-desc">Easy Ship fulfillment, status updates, shipping labels, and invoices.</p>
+              <p class="dept-card-desc">Order dispatch, fulfilment updates, shipping labels, and invoices.</p>
             </div>
           </div>
           <div class="dept-card-bottom">
             <span>Manage Orders</span>
-            <span class="dept-badge" id="cardOrdersBadge">2 Unshipped</span>
+            <span class="dept-badge" id="cardOrdersBadge">—</span>
           </div>
         </a>
 
@@ -238,12 +244,12 @@
             <div class="dept-card-icon">🏷️</div>
             <div>
               <h3 class="dept-card-title" data-i18n="dept_inventory">Inventory & Catalog</h3>
-              <p class="dept-card-desc">751 active products, real-time stock levels, pricing, and new listings.</p>
+              <p class="dept-card-desc" id="cardInventoryDesc">Live catalog stock levels, pricing, and listings.</p>
             </div>
           </div>
           <div class="dept-card-bottom">
             <span>Manage Catalog</span>
-            <span class="dept-badge">751 SKUs</span>
+            <span class="dept-badge" id="cardInventoryCount">—</span>
           </div>
         </a>
 
@@ -253,12 +259,12 @@
             <div class="dept-card-icon">📊</div>
             <div>
               <h3 class="dept-card-title" data-i18n="dept_analytics">Sales & Analytics</h3>
-              <p class="dept-card-desc">7-day revenue trend, AOV, top-selling products, and payment mix.</p>
+              <p class="dept-card-desc">Revenue trend, AOV, top-selling products, and payment mix.</p>
             </div>
           </div>
           <div class="dept-card-bottom">
             <span>View Reports</span>
-            <span style="color: #067d62; font-weight: 700;">+14% Growth</span>
+            <span id="cardAnalyticsBadge" style="color: #067d62; font-weight: 700;" data-i18n="p113_loading_live_data">Loading live data…</span>
           </div>
         </a>
 
@@ -273,7 +279,7 @@
           </div>
           <div class="dept-card-bottom">
             <span>Review Claims</span>
-            <span class="dept-badge">1 Pending</span>
+            <span class="dept-badge" id="cardReturnsBadge">—</span>
           </div>
         </a>
 
@@ -288,7 +294,7 @@
           </div>
           <div class="dept-card-bottom">
             <span>Manage Users</span>
-            <span class="dept-badge">Active</span>
+            <span class="dept-badge">Directory</span>
           </div>
         </a>
 
@@ -303,7 +309,7 @@
           </div>
           <div class="dept-card-bottom">
             <span>View Logs</span>
-            <span class="dept-badge">Audited</span>
+            <span class="dept-badge">Tracked</span>
           </div>
         </a>
 
@@ -333,7 +339,7 @@
           </div>
           <div class="dept-card-bottom">
             <span>Open Website ↗</span>
-            <span class="dept-badge">Live</span>
+            <span class="dept-badge">Storefront</span>
           </div>
         </a>
       </div>
@@ -372,13 +378,14 @@
     </section>
   </main>
 
-  <script src="translations.js?v=20260412a"></script>
+  <script src="translations.js?v=20261227a"></script>
   <script src="products-data.js?v=20260412a"></script>
   <script src="/api/config.js"></script>
   <script src="admin-shared.js?v=20261223b"></script>
   <script src="inr-format.js?v=20261225a"></script>
+  <script src="error-boundary.js?v=20261227a"></script>
   <script src="admin-insights.js?v=20261223b"></script>
-  <script src="admin-dashboard.js?v=20261223b"></script>
+  <script src="admin-dashboard.js?v=20261227a"></script>
   <script src="pwa.js?v=20261218a" defer></script>
   <script src="bundle-split.js?v=20261226a" defer></script>
   <script src="web-vitals.js?v=20261226a" defer></script>
