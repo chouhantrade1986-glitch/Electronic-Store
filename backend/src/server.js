@@ -62,6 +62,8 @@ const supportRoutes = require("./routes/supportRoutes");
 const adminSupportRoutes = require("./routes/adminSupportRoutes");
 const alertRoutes = require("./routes/alertRoutes");
 const adminAlertRoutes = require("./routes/adminAlertRoutes");
+const perfRoutes = require("./routes/perfRoutes");
+const adminPerfRoutes = require("./routes/adminPerfRoutes");
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || "0.0.0.0";
@@ -144,6 +146,8 @@ function createApp(options = {}) {
   app.use("/api/after-sales", afterSalesRoutes);
   app.use("/api/support", supportRoutes);
   app.use("/api/alerts", alertRoutes);
+  // Phase 112: anonymous Web Vitals RUM beacon (in-memory only, no-store).
+  app.use("/api/perf", perfRoutes);
   app.use("/api/coupons", couponRoutes);
   app.use("/api/banners", bannerRoutes);
   app.use("/api/invoices", invoiceRoutes);
@@ -164,6 +168,7 @@ function createApp(options = {}) {
   app.use("/api/admin/cms", adminCmsRoutes);
   app.use("/api/admin/support", adminSupportRoutes);
   app.use("/api/admin/alerts", adminAlertRoutes);
+  app.use("/api/admin/perf", adminPerfRoutes);
   app.use("/api", logisticsRoutes);
   app.use("/api/admin", dispatchRoutes);
   app.use("/api/admin", adminRoutes);

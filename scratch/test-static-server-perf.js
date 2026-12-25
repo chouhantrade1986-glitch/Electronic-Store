@@ -1,4 +1,5 @@
 const assert = require("assert");
+const fs = require("fs");
 const http = require("http");
 const zlib = require("zlib");
 const path = require("path");
@@ -68,11 +69,11 @@ function request(port, reqPath, headers = {}) {
     const gz = await request(PORT, "/translations.js", { "accept-encoding": "gzip" });
     assert.strictEqual(gz.status, 200, "translations.js must return 200");
     assert.strictEqual(gz.headers["content-encoding"], "gzip", "response must be gzip-encoded when client accepts gzip");
-    const rawSize = 1880 * 1024; // ~1.88 MB monolith
+    const rawSize = fs.statSync(path.join(ROOT, "translations.js")).size;
     assert.ok(gz.body.length < rawSize * 0.5, `compressed body should be well under half the raw size, got ${gz.body.length}`);
     const decoded = zlib.gunzipSync(gz.body).toString("utf8");
     assert.ok(decoded.includes("EM_TRANSLATIONS"), "decompressed payload must be the real translations.js source");
-    console.log(`  ✓ gzip OK: ${(gz.body.length / 1024).toFixed(0)} KB transferred (from ~1.88 MB)`);
+    console.log(`  ✓ gzip OK: ${(gz.body.length / 1024).toFixed(0)} KB transferred (from ~${(rawSize / 1024 / 1024).toFixed(2)} MB)`);
 
     // 2. brotli compression preferred when offered
     console.log("\n2. Testing brotli compression...");

@@ -34,7 +34,8 @@ const NO_STORE_PREFIXES = [
   "/api/gift-cards",
   "/api/health",
   "/api/metrics",
-  "/api/config.js"
+  "/api/config.js",
+  "/api/perf"
 ];
 
 const PUBLIC_CATALOG_PREFIX = "/api/products";
