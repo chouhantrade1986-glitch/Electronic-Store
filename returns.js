@@ -33,6 +33,9 @@
   });
 
   function money(val) {
+    if (typeof window !== 'undefined' && window.EMCurrency && typeof window.EMCurrency.format === 'function') {
+      return window.EMCurrency.format(Number(val) || 0, { maximumFractionDigits: 2 });
+    }
     return inrFormatter.format(Number(val) || 0);
   }
 

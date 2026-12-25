@@ -227,6 +227,20 @@
       </div>
     </section>
 
+    <!-- Phase 111: Server-backed Customer Support Helpdesk & SLA Timeline -->
+    <section class="help-section" id="helpdeskSection" aria-label="My Support Tickets">
+      <div class="faq-header-wrap">
+        <h2 class="help-section-title" style="margin: 0;">
+          <span>🎫</span>
+          <span data-i18n="p111_helpdesk_title">My Support Tickets &amp; SLA Timeline</span>
+        </h2>
+        <button type="button" id="refreshSupportTicketsBtn" class="btn-order-action" data-i18n="p111_helpdesk_refresh">Refresh Tickets</button>
+      </div>
+      <p id="helpdeskAuthNote" class="help-hero-subtitle" style="text-align: left; margin: 8px 0 14px;" data-i18n="p111_helpdesk_signin_note">Sign in to open a support ticket and track SLA timelines.</p>
+      <div id="supportTicketSummary" class="help-search-chips" hidden></div>
+      <div id="supportTicketsList" class="faq-list" role="region" aria-live="polite"></div>
+    </section>
+
     <!-- FAQ Library / Search Results Section -->
     <section class="help-faq-container" id="helpFaqSection" aria-label="Frequently Asked Questions">
       <div class="faq-header-wrap">
@@ -380,6 +394,15 @@
             </select>
           </div>
           <div class="form-group">
+            <label for="ticketPrioritySelect" class="form-label" data-i18n="p111_ticket_label_priority">Priority</label>
+            <select id="ticketPrioritySelect" class="form-control">
+              <option value="low" data-i18n="p111_priority_low">Low</option>
+              <option value="normal" selected data-i18n="p111_priority_normal">Normal</option>
+              <option value="high" data-i18n="p111_priority_high">High</option>
+              <option value="urgent" data-i18n="p111_priority_urgent">Urgent</option>
+            </select>
+          </div>
+          <div class="form-group">
             <label for="ticketSubjectInput" class="form-label" data-i18n="ticket_label_subject">Subject</label>
             <input type="text" id="ticketSubjectInput" class="form-control" placeholder="Brief summary of issue" required />
           </div>
@@ -448,6 +471,7 @@
   <script src="menu-manager.js"></script>
   <script src="auth-state.js"></script>
   <script src="shared-search.js?v=20261218a"></script>
+  <script src="inr-format.js?v=20261225a"></script>
   <script src="help.js?v=20260414a"></script>
   <script src="footer.js"></script>
   <script src="pwa.js?v=20261218a" defer></script>

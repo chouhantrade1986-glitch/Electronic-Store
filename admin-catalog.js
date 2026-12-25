@@ -296,6 +296,9 @@
   function formatCurrency(amount, fractionDigits) {
     const num = asNumber(amount);
     const digits = fractionDigits === undefined ? 0 : fractionDigits;
+    if (typeof window !== 'undefined' && window.EMCurrency && typeof window.EMCurrency.format === 'function') {
+      return window.EMCurrency.format(num, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    }
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',

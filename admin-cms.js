@@ -135,6 +135,17 @@
     }
   }
 
+  function formatCurrency(value) {
+    if (global.EMCurrency && typeof global.EMCurrency.format === 'function') {
+      return global.EMCurrency.format(Number(value) || 0, { maximumFractionDigits: 0 });
+    }
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0
+    }).format(Number(value) || 0);
+  }
+
   function apiBaseUrl() {
     var configured = String(
       (global.__ELECTROMART_CONFIG__ && global.__ELECTROMART_CONFIG__.apiBaseUrl) || '/api'
@@ -1543,6 +1554,7 @@
     normalizeContent: normalizeContent,
     normalizeTranslations: normalizeTranslations,
     apiRequest: apiRequest,
+    formatCurrency: formatCurrency,
     LIMITS: LIMITS,
     LANGUAGES: LANGUAGES
   };

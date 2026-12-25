@@ -626,6 +626,18 @@
           </form>
           <p id="backInStockMessage" class="back-in-stock-message"></p>
         </section>
+
+        <!-- Phase 111: Server-backed Price-Drop Alert Subscription -->
+        <section id="priceDropAlertPanel" class="back-in-stock-panel" aria-label="Price Drop Alert">
+          <h3 data-i18n="p111_price_alert_title">Price-Drop Alert</h3>
+          <p data-i18n="p111_price_alert_desc">Set a target price and get notified when this product drops in price.</p>
+          <form id="priceDropAlertForm" class="back-in-stock-form">
+            <input id="priceDropTargetInput" type="number" min="1" step="1" placeholder="Target price (₹)" aria-label="Target price in rupees" />
+            <button id="priceDropSubscribeBtn" type="submit" data-i18n="p111_price_alert_subscribe">Notify Me on Price Drop</button>
+          </form>
+          <p id="priceDropMessage" class="back-in-stock-message"></p>
+          <a href="wishlist.html#priceAlertsSection" data-i18n="p111_manage_alerts_link">Manage alerts &amp; notification history</a>
+        </section>
       </aside>
       <section id="frequentlyBoughtContainer" class="detail-card frequently-bought-card" hidden></section>
       </div>
@@ -1066,6 +1078,7 @@
   <script src="menu-manager.js?v=20260313b"></script>
   <script src="auth-state.js?v=20260313b"></script>
   <script src="shared-search.js?v=20261218a"></script>
+  <script src="inr-format.js?v=20261225a"></script>
   <script src="reviews.js"></script>
   <script src="android-compat.js?v=20260410a"></script>
   <script src="bundle-engine.js" defer></script>

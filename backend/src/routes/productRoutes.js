@@ -21,6 +21,10 @@ const {
   dispatchBackInStockNotifications,
   unsubscribeBackInStockRequestByToken
 } = require("../lib/backInStock");
+const {
+  ensureAlertCollections,
+  dispatchPriceDropAlerts
+} = require("../lib/alertSubscriptionEngine");
 const catalogCache = require("../lib/catalogCache");
 const { findDefaultCatalogProduct, hydrateProductsIfEmpty } = require("../lib/defaultCatalog");
 
@@ -783,6 +787,7 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res) => {
   }
 
   const previousStock = Number(existing.stock || 0);
+  const previousPrice = Number(existing.price || 0);
   const updated = normalizeProductPayload(req.body || {}, existing);
   if (!updated.name || !updated.brand || !updated.category || !Number.isFinite(updated.price) || updated.price <= 0) {
     return res.status(400).json({ message: "Invalid product payload" });
@@ -800,6 +805,7 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res) => {
   } else {
     const db = readDb();
     ensureBackInStockCollections(db);
+    ensureAlertCollections(db);
     const index = db.products.findIndex((item) => item.id === req.params.id);
     db.products[index] = updated;
     let backInStock = { matched: 0, sent: 0, queued: 0, failed: 0 };
@@ -811,6 +817,14 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res) => {
         });
       } catch (error) {
         backInStock = { matched: 0, sent: 0, queued: 0, failed: 1, error: String(error && error.message ? error.message : "Notification dispatch failed.") };
+      }
+    }
+    let priceAlerts = { matched: 0, sent: 0, queued: 0, failed: 0 };
+    if (Number(updated.price || 0) > 0 && previousPrice > 0 && Number(updated.price) < previousPrice) {
+      try {
+        priceAlerts = dispatchPriceDropAlerts(db, updated, { previousPrice });
+      } catch (error) {
+        priceAlerts = { matched: 0, sent: 0, queued: 0, failed: 1, error: String(error && error.message ? error.message : "Price alert dispatch failed.") };
       }
     }
     recordAdminAudit(db, req, {
@@ -825,20 +839,25 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res) => {
         category: updated.category,
         previousStock,
         stock: updated.stock,
+        previousPrice,
+        price: updated.price,
         previousStatus: existing.status || "",
         status: updated.status,
-        backInStock
+        backInStock,
+        priceAlerts
       }
     });
     writeDb(db);
     return res.json({
       ...updated,
-      backInStock
+      backInStock,
+      priceAlerts
     });
   }
 
   const db = readDb();
   ensureBackInStockCollections(db);
+  ensureAlertCollections(db);
   let backInStock = { matched: 0, sent: 0, queued: 0, failed: 0 };
   if (previousStock <= 0 && Number(updated.stock || 0) > 0) {
     try {
@@ -848,6 +867,14 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res) => {
       });
     } catch (error) {
       backInStock = { matched: 0, sent: 0, queued: 0, failed: 1, error: String(error && error.message ? error.message : "Notification dispatch failed.") };
+    }
+  }
+  let priceAlerts = { matched: 0, sent: 0, queued: 0, failed: 0 };
+  if (Number(updated.price || 0) > 0 && previousPrice > 0 && Number(updated.price) < previousPrice) {
+    try {
+      priceAlerts = dispatchPriceDropAlerts(db, updated, { previousPrice });
+    } catch (error) {
+      priceAlerts = { matched: 0, sent: 0, queued: 0, failed: 1, error: String(error && error.message ? error.message : "Price alert dispatch failed.") };
     }
   }
   recordAdminAudit(db, req, {
@@ -862,15 +889,19 @@ router.put("/:id", requireAuth, requireAdmin, async (req, res) => {
       category: updated.category,
       previousStock,
       stock: updated.stock,
+      previousPrice,
+      price: updated.price,
       previousStatus: existing.status || "",
       status: updated.status,
-      backInStock
+      backInStock,
+      priceAlerts
     }
   });
   writeDb(db);
   return res.json({
     ...updated,
-    backInStock
+    backInStock,
+    priceAlerts
   });
 });
 

@@ -100,6 +100,9 @@
 
   function formatCurrency(value) {
     const amount = Number(value) || 0;
+    if (typeof window !== "undefined" && window.EMCurrency && typeof window.EMCurrency.format === "function") {
+      return window.EMCurrency.format(amount, { maximumFractionDigits: 0 });
+    }
     try {
       return new Intl.NumberFormat("en-IN", {
         style: "currency",

@@ -555,6 +555,9 @@ function formatPaymentMethod(method) {
 }
 
 function money(value) {
+  if (typeof window !== "undefined" && window.EMCurrency && typeof window.EMCurrency.format === "function") {
+    return window.EMCurrency.format(Number(value) || 0);
+  }
   return inrFormatter.format(Number(value || 0));
 }
 

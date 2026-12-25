@@ -352,6 +352,7 @@
     setupChatAssistant();
     setupCallbackScheduler();
     setupInquiryTickets();
+    setupSupportHelpdesk();
     setupModalDismissal();
   }
 
@@ -966,6 +967,232 @@
   }
 
   /**
+   * Phase 111 — Server-backed Customer Support Helpdesk
+   * Reuses the Phase 108 timeline shape (/api/support/tickets) and shows SLA
+   * state, customer replies and close controls with local fallback for guests.
+   */
+  const AUTH_SESSION_KEY = 'electromart_auth_v1';
+  const HELP_CATEGORY_MAP = {
+    Orders: 'order',
+    Returns: 'refund',
+    Payments: 'payment',
+    Prime: 'account',
+    Security: 'account',
+    Feedback: 'other'
+  };
+
+  function helpT(key, fallback) {
+    try {
+      if (window.EM_I18N && typeof window.EM_I18N.t === 'function') {
+        const value = window.EM_I18N.t(key);
+        if (value && value !== key) return value;
+      }
+      const lang = (localStorage.getItem('electromart_lang_v1') || localStorage.getItem('electromart_lang') || 'en').toLowerCase();
+      const sets = [window.EM_TRANSLATIONS, window.TRANSLATIONS];
+      for (const set of sets) {
+        if (set && set[lang] && set[lang][key]) return set[lang][key];
+        if (set && set.en && set.en[key]) return set.en[key];
+      }
+    } catch (error) { }
+    return fallback || key;
+  }
+
+  function escapeHelpHtml(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function getHelpAuthToken() {
+    try {
+      const raw = localStorage.getItem(AUTH_SESSION_KEY);
+      if (!raw) return '';
+      const parsed = safeJsonParse(raw, null);
+      if (parsed && typeof parsed === 'object' && parsed.token) {
+        return String(parsed.token).trim();
+      }
+    } catch (error) { }
+    return '';
+  }
+
+  function helpApiBaseUrl() {
+    try {
+      const configured = window.__ELECTROMART_CONFIG__ && window.__ELECTROMART_CONFIG__.apiBaseUrl;
+      if (configured) return String(configured).replace(/\/+$/, '');
+      const loc = window.location || {};
+      if (loc.protocol === 'file:' || loc.hostname === 'localhost' || loc.hostname === '127.0.0.1') {
+        return 'http://localhost:4000/api';
+      }
+      if (loc.origin) return String(loc.origin).replace(/\/+$/, '') + '/api';
+    } catch (error) { }
+    return '/api';
+  }
+
+  async function helpApiRequest(path, options) {
+    const opts = options || {};
+    const token = getHelpAuthToken();
+    if (!token || typeof fetch !== 'function') {
+      return { ok: false, offline: true, status: 0, payload: {} };
+    }
+    const headers = { Accept: 'application/json' };
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    headers.Authorization = `Bearer ${token}`;
+    try {
+      const response = await fetch(`${helpApiBaseUrl()}${path}`, {
+        method: opts.method || 'GET',
+        headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        cache: 'no-store'
+      });
+      let payload = {};
+      try {
+        payload = await response.json();
+      } catch (error) {
+        payload = {};
+      }
+      return { ok: response.ok, offline: false, status: response.status, payload: payload || {} };
+    } catch (error) {
+      return { ok: false, offline: true, status: 0, payload: {} };
+    }
+  }
+
+  function formatHelpDate(value) {
+    if (!value) return '';
+    try {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return date.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (error) {
+      return String(value);
+    }
+  }
+
+  function supportStatusLabel(status, fallback) {
+    const key = 'p111_status_' + String(status || 'open').toLowerCase();
+    return helpT(key, fallback || String(status || 'open'));
+  }
+
+  function supportPriorityLabel(priority, fallback) {
+    const key = 'p111_priority_' + String(priority || 'normal').toLowerCase();
+    return helpT(key, fallback || String(priority || 'normal'));
+  }
+
+  function supportCategoryLabel(category, fallback) {
+    const key = 'p111_category_' + String(category || 'other').toLowerCase();
+    return helpT(key, fallback || String(category || 'other'));
+  }
+
+  function supportSlaLabel(sla) {
+    const state = sla && sla.state ? String(sla.state) : 'on_track';
+    const key = 'p111_sla_' + state;
+    const fallback = state === 'breached' ? 'SLA breached' : state === 'due_soon' ? 'SLA due soon' : state === 'met' ? 'SLA met' : 'On track';
+    return helpT(key, (sla && sla.label) || fallback);
+  }
+
+  function renderSupportTickets(payload) {
+    const listEl = document.getElementById('supportTicketsList');
+    const noteEl = document.getElementById('helpdeskAuthNote');
+    const summaryEl = document.getElementById('supportTicketSummary');
+    if (!listEl) return;
+    const tickets = payload && Array.isArray(payload.tickets) ? payload.tickets : [];
+    const summary = (payload && payload.summary) || {};
+    if (noteEl) noteEl.style.display = 'none';
+    if (summaryEl) {
+      summaryEl.hidden = false;
+      summaryEl.textContent = `${helpT('p111_helpdesk_summary_open', 'Open cases')}: ${Number(summary.openCases || 0)} · ${helpT('p111_helpdesk_summary_sla', 'SLA breached')}: ${Number(summary.slaBreached || 0)} · ${helpT('p111_helpdesk_summary_total', 'Total')}: ${Number(summary.total || tickets.length)}`;
+    }
+    if (!tickets.length) {
+      listEl.innerHTML = `<p class="help-hero-subtitle" style="text-align:left;">${escapeHelpHtml(helpT('p111_helpdesk_empty', 'No support tickets yet. Open a ticket to start tracking SLA timelines.'))}</p>`;
+      return;
+    }
+    listEl.innerHTML = tickets.map(function (ticket) {
+      const timeline = (Array.isArray(ticket.timeline) ? ticket.timeline : [])
+        .filter(function (entry) { return !(entry && entry.details && entry.details.internal === true); })
+        .map(function (entry) {
+          return `<li><strong>${escapeHelpHtml(supportStatusLabel(entry.status, entry.label))}</strong> — ${escapeHelpHtml(entry.note || '')} <small>(${escapeHelpHtml(formatHelpDate(entry.createdAt))})</small></li>`;
+        }).join('');
+      const slaText = supportSlaLabel(ticket.sla);
+      const closed = ticket.status === 'closed' || ticket.status === 'resolved';
+      return `<article class="support-ticket-card" data-ticket-id="${escapeHelpHtml(ticket.id)}" style="border:1px solid #d5d9d9;border-radius:10px;padding:16px;margin-bottom:14px;background:#fff;text-align:left;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+          <strong>#${escapeHelpHtml(ticket.ticketNumber || ticket.id)} · ${escapeHelpHtml(ticket.subject || '')}</strong>
+          <span>${escapeHelpHtml(supportStatusLabel(ticket.status, ticket.statusLabel))} · ${escapeHelpHtml(slaText)}</span>
+        </div>
+        <p style="margin:8px 0;font-size:13px;color:#565959;">${escapeHelpHtml(supportCategoryLabel(ticket.category, ticket.categoryLabel))} · ${escapeHelpHtml(supportPriorityLabel(ticket.priority, ticket.priorityLabel))} · ${escapeHelpHtml(helpT('p111_helpdesk_resolution_due', 'Resolution due'))}: ${escapeHelpHtml(formatHelpDate(ticket.sla && ticket.sla.resolutionDueAt))}</p>
+        <p style="margin:8px 0;">${escapeHelpHtml(ticket.message || '')}</p>
+        <ol style="font-size:13px;padding-left:20px;">${timeline}</ol>
+        <form data-ticket-reply-form="${escapeHelpHtml(ticket.id)}" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+          <input type="text" name="reply" placeholder="${escapeHelpHtml(helpT('p111_reply_placeholder', 'Add a reply for the support team'))}" aria-label="${escapeHelpHtml(helpT('p111_reply_placeholder', 'Add a reply for the support team'))}" style="flex:1;min-width:200px;padding:8px;border:1px solid #d5d9d9;border-radius:8px;" ${closed ? 'disabled' : ''} />
+          <button type="submit" class="btn-order-action" ${closed ? 'disabled' : ''}>${escapeHelpHtml(helpT('p111_reply_btn', 'Send Reply'))}</button>
+          <button type="button" class="btn-order-action" data-ticket-close="${escapeHelpHtml(ticket.id)}" ${closed ? 'disabled' : ''}>${escapeHelpHtml(helpT('p111_close_ticket', 'Close Ticket'))}</button>
+        </form>
+      </article>`;
+    }).join('');
+  }
+
+  async function loadSupportTickets() {
+    const listEl = document.getElementById('supportTicketsList');
+    const noteEl = document.getElementById('helpdeskAuthNote');
+    if (!listEl) return;
+    if (!getHelpAuthToken()) {
+      if (noteEl) noteEl.style.display = '';
+      listEl.innerHTML = '';
+      return;
+    }
+    const result = await helpApiRequest('/support/tickets/my', { method: 'GET' });
+    if (!result.ok) {
+      if (noteEl) noteEl.style.display = result.status === 401 ? '' : 'none';
+      listEl.innerHTML = `<p class="help-hero-subtitle" style="text-align:left;">${escapeHelpHtml(helpT('p111_helpdesk_load_error', 'Unable to load support tickets right now.'))}</p>`;
+      return;
+    }
+    renderSupportTickets(result.payload);
+  }
+
+  function setupSupportHelpdesk() {
+    const refreshBtn = document.getElementById('refreshSupportTicketsBtn');
+    const listEl = document.getElementById('supportTicketsList');
+    if (refreshBtn) refreshBtn.addEventListener('click', function () { loadSupportTickets(); });
+    if (listEl) {
+      listEl.addEventListener('submit', async function (event) {
+        const form = event.target && event.target.closest ? event.target.closest('[data-ticket-reply-form]') : null;
+        if (!form) return;
+        event.preventDefault();
+        const input = form.querySelector('input[name="reply"]');
+        const message = String(input && input.value ? input.value : '').trim();
+        if (!message) return;
+        const result = await helpApiRequest(`/support/tickets/${encodeURIComponent(form.getAttribute('data-ticket-reply-form'))}/reply`, {
+          method: 'POST',
+          body: { message }
+        });
+        if (result.ok) {
+          showToast(helpT('p111_reply_sent', 'Reply added to your support ticket.'), 'success');
+          await loadSupportTickets();
+        } else {
+          showToast((result.payload && result.payload.message) || helpT('p111_action_failed', 'Unable to update the ticket. Please try again.'), 'error');
+        }
+      });
+      listEl.addEventListener('click', async function (event) {
+        const button = event.target && event.target.closest ? event.target.closest('[data-ticket-close]') : null;
+        if (!button) return;
+        const result = await helpApiRequest(`/support/tickets/${encodeURIComponent(button.getAttribute('data-ticket-close'))}/close`, {
+          method: 'POST',
+          body: {}
+        });
+        if (result.ok) {
+          showToast(helpT('p111_close_sent', 'Support ticket closed.'), 'success');
+          await loadSupportTickets();
+        } else {
+          showToast((result.payload && result.payload.message) || helpT('p111_action_failed', 'Unable to update the ticket. Please try again.'), 'error');
+        }
+      });
+    }
+    loadSupportTickets();
+  }
+
+  /**
    * 9. Submit Inquiry Ticket Engine
    */
   function setupInquiryTickets() {
@@ -977,15 +1204,44 @@
     if (cancelBtn) cancelBtn.addEventListener('click', closeTicketModal);
 
     if (form) {
-      form.addEventListener('submit', function (e) {
+      form.addEventListener('submit', async function (e) {
         e.preventDefault();
 
         const name = document.getElementById('ticketNameInput')?.value.trim() || 'ElectroMart Customer';
         const email = document.getElementById('ticketEmailInput')?.value.trim() || '';
         const orderId = document.getElementById('ticketOrderSelect')?.value || 'N/A';
         const category = document.getElementById('ticketCategorySelect')?.value || 'General';
+        const priority = document.getElementById('ticketPrioritySelect')?.value || 'normal';
         const subject = document.getElementById('ticketSubjectInput')?.value.trim() || 'Support Query';
         const message = document.getElementById('ticketMessageInput')?.value.trim() || '';
+
+        // Signed-in shoppers create server-backed tickets that appear in the
+        // helpdesk timeline with SLA tracking; guests keep the local flow.
+        if (getHelpAuthToken()) {
+          const body = {
+            category: HELP_CATEGORY_MAP[category] || 'other',
+            priority,
+            subject,
+            message,
+            customerName: name,
+            customerEmail: email,
+            source: 'help-center'
+          };
+          if (orderId && orderId !== 'N/A') body.orderId = orderId;
+          const result = await helpApiRequest('/support/tickets', { method: 'POST', body });
+          if (!result.offline) {
+            if (result.ok) {
+              const ticket = (result.payload && result.payload.ticket) || {};
+              closeTicketModal();
+              showToast(helpT('p111_ticket_created', 'Support ticket created. Our team will respond as per SLA.') + (ticket.ticketNumber ? ` (#${ticket.ticketNumber})` : ''), 'success');
+              form.reset();
+              await loadSupportTickets();
+            } else {
+              showToast((result.payload && result.payload.message) || helpT('p111_action_failed', 'Unable to update the ticket. Please try again.'), 'error');
+            }
+            return;
+          }
+        }
 
         const ticketId = 'EM-TKT-' + Math.floor(10000 + Math.random() * 90000);
 
@@ -995,6 +1251,7 @@
           email,
           orderId,
           category,
+          priority,
           subject,
           message,
           status: 'Open',

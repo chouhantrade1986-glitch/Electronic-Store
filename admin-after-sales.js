@@ -49,6 +49,20 @@
   let filteredCases = [];
   let lockedNoticeShown = false;
 
+  function formatCurrency(value) {
+    if (window.EMCurrency && typeof window.EMCurrency.format === "function") {
+      return window.EMCurrency.format(Number(value) || 0, { maximumFractionDigits: 0 });
+    }
+    if (window.EM_ADMIN && typeof window.EM_ADMIN.formatCurrency === "function") {
+      return window.EM_ADMIN.formatCurrency(value);
+    }
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 0
+    }).format(Number(value) || 0);
+  }
+
   function apiBaseUrl() {
     if (window.EM_ADMIN && window.EM_ADMIN.API_BASE_URL) {
       return String(window.EM_ADMIN.API_BASE_URL).replace(/\/+$/, '');
@@ -116,17 +130,6 @@
     if (window.EM_ADMIN && typeof window.EM_ADMIN.recordAudit === 'function') {
       window.EM_ADMIN.recordAudit(actionKey, category, entityId, summary);
     }
-  }
-
-  function formatCurrency(value) {
-    if (window.EM_ADMIN && typeof window.EM_ADMIN.formatCurrency === 'function') {
-      return window.EM_ADMIN.formatCurrency(value);
-    }
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0
-    }).format(Number(value) || 0);
   }
 
   function formatDate(value) {
@@ -312,6 +315,8 @@
     window.EM_ADMIN.renderTopbar('after-sales');
     setupEventListeners();
     refreshCases();
+    loadSupportTickets();
+    loadAdminAlerts();
   }
 
   function updateKpis() {
@@ -618,6 +623,356 @@
     if (modal) modal.hidden = true;
   }
 
+  /* ------------------------------------------------------------------
+     Phase 111 — Support Helpdesk Triage / SLA + Alert Management
+     ------------------------------------------------------------------ */
+  let supportTickets = [];
+  let adminAlertState = { summary: {}, priceAlerts: [], backInStock: [], history: [] };
+
+  function setText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  }
+
+  function supportSlaLabel(sla) {
+    const state = sla && sla.state ? String(sla.state) : 'on_track';
+    if (state === 'breached') return translate('p111_sla_breached', 'SLA breached');
+    if (state === 'due_soon') return translate('p111_sla_due_soon', 'SLA due soon');
+    if (state === 'met') return translate('p111_sla_met', 'SLA met');
+    return translate('p111_sla_on_track', 'On track');
+  }
+
+  function supportStatusText(status) {
+    const value = String(status || 'open');
+    return translate('p111_status_' + value, value.replace(/_/g, ' '));
+  }
+
+  async function loadSupportTickets() {
+    const body = document.getElementById('supportTicketsTableBody');
+    if (!readSessionToken()) {
+      showLockedNotice();
+      return;
+    }
+    const params = [];
+    const status = document.getElementById('supportStatusFilter');
+    const priority = document.getElementById('supportPriorityFilter');
+    const search = document.getElementById('supportSearchInput');
+    if (status && status.value && status.value !== 'all') params.push('status=' + encodeURIComponent(status.value));
+    if (priority && priority.value && priority.value !== 'all') params.push('priority=' + encodeURIComponent(priority.value));
+    if (search && search.value.trim()) params.push('search=' + encodeURIComponent(search.value.trim()));
+    const query = params.length ? '?' + params.join('&') : '';
+    try {
+      const result = await apiRequest('/admin/support/tickets' + query, { method: 'GET' });
+      if (!result.ok) {
+        if (isAuthLocked(result)) {
+          showLockedNotice(result.payload && result.payload.message);
+          return;
+        }
+        notify((result.payload && result.payload.message) || 'Unable to load support tickets.', 'error');
+        return;
+      }
+      supportTickets = Array.isArray(result.payload.tickets) ? result.payload.tickets : [];
+      const summary = result.payload.summary || {};
+      setText(
+        'supportAdminSummary',
+        `${translate('p111_helpdesk_summary_total', 'Total')}: ${Number(summary.total || supportTickets.length)} · ` +
+        `${translate('p111_helpdesk_summary_open', 'Open cases')}: ${Number(summary.open || 0)} · ` +
+        `${translate('p111_helpdesk_summary_sla', 'SLA breached')}: ${Number(summary.slaBreached || 0)}`
+      );
+      renderSupportTable();
+    } catch (error) {
+      notify(error && error.message ? error.message : 'Unable to load support tickets.', 'error');
+    }
+  }
+
+  function renderSupportTable() {
+    const tbody = document.getElementById('supportTicketsTableBody');
+    if (!tbody) return;
+    if (!supportTickets.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--subtle);">${escapeHtml(translate('p111_helpdesk_empty_admin', 'No support tickets match the current filters.'))}</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = supportTickets.map((ticket) => {
+      const customer = [ticket.customerName || ticket.userName || 'Customer', ticket.customerEmail || ticket.email || ''].filter(Boolean).join(' · ');
+      const orderLine = ticket.orderId ? `<div style="font-size:0.78rem;color:var(--subtle);">#${escapeHtml(ticket.orderId)}</div>` : '';
+      const priority = String(ticket.priority || 'normal');
+      return `<tr data-ticket-row="${escapeHtml(ticket.id)}">
+        <td><strong>#${escapeHtml(ticket.ticketNumber || ticket.id)}</strong><div style="font-size:0.78rem;color:var(--subtle);">${escapeHtml(formatDate(ticket.createdAt))}</div></td>
+        <td>${escapeHtml(customer)}${orderLine}</td>
+        <td>${escapeHtml(ticket.subject || '')}<div style="font-size:0.78rem;color:var(--subtle);">${escapeHtml(ticket.categoryLabel || ticket.category || '')}</div></td>
+        <td><span class="amz-badge amz-badge-${priority === 'urgent' || priority === 'high' ? 'danger' : 'info'}">${escapeHtml(ticket.priorityLabel || priority)}</span></td>
+        <td>${escapeHtml(supportSlaLabel(ticket.sla))}<div style="font-size:0.78rem;color:var(--subtle);">${escapeHtml(formatDate(ticket.sla && ticket.sla.resolutionDueAt))}</div></td>
+        <td>${escapeHtml(ticket.statusLabel || supportStatusText(ticket.status))}</td>
+        <td><button type="button" class="amz-btn-secondary" data-triage-ticket="${escapeHtml(ticket.id)}">${escapeHtml(translate('p111_triage_action', 'Triage'))}</button></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function openSupportTriageModal(ticketId) {
+    const ticket = supportTickets.find((item) => String(item.id) === String(ticketId));
+    const modal = document.getElementById('supportTriageModal');
+    if (!ticket || !modal) return;
+    const setValue = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.value = value === undefined || value === null ? '' : String(value);
+    };
+    setValue('supportTriageTicketId', ticket.id);
+    setValue('supportTriageTicketDisplay', `#${ticket.ticketNumber || ticket.id} · ${ticket.subject || ''}`);
+    setText('supportTriageTicketSla', `${supportSlaLabel(ticket.sla)} · ${formatDate(ticket.sla && ticket.sla.resolutionDueAt)}`);
+    setValue('supportTriageStatus', ticket.status || 'open');
+    setValue('supportTriagePriority', ticket.priority || 'normal');
+    setValue('supportTriageAssignInput', ticket.assignedTo || '');
+    setValue('supportTriageNoteInput', '');
+    setValue('supportTriageReplyInput', '');
+    modal.hidden = false;
+  }
+
+  function closeSupportTriageModal() {
+    const modal = document.getElementById('supportTriageModal');
+    if (modal) modal.hidden = true;
+  }
+
+  async function saveSupportTriage() {
+    const id = (document.getElementById('supportTriageTicketId') || {}).value || '';
+    if (!id) return;
+    const body = {
+      status: (document.getElementById('supportTriageStatus') || {}).value || 'open',
+      priority: (document.getElementById('supportTriagePriority') || {}).value || 'normal',
+      assignedTo: ((document.getElementById('supportTriageAssignInput') || {}).value || '').trim()
+    };
+    const note = ((document.getElementById('supportTriageNoteInput') || {}).value || '').trim();
+    if (note) body.note = note;
+    const result = await apiRequest(`/admin/support/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+    if (!result.ok) {
+      notify((result.payload && result.payload.message) || 'Unable to update support ticket.', 'error');
+      return;
+    }
+    notify(translate('p111_triage_saved', 'Support ticket updated.'), 'success');
+    closeSupportTriageModal();
+    await loadSupportTickets();
+  }
+
+  async function sendSupportReply() {
+    const id = (document.getElementById('supportTriageTicketId') || {}).value || '';
+    if (!id) return;
+    const message = ((document.getElementById('supportTriageReplyInput') || {}).value || '').trim();
+    if (!message) {
+      notify(translate('p111_reply_required', 'Please write a reply before sending.'), 'error');
+      return;
+    }
+    const body = {
+      message,
+      status: (document.getElementById('supportTriageStatus') || {}).value || 'in_progress',
+      priority: (document.getElementById('supportTriagePriority') || {}).value || 'normal'
+    };
+    const result = await apiRequest(`/admin/support/tickets/${encodeURIComponent(id)}/reply`, { method: 'POST', body });
+    if (!result.ok) {
+      notify((result.payload && result.payload.message) || 'Unable to send reply.', 'error');
+      return;
+    }
+    notify(translate('p111_reply_sent', 'Support reply sent.'), 'success');
+    closeSupportTriageModal();
+    await loadSupportTickets();
+  }
+
+  async function loadAdminAlerts() {
+    const priceBody = document.getElementById('adminPriceAlertsTableBody');
+    const stockBody = document.getElementById('adminBackInStockTableBody');
+    const historyBody = document.getElementById('adminAlertHistoryTableBody');
+    if (!priceBody && !stockBody && !historyBody) return;
+    if (!readSessionToken()) {
+      showLockedNotice();
+      return;
+    }
+    const result = await apiRequest('/admin/alerts', { method: 'GET' });
+    if (!result.ok) {
+      if (isAuthLocked(result)) {
+        showLockedNotice(result.payload && result.payload.message);
+        return;
+      }
+      notify((result.payload && result.payload.message) || 'Unable to load alerts.', 'error');
+      return;
+    }
+    adminAlertState = {
+      summary: result.payload.summary || {},
+      priceAlerts: Array.isArray(result.payload.priceAlerts) ? result.payload.priceAlerts : [],
+      backInStock: Array.isArray(result.payload.backInStock) ? result.payload.backInStock : [],
+      history: Array.isArray(result.payload.history) ? result.payload.history : []
+    };
+    const summary = adminAlertState.summary;
+    setText(
+      'adminAlertsSummary',
+      `${translate('p111_alerts_active_price', 'Active price alerts')}: ${Number(summary.activePriceAlerts || 0)} · ` +
+      `${translate('p111_alerts_back_in_stock', 'Back-in-stock')}: ${Number(summary.backInStock || 0)} · ` +
+      `${translate('p111_alerts_unread', 'Unread notifications')}: ${Number(summary.unreadNotifications || 0)}`
+    );
+    renderAdminAlerts();
+  }
+
+  function renderAdminAlerts() {
+    const priceBody = document.getElementById('adminPriceAlertsTableBody');
+    if (priceBody) {
+      if (!adminAlertState.priceAlerts.length) {
+        priceBody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:18px;color:var(--subtle);">${escapeHtml(translate('p111_no_price_alerts', 'No price-drop subscriptions yet.'))}</td></tr>`;
+      } else {
+        priceBody.innerHTML = adminAlertState.priceAlerts.map((alert) => {
+          const product = alert.product || {};
+          const subscriber = [alert.email || 'Subscriber', alert.userId || ''].filter(Boolean).join(' · ');
+          const target = alert.targetPrice ? formatCurrency(alert.targetPrice) : translate('p111_any_price_drop', 'Any price drop');
+          const active = alert.status === 'active';
+          return `<tr>
+            <td>${escapeHtml(product.name || alert.productId)}</td>
+            <td>${escapeHtml(formatCurrency(product.price || alert.currentPriceAtSubscribe || 0))}</td>
+            <td>${escapeHtml(target)}</td>
+            <td>${escapeHtml(subscriber)}</td>
+            <td>${escapeHtml(translate('p111_alert_status_' + (alert.status || 'active'), alert.status || 'active'))}</td>
+            <td>
+              <button type="button" class="amz-btn-secondary" data-price-alert-toggle="${escapeHtml(alert.id)}" data-next-status="${active ? 'paused' : 'active'}">${escapeHtml(active ? translate('p111_pause', 'Pause') : translate('p111_resume', 'Resume'))}</button>
+              <button type="button" class="amz-btn-secondary" data-price-alert-cancel="${escapeHtml(alert.id)}">${escapeHtml(translate('p111_cancel', 'Cancel'))}</button>
+            </td>
+          </tr>`;
+        }).join('');
+      }
+    }
+    const stockBody = document.getElementById('adminBackInStockTableBody');
+    if (stockBody) {
+      if (!adminAlertState.backInStock.length) {
+        stockBody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:18px;color:var(--subtle);">${escapeHtml(translate('p111_no_back_in_stock', 'No back-in-stock subscriptions yet.'))}</td></tr>`;
+      } else {
+        stockBody.innerHTML = adminAlertState.backInStock.map((request) => {
+          const product = request.product || {};
+          const subscriber = [request.email || 'Subscriber', request.userId || ''].filter(Boolean).join(' · ');
+          const canNotify = Number(request.currentStock || product.stock || 0) > 0 && request.status !== 'closed' && request.status !== 'unsubscribed';
+          const canClose = request.status !== 'closed' && request.status !== 'unsubscribed';
+          return `<tr>
+            <td>${escapeHtml(product.name || request.productId)}</td>
+            <td>${escapeHtml(subscriber)}</td>
+            <td>${escapeHtml(request.status || 'open')}</td>
+            <td>
+              <button type="button" class="amz-btn-secondary" data-back-in-stock-notify="${escapeHtml(request.productId)}" ${canNotify ? '' : 'disabled'}>${escapeHtml(translate('p111_notify_shoppers', 'Notify Shoppers'))}</button>
+              <button type="button" class="amz-btn-secondary" data-back-in-stock-close="${escapeHtml(request.id)}" ${canClose ? '' : 'disabled'}>${escapeHtml(translate('p111_mark_closed', 'Mark Closed'))}</button>
+            </td>
+          </tr>`;
+        }).join('');
+      }
+    }
+    const historyBody = document.getElementById('adminAlertHistoryTableBody');
+    if (historyBody) {
+      if (!adminAlertState.history.length) {
+        historyBody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:18px;color:var(--subtle);">${escapeHtml(translate('p111_no_notification_history', 'No alert notifications sent yet.'))}</td></tr>`;
+      } else {
+        historyBody.innerHTML = adminAlertState.history.map((item) => `<tr>
+          <td>${escapeHtml(item.alertType === 'back_in_stock' ? translate('p111_alert_type_back_in_stock', 'Back in stock') : translate('p111_alert_type_price_drop', 'Price drop'))}</td>
+          <td>${escapeHtml(item.productName || (item.product && item.product.name) || item.productId || '')}</td>
+          <td>${escapeHtml(item.message || item.note || '')}</td>
+          <td>${escapeHtml(formatDate(item.sentAt || item.createdAt))}</td>
+          <td>${item.read === true ? escapeHtml(translate('p111_read', 'Read')) : escapeHtml(translate('p111_unread', 'Unread'))}</td>
+        </tr>`).join('');
+      }
+    }
+  }
+
+  async function runPriceDropAlertCheck() {
+    const result = await apiRequest('/admin/alerts/price-drop/run', { method: 'POST', body: {} });
+    if (!result.ok) {
+      notify((result.payload && result.payload.message) || 'Unable to run price-drop check.', 'error');
+      return;
+    }
+    notify((result.payload && result.payload.message) || translate('p111_price_check_done', 'Price-drop check complete.'), 'success');
+    await loadAdminAlerts();
+  }
+
+  async function updatePriceAlertStatus(alertId, status) {
+    const result = await apiRequest(`/admin/alerts/price-drop/${encodeURIComponent(alertId)}`, { method: 'PATCH', body: { status } });
+    if (!result.ok) {
+      notify((result.payload && result.payload.message) || 'Unable to update price alert.', 'error');
+      return;
+    }
+    notify(translate('p111_price_alert_updated', 'Price alert updated.'), 'success');
+    await loadAdminAlerts();
+  }
+
+  async function cancelPriceAlert(alertId) {
+    const result = await apiRequest(`/admin/alerts/price-drop/${encodeURIComponent(alertId)}`, { method: 'DELETE' });
+    if (!result.ok) {
+      notify((result.payload && result.payload.message) || 'Unable to cancel price alert.', 'error');
+      return;
+    }
+    notify(translate('p111_price_alert_cancelled', 'Price alert cancelled.'), 'success');
+    await loadAdminAlerts();
+  }
+
+  async function closeBackInStockRequest(requestId) {
+    const result = await apiRequest(`/admin/alerts/back-in-stock/${encodeURIComponent(requestId)}/status`, { method: 'PATCH', body: { status: 'closed' } });
+    if (!result.ok) {
+      notify((result.payload && result.payload.message) || 'Unable to update back-in-stock subscription.', 'error');
+      return;
+    }
+    notify(translate('p111_back_in_stock_closed', 'Back-in-stock subscription closed.'), 'success');
+    await loadAdminAlerts();
+  }
+
+  async function notifyBackInStock(productId) {
+    const result = await apiRequest(`/admin/alerts/back-in-stock/${encodeURIComponent(productId)}/notify`, { method: 'POST', body: {} });
+    if (!result.ok) {
+      notify((result.payload && result.payload.message) || 'Unable to notify shoppers.', 'error');
+      return;
+    }
+    notify((result.payload && result.payload.message) || translate('p111_notify_sent', 'Back-in-stock notifications dispatched.'), 'success');
+    await loadAdminAlerts();
+  }
+
+  function setupPhase111Listeners() {
+    const refreshSupportBtn = document.getElementById('refreshSupportBtn');
+    const supportSearchInput = document.getElementById('supportSearchInput');
+    const supportStatusFilter = document.getElementById('supportStatusFilter');
+    const supportPriorityFilter = document.getElementById('supportPriorityFilter');
+    if (refreshSupportBtn) refreshSupportBtn.addEventListener('click', loadSupportTickets);
+    if (supportSearchInput) supportSearchInput.addEventListener('input', loadSupportTickets);
+    if (supportStatusFilter) supportStatusFilter.addEventListener('change', loadSupportTickets);
+    if (supportPriorityFilter) supportPriorityFilter.addEventListener('change', loadSupportTickets);
+
+    const ticketsBody = document.getElementById('supportTicketsTableBody');
+    if (ticketsBody) {
+      ticketsBody.addEventListener('click', (event) => {
+        const button = event.target && event.target.closest ? event.target.closest('[data-triage-ticket]') : null;
+        if (button) openSupportTriageModal(button.getAttribute('data-triage-ticket'));
+      });
+    }
+    const closeTriageBtn = document.getElementById('closeSupportTriageBtn');
+    const cancelTriageBtn = document.getElementById('cancelSupportTriageBtn');
+    const saveTriageBtn = document.getElementById('saveSupportTriageBtn');
+    const sendReplyBtn = document.getElementById('sendSupportReplyBtn');
+    if (closeTriageBtn) closeTriageBtn.addEventListener('click', closeSupportTriageModal);
+    if (cancelTriageBtn) cancelTriageBtn.addEventListener('click', closeSupportTriageModal);
+    if (saveTriageBtn) saveTriageBtn.addEventListener('click', saveSupportTriage);
+    if (sendReplyBtn) sendReplyBtn.addEventListener('click', sendSupportReply);
+
+    const refreshAlertsBtn = document.getElementById('refreshAlertsBtn');
+    const runPriceDropBtn = document.getElementById('runPriceDropCheckBtn');
+    if (refreshAlertsBtn) refreshAlertsBtn.addEventListener('click', loadAdminAlerts);
+    if (runPriceDropBtn) runPriceDropBtn.addEventListener('click', runPriceDropAlertCheck);
+
+    const priceBody = document.getElementById('adminPriceAlertsTableBody');
+    if (priceBody) {
+      priceBody.addEventListener('click', (event) => {
+        const toggle = event.target && event.target.closest ? event.target.closest('[data-price-alert-toggle]') : null;
+        const cancel = event.target && event.target.closest ? event.target.closest('[data-price-alert-cancel]') : null;
+        if (toggle) updatePriceAlertStatus(toggle.getAttribute('data-price-alert-toggle'), toggle.getAttribute('data-next-status'));
+        if (cancel) cancelPriceAlert(cancel.getAttribute('data-price-alert-cancel'));
+      });
+    }
+    const stockBody = document.getElementById('adminBackInStockTableBody');
+    if (stockBody) {
+      stockBody.addEventListener('click', (event) => {
+        const notifyBtn = event.target && event.target.closest ? event.target.closest('[data-back-in-stock-notify]') : null;
+        const closeBtn = event.target && event.target.closest ? event.target.closest('[data-back-in-stock-close]') : null;
+        if (notifyBtn && !notifyBtn.disabled) notifyBackInStock(notifyBtn.getAttribute('data-back-in-stock-notify'));
+        if (closeBtn && !closeBtn.disabled) closeBackInStockRequest(closeBtn.getAttribute('data-back-in-stock-close'));
+      });
+    }
+  }
+
   function setupEventListeners() {
     const searchInput = document.getElementById('claimsSearchInput');
     const typeFilter = document.getElementById('claimTypeFilter');
@@ -654,6 +1009,7 @@
     if (closeCreateBtn) closeCreateBtn.addEventListener('click', closeCreateModal);
     if (cancelCreateBtn) cancelCreateBtn.addEventListener('click', closeCreateModal);
     if (saveCreateBtn) saveCreateBtn.addEventListener('click', createCase);
+    setupPhase111Listeners();
   }
 
   if (typeof window !== 'undefined') {

@@ -193,7 +193,161 @@
         </tbody>
       </table>
     </section>
+
+    <!-- Phase 111: Support Helpdesk Triage & SLA Desk -->
+    <section class="amz-seller-table-wrap" id="supportHelpdeskSection" style="margin-top: 24px;" aria-label="Support Helpdesk">
+      <div class="amz-table-toolbar">
+        <div>
+          <h2 style="margin: 0; font-size: 1.1rem;" data-i18n="p111_helpdesk_admin_title">Support Helpdesk Triage &amp; SLA</h2>
+          <p id="supportAdminSummary" style="margin: 4px 0 0; font-size: 0.85rem; color: var(--subtle);" data-i18n="p111_helpdesk_admin_summary">Loading support tickets...</p>
+        </div>
+        <div class="amz-table-filters">
+          <input type="search" id="supportSearchInput" placeholder="Search ticket, subject, customer..." aria-label="Search support tickets" />
+          <select id="supportStatusFilter" aria-label="Filter support status">
+            <option value="all" data-i18n="p111_filter_all_statuses">All Statuses</option>
+            <option value="open" data-i18n="p111_status_open">Open</option>
+            <option value="triaged" data-i18n="p111_status_triaged">Triaged</option>
+            <option value="in_progress" data-i18n="p111_status_in_progress">In progress</option>
+            <option value="waiting_customer" data-i18n="p111_status_waiting_customer">Waiting on customer</option>
+            <option value="escalated" data-i18n="p111_status_escalated">Escalated</option>
+            <option value="resolved" data-i18n="p111_status_resolved">Resolved</option>
+            <option value="closed" data-i18n="p111_status_closed">Closed</option>
+          </select>
+          <select id="supportPriorityFilter" aria-label="Filter support priority">
+            <option value="all" data-i18n="p111_filter_all_priorities">All Priorities</option>
+            <option value="urgent" data-i18n="p111_priority_urgent">Urgent</option>
+            <option value="high" data-i18n="p111_priority_high">High</option>
+            <option value="normal" data-i18n="p111_priority_normal">Normal</option>
+            <option value="low" data-i18n="p111_priority_low">Low</option>
+          </select>
+          <button type="button" class="amz-btn-secondary" id="refreshSupportBtn">🔄 <span data-i18n="p111_refresh">Refresh</span></button>
+        </div>
+      </div>
+      <table class="amz-seller-table">
+        <thead>
+          <tr>
+            <th data-i18n="p111_col_ticket">Ticket</th>
+            <th data-i18n="p111_col_customer">Customer / Order</th>
+            <th data-i18n="p111_col_subject">Subject</th>
+            <th data-i18n="p111_col_priority">Priority</th>
+            <th data-i18n="p111_col_sla">SLA</th>
+            <th data-i18n="p111_col_status">Status</th>
+            <th data-i18n="p111_col_actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="supportTicketsTableBody"></tbody>
+      </table>
+    </section>
+
+    <!-- Phase 111: Price-Drop & Back-in-Stock Alert Management -->
+    <section class="amz-seller-table-wrap" id="adminAlertsSection" style="margin-top: 24px;" aria-label="Alert Subscriptions">
+      <div class="amz-table-toolbar">
+        <div>
+          <h2 style="margin: 0; font-size: 1.1rem;" data-i18n="p111_alerts_admin_title">Price-Drop &amp; Back-in-Stock Alerts</h2>
+          <p id="adminAlertsSummary" style="margin: 4px 0 0; font-size: 0.85rem; color: var(--subtle);" data-i18n="p111_alerts_admin_summary">Loading alert subscriptions...</p>
+        </div>
+        <div class="amz-table-filters">
+          <button type="button" class="amz-btn-secondary" id="refreshAlertsBtn">🔄 <span data-i18n="p111_refresh">Refresh</span></button>
+          <button type="button" class="amz-btn-primary" id="runPriceDropCheckBtn" data-i18n="p111_run_price_drop_check">Run Price-Drop Check</button>
+        </div>
+      </div>
+      <h3 style="margin: 12px 16px 6px; font-size: 0.95rem;" data-i18n="p111_price_alerts_heading">Price-Drop Subscriptions</h3>
+      <table class="amz-seller-table">
+        <thead>
+          <tr>
+            <th data-i18n="p111_col_product">Product</th>
+            <th data-i18n="p111_col_price">Current Price</th>
+            <th data-i18n="p111_col_target">Target Price</th>
+            <th data-i18n="p111_col_subscriber">Subscriber</th>
+            <th data-i18n="p111_col_status">Status</th>
+            <th data-i18n="p111_col_actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="adminPriceAlertsTableBody"></tbody>
+      </table>
+      <h3 style="margin: 16px 16px 6px; font-size: 0.95rem;" data-i18n="p111_back_in_stock_heading">Back-in-Stock Subscriptions</h3>
+      <table class="amz-seller-table">
+        <thead>
+          <tr>
+            <th data-i18n="p111_col_product">Product</th>
+            <th data-i18n="p111_col_subscriber">Subscriber</th>
+            <th data-i18n="p111_col_status">Status</th>
+            <th data-i18n="p111_col_actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="adminBackInStockTableBody"></tbody>
+      </table>
+      <h3 style="margin: 16px 16px 6px; font-size: 0.95rem;" data-i18n="p111_notification_history_heading">Notification History</h3>
+      <table class="amz-seller-table">
+        <thead>
+          <tr>
+            <th data-i18n="p111_col_type">Type</th>
+            <th data-i18n="p111_col_product">Product</th>
+            <th data-i18n="p111_col_message">Message</th>
+            <th data-i18n="p111_col_sent_at">Sent At</th>
+            <th data-i18n="p111_col_read">Read</th>
+          </tr>
+        </thead>
+        <tbody id="adminAlertHistoryTableBody"></tbody>
+      </table>
+    </section>
   </main>
+
+  <!-- Phase 111: Support Triage & SLA Modal -->
+  <div class="amz-modal-overlay" id="supportTriageModal" hidden>
+    <div class="amz-modal" role="dialog" aria-modal="true" aria-labelledby="supportTriageModalTitle">
+      <div class="amz-modal-header">
+        <h3 id="supportTriageModalTitle" data-i18n="p111_triage_modal_title">Triage Support Ticket</h3>
+        <button type="button" class="modal-close-btn" id="closeSupportTriageBtn" aria-label="Close">✕</button>
+      </div>
+      <div class="amz-modal-body">
+        <input type="hidden" id="supportTriageTicketId" />
+        <div class="amz-form-group">
+          <label data-i18n="p111_col_ticket">Ticket</label>
+          <input type="text" id="supportTriageTicketDisplay" readonly style="background: #f7fafa;" />
+          <small id="supportTriageTicketSla" style="display: block; margin-top: 6px; color: var(--subtle); font-size: 0.78rem;"></small>
+        </div>
+        <div class="amz-form-group">
+          <label for="supportTriageStatus" data-i18n="p111_col_status">Status</label>
+          <select id="supportTriageStatus">
+            <option value="open" data-i18n="p111_status_open">Open</option>
+            <option value="triaged" data-i18n="p111_status_triaged">Triaged</option>
+            <option value="in_progress" data-i18n="p111_status_in_progress">In progress</option>
+            <option value="waiting_customer" data-i18n="p111_status_waiting_customer">Waiting on customer</option>
+            <option value="escalated" data-i18n="p111_status_escalated">Escalated</option>
+            <option value="resolved" data-i18n="p111_status_resolved">Resolved</option>
+            <option value="closed" data-i18n="p111_status_closed">Closed</option>
+          </select>
+        </div>
+        <div class="amz-form-group">
+          <label for="supportTriagePriority" data-i18n="p111_col_priority">Priority</label>
+          <select id="supportTriagePriority">
+            <option value="low" data-i18n="p111_priority_low">Low</option>
+            <option value="normal" data-i18n="p111_priority_normal">Normal</option>
+            <option value="high" data-i18n="p111_priority_high">High</option>
+            <option value="urgent" data-i18n="p111_priority_urgent">Urgent</option>
+          </select>
+        </div>
+        <div class="amz-form-group">
+          <label for="supportTriageAssignInput" data-i18n="p111_triage_assignee">Assigned To</label>
+          <input type="text" id="supportTriageAssignInput" placeholder="e.g. Neha Support Lead" />
+        </div>
+        <div class="amz-form-group">
+          <label for="supportTriageNoteInput" data-i18n="p111_triage_note">Internal Triage Note</label>
+          <textarea id="supportTriageNoteInput" rows="3" placeholder="Internal SLA or triage notes (hidden from customer)."></textarea>
+        </div>
+        <div class="amz-form-group">
+          <label for="supportTriageReplyInput" data-i18n="p111_triage_reply">Customer Reply</label>
+          <textarea id="supportTriageReplyInput" rows="3" placeholder="Write a reply the shopper will see in their timeline."></textarea>
+        </div>
+      </div>
+      <div class="amz-modal-footer">
+        <button type="button" class="amz-btn-secondary" id="cancelSupportTriageBtn" data-i18n="cancel">Cancel</button>
+        <button type="button" class="amz-btn-secondary" id="sendSupportReplyBtn" data-i18n="p111_send_reply">Send Reply</button>
+        <button type="button" class="amz-btn-primary" id="saveSupportTriageBtn" data-i18n="p111_save_triage">Save Triage</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Process Claim Modal -->
   <div class="amz-modal-overlay" id="processClaimModal" hidden>
@@ -301,6 +455,7 @@
   <script src="translations.js?v=20260412a"></script>
   <script src="/api/config.js"></script>
   <script src="admin-shared.js?v=20261223b"></script>
+  <script src="inr-format.js?v=20261225a"></script>
   <script src="admin-after-sales.js?v=20260412a"></script>
   <script src="pwa.js?v=20261218a" defer></script>
 </body>

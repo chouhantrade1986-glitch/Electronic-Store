@@ -58,6 +58,10 @@ const adminB2bRoutes = require("./routes/adminB2bRoutes");
 const gstItcRoutes = require("./routes/gstItcRoutes");
 const storefrontCmsRoutes = require("./routes/storefrontCmsRoutes");
 const adminCmsRoutes = require("./routes/adminCmsRoutes");
+const supportRoutes = require("./routes/supportRoutes");
+const adminSupportRoutes = require("./routes/adminSupportRoutes");
+const alertRoutes = require("./routes/alertRoutes");
+const adminAlertRoutes = require("./routes/adminAlertRoutes");
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || "0.0.0.0";
@@ -138,6 +142,8 @@ function createApp(options = {}) {
   app.use("/api/products", productQuestionRoutes);
   app.use("/api/orders", orderRoutes);
   app.use("/api/after-sales", afterSalesRoutes);
+  app.use("/api/support", supportRoutes);
+  app.use("/api/alerts", alertRoutes);
   app.use("/api/coupons", couponRoutes);
   app.use("/api/banners", bannerRoutes);
   app.use("/api/invoices", invoiceRoutes);
@@ -156,6 +162,8 @@ function createApp(options = {}) {
   app.use("/api/admin/analytics", adminAnalyticsRoutes);
   app.use("/api/admin/b2b", adminB2bRoutes);
   app.use("/api/admin/cms", adminCmsRoutes);
+  app.use("/api/admin/support", adminSupportRoutes);
+  app.use("/api/admin/alerts", adminAlertRoutes);
   app.use("/api", logisticsRoutes);
   app.use("/api/admin", dispatchRoutes);
   app.use("/api/admin", adminRoutes);

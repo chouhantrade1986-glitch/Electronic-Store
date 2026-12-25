@@ -17,7 +17,7 @@
 - [x] **Phase 108:** Unified Self-Service Returns, RMA & Instant Refund to ElectroMart Wallet (`user.walletBalance`) / Explicit Coins Credit (eliminating local-only return/wallet fabrication, adding `requireAdminTwoFactorSession` on admin after-sales mutations, and idempotent settlement).
 - [x] **Phase 109:** Smart Promo/Coupon Engine (targeting/stacking/auto-apply), Server-Backed Bank EMI Calculator & Flash Deal Scheduler.
 - [x] **Phase 110:** Pan-India B2B Bulk Quote (Server-Backed RFQ/Negotiation) & GST Input Tax Credit (ITC) Corporate Portal + Full Admin Storefront CMS / Website Editor.
-- [ ] **Phase 111:** Customer Support Helpdesk (reusing Phase 108 case/timeline engine) & Server-Backed Price-Drop / Back-in-Stock Alerts.
+- [x] **Phase 111:** Customer Support Helpdesk (reusing Phase 108 case/timeline engine) & Server-Backed Price-Drop / Back-in-Stock Alerts.
 - [ ] **Phase 112:** Core Web Vitals, Bundle Splitting, Offline PWA Caching & Final Enterprise Grand Audit.
 
 ---

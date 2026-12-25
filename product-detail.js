@@ -303,6 +303,10 @@ const backInStockNameInput = document.getElementById("backInStockNameInput");
 const backInStockQtyInput = document.getElementById("backInStockQtyInput");
 const backInStockSubmitBtn = document.getElementById("backInStockSubmitBtn");
 const backInStockMessage = document.getElementById("backInStockMessage");
+const priceDropAlertForm = document.getElementById("priceDropAlertForm");
+const priceDropTargetInput = document.getElementById("priceDropTargetInput");
+const priceDropSubscribeBtn = document.getElementById("priceDropSubscribeBtn");
+const priceDropMessage = document.getElementById("priceDropMessage");
 const relatedBlock = document.getElementById("relatedBlock");
 const relatedGrid = document.getElementById("relatedGrid");
 const offersBlock = document.getElementById("offersBlock");
@@ -1852,6 +1856,67 @@ async function submitBackInStockRequest(product) {
   }
 }
 
+async function submitPriceDropAlert(product) {
+  if (!product || !product.id) {
+    if (priceDropMessage) priceDropMessage.textContent = "Product not found for price alert.";
+    return;
+  }
+  const session = readAuthSession();
+  const token = session && session.token ? String(session.token).trim() : "";
+  if (!token) {
+    if (priceDropMessage) {
+      priceDropMessage.textContent = "Please sign in to save a price-drop alert.";
+      priceDropMessage.classList.add("error");
+    }
+    return;
+  }
+  const currentPrice = Number(product.price) || 0;
+  const rawTarget = String(priceDropTargetInput ? priceDropTargetInput.value : "").trim();
+  let targetPrice = null;
+  if (rawTarget) {
+    targetPrice = Number(rawTarget);
+    if (!Number.isFinite(targetPrice) || targetPrice <= 0 || (currentPrice > 0 && targetPrice > currentPrice)) {
+      if (priceDropMessage) {
+        priceDropMessage.textContent = "Enter a target price between ₹1 and the current price.";
+        priceDropMessage.classList.add("error");
+      }
+      return;
+    }
+  }
+  if (priceDropSubscribeBtn) priceDropSubscribeBtn.disabled = true;
+  if (priceDropMessage) {
+    priceDropMessage.classList.remove("error");
+    priceDropMessage.textContent = "Saving your price-drop alert...";
+  }
+  try {
+    const body = { productId: String(product.id), email: String((session.user && session.user.email) || "") };
+    if (targetPrice !== null) body.targetPrice = targetPrice;
+    const response = await fetch(`${API_BASE_URL}/alerts/price-drop`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(body)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || "Unable to save price-drop alert.");
+    if (priceDropMessage) {
+      priceDropMessage.textContent = String(data.message || "Price-drop alert saved. Track it in your wishlist.");
+      priceDropMessage.classList.remove("error");
+    }
+    if (priceDropTargetInput) priceDropTargetInput.value = "";
+  } catch (error) {
+    if (priceDropMessage) {
+      priceDropMessage.textContent = String((error && error.message) || "Unable to save price-drop alert.");
+      priceDropMessage.classList.add("error");
+    }
+  } finally {
+    if (priceDropSubscribeBtn) priceDropSubscribeBtn.disabled = false;
+  }
+}
+
 function cacheCatalogProduct(product) {
   if (!product || !product.id) {
     return;
@@ -1970,6 +2035,9 @@ function addProductToCart(productId, quantity = 1) {
 }
 
 function money(value) {
+  if (typeof window !== "undefined" && window.EMCurrency && typeof window.EMCurrency.format === "function") {
+    return window.EMCurrency.format(Number(value) || 0);
+  }
   return inrFormatter.format(Number(value || 0));
 }
 
@@ -5954,6 +6022,13 @@ if (backInStockForm) {
   backInStockForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     await submitBackInStockRequest(currentProductRecord);
+  });
+}
+
+if (priceDropAlertForm) {
+  priceDropAlertForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await submitPriceDropAlert(currentProductRecord);
   });
 }
 

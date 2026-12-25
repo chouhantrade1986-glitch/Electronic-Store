@@ -99,6 +99,9 @@
   }
 
   function formatMoney(value) {
+    if (window.EMCurrency && typeof window.EMCurrency.format === 'function') {
+      return window.EMCurrency.format(Number(value) || 0, { maximumFractionDigits: 0 });
+    }
     if (window.EM_ADMIN && typeof window.EM_ADMIN.formatCurrency === 'function') {
       return window.EM_ADMIN.formatCurrency(value);
     }

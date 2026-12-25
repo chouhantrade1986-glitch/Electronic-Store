@@ -20,6 +20,7 @@ const { requireAuth, requireAdmin, requireAdminTwoFactorSession } = require("../
 const { appendAdminAuditEntry, ensureAdminAuditTrailCollection } = require("../lib/adminAuditTrail");
 const catalogCache = require("../lib/catalogCache");
 const { normalizeCategoryToken, validateBulkUpdatePayload, applyBulkUpdate, buildInventoryAlerts } = require("../lib/inventoryAutomation");
+const { ensureAlertCollections, dispatchPriceDropAlerts } = require("../lib/alertSubscriptionEngine");
 const { normalizeSku } = require("./productRoutes");
 
 const router = express.Router();
@@ -567,6 +568,21 @@ router.post("/catalog/bulk-update", requireAdminTwoFactorSession, async (req, re
 
     const replacements = new Map(planned.map((item) => [item.id, item.next]));
     db.products = products.map((product) => replacements.get(String(product.id)) || product);
+    ensureAlertCollections(db);
+    const priceAlertSummary = { matched: 0, sent: 0, queued: 0, failed: 0 };
+    planned.forEach((item) => {
+      const prior = byId.get(item.id);
+      if (!prior || !(Number(item.next.price) > 0) || !(Number(prior.price) > Number(item.next.price))) return;
+      try {
+        const result = dispatchPriceDropAlerts(db, item.next, { previousPrice: Number(prior.price) });
+        priceAlertSummary.matched += Number(result.matched || 0);
+        priceAlertSummary.sent += Number(result.sent || 0);
+        priceAlertSummary.queued += Number(result.queued || 0);
+        priceAlertSummary.failed += Number(result.failed || 0);
+      } catch (error) {
+        priceAlertSummary.failed += 1;
+      }
+    });
     recordAdminAudit(db, req, {
       category: "catalog",
       actionKey: "products_bulk_price_stock_updated",
@@ -578,7 +594,8 @@ router.post("/catalog/bulk-update", requireAdminTwoFactorSession, async (req, re
       details: {
         updatedCount: planned.length,
         taxMode: String(body.taxMode || "inclusive"),
-        productIds: planned.map((item) => item.id)
+        productIds: planned.map((item) => item.id),
+        priceAlerts: priceAlertSummary
       }
     });
     writeDb(db);

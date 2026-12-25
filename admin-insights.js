@@ -72,6 +72,9 @@
 
   function money(value) {
     var amount = Number(value) || 0;
+    if (global.EMCurrency && typeof global.EMCurrency.format === "function") {
+      return global.EMCurrency.format(amount, { maximumFractionDigits: 0 });
+    }
     try {
       return new Intl.NumberFormat("en-IN", {
         style: "currency",
@@ -79,7 +82,7 @@
         maximumFractionDigits: 0
       }).format(amount);
     } catch (error) {
-      return "Rs " + String(Math.round(amount));
+      return "₹" + String(Math.round(amount));
     }
   }
 

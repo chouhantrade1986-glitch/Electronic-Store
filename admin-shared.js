@@ -68,6 +68,9 @@
 
   function formatCurrency(amount) {
     const num = Number(amount) || 0;
+    if (global.EMCurrency && typeof global.EMCurrency.format === 'function') {
+      return global.EMCurrency.format(num, { maximumFractionDigits: 0 });
+    }
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',

@@ -24,6 +24,9 @@
   });
 
   function money(value) {
+    if (typeof window !== "undefined" && window.EMCurrency && typeof window.EMCurrency.format === "function") {
+      return window.EMCurrency.format(Number(value) || 0);
+    }
     return inrFormatter.format(Number(value || 0));
   }
 
@@ -914,6 +917,228 @@
     });
   }
 
+  /* ------------------------------------------------------------------
+     Phase 111 — Server-backed Alert Center & Notification History
+     ------------------------------------------------------------------ */
+  const alertCenterState = { summary: {}, priceAlerts: [], backInStock: [], history: [] };
+
+  function readAlertAuthToken() {
+    try {
+      const raw = localStorage.getItem("electromart_auth_v1");
+      if (!raw) return "";
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && parsed.token) {
+        return String(parsed.token).trim();
+      }
+    } catch (error) {}
+    return "";
+  }
+
+  function escapeAlertHtml(value) {
+    return String(value === undefined || value === null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function alertApiBaseUrl() {
+    try {
+      const configured = window.__ELECTROMART_CONFIG__ && window.__ELECTROMART_CONFIG__.apiBaseUrl;
+      if (configured) return String(configured).replace(/\/+$/, "");
+      const loc = window.location || {};
+      if (loc.origin) return String(loc.origin).replace(/\/+$/, "") + "/api";
+    } catch (error) {}
+    return "/api";
+  }
+
+  async function alertApiRequest(path, options) {
+    const opts = options || {};
+    const token = readAlertAuthToken();
+    if (!token || typeof window.fetch !== "function") {
+      return { ok: false, offline: true, status: 0, payload: {} };
+    }
+    const headers = { Accept: "application/json" };
+    if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    headers.Authorization = `Bearer ${token}`;
+    try {
+      const response = await window.fetch(`${alertApiBaseUrl()}${path}`, {
+        method: opts.method || "GET",
+        headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        cache: "no-store"
+      });
+      let payload = {};
+      try {
+        payload = await response.json();
+      } catch (error) {
+        payload = {};
+      }
+      return { ok: response.ok, offline: false, status: response.status, payload: payload || {} };
+    } catch (error) {
+      return { ok: false, offline: true, status: 0, payload: {} };
+    }
+  }
+
+  function formatAlertDate(value) {
+    if (!value) return "";
+    try {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return date.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    } catch (error) {
+      return String(value);
+    }
+  }
+
+  function renderAlertCenter() {
+    const summaryEl = document.getElementById("alertCenterSummary");
+    const priceEl = document.getElementById("priceAlertsList");
+    const stockEl = document.getElementById("backInStockAlertsList");
+    const historyEl = document.getElementById("notificationHistoryList");
+    const summary = alertCenterState.summary || {};
+    if (summaryEl) {
+      summaryEl.textContent = `${t("p111_alerts_active_price", "Active price alerts")}: ${Number(summary.activePriceAlerts || 0)} · `
+        + `${t("p111_alerts_back_in_stock", "Back-in-stock")}: ${Number(summary.backInStock || 0)} · `
+        + `${t("p111_alerts_unread", "Unread notifications")}: ${Number(summary.unreadNotifications || 0)}`;
+    }
+    if (priceEl) {
+      if (!alertCenterState.priceAlerts.length) {
+        priceEl.innerHTML = `<p style="font-size:13px;color:#565959;">${escapeAlertHtml(t("p111_no_price_alerts", "No price-drop subscriptions yet."))}</p>`;
+      } else {
+        priceEl.innerHTML = alertCenterState.priceAlerts.map((alert) => {
+          const product = alert.product || {};
+          const target = alert.targetPrice ? money(alert.targetPrice) : t("p111_any_price_drop", "Any price drop");
+          const status = String(alert.status || "active");
+          const active = status === "active";
+          return `<div class="alert-center-row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;">
+            <div>
+              <strong>${escapeAlertHtml(product.name || alert.productId)}</strong>
+              <div style="font-size:12px;color:#565959;">${escapeAlertHtml(money(product.price || alert.currentPriceAtSubscribe || 0))} · ${escapeAlertHtml(t("p111_target_price", "Target"))}: ${escapeAlertHtml(target)} · ${escapeAlertHtml(t("p111_alert_status_" + status, status))}</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="amz-btn-action-pill" data-alert-price-toggle="${escapeAlertHtml(alert.id)}" data-next-status="${active ? "paused" : "active"}">${escapeAlertHtml(active ? t("p111_pause", "Pause") : t("p111_resume", "Resume"))}</button>
+              <button type="button" class="amz-btn-action-pill" data-alert-price-cancel="${escapeAlertHtml(alert.id)}">${escapeAlertHtml(t("p111_cancel", "Cancel"))}</button>
+            </div>
+          </div>`;
+        }).join("");
+      }
+    }
+    if (stockEl) {
+      if (!alertCenterState.backInStock.length) {
+        stockEl.innerHTML = `<p style="font-size:13px;color:#565959;">${escapeAlertHtml(t("p111_no_back_in_stock", "No back-in-stock subscriptions yet."))}</p>`;
+      } else {
+        stockEl.innerHTML = alertCenterState.backInStock.map((request) => {
+          const product = request.product || {};
+          const status = String(request.status || "open");
+          const canCancel = status !== "closed" && status !== "unsubscribed";
+          return `<div class="alert-center-row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;">
+            <div>
+              <strong>${escapeAlertHtml(product.name || request.productId)}</strong>
+              <div style="font-size:12px;color:#565959;">${escapeAlertHtml(t("p111_alert_status_" + status, status))} · ${escapeAlertHtml(formatAlertDate(request.createdAt))}</div>
+            </div>
+            <button type="button" class="amz-btn-action-pill" data-alert-stock-cancel="${escapeAlertHtml(request.id)}" ${canCancel ? "" : "disabled"}>${escapeAlertHtml(t("p111_cancel", "Cancel"))}</button>
+          </div>`;
+        }).join("");
+      }
+    }
+    if (historyEl) {
+      if (!alertCenterState.history.length) {
+        historyEl.innerHTML = `<p style="font-size:13px;color:#565959;">${escapeAlertHtml(t("p111_no_notification_history", "No alert notifications sent yet."))}</p>`;
+      } else {
+        historyEl.innerHTML = alertCenterState.history.map((item) => {
+          const unread = item.read !== true;
+          return `<div class="alert-history-row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;background:${unread ? "#fff8e1" : "transparent"};">
+            <div>
+              <strong>${escapeAlertHtml(item.alertType === "back_in_stock" ? t("p111_alert_type_back_in_stock", "Back in stock") : t("p111_alert_type_price_drop", "Price drop"))}</strong>
+              <div style="font-size:12px;color:#565959;">${escapeAlertHtml(item.message || item.note || "")} · ${escapeAlertHtml(formatAlertDate(item.sentAt || item.createdAt))}</div>
+            </div>
+            <button type="button" class="amz-btn-action-pill" data-alert-history-read="${escapeAlertHtml(item.id)}" ${unread ? "" : "disabled"}>${escapeAlertHtml(unread ? t("p111_mark_read", "Mark Read") : t("p111_read", "Read"))}</button>
+          </div>`;
+        }).join("");
+      }
+    }
+  }
+
+  async function loadAlertCenter() {
+    const noteEl = document.getElementById("alertCenterAuthNote");
+    const token = readAlertAuthToken();
+    if (!token || typeof window.fetch !== "function") {
+      if (noteEl) noteEl.style.display = "";
+      return;
+    }
+    const result = await alertApiRequest("/alerts", { method: "GET" });
+    if (!result.ok) {
+      if (noteEl && !result.offline) {
+        noteEl.style.display = "";
+        noteEl.textContent = (result.payload && result.payload.message) || t("p111_alerts_load_error", "Unable to load alerts right now.");
+      }
+      return;
+    }
+    if (noteEl) noteEl.style.display = "none";
+    const payload = result.payload || {};
+    alertCenterState.summary = payload.summary || {};
+    alertCenterState.priceAlerts = Array.isArray(payload.priceAlerts) ? payload.priceAlerts : [];
+    alertCenterState.backInStock = Array.isArray(payload.backInStock) ? payload.backInStock : [];
+    alertCenterState.history = Array.isArray(payload.history) ? payload.history : [];
+    renderAlertCenter();
+  }
+
+  async function mutateAlertCenter(path, options, successKey, successFallback) {
+    const result = await alertApiRequest(path, options);
+    if (!result.ok) {
+      const message = (result.payload && result.payload.message) || t("p111_action_failed", "Unable to update alerts. Please try again.");
+      if (typeof showToast === "function") showToast(message);
+      return;
+    }
+    if (typeof showToast === "function") showToast(t(successKey, successFallback));
+    await loadAlertCenter();
+  }
+
+  function setupAlertCenterEvents() {
+    const refreshBtn = document.getElementById("refreshAlertCenterBtn");
+    const markAllBtn = document.getElementById("markAllNotificationsReadBtn");
+    if (refreshBtn) refreshBtn.addEventListener("click", loadAlertCenter);
+    if (markAllBtn) {
+      markAllBtn.addEventListener("click", () => mutateAlertCenter("/alerts/history/read-all", { method: "POST", body: {} }, "p111_marked_all_read", "All notifications marked as read."));
+    }
+    document.addEventListener("click", (event) => {
+      const target = event.target && event.target.closest ? event.target : null;
+      if (!target) return;
+      const toggle = target.closest("[data-alert-price-toggle]");
+      if (toggle) {
+        mutateAlertCenter(`/alerts/price-drop/${encodeURIComponent(toggle.getAttribute("data-alert-price-toggle"))}`, {
+          method: "PATCH",
+          body: { status: toggle.getAttribute("data-next-status") || "paused" }
+        }, "p111_price_alert_updated", "Price alert updated.");
+        return;
+      }
+      const cancelPrice = target.closest("[data-alert-price-cancel]");
+      if (cancelPrice) {
+        mutateAlertCenter(`/alerts/price-drop/${encodeURIComponent(cancelPrice.getAttribute("data-alert-price-cancel"))}`, {
+          method: "DELETE"
+        }, "p111_price_alert_cancelled", "Price alert cancelled.");
+        return;
+      }
+      const cancelStock = target.closest("[data-alert-stock-cancel]");
+      if (cancelStock && !cancelStock.disabled) {
+        mutateAlertCenter(`/alerts/back-in-stock/${encodeURIComponent(cancelStock.getAttribute("data-alert-stock-cancel"))}`, {
+          method: "DELETE"
+        }, "p111_back_in_stock_cancelled", "Back-in-stock alert cancelled.");
+        return;
+      }
+      const readBtn = target.closest("[data-alert-history-read]");
+      if (readBtn && !readBtn.disabled) {
+        mutateAlertCenter(`/alerts/history/${encodeURIComponent(readBtn.getAttribute("data-alert-history-read"))}/read`, {
+          method: "POST",
+          body: {}
+        }, "p111_notification_read", "Notification marked as read.");
+      }
+    });
+    loadAlertCenter();
+  }
+
   // Re-render on language change
   window.addEventListener("storage", (e) => {
     if (e.key === "electromart_lang_v1" || e.key === "electromart_lang") {
@@ -928,6 +1153,7 @@
   // Initialize
   syncCartCount();
   renderWishlist();
+  setupAlertCenterEvents();
 
   // Export for QA / test inspection
   window.ElectroMartWishlist = {
@@ -937,6 +1163,7 @@
     getActiveList,
     resolveWishlistProducts,
     loadPriceSnapshots,
-    savePriceSnapshots
+    savePriceSnapshots,
+    loadAlertCenter
   };
 })();
