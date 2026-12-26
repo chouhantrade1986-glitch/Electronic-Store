@@ -28,20 +28,53 @@ const MAX_QUOTE_VALID_DAYS = 60;
 const DEFAULT_QUOTE_VALID_DAYS = 7;
 const MAX_NEGOTIATION_ENTRIES = 100;
 const MAX_QUOTE_HISTORY = 50;
+const MAX_FOLLOW_UP_HISTORY = 50;
 
 const VOLUME_DISCOUNT_TIERS = Object.freeze([
-  Object.freeze({ minQuantity: 100, discountRate: 0.15 }),
-  Object.freeze({ minQuantity: 50, discountRate: 0.12 }),
-  Object.freeze({ minQuantity: 25, discountRate: 0.08 }),
-  Object.freeze({ minQuantity: 10, discountRate: 0.05 }),
-  Object.freeze({ minQuantity: 1, discountRate: 0 })
+  Object.freeze({ id: "tier-100", label: "Enterprise 100+ Units (15% Off)", minQuantity: 100, discountRate: 0.15, discountPercent: 15 }),
+  Object.freeze({ id: "tier-50", label: "Corporate 50+ Units (12% Off)", minQuantity: 50, discountRate: 0.12, discountPercent: 12 }),
+  Object.freeze({ id: "tier-25", label: "Business 25+ Units (8% Off)", minQuantity: 25, discountRate: 0.08, discountPercent: 8 }),
+  Object.freeze({ id: "tier-10", label: "Starter Bulk 10+ Units (5% Off)", minQuantity: 10, discountRate: 0.05, discountPercent: 5 }),
+  Object.freeze({ id: "tier-1", label: "Standard Wholesale (0% Off)", minQuantity: 1, discountRate: 0, discountPercent: 0 })
 ]);
 
 const ACTIVE_RFQ_STATUSES = new Set(["submitted", "quoted", "negotiating"]);
 const FINAL_RFQ_STATUSES = new Set(["accepted", "rejected", "cancelled", "expired"]);
+const RFQ_FOLLOW_UP_STATUSES = Object.freeze([
+  "pending_review",
+  "awaiting_buyer",
+  "follow_up_scheduled",
+  "buyer_requested",
+  "escalated",
+  "expired_renewal_needed",
+  "closed_won",
+  "closed_lost"
+]);
+const BUYER_ALLOWED_FOLLOW_UP_STATUSES = new Set(["buyer_requested", "follow_up_scheduled"]);
+const ADMIN_ALLOWED_FOLLOW_UP_STATUSES = new Set([
+  "pending_review",
+  "awaiting_buyer",
+  "follow_up_scheduled",
+  "escalated",
+  "expired_renewal_needed"
+]);
 
 function roundCurrency(value) {
   return Number((Number(value || 0) + Number.EPSILON).toFixed(2));
+}
+
+function formatINR(value) {
+  const numeric = roundCurrency(Math.max(0, Number(value) || 0));
+  const wholeAmount = Math.abs(numeric - Math.round(numeric)) < 1e-9;
+  const fixed = wholeAmount ? numeric.toFixed(0) : numeric.toFixed(2);
+  const parts = fixed.split(".");
+  const whole = parts[0];
+  const lastThree = whole.slice(-3);
+  const rest = whole.slice(0, -3);
+  const grouped = rest
+    ? `${rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${lastThree}`
+    : lastThree;
+  return `₹${grouped}${parts[1] ? `.${parts[1]}` : ""}`;
 }
 
 function normalizeText(value, maxLength = 500) {
@@ -91,10 +124,27 @@ function parseDateMs(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function resolveBulkTier(quantity) {
+  const qty = Math.floor(Number(quantity) || 0);
+  if (!Number.isFinite(qty) || qty <= 0) {
+    return VOLUME_DISCOUNT_TIERS[VOLUME_DISCOUNT_TIERS.length - 1];
+  }
+  return VOLUME_DISCOUNT_TIERS.find((entry) => qty >= entry.minQuantity)
+    || VOLUME_DISCOUNT_TIERS[VOLUME_DISCOUNT_TIERS.length - 1];
+}
+
 function volumeDiscountRate(quantity) {
-  const qty = Number(quantity) || 0;
-  const tier = VOLUME_DISCOUNT_TIERS.find((entry) => qty >= entry.minQuantity);
-  return tier ? tier.discountRate : 0;
+  return resolveBulkTier(quantity).discountRate;
+}
+
+function defaultFollowUpStatusFor(status) {
+  const normalized = String(status || "").trim().toLowerCase();
+  if (normalized === "quoted") return "awaiting_buyer";
+  if (normalized === "negotiating") return "follow_up_scheduled";
+  if (normalized === "accepted") return "closed_won";
+  if (normalized === "rejected" || normalized === "cancelled") return "closed_lost";
+  if (normalized === "expired") return "expired_renewal_needed";
+  return "pending_review";
 }
 
 function ensureB2bCollections(db) {
@@ -286,17 +336,25 @@ function computeQuoteTotals(input = {}) {
   });
 
   const subtotal = roundCurrency(lines.reduce((sum, line) => sum + line.lineTotal, 0));
+  const totalQuantity = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const resolvedTier = lines.length ? resolveBulkTier(totalQuantity) : resolveBulkTier(0);
   let discountAmount = 0;
+  let discountSource = "none";
   if (source.discountPercent !== undefined && source.discountPercent !== null && source.discountPercent !== "") {
     const pct = Number(source.discountPercent);
     if (Number.isFinite(pct) && pct >= 0 && pct <= 90) {
       discountAmount = roundCurrency(subtotal * (pct / 100));
+      discountSource = pct > 0 ? "percent" : "none";
     }
   } else if (source.discountAmount !== undefined && source.discountAmount !== null && source.discountAmount !== "") {
     const requested = Number(source.discountAmount);
     if (Number.isFinite(requested) && requested >= 0) {
       discountAmount = roundCurrency(Math.min(subtotal, requested));
+      discountSource = discountAmount > 0 ? "amount" : "none";
     }
+  } else if (source.applyBulkTier === true || source.pricingMode === "bulk_tier") {
+    discountAmount = roundCurrency(subtotal * resolvedTier.discountRate);
+    discountSource = discountAmount > 0 ? "bulk_tier" : "none";
   }
   discountAmount = roundCurrency(Math.max(0, Math.min(subtotal, discountAmount)));
 
@@ -308,6 +366,7 @@ function computeQuoteTotals(input = {}) {
       : 0;
     line.discountAmount = roundCurrency(share);
     line.taxableValue = roundCurrency(Math.max(0, line.lineTotal - share));
+    line.netUnitPrice = line.quantity > 0 ? roundCurrency(line.taxableValue / line.quantity) : line.unitPrice;
     remainingDiscount = roundCurrency(Math.max(0, remainingDiscount - share));
   });
 
@@ -343,17 +402,95 @@ function computeQuoteTotals(input = {}) {
     sellerState,
     placeOfSupply: deliveryState || sellerState,
     items: lines,
+    totalQuantity,
     subtotal,
     discountAmount,
+    discountSource,
     taxableValue,
     cgst,
     sgst,
     igst,
     gstAmount,
     total,
+    subtotalFormatted: formatINR(subtotal),
+    discountAmountFormatted: formatINR(discountAmount),
+    taxableValueFormatted: formatINR(taxableValue),
+    gstAmountFormatted: formatINR(gstAmount),
+    totalFormatted: formatINR(total),
     itcEligible,
-    volumeDiscountRate: volumeDiscountRate(Math.min(...lines.map((line) => line.quantity), MAX_QUANTITY) || 0)
+    volumeDiscountRate: resolvedTier.discountRate,
+    bulkTier: {
+      id: resolvedTier.id,
+      label: resolvedTier.label,
+      minQuantity: resolvedTier.minQuantity,
+      totalQuantity,
+      discountRate: resolvedTier.discountRate,
+      discountPercent: resolvedTier.discountPercent,
+      suggestedDiscountAmount: roundCurrency(subtotal * resolvedTier.discountRate),
+      applied: discountSource === "bulk_tier"
+    }
   };
+}
+
+function estimateBulkQuote(db, payload = {}) {
+  const source = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
+  const rawItems = Array.isArray(source.items) ? source.items : [];
+  if (!rawItems.length || rawItems.length > MAX_ITEMS) {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_BULK_ESTIMATE",
+      message: `Provide between 1 and ${MAX_ITEMS} items for a bulk pricing estimate.`
+    };
+  }
+  const resolvedItems = [];
+  for (const rawItem of rawItems) {
+    const item = rawItem && typeof rawItem === "object" ? rawItem : {};
+    const quantity = Number(item.quantity !== undefined ? item.quantity : item.qty);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_BULK_ESTIMATE",
+        message: `Each estimate quantity must be an integer between 1 and ${MAX_QUANTITY}.`
+      };
+    }
+    const productId = normalizeText(item.productId || item.id, 120);
+    const catalogProduct = productId ? resolveCatalogProduct(db, productId) : null;
+    const rawUnitPrice = item.unitPrice !== undefined ? item.unitPrice : item.price;
+    const unitPrice = catalogProduct
+      ? roundCurrency(Math.max(0, Number(catalogProduct.price) || 0))
+      : roundCurrency(Math.max(0, Number(rawUnitPrice) || 0));
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_BULK_ESTIMATE",
+        message: "Provide a valid catalog productId or positive unitPrice."
+      };
+    }
+    resolvedItems.push({
+      productId: catalogProduct ? String(catalogProduct.id) : productId,
+      name: normalizeText((catalogProduct && catalogProduct.name) || item.name, 180) || "ElectroMart Product",
+      category: normalizeText((catalogProduct && catalogProduct.category) || item.category, 80),
+      quantity,
+      unitPrice,
+      gstRate: normalizeGstRate(catalogProduct ? catalogProduct.gstRate : item.gstRate, 0.18),
+      hsnCode: normalizeText((catalogProduct && catalogProduct.hsnCode) || item.hsnCode, 16)
+    });
+  }
+  const rawState = source.deliveryState || source.state || SELLER_STATE;
+  const deliveryState = normalizeState(rawState) || SELLER_STATE;
+  const estimate = computeQuoteTotals({
+    items: resolvedItems,
+    deliveryState,
+    sellerState: source.sellerState || SELLER_STATE,
+    gstin: source.gstin,
+    discountPercent: source.discountPercent,
+    discountAmount: source.discountAmount,
+    applyBulkTier: source.applyBulkTier !== false
+  });
+  return { ok: true, status: 200, estimate };
 }
 
 function validateQuotePayload(db, rfq, payload = {}, now = Date.now()) {
@@ -433,6 +570,8 @@ function validateQuotePayload(db, rfq, payload = {}, now = Date.now()) {
     gstin: rfq.gstin,
     discountAmount,
     discountPercent: source.discountPercent,
+    applyBulkTier: Boolean(source.applyBulkTier),
+    pricingMode: normalizeText(source.pricingMode, 32),
     sellerState: source.sellerState || SELLER_STATE
   });
 
@@ -478,8 +617,15 @@ function publicRfqView(record, options = {}) {
     && parseDateMs(clone.currentQuote.validUntil) !== null
     && parseDateMs(clone.currentQuote.validUntil) < now) {
     clone.status = "expired";
+    clone.followUpStatus = "expired_renewal_needed";
     clone.updatedAt = new Date(now).toISOString();
   }
+  clone.followUpStatus = clone.followUpStatus && RFQ_FOLLOW_UP_STATUSES.includes(clone.followUpStatus)
+    ? clone.followUpStatus
+    : defaultFollowUpStatusFor(clone.status);
+  if (!Array.isArray(clone.followUpHistory)) clone.followUpHistory = [];
+  if (clone.nextFollowUpAt === undefined) clone.nextFollowUpAt = null;
+  clone.followUpCount = clone.followUpHistory.length;
   clone.expired = clone.status === "expired";
   clone.currency = CURRENCY;
   return clone;
@@ -497,6 +643,9 @@ function createRfqRecord(db, payload, user, options = {}) {
     userEmail: normalizeEmail(user && user.email),
     ...validation.data,
     status: "submitted",
+    followUpStatus: "pending_review",
+    nextFollowUpAt: null,
+    followUpHistory: [],
     currentQuote: null,
     quoteHistory: [],
     negotiation: [],
@@ -548,6 +697,8 @@ function buildQuoteForRfq(db, rfq, payload, actor, options = {}) {
   }
   rfq.currentQuote = quote;
   rfq.status = "quoted";
+  rfq.followUpStatus = "awaiting_buyer";
+  rfq.nextFollowUpAt = data.validUntil;
   rfq.updatedAt = new Date(now).toISOString();
   rfq.expiredAt = null;
   appendNegotiationEntry(rfq, {
@@ -555,7 +706,7 @@ function buildQuoteForRfq(db, rfq, payload, actor, options = {}) {
     actorId: String(actor && actor.id || ""),
     actorName: normalizeText(actor && actor.name, 120) || "ElectroMart Enterprise Desk",
     action: "quote",
-    message: data.notes || `ElectroMart quote v${version} issued for ${CURRENCY} ${quote.total.toLocaleString("en-IN")}.`,
+    message: data.notes || `ElectroMart quote v${version} issued for ${formatINR(quote.total)}.`,
     proposedTotal: quote.total,
     quoteVersion: version
   }, now);
@@ -580,10 +731,18 @@ function counterRfqByBuyer(rfq, payload, user, options = {}) {
     return { ok: false, status: 400, code: "INVALID_NEGOTIATION", message: "Counter-offer total must be a positive amount." };
   }
   const display = publicRfqView(rfq, { now });
+  if (display.status === "expired") {
+    rfq.status = "expired";
+    rfq.followUpStatus = "expired_renewal_needed";
+    rfq.expiredAt = rfq.expiredAt || new Date(now).toISOString();
+    rfq.updatedAt = new Date(now).toISOString();
+    return { ok: false, status: 409, code: "QUOTE_EXPIRED", message: "This quote has expired. Request a follow-up for a fresh ElectroMart quote." };
+  }
   if (!["quoted", "negotiating"].includes(display.status)) {
     return { ok: false, status: 409, code: "RFQ_NOT_NEGOTIABLE", message: "Only quoted RFQs can be negotiated." };
   }
   rfq.status = "negotiating";
+  rfq.followUpStatus = "follow_up_scheduled";
   rfq.updatedAt = new Date(now).toISOString();
   appendNegotiationEntry(rfq, {
     actorRole: "buyer",
@@ -624,6 +783,9 @@ function negotiateRfqByAdmin(db, rfq, payload, actor, options = {}) {
     return { ok: false, status: 409, code: "RFQ_NOT_NEGOTIABLE", message: "This RFQ is already closed." };
   }
   rfq.status = "negotiating";
+  rfq.followUpStatus = body.followUpStatus && ADMIN_ALLOWED_FOLLOW_UP_STATUSES.has(String(body.followUpStatus).trim().toLowerCase())
+    ? String(body.followUpStatus).trim().toLowerCase()
+    : "awaiting_buyer";
   rfq.updatedAt = new Date(now).toISOString();
   appendNegotiationEntry(rfq, {
     actorRole: "admin",
@@ -644,12 +806,18 @@ function acceptRfqQuote(rfq, user, options = {}) {
   const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
   const view = publicRfqView(rfq, { now });
   if (view.status === "expired") {
+    rfq.status = "expired";
+    rfq.followUpStatus = "expired_renewal_needed";
+    rfq.expiredAt = rfq.expiredAt || new Date(now).toISOString();
+    rfq.updatedAt = new Date(now).toISOString();
     return { ok: false, status: 409, code: "QUOTE_EXPIRED", message: "This quote has expired. Ask ElectroMart for a revised quote." };
   }
   if (!["quoted", "negotiating"].includes(rfq.status) || !rfq.currentQuote) {
     return { ok: false, status: 409, code: "RFQ_NOT_ACCEPTABLE", message: "There is no active quote to accept." };
   }
   rfq.status = "accepted";
+  rfq.followUpStatus = "closed_won";
+  rfq.nextFollowUpAt = null;
   rfq.acceptedAt = new Date(now).toISOString();
   rfq.updatedAt = new Date(now).toISOString();
   appendNegotiationEntry(rfq, {
@@ -674,6 +842,8 @@ function cancelRfqByBuyer(rfq, user, payload, options = {}) {
   }
   const body = payload && typeof payload === "object" ? payload : {};
   rfq.status = "cancelled";
+  rfq.followUpStatus = "closed_lost";
+  rfq.nextFollowUpAt = null;
   rfq.cancelledAt = new Date(now).toISOString();
   rfq.updatedAt = new Date(now).toISOString();
   appendNegotiationEntry(rfq, {
@@ -696,6 +866,8 @@ function rejectRfqByAdmin(rfq, payload, actor, options = {}) {
   }
   const body = payload && typeof payload === "object" ? payload : {};
   rfq.status = "rejected";
+  rfq.followUpStatus = "closed_lost";
+  rfq.nextFollowUpAt = null;
   rfq.updatedAt = new Date(now).toISOString();
   appendNegotiationEntry(rfq, {
     actorRole: "admin",
@@ -705,6 +877,100 @@ function rejectRfqByAdmin(rfq, payload, actor, options = {}) {
     message: normalizeText(body.message || body.reason || "ElectroMart closed this quote request.", 1000)
   }, now);
   return { ok: true, status: 200, rfq: publicRfqView(rfq, { now }) };
+}
+
+function updateRfqFollowUp(rfq, payload, actor, options = {}) {
+  if (!rfq || typeof rfq !== "object") {
+    return { ok: false, status: 404, code: "RFQ_NOT_FOUND", message: "RFQ not found." };
+  }
+  const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
+  const display = publicRfqView(rfq, { now });
+  if (["accepted", "rejected", "cancelled"].includes(display.status)) {
+    return {
+      ok: false,
+      status: 409,
+      code: "RFQ_CLOSED_FOLLOW_UP_LOCKED",
+      message: "Closed RFQs cannot be updated for follow-up."
+    };
+  }
+  const isAdmin = Boolean(actor && actor.role === "admin");
+  const body = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
+  const defaultTarget = isAdmin ? "follow_up_scheduled" : "buyer_requested";
+  const rawStatus = normalizeText(body.followUpStatus || body.status || defaultTarget, 48).toLowerCase();
+  const allowedSet = isAdmin ? ADMIN_ALLOWED_FOLLOW_UP_STATUSES : BUYER_ALLOWED_FOLLOW_UP_STATUSES;
+  if (!allowedSet.has(rawStatus)) {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_FOLLOW_UP_STATUS",
+      message: `Unsupported follow-up status "${rawStatus}".`
+    };
+  }
+
+  let nextFollowUpAt = rfq.nextFollowUpAt || null;
+  if (body.nextFollowUpAt !== undefined) {
+    if (body.nextFollowUpAt === null || body.nextFollowUpAt === "") {
+      nextFollowUpAt = null;
+    } else {
+      const parsed = parseDateMs(body.nextFollowUpAt);
+      if (parsed === null || parsed <= now || parsed > now + MAX_QUOTE_VALID_DAYS * 24 * 60 * 60 * 1000) {
+        return {
+          ok: false,
+          status: 400,
+          code: "INVALID_FOLLOW_UP_PAYLOAD",
+          message: `nextFollowUpAt must be a future ISO date within ${MAX_QUOTE_VALID_DAYS} days.`
+        };
+      }
+      nextFollowUpAt = new Date(parsed).toISOString();
+    }
+  }
+
+  const note = normalizeText(body.note || body.message, 1000);
+  if (!note && !body.nextFollowUpAt && rawStatus === (rfq.followUpStatus || "")) {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_FOLLOW_UP_PAYLOAD",
+      message: "Provide a follow-up status, date or note."
+    };
+  }
+
+  if (display.status === "expired") {
+    rfq.status = "expired";
+    rfq.expiredAt = rfq.expiredAt || new Date(now).toISOString();
+  }
+  rfq.followUpStatus = rawStatus;
+  rfq.nextFollowUpAt = nextFollowUpAt;
+  rfq.updatedAt = new Date(now).toISOString();
+  if (!Array.isArray(rfq.followUpHistory)) rfq.followUpHistory = [];
+  const iso = new Date(now).toISOString();
+  const actorRole = isAdmin ? "admin" : "buyer";
+  const actorName = normalizeText(actor && actor.name, 120)
+    || (isAdmin ? "ElectroMart Enterprise Desk" : rfq.contactName);
+  const entry = {
+    id: `FUP-${randomBytes(4).toString("hex").toUpperCase()}`,
+    actorRole,
+    actorId: String(actor && actor.id || ""),
+    actorName,
+    followUpStatus: rawStatus,
+    nextFollowUpAt,
+    note: note || `Follow-up status set to ${rawStatus}.`,
+    createdAt: iso
+  };
+  rfq.followUpHistory.push(entry);
+  if (rfq.followUpHistory.length > MAX_FOLLOW_UP_HISTORY) {
+    rfq.followUpHistory = rfq.followUpHistory.slice(-MAX_FOLLOW_UP_HISTORY);
+  }
+  appendNegotiationEntry(rfq, {
+    actorRole,
+    actorId: entry.actorId,
+    actorName: entry.actorName,
+    action: "follow_up",
+    message: entry.note,
+    quoteVersion: rfq.currentQuote ? rfq.currentQuote.version : null
+  }, now);
+
+  return { ok: true, status: 200, rfq: publicRfqView(rfq, { now }), followUp: entry };
 }
 
 function findRfqRecord(db, id) {
@@ -718,9 +984,16 @@ function listRfqRecords(db, user, options = {}) {
   const { rfqs } = ensureB2bCollections(db);
   const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
   const isAdmin = Boolean(user && user.role === "admin");
+  const filterStatus = normalizeText(options.status, 40).toLowerCase();
+  const filterFollowUp = normalizeText(options.followUpStatus, 48).toLowerCase();
   return rfqs
     .filter((rfq) => isAdmin || (rfq && rfq.userId === String(user && user.id || "")))
     .map((rfq) => publicRfqView(rfq, { now }))
+    .filter((view) => {
+      if (filterStatus && String(view.status || "").toLowerCase() !== filterStatus) return false;
+      if (filterFollowUp && String(view.followUpStatus || "").toLowerCase() !== filterFollowUp) return false;
+      return true;
+    })
     .sort((left, right) => new Date(right.updatedAt || right.createdAt).getTime() - new Date(left.updatedAt || left.createdAt).getTime());
 }
 
@@ -732,13 +1005,17 @@ function canAccessRfq(user, rfq) {
 
 module.exports = {
   ACTIVE_RFQ_STATUSES,
+  ADMIN_ALLOWED_FOLLOW_UP_STATUSES,
+  BUYER_ALLOWED_FOLLOW_UP_STATUSES,
   CURRENCY,
   DEFAULT_QUOTE_VALID_DAYS,
   FINAL_RFQ_STATUSES,
+  MAX_FOLLOW_UP_HISTORY,
   MAX_ITEMS,
   MAX_QUANTITY,
   MAX_QUOTE_VALID_DAYS,
   MIN_QUANTITY,
+  RFQ_FOLLOW_UP_STATUSES,
   SELLER_STATE,
   VOLUME_DISCOUNT_TIERS,
   acceptRfqQuote,
@@ -748,8 +1025,11 @@ module.exports = {
   computeQuoteTotals,
   counterRfqByBuyer,
   createRfqRecord,
+  defaultFollowUpStatusFor,
   ensureB2bCollections,
+  estimateBulkQuote,
   findRfqRecord,
+  formatINR,
   listRfqRecords,
   negotiateRfqByAdmin,
   normalizeGstin,
@@ -757,6 +1037,8 @@ module.exports = {
   normalizeState,
   publicRfqView,
   rejectRfqByAdmin,
+  resolveBulkTier,
+  updateRfqFollowUp,
   validateCreateRfqPayload,
   validateQuotePayload,
   volumeDiscountRate

@@ -11,15 +11,22 @@ const express = require("express");
 const { readDb, writeDb, withWriteLock } = require("../lib/db");
 const { requireAuth } = require("../middleware/authMiddleware");
 const {
+  ACTIVE_RFQ_STATUSES,
+  CURRENCY,
+  FINAL_RFQ_STATUSES,
+  RFQ_FOLLOW_UP_STATUSES,
+  VOLUME_DISCOUNT_TIERS,
   acceptRfqQuote,
   canAccessRfq,
   cancelRfqByBuyer,
   counterRfqByBuyer,
   createRfqRecord,
   ensureB2bCollections,
+  estimateBulkQuote,
   findRfqRecord,
   listRfqRecords,
-  publicRfqView
+  publicRfqView,
+  updateRfqFollowUp
 } = require("../lib/b2bQuoteEngine");
 
 const router = express.Router();
@@ -57,9 +64,35 @@ router.post("/rfqs", async (req, res, next) => {
   }
 });
 
-router.get("/rfqs", (req, res) => {
+router.get("/tiers", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  return res.json({
+    ok: true,
+    currency: CURRENCY,
+    tiers: VOLUME_DISCOUNT_TIERS,
+    followUpStatuses: RFQ_FOLLOW_UP_STATUSES
+  });
+});
+
+router.post("/rfqs/estimate", (req, res) => {
   const db = readDb();
-  const rfqs = listRfqRecords(db, req.user);
+  const result = estimateBulkQuote(db, req.body);
+  res.setHeader("Cache-Control", "no-store");
+  if (!result.ok) return errorResponse(res, result);
+  return res.status(200).json({ ok: true, estimate: result.estimate });
+});
+
+router.get("/rfqs", (req, res) => {
+  const rawStatus = req.query && req.query.status ? String(req.query.status).trim().toLowerCase() : "";
+  const rawFollowUp = req.query && req.query.followUpStatus ? String(req.query.followUpStatus).trim().toLowerCase() : "";
+  if (rawStatus && !ACTIVE_RFQ_STATUSES.has(rawStatus) && !FINAL_RFQ_STATUSES.has(rawStatus)) {
+    return res.status(400).json({ ok: false, code: "INVALID_RFQ_FILTER", message: `Unsupported RFQ status filter "${rawStatus}".` });
+  }
+  if (rawFollowUp && !RFQ_FOLLOW_UP_STATUSES.includes(rawFollowUp)) {
+    return res.status(400).json({ ok: false, code: "INVALID_RFQ_FILTER", message: `Unsupported follow-up status filter "${rawFollowUp}".` });
+  }
+  const db = readDb();
+  const rfqs = listRfqRecords(db, req.user, { status: rawStatus, followUpStatus: rawFollowUp });
   res.setHeader("Cache-Control", "no-store");
   return res.json({ ok: true, count: rfqs.length, rfqs });
 });
@@ -109,6 +142,7 @@ function mutateOwnRfq(mutator) {
 }
 
 router.post("/rfqs/:id/counter", mutateOwnRfq((rfq, req) => counterRfqByBuyer(rfq, req.body, req.user)));
+router.post("/rfqs/:id/follow-up", mutateOwnRfq((rfq, req) => updateRfqFollowUp(rfq, req.body, req.user)));
 router.post("/rfqs/:id/accept", mutateOwnRfq((rfq, req) => acceptRfqQuote(rfq, req.user)));
 router.post("/rfqs/:id/cancel", mutateOwnRfq((rfq, req) => cancelRfqByBuyer(rfq, req.user, req.body)));
 

@@ -11,9 +11,11 @@ const { readDb, writeDb, withWriteLock } = require("../lib/db");
 const { requireAdmin, requireAdminTwoFactorSession, requireAuth } = require("../middleware/authMiddleware");
 const { appendAdminAuditEntry, ensureAdminAuditTrailCollection } = require("../lib/adminAuditTrail");
 const {
+  applySeasonalPresetToDraft,
   ensureCmsState,
   getCmsDraftView,
   listCmsHistory,
+  listSeasonalPresets,
   publishCmsDraft,
   rollbackCms,
   saveCmsDraft
@@ -139,6 +141,52 @@ router.get("/history", (req, res) => {
   const db = readDb();
   ensureCmsState(db);
   return res.json(listCmsHistory(db, { limit: req.query && req.query.limit }));
+});
+
+router.get("/presets", (req, res) => {
+  const db = readDb();
+  ensureCmsState(db);
+  const view = getCmsDraftView(db);
+  const language = req.query && req.query.lang ? String(req.query.lang) : "en";
+  return res.json({
+    ...listSeasonalPresets({ language }),
+    activeDraftPreset: (view.content && view.content.preset) || "default_evergreen"
+  });
+});
+
+router.post("/presets/apply", async (req, res, next) => {
+  try {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const presetId = body.presetId || body.preset;
+    const outcome = await withWriteLock(async () => {
+      const db = readDb();
+      ensureCmsState(db);
+      const result = applySeasonalPresetToDraft(db, presetId, req.user, {
+        note: body.note,
+        language: body.lang || body.language
+      });
+      if (!result.ok) return result;
+      recordAudit(db, req, {
+        actionKey: "cms_preset_applied",
+        actionLabel: "Seasonal CMS preset applied",
+        entityId: "draft",
+        summary: `Storefront CMS preset "${result.presetId}" applied to draft v${result.draft.version}.`,
+        details: { presetId: result.presetId, draftVersion: result.draft.version }
+      });
+      writeDb(db);
+      return result;
+    });
+    if (!outcome.ok) {
+      return res.status(outcome.status || 400).json({
+        ok: false,
+        code: outcome.code || "CMS_PRESET_NOT_FOUND",
+        message: outcome.message || "Seasonal CMS preset could not be applied."
+      });
+    }
+    return res.status(outcome.status || 200).json(outcome);
+  } catch (error) {
+    return next(error);
+  }
 });
 
 module.exports = router;

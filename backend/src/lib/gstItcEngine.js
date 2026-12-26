@@ -22,6 +22,20 @@ function roundCurrency(value) {
   return Number((Number(value || 0) + Number.EPSILON).toFixed(2));
 }
 
+function formatINR(value) {
+  const numeric = roundCurrency(Math.max(0, Number(value) || 0));
+  const wholeAmount = Math.abs(numeric - Math.round(numeric)) < 1e-9;
+  const fixed = wholeAmount ? numeric.toFixed(0) : numeric.toFixed(2);
+  const parts = fixed.split(".");
+  const whole = parts[0];
+  const lastThree = whole.slice(-3);
+  const rest = whole.slice(0, -3);
+  const grouped = rest
+    ? `${rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${lastThree}`
+    : lastThree;
+  return `₹${grouped}${parts[1] ? `.${parts[1]}` : ""}`;
+}
+
 function normalizeText(value, maxLength = 500) {
   return String(value === null || value === undefined ? "" : value).trim().slice(0, maxLength);
 }
@@ -211,11 +225,25 @@ function buildItcLedger(db, profile, ordersOverride) {
   const orders = Array.isArray(ordersOverride)
     ? ordersOverride
     : (Array.isArray(db && db.orders) ? db.orders : []);
+  const profileUserId = String(profile && profile.userId || "");
+  const profileGstin = normalizeGstin(profile && profile.gstin);
+  const scopedClaims = claims
+    .filter((claim) => claim
+      && Array.isArray(claim.orderIds)
+      && (!profileUserId || String(claim.userId || "") === profileUserId)
+      && (!profileGstin || normalizeGstin(claim.gstin) === profileGstin))
+    .slice()
+    .sort((left, right) => new Date(left.filedAt || 0).getTime() - new Date(right.filedAt || 0).getTime());
+
   const claimByOrder = new Map();
-  claims.forEach((claim) => {
-    if (!claim || !Array.isArray(claim.orderIds)) return;
+  scopedClaims.forEach((claim) => {
     claim.orderIds.forEach((orderId) => {
-      claimByOrder.set(String(orderId), claim);
+      const key = String(orderId);
+      const existing = claimByOrder.get(key);
+      if (existing && existing.status !== "reversed" && claim.status === "reversed") {
+        return;
+      }
+      claimByOrder.set(key, claim);
     });
   });
   const entries = [];
@@ -258,9 +286,15 @@ function buildItcSummary(db, profile, options = {}) {
     acc.totalItc = roundCurrency(acc.totalItc + entry.totalItc);
     if (entry.claimStatus === "available") {
       acc.availableItc = roundCurrency(acc.availableItc + entry.totalItc);
+      acc.availableCgst = roundCurrency(acc.availableCgst + entry.cgst);
+      acc.availableSgst = roundCurrency(acc.availableSgst + entry.sgst);
+      acc.availableIgst = roundCurrency(acc.availableIgst + entry.igst);
       acc.availableCount += 1;
     } else if (entry.claimStatus === "claimed") {
       acc.claimedItc = roundCurrency(acc.claimedItc + entry.totalItc);
+      acc.claimedCgst = roundCurrency(acc.claimedCgst + entry.cgst);
+      acc.claimedSgst = roundCurrency(acc.claimedSgst + entry.sgst);
+      acc.claimedIgst = roundCurrency(acc.claimedIgst + entry.igst);
       acc.claimedCount += 1;
     }
     return acc;
@@ -271,7 +305,13 @@ function buildItcSummary(db, profile, options = {}) {
     igst: 0,
     totalItc: 0,
     availableItc: 0,
+    availableCgst: 0,
+    availableSgst: 0,
+    availableIgst: 0,
     claimedItc: 0,
+    claimedCgst: 0,
+    claimedSgst: 0,
+    claimedIgst: 0,
     availableCount: 0,
     claimedCount: 0
   });
@@ -281,6 +321,15 @@ function buildItcSummary(db, profile, options = {}) {
     .filter((claim) => claim && String(claim.userId) === String(profile.userId)
       && normalizeGstin(claim.gstin) === normalizeGstin(profile.gstin))
     .sort((left, right) => new Date(right.filedAt || 0).getTime() - new Date(left.filedAt || 0).getTime());
+  const scopedClaims = period
+    ? profileClaims.filter((claim) => String(claim.period || "") === period)
+    : profileClaims;
+  const activeScopedClaims = scopedClaims.filter((claim) => claim.status !== "reversed");
+  const reversedScopedClaims = scopedClaims.filter((claim) => claim.status === "reversed");
+  const totalClaimedItc = roundCurrency(activeScopedClaims.reduce((sum, claim) => sum + Number(claim.totalItc || 0), 0));
+  const reversedItc = roundCurrency(reversedScopedClaims.reduce((sum, claim) => sum + Number(claim.totalItc || 0), 0));
+  const summaryConsistent = Math.abs(roundCurrency(totals.availableItc + totals.claimedItc) - totals.totalItc) <= 0.01
+    && Math.abs(roundCurrency(totals.cgst + totals.sgst + totals.igst) - totals.totalItc) <= 0.02;
 
   const periods = Array.from(new Set(ledger.map((entry) => entry.period).filter(Boolean)))
     .sort()
@@ -296,13 +345,19 @@ function buildItcSummary(db, profile, options = {}) {
     summary: {
       ...totals,
       entryCount: filtered.length,
-      claimCount: profileClaims.length,
-      totalClaimedItc: roundCurrency(profileClaims
-        .filter((claim) => claim.status !== "reversed")
-        .reduce((sum, claim) => sum + Number(claim.totalItc || 0), 0))
+      claimCount: scopedClaims.length,
+      activeClaimCount: activeScopedClaims.length,
+      reversedClaimCount: reversedScopedClaims.length,
+      totalClaimedItc,
+      reversedItc,
+      summaryConsistent,
+      taxableValueFormatted: formatINR(totals.taxableValue),
+      totalItcFormatted: formatINR(totals.totalItc),
+      availableItcFormatted: formatINR(totals.availableItc),
+      claimedItcFormatted: formatINR(totals.claimedItc)
     },
     ledger: filtered,
-    claims: profileClaims.map((claim) => ({ ...claim })),
+    claims: scopedClaims.map((claim) => ({ ...claim })),
     generatedAt: new Date().toISOString()
   };
 }
@@ -382,6 +437,9 @@ function reverseItcClaim(db, profile, claimId, actor, options = {}) {
   claim.status = "reversed";
   claim.reversedAt = new Date(now).toISOString();
   claim.reversedBy = String(actor && actor.id || "");
+  if (options.reason) {
+    claim.reverseReason = normalizeText(options.reason, 400);
+  }
   return { ok: true, status: 200, claim, summary: buildItcSummary(db, profile) };
 }
 
@@ -397,6 +455,7 @@ module.exports = {
   ensureItcCollections,
   evaluateOrderItcEligibility,
   findItcProfile,
+  formatINR,
   listItcProfiles,
   normalizeGstin,
   normalizePeriod,

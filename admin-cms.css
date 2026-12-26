@@ -439,6 +439,77 @@
   font-size: 0.82rem;
 }
 
+/* Phase 118: Seasonal & Festive CMS Preset Selector & Theme Accents */
+.em-cms-preset-bar {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line, #e7e7e7);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.em-cms-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.em-cms-preset-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--card-border, #d5d9d9);
+  border-radius: 10px;
+  background: #fbfcfc;
+  color: #0f1111;
+  text-align: left;
+  cursor: pointer !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.em-cms-preset-card:hover {
+  border-color: #007185;
+  background: #f7fafa;
+}
+
+.em-cms-preset-card.is-active {
+  border-color: #d97706;
+  background: #fffbeb;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.16);
+}
+
+.em-cms-preset-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #eef2ff;
+  color: #1e3a8a;
+  border: 1px solid #c7d2fe;
+}
+
+.em-cms-preview-hero.preset-diwali_festival {
+  background: linear-gradient(135deg, #451a03 0%, #92400e 55%, #d97706 100%);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.em-cms-preview-hero.preset-republic_day_tech {
+  background: linear-gradient(135deg, #064e3b 0%, #0f766e 55%, #1d4ed8 100%);
+}
+
+.em-cms-preview-hero.preset-monsoon_mega_sale {
+  background: linear-gradient(135deg, #0c4a6e 0%, #0369a1 60%, #0284c7 100%);
+}
+
+.em-cms-preview-hero.preset-winter_clearance_india {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #1d4ed8 100%);
+}
+
 @media (max-width: 760px) {
   .em-cms-footer-link {
     grid-template-columns: 1fr;
@@ -448,5 +519,8 @@
   }
   .em-cms-toolbar-actions button {
     flex: 1 1 auto;
+  }
+  .em-cms-preset-grid {
+    grid-template-columns: 1fr;
   }
 }

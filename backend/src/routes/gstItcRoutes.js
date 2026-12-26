@@ -9,6 +9,7 @@ const express = require("express");
 const { readDb, writeDb, withWriteLock } = require("../lib/db");
 const { requireAuth } = require("../middleware/authMiddleware");
 const {
+  ITC_CLAIM_STATUSES,
   buildItcSummary,
   createItcClaim,
   createOrUpdateItcProfile,
@@ -101,6 +102,39 @@ router.get("/ledger", (req, res) => {
   });
 });
 
+router.get("/claims", (req, res) => {
+  const db = readDb();
+  const gstin = resolveRequestedGstin(req);
+  if (!gstin) {
+    return res.status(400).json({ ok: false, code: "INVALID_ITC_PROFILE", message: "A registered GSTIN is required." });
+  }
+  const profile = findItcProfile(db, req.user, gstin);
+  if (!profile) {
+    return res.status(404).json({ ok: false, code: "ITC_PROFILE_NOT_FOUND", message: "Add this GSTIN profile first." });
+  }
+  const rawStatus = req.query && req.query.status ? String(req.query.status).trim().toLowerCase() : "";
+  if (rawStatus && !ITC_CLAIM_STATUSES.includes(rawStatus)) {
+    return res.status(400).json({ ok: false, code: "INVALID_ITC_CLAIM_STATUS", message: `Unsupported ITC claim status "${rawStatus}".` });
+  }
+  const result = buildItcSummary(db, profile, { period: req.query && req.query.period });
+  if (!result.ok) {
+    return res.status(result.status || 400).json(result);
+  }
+  const claims = rawStatus
+    ? result.claims.filter((claim) => String(claim.status || "").toLowerCase() === rawStatus)
+    : result.claims;
+  return res.json({
+    ok: true,
+    currency: result.currency,
+    gstin: result.gstin,
+    period: result.period,
+    count: claims.length,
+    summary: result.summary,
+    claims,
+    generatedAt: result.generatedAt
+  });
+});
+
 router.post("/claims", async (req, res, next) => {
   try {
     let response = null;
@@ -144,7 +178,9 @@ router.post("/claims/:id/reverse", async (req, res, next) => {
         response = { status: gstin ? 404 : 400, body: { ok: false, code: "ITC_PROFILE_NOT_FOUND", message: "A registered GSTIN profile is required." } };
         return;
       }
-      const result = reverseItcClaim(db, profile, req.params.id, req.user);
+      const result = reverseItcClaim(db, profile, req.params.id, req.user, {
+        reason: req.body && req.body.reason
+      });
       if (!result.ok) {
         response = { status: result.status || 400, body: result };
         return;

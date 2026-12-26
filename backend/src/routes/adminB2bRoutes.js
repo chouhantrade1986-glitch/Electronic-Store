@@ -12,13 +12,17 @@ const { readDb, writeDb, withWriteLock } = require("../lib/db");
 const { requireAdmin, requireAdminTwoFactorSession, requireAuth } = require("../middleware/authMiddleware");
 const { appendAdminAuditEntry, ensureAdminAuditTrailCollection } = require("../lib/adminAuditTrail");
 const {
+  ACTIVE_RFQ_STATUSES,
+  FINAL_RFQ_STATUSES,
+  RFQ_FOLLOW_UP_STATUSES,
   buildQuoteForRfq,
   ensureB2bCollections,
   findRfqRecord,
   listRfqRecords,
   negotiateRfqByAdmin,
   publicRfqView,
-  rejectRfqByAdmin
+  rejectRfqByAdmin,
+  updateRfqFollowUp
 } = require("../lib/b2bQuoteEngine");
 
 const router = express.Router();
@@ -51,8 +55,16 @@ function errorResponse(res, result) {
 }
 
 router.get("/rfqs", (req, res) => {
+  const rawStatus = req.query && req.query.status ? String(req.query.status).trim().toLowerCase() : "";
+  const rawFollowUp = req.query && req.query.followUpStatus ? String(req.query.followUpStatus).trim().toLowerCase() : "";
+  if (rawStatus && !ACTIVE_RFQ_STATUSES.has(rawStatus) && !FINAL_RFQ_STATUSES.has(rawStatus)) {
+    return res.status(400).json({ ok: false, code: "INVALID_RFQ_FILTER", message: `Unsupported RFQ status filter "${rawStatus}".` });
+  }
+  if (rawFollowUp && !RFQ_FOLLOW_UP_STATUSES.includes(rawFollowUp)) {
+    return res.status(400).json({ ok: false, code: "INVALID_RFQ_FILTER", message: `Unsupported follow-up status filter "${rawFollowUp}".` });
+  }
   const db = readDb();
-  const rfqs = listRfqRecords(db, { id: req.user.id, role: "admin" });
+  const rfqs = listRfqRecords(db, { id: req.user.id, role: "admin" }, { status: rawStatus, followUpStatus: rawFollowUp });
   return res.json({ ok: true, count: rfqs.length, rfqs });
 });
 
@@ -125,6 +137,12 @@ router.post("/rfqs/:id/reject", runAdminMutation(
   "b2b_rfq_rejected",
   "B2B RFQ rejected",
   (db, rfq, req) => rejectRfqByAdmin(rfq, req.body, req.user)
+));
+
+router.post("/rfqs/:id/follow-up", runAdminMutation(
+  "b2b_rfq_follow_up_updated",
+  "B2B RFQ follow-up updated",
+  (db, rfq, req) => updateRfqFollowUp(rfq, req.body, { id: req.user.id, name: req.user.name, role: "admin" })
 ));
 
 module.exports = router;
