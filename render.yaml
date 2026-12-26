@@ -11,6 +11,10 @@
 #
 # Secrets are entered in the Render dashboard on first deploy (`sync: false`)
 # and are never committed to the repository.
+#
+# Phase 115 root safety: `/` serves the storefront `index.html` through the
+# Express static allowlist (never a directory listing / "Index of /"); dotfiles
+# such as `/.env` and `/.git/config` resolve to a 404 JSON fallback.
 # ==========================================================================
 services:
   - type: web

@@ -5,6 +5,12 @@
    banners are returned; when none are active the storefront keeps its static
    ElectroMart hero slides as a safe fallback. Responses are never cached so a
    newly launched campaign appears immediately.
+
+   Phase 115 source-of-truth boundary: this router owns ONLY public
+   `/api/banners` reads backed by `promoBanners.listPublicBanners()`. Admin
+   banner CRUD lives in the Seller Central admin routes and storefront CMS
+   drafts/versions live under `/api/admin/cms`; never expose inactive promos or
+   draft CMS content from this public surface.
    ========================================================================== */
 "use strict";
 

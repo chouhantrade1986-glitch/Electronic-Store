@@ -19,7 +19,10 @@ const { readDb, writeDb, withWriteLock } = require("../lib/db");
 const { requireAuth, requireAdmin, requireAdminTwoFactorSession } = require("../middleware/authMiddleware");
 const { appendAdminAuditEntry, ensureAdminAuditTrailCollection } = require("../lib/adminAuditTrail");
 const catalogCache = require("../lib/catalogCache");
-const { normalizeCategoryToken, validateBulkUpdatePayload, applyBulkUpdate, buildInventoryAlerts } = require("../lib/inventoryAutomation");
+const {
+  isMalformedCategorySlug,
+  normalizeCategorySlug
+} = require("../lib/catalogCategoryNormalization");
 const { ensureAlertCollections, dispatchPriceDropAlerts } = require("../lib/alertSubscriptionEngine");
 const { normalizeSku } = require("./productRoutes");
 
@@ -121,7 +124,7 @@ function productCompleteness(product) {
   const score = {
     name: Boolean(product.name && product.name.trim()),
     brand: Boolean(product.brand && product.brand.trim()),
-    category: Boolean(product.category && product.category.trim()),
+    category: Boolean(normalizeCategorySlug(product.category)),
     price: Boolean(Number.isFinite(product.price) && product.price > 0),
     listPrice: Boolean(Number.isFinite(product.listPrice) && product.listPrice > product.price),
     hsn: Boolean(/^\d{8}$/.test(String(product.hsnCode || "").trim())),
@@ -153,6 +156,7 @@ function catalogueHealth(products) {
     const gst = gstPercentOf(product);
     const image = String(product.image || "").trim();
     const description = String(product.description || "").trim();
+    const rawCategory = String(product.category || "").trim();
 
     if (!id) issues.push({ index, productId: id, code: "MISSING_ID", severity: "error", message: "Product is missing an ID." });
     else { seenIds.set(id, (seenIds.get(id) || 0) + 1); }
@@ -180,6 +184,18 @@ function catalogueHealth(products) {
     }
     if (!VALID_GST_SLABS.has(gst)) {
       issues.push({ index, productId: id, code: "INVALID_GST", severity: "warn", message: `GST slab must be 0/5/12/18/28 percent (got ${gst}).` });
+    }
+    if (!rawCategory) {
+      issues.push({ index, productId: id, code: "MISSING_CATEGORY", severity: "error", message: "Product is missing a category." });
+    } else if (isMalformedCategorySlug(rawCategory)) {
+      const normalizedCategory = normalizeCategorySlug(rawCategory);
+      issues.push({
+        index,
+        productId: id,
+        code: "MALFORMED_CATEGORY",
+        severity: "warn",
+        message: `Category "${rawCategory}" is not canonical${normalizedCategory ? ` (expected "${normalizedCategory}")` : ""}.`
+      });
     }
     if (!image) {
       issues.push({ index, productId: id, code: "MISSING_IMAGE", severity: "error", message: "Product has no primary image URL." });
@@ -231,7 +247,7 @@ router.get("/catalog/completeness", (req, res) => {
       id: String(product.id || ""),
       name: String(product.name || "Product"),
       sku: String(product.sku || ""),
-      category: String(product.category || ""),
+      category: normalizeCategorySlug(product.category) || String(product.category || ""),
       brand: String(product.brand || ""),
       ...completeness
     };
@@ -269,7 +285,7 @@ router.get("/catalog/export", (req, res) => {
       escapeCsv(product.id),
       escapeCsv(product.name),
       escapeCsv(product.brand),
-      escapeCsv(product.category),
+      escapeCsv(normalizeCategorySlug(product.category) || product.category),
       escapeCsv(product.segment),
       String(product.price || ""),
       String(product.listPrice || ""),
@@ -332,7 +348,8 @@ router.post("/catalog/import", requireAdminTwoFactorSession, async (req, res) =>
       };
       const name = get("name");
       const brand = get("brand");
-      const category = get("category");
+      const rawCategory = get("category");
+      const category = normalizeCategorySlug(rawCategory);
       const price = asNumber(get("price"), NaN);
       const listPriceInput = get("listPrice");
       const listPrice = listPriceInput === "" ? price * 1.15 : asNumber(listPriceInput, NaN);

@@ -174,9 +174,12 @@ function createApp(options = {}) {
   app.use("/api/admin", adminRoutes);
   app.use("/api/admin", catalogStudioRoutes);
 
-  // Phase 78: Render Free Tier serves the storefront from this same process.
-  // The allowlisted static handler rejects `/backend`, dotfiles, config files
-  // and non-storefront extensions before the JSON 404 fallback.
+  // Phase 78/115: Render Free Tier serves the storefront from this same process.
+  // The allowlisted static handler serves `/` as `index.html` (never a directory
+  // listing), rejects `/backend`, dotfiles (`/.env`, `/.git`), config files and
+  // non-storefront extensions before the JSON 404 fallback. Public banners
+  // (`/api/banners`) and published CMS (`/api/cms/storefront`) are mounted above
+  // this static middleware; admin CMS stays isolated at `/api/admin/cms`.
   app.use(createPublicStaticMiddleware());
 
   app.use((req, res) => {

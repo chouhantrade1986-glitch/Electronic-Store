@@ -133,7 +133,16 @@
         </div>
         <div class="amz-form-group">
           <label for="p102ProductCategory" data-i18n="p102_category">Category / Subcategory *</label>
-          <input type="text" id="p102ProductCategory" placeholder="e.g. Laptops > Gaming Laptops" required aria-label="Category" />
+          <input type="text" id="p102ProductCategory" list="p102CategorySuggestions" data-category-normalization="phase115" placeholder="e.g. Laptops > Gaming Laptops" required aria-label="Category" />
+          <datalist id="p102CategorySuggestions">
+            <option value="computer"></option>
+            <option value="laptop"></option>
+            <option value="components"></option>
+            <option value="printer"></option>
+            <option value="audio"></option>
+            <option value="mobile"></option>
+            <option value="accessory"></option>
+          </datalist>
           <p class="amz-field-hint" data-i18n="p102_category_hint">Avoid malformed slugs containing "&#124;" or "&amp;".</p>
         </div>
         <div class="amz-form-group">
@@ -371,7 +380,7 @@
   <script src="/api/config.js"></script>
   <script src="admin-shared.js?v=20261223b"></script>
   <script src="inr-format.js?v=20261225a"></script>
-  <script src="admin-catalog.js?v=20261221b"></script>
+  <script src="admin-catalog.js?v=20261226a"></script>
   <script src="pwa.js?v=20261218a" defer></script>
   <script src="bundle-split.js?v=20261226a" defer></script>
   <script src="web-vitals.js?v=20261226a" defer></script>

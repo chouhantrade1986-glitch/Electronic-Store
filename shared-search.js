@@ -139,24 +139,57 @@
     }
   }
 
+  const SEARCH_LANGUAGES = ["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "ur", "pa", "gu"];
+  const CATEGORY_ALIASES = {
+    accessories: "accessory",
+    computers: "computer",
+    mobiles: "mobile",
+    laptops: "laptop",
+    printers: "printer"
+  };
+
   function normalizeCategorySlug(value) {
     const raw = String(value || "")
       .toLowerCase()
       .trim()
       .replace(/&/g, " and ")
+      .replace(/[|]+/g, "-")
       .replace(/[\s_]+/g, "-")
       .replace(/-+/g, "-")
       .replace(/^-|-$/g, "");
-    if (raw === "accessories") {
-      return "accessory";
+    return CATEGORY_ALIASES[raw] || raw;
+  }
+
+  function collectProductSearchText(item) {
+    const product = item && typeof item === "object" ? item : {};
+    const values = [];
+    const push = (value) => {
+      if (typeof value === "string" && value.trim()) values.push(value);
+    };
+    SEARCH_LANGUAGES.forEach((lang) => {
+      if (product.title && typeof product.title === "object") push(product.title[lang]);
+      if (product.nameI18n && typeof product.nameI18n === "object") push(product.nameI18n[lang]);
+    });
+    if (product.title && typeof product.title === "object") {
+      Object.values(product.title).forEach(push);
     }
-    if (raw === "computers") {
-      return "computer";
+    if (product.nameI18n && typeof product.nameI18n === "object") {
+      Object.values(product.nameI18n).forEach(push);
     }
-    if (raw === "mobiles") {
-      return "mobile";
-    }
-    return raw;
+    push(product.name);
+    push(product.brand);
+    push(product.category);
+    push(normalizeCategorySlug(product.category));
+    push(categoryLabel(product.category || ""));
+    push(product.sku);
+    push(product.id);
+    return values.join(" ").toLowerCase();
+  }
+
+  function productMatchesSearch(item, query) {
+    const needle = String(query || "").trim().toLowerCase();
+    if (!needle) return true;
+    return collectProductSearchText(item).includes(needle);
   }
 
   function categoryLabel(value) {
@@ -894,14 +927,7 @@
 
     // 4. Product matches (top 4)
     const productMatches = pool
-      .filter((item) => {
-        const titleHi = (item.title && typeof item.title === "object" && item.title.hi) || "";
-        const titleEn = (item.title && typeof item.title === "object" && item.title.en) || item.name || "";
-        const brand = item.brand || "";
-        const cat = item.category || "";
-        const sku = item.sku || "";
-        return `${titleEn} ${titleHi} ${brand} ${cat} ${sku}`.toLowerCase().includes(query);
-      })
+      .filter((item) => productMatchesSearch(item, query))
       .slice(0, 4)
       .map((item) => {
         const title = (typeof window !== "undefined" && typeof window.getLocalizedTitle === "function")
@@ -935,14 +961,7 @@
         };
       });
 
-    const allMatchesCount = pool.filter((item) => {
-      const titleHi = (item.title && typeof item.title === "object" && item.title.hi) || "";
-      const titleEn = (item.title && typeof item.title === "object" && item.title.en) || item.name || "";
-      const brand = item.brand || "";
-      const cat = item.category || "";
-      const sku = item.sku || "";
-      return `${titleEn} ${titleHi} ${brand} ${cat} ${sku}`.toLowerCase().includes(query);
-    }).length;
+    const allMatchesCount = pool.filter((item) => productMatchesSearch(item, query)).length;
 
     const seeAllLabel = getSearchTranslation(
       "p100_see_all_results",
@@ -1401,6 +1420,17 @@
         activateSuggestionSelection();
       }
     });
+  }
+
+  if (typeof window !== "undefined") {
+    window.EMSharedSearch = {
+      SEARCH_LANGUAGES,
+      categoryLabel,
+      collectProductSearchText,
+      money,
+      normalizeCategorySlug,
+      productMatchesSearch
+    };
   }
 
   const forms = collectSearchForms();

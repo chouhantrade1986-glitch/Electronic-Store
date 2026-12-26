@@ -10,6 +10,11 @@
 
    The API and SEO routers are mounted before this middleware, so `/api/*`,
    `/sitemap.xml` and `/robots.txt` keep their own handlers.
+
+   Phase 115 guardrails: `/` always resolves to `index.html` (never a
+   directory listing / "Index of /"), `index` is fixed to `index.html`, and
+   any dotfile/dot-directory segment such as `/.env` or `/.git/config` is
+   rejected with a 404 from the JSON fallback instead of being served.
    ========================================================================== */
 "use strict";
 

@@ -30,6 +30,14 @@
   const QUICK_PAGE_SIZE = 25;
   const CATALOG_STORAGE_KEY = 'electromart_catalog_v1';
   const MAX_PRODUCT_IMAGES = 15;
+  const SEARCH_LANGUAGES = ['en', 'hi', 'ta', 'te', 'kn', 'ml', 'bn', 'mr', 'ur', 'pa', 'gu'];
+  const CATEGORY_ALIASES = {
+    accessories: 'accessory',
+    computers: 'computer',
+    mobiles: 'mobile',
+    laptops: 'laptop',
+    printers: 'printer'
+  };
 
   // ------------------------------------------------------------------
   // Helpers
@@ -58,6 +66,46 @@
   function productNameOf(product) {
     const item = product && typeof product === 'object' ? product : {};
     return extractText(item.name) || extractText(item.title) || 'Product';
+  }
+  function normalizeCategorySlug(value) {
+    const raw = String(value == null ? '' : value).trim().toLowerCase();
+    if (!raw) return '';
+    const collapsed = raw
+      .replace(/&/g, ' and ')
+      .replace(/[|]+/g, '-')
+      .replace(/[\s_]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return CATEGORY_ALIASES[collapsed] || collapsed;
+  }
+  function isMalformedCategorySlug(value) {
+    const raw = String(value == null ? '' : value).trim();
+    if (!raw) return true;
+    if (/[|&]/.test(raw) || /[\s_]/.test(raw)) return true;
+    return raw !== raw.toLowerCase();
+  }
+  function collectLocalizedProductText(product) {
+    const item = product && typeof product === 'object' ? product : {};
+    const values = [];
+    const push = (value) => {
+      if (typeof value === 'string' && value.trim()) values.push(value);
+    };
+    push(item.name);
+    push(item.brand);
+    push(item.category);
+    push(normalizeCategorySlug(item.category));
+    push(item.sku);
+    push(item.id);
+    if (typeof item.title === 'string') {
+      push(item.title);
+    } else if (item.title && typeof item.title === 'object') {
+      SEARCH_LANGUAGES.forEach((lang) => push(item.title[lang]));
+      Object.values(item.title).forEach(push);
+    }
+    if (item.nameI18n && typeof item.nameI18n === 'object') {
+      Object.values(item.nameI18n).forEach(push);
+    }
+    return values.join(' ').toLowerCase();
   }
   function productImagesOf(product) {
     const item = product && typeof product === 'object' ? product : {};
@@ -493,7 +541,7 @@
       };
       const name = get('name');
       const brand = get('brand');
-      const category = get('category');
+      const category = normalizeCategorySlug(get('category'));
       const price = Number(get('price'));
       const listPriceRaw = get('listPrice');
       const listPrice = listPriceRaw === '' ? price * 1.15 : Number(listPriceRaw);
@@ -920,6 +968,7 @@
     if (!name) errors.push(t('p102_err_name', 'Product title is required.'));
     if (!brand) errors.push(t('p102_err_brand', 'Brand is required.'));
     if (!category) errors.push(t('p102_err_category', 'Category is required.'));
+    if (category && /[|&]/.test(category)) errors.push(t('p102_category_hint', 'Avoid malformed slugs containing "|" or "&".'));
     if (!sku) errors.push(t('p103_sku_required', 'SKU is required.'));
     if (!Number.isFinite(price) || price <= 0) errors.push(t('p102_err_price', 'Deal price must be greater than zero.'));
     if (!Number.isFinite(listPrice) || listPrice <= price) errors.push(t('p102_err_list_price', 'M.R.P. must be greater than the deal price.'));
@@ -969,7 +1018,7 @@
       sku,
       name: refs.title.value.trim(),
       brand: refs.brand.value.trim(),
-      category: refs.category.value.trim(),
+      category: normalizeCategorySlug(refs.category.value.trim()) || refs.category.value.trim(),
       description: refs.description ? refs.description.value.trim() : '',
       segment: 'b2c',
       price: roundCurrency(asNumber(refs.price.value)),
@@ -1096,6 +1145,7 @@
       const hsn = String(product.hsnCode || '').trim();
       const gst = gstPercentOf(product);
       const image = String(product.image || '').trim();
+      const category = String(product.category || '').trim();
 
       if (!id) issues.push({ index, productId: id, code: 'MISSING_ID', severity: 'error', message: t('p102_issue_missing_id', 'Product is missing an ID.') });
       if (!sku && !id) issues.push({ index, productId: id, code: 'MISSING_SKU', severity: 'error', message: t('p102_issue_missing_sku', 'Product has no SKU or ID.') });
@@ -1111,6 +1161,8 @@
       if (!Number.isInteger(stock) || stock < 0) issues.push({ index, productId: id, code: 'INVALID_STOCK', severity: 'error', message: t('p102_issue_invalid_stock', 'Stock must be a non-negative whole number.') });
       if (!/^\d{8}$/.test(hsn)) issues.push({ index, productId: id, code: 'INVALID_HSN', severity: 'error', message: t('p102_issue_invalid_hsn', 'HSN code must be 8 digits.') });
       if (!VALID_GST_SLABS.includes(gst)) issues.push({ index, productId: id, code: 'INVALID_GST', severity: 'warn', message: t('p102_issue_invalid_gst', 'GST slab must be 0/5/12/18/28 percent.') });
+      if (!category) issues.push({ index, productId: id, code: 'MISSING_CATEGORY', severity: 'error', message: t('p102_err_category', 'Category is required.') });
+      else if (isMalformedCategorySlug(category)) issues.push({ index, productId: id, code: 'MALFORMED_CATEGORY', severity: 'warn', message: t('p102_category_hint', 'Avoid malformed slugs containing "|" or "&".') });
       if (!image) issues.push({ index, productId: id, code: 'MISSING_IMAGE', severity: 'error', message: t('p102_issue_missing_image', 'Product has no primary image URL.') });
     });
 
@@ -1444,12 +1496,7 @@
   function filteredQuickProducts() {
     const query = quickState.search.trim().toLowerCase();
     if (!query) return studioCatalog;
-    return studioCatalog.filter((product) => {
-      const haystack = [
-        product.name, product.sku, product.id, product.brand, product.category
-      ].map((value) => String(value || '').toLowerCase()).join(' ');
-      return haystack.includes(query);
-    });
+    return studioCatalog.filter((product) => collectLocalizedProductText(product).includes(query));
   }
 
   function updatePendingBadge() {
@@ -1706,6 +1753,9 @@
     validateDraft,
     resetDraft,
     gstPercentOf,
+    normalizeCategorySlug,
+    isMalformedCategorySlug,
+    collectLocalizedProductText,
     getState: () => ({
       catalogCount: studioCatalog.length,
       quickPage: quickState.page,
