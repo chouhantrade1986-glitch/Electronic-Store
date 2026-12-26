@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "phase116.active-regression.v1",
+  "description": "Single source of truth for ElectroMart active regression entrypoints (Phase 116). CI and local release gates should invoke these commands instead of duplicating raw test paths.",
+  "directories": {
+    "frontend": {
+      "path": "scratch",
+      "runner": "scratch/run_all_tests.js",
+      "discovery": {
+        "prefix": "test-",
+        "suffix": ".js"
+      }
+    },
+    "backend": {
+      "path": "backend/tests",
+      "runner": "backend/tests",
+      "discovery": {
+        "prefix": "",
+        "suffix": ".test.js"
+      }
+    },
+    "legacyArchive": "legacy-archive"
+  },
+  "gates": [
+    {
+      "id": "frontend",
+      "label": "Frontend regression suites",
+      "executable": "node",
+      "args": [
+        "scripts/ci/run-frontend-regression.js"
+      ],
+      "cwd": "."
+    },
+    {
+      "id": "backend-unit",
+      "label": "Backend unit tests",
+      "executable": "node",
+      "args": [
+        "--test"
+      ],
+      "cwd": "backend"
+    },
+    {
+      "id": "security-audit",
+      "label": "Defensive security audit",
+      "executable": "node",
+      "args": [
+        "scripts/security-audit.js"
+      ],
+      "cwd": "backend"
+    },
+    {
+      "id": "brand-safety",
+      "label": "Brand safety and legal compliance",
+      "executable": "node",
+      "args": [
+        "scratch/test-brand-safety-and-legal-compliance.js"
+      ],
+      "cwd": "."
+    }
+  ],
+  "ci": {
+    "workflows": [
+      ".github/workflows/release-guardrails.yml",
+      ".github/workflows/smoke-suite.yml"
+    ],
+    "hygieneCommand": "npm run verify:hygiene",
+    "frontendCommand": "npm run test:frontend",
+    "frontendWorkflows": [
+      ".github/workflows/release-guardrails.yml"
+    ],
+    "combinedCommand": "npm run test:regression"
+  },
+  "runtimeEntrypoints": [
+    "backend/src/server.js",
+    "backend/src/lib/publicStatic.js",
+    "launch-electromart.js",
+    "qa-static-server.js",
+    "render.yaml",
+    "Dockerfile",
+    "package.json",
+    "backend/package.json"
+  ],
+  "isolatedFromRuntime": [
+    "scratch",
+    "legacy-archive"
+  ],
+  "dockerIgnore": {
+    "file": ".dockerignore",
+    "requiredEntries": [
+      "scratch/",
+      "legacy-archive/",
+      "release-evidence/"
+    ]
+  },
+  "sourceArchive": {
+    "file": ".gitattributes",
+    "exportIgnoreEntries": [
+      "/scratch",
+      "/legacy-archive"
+    ]
+  },
+  "postDeploy": {
+    "script": "scripts/ci/postdeploy-verify-summary.js",
+    "defaultBaseUrl": "https://electromart-k4oy.onrender.com",
+    "evidenceDirectory": "release-evidence",
+    "evidencePrefix": "postdeploy-verification-summary-"
+  }
+}

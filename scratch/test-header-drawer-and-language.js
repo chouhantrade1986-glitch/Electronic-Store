@@ -196,8 +196,10 @@ check(runAllTests.includes('test-deployment-readiness.js'),
   'run_all_tests keeps Phase 53 deployment-readiness check aligned');
 check(/npm run smoke/.test(smokeSuite),
   'Smoke Suite CI runs smoke (npm run smoke)');
-check(/node scratch\/run_all_tests\.js/.test(releaseGuardrails),
-  'Release Guardrails runs node scratch/run_all_tests.js');
+check(/npm run test:frontend/.test(releaseGuardrails),
+  'Release Guardrails runs the centralized frontend regression command');
+check(/npm run verify:hygiene/.test(releaseGuardrails),
+  'Release Guardrails runs repository hygiene guardrails');
 check(/npm run test:unit/.test(releaseGuardrails),
   'Release Guardrails runs backend unit tests');
 check(fs.existsSync(path.join(ROOT, 'scratch', 'test-deployment-readiness.js')),

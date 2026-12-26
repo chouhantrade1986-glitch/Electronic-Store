@@ -1,0 +1,7 @@
+# ElectroMart Phase 116 - repository hygiene
+# Keep QA/archive tooling in git history but out of release source archives.
+/scratch export-ignore
+/legacy-archive export-ignore
+/.github export-ignore
+/.opencode export-ignore
+/.vscode export-ignore

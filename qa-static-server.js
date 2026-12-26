@@ -25,11 +25,90 @@ const COMPRESSIBLE_EXTENSIONS = new Set([
   ".html", ".css", ".js", ".json", ".svg", ".ico", ".txt", ".xml", ".webmanifest", ".map"
 ]);
 
+// Phase 116: the local QA static server must not expose test suites, archived
+// scripts, backend sources, secrets or release evidence over HTTP.
+const PRIVATE_STATIC_PREFIXES = Object.freeze([
+  "/api",
+  "/backend",
+  "/.git",
+  "/.github",
+  "/.opencode",
+  "/.vscode",
+  "/node_modules",
+  "/scratch",
+  "/legacy-archive",
+  "/scripts",
+  "/tools",
+  "/docs",
+  "/imports",
+  "/qa-reports",
+  "/qa-baselines",
+  "/release-evidence"
+]);
+
+const PRIVATE_STATIC_FILES = Object.freeze([
+  "/.env",
+  "/.gitignore",
+  "/.dockerignore",
+  "/dockerfile",
+  "/render.yaml",
+  "/package.json",
+  "/package-lock.json",
+  "/opencode.json",
+  "/openconfig.json",
+  "/procfile"
+]);
+
+function normalizeStaticRequestPath(requestPath) {
+  let decoded = String(requestPath || "/");
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch (error) {
+    return null;
+  }
+  if (/%2e|%2f|%5c/i.test(decoded)) {
+    return null;
+  }
+  const unified = decoded.replace(/\\/g, "/");
+  const segments = unified.split("/").filter((segment) => segment.length > 0);
+  if (segments.some((segment) => segment === ".." || segment === "." || segment.startsWith("."))) {
+    return null;
+  }
+  return `/${segments.join("/")}`.toLowerCase();
+}
+
+function isBlockedStaticRequestPath(requestPath) {
+  const normalized = normalizeStaticRequestPath(String(requestPath || "/").split("?")[0].split("#")[0]);
+  if (!normalized) {
+    return true;
+  }
+  if (PRIVATE_STATIC_FILES.includes(normalized)) {
+    return true;
+  }
+  return PRIVATE_STATIC_PREFIXES.some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`)
+  );
+}
+
 function resolveFile(requestPath, root) {
-  const cleanPath = decodeURIComponent(String(requestPath || "/").split("?")[0]);
+  const resolvedRoot = path.resolve(root);
+  const rawPath = String(requestPath || "/").split("?")[0].split("#")[0];
+  if (isBlockedStaticRequestPath(rawPath)) {
+    return null;
+  }
+  let cleanPath;
+  try {
+    cleanPath = decodeURIComponent(rawPath);
+  } catch (error) {
+    return null;
+  }
   const relativePath = cleanPath === "/" ? "/index.html" : cleanPath;
-  const filePath = path.normalize(path.join(root, relativePath));
-  if (!filePath.startsWith(root)) {
+  const filePath = path.resolve(resolvedRoot, `.${relativePath}`);
+  if (filePath !== resolvedRoot && !filePath.startsWith(`${resolvedRoot}${path.sep}`)) {
+    return null;
+  }
+  if (!filePath.startsWith(`${resolvedRoot}${path.sep}`)) {
+    // The root directory itself is never a file; `/` maps to index.html above.
     return null;
   }
   return filePath;
@@ -125,8 +204,8 @@ function createStaticServer(options = {}) {
 
     const filePath = resolveFile(req.url || "/", root);
     if (!filePath) {
-      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Forbidden");
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Not found");
       return;
     }
 
@@ -196,4 +275,14 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createStaticServer, computeEtag, pickEncoding, isVersionedAssetPath, resolveCacheControl };
+module.exports = {
+  PRIVATE_STATIC_FILES,
+  PRIVATE_STATIC_PREFIXES,
+  createStaticServer,
+  computeEtag,
+  isBlockedStaticRequestPath,
+  isVersionedAssetPath,
+  pickEncoding,
+  resolveCacheControl,
+  resolveFile
+};

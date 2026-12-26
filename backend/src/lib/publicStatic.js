@@ -15,6 +15,9 @@
    directory listing / "Index of /"), `index` is fixed to `index.html`, and
    any dotfile/dot-directory segment such as `/.env` or `/.git/config` is
    rejected with a 404 from the JSON fallback instead of being served.
+
+   Phase 116 hygiene: `scratch/` (QA suites) and `legacy-archive/` (retained
+   history only) are explicitly denied and never part of the runtime surface.
    ========================================================================== */
 "use strict";
 

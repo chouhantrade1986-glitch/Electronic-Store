@@ -1,0 +1,108 @@
+{
+  "kind": "electromart-postdeploy-verification-summary",
+  "schemaVersion": "phase116.postdeploy-summary.v1",
+  "generatedAt": "2026-12-26T03:46:44.414Z",
+  "generatedBy": "scripts/ci/postdeploy-verify-summary.js",
+  "readOnly": true,
+  "readOnlyNote": "All checks are unauthenticated HTTP GET probes; no state was written.",
+  "baseUrl": "https://electromart-k4oy.onrender.com",
+  "commit": "914bcbb",
+  "passed": true,
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "storefront-root",
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "attempts": 1,
+      "passed": true,
+      "detail": "index.html served, no directory listing"
+    },
+    {
+      "id": "api-health-ready",
+      "method": "GET",
+      "path": "/api/health/ready",
+      "status": 200,
+      "attempts": 1,
+      "passed": true,
+      "detail": "ready (electromart-backend)"
+    },
+    {
+      "id": "public-banners",
+      "method": "GET",
+      "path": "/api/banners",
+      "status": 200,
+      "attempts": 1,
+      "passed": true,
+      "detail": "public banner feed ok and no-store"
+    },
+    {
+      "id": "public-cms",
+      "method": "GET",
+      "path": "/api/cms/storefront",
+      "status": 200,
+      "attempts": 1,
+      "passed": true,
+      "detail": "published CMS view ok with INR currency"
+    },
+    {
+      "id": "dotfile-env-blocked",
+      "method": "GET",
+      "path": "/.env",
+      "status": 404,
+      "attempts": 1,
+      "passed": true,
+      "detail": "dotfile blocked with 404"
+    },
+    {
+      "id": "dotgit-config-blocked",
+      "method": "GET",
+      "path": "/.git/config",
+      "status": 404,
+      "attempts": 1,
+      "passed": true,
+      "detail": "git metadata blocked with 404"
+    },
+    {
+      "id": "opencode-config-blocked",
+      "method": "GET",
+      "path": "/opencode.json",
+      "status": 404,
+      "attempts": 1,
+      "passed": true,
+      "detail": "local tooling config blocked with 404"
+    },
+    {
+      "id": "scratch-isolation",
+      "method": "GET",
+      "path": "/scratch/run_all_tests.js",
+      "status": 404,
+      "attempts": 1,
+      "passed": true,
+      "detail": "scratch test runner not exposed publicly"
+    },
+    {
+      "id": "legacy-archive-isolation",
+      "method": "GET",
+      "path": "/legacy-archive/products-clean.js",
+      "status": 404,
+      "attempts": 1,
+      "passed": true,
+      "detail": "legacy archive not exposed publicly"
+    },
+    {
+      "id": "release-evidence-blocked",
+      "method": "GET",
+      "path": "/release-evidence/",
+      "status": 404,
+      "attempts": 1,
+      "passed": true,
+      "detail": "release evidence blocked with 404"
+    }
+  ]
+}

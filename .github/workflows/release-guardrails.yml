@@ -91,9 +91,13 @@ jobs:
         working-directory: backend
         run: npm ci
 
-      - name: Run frontend scratch test suites
+      - name: Verify repository hygiene guardrails
         shell: pwsh
-        run: node scratch/run_all_tests.js
+        run: npm run verify:hygiene
+
+      - name: Run frontend regression suites (centralized manifest)
+        shell: pwsh
+        run: npm run test:frontend
 
       - name: Run backend unit tests
         shell: pwsh
@@ -145,6 +149,10 @@ jobs:
         working-directory: backend
         run: |
           npm run job:release:verify -- --api-base-url=${{ inputs.target_api_base_url }} --output=..\release-evidence\postdeploy-health-verify.json
+
+      - name: Write post-deploy verification summary (read-only)
+        shell: pwsh
+        run: npm run release:summary:postdeploy -- --base-url=${{ inputs.target_api_base_url }} --output=release-evidence/postdeploy-verification-summary.json
 
       - name: Upload post-deploy verification evidence
         if: always()

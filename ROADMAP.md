@@ -1,4 +1,4 @@
-# ElectroMart Master Roadmap (Phases 1-115)
+# ElectroMart Master Roadmap (Phases 1-116)
 
 **Status:** Joint Architect–OpenCode Roadmap Lock  
 **Current live baseline:** `d6dec80` (Phases 1–107 complete)  
@@ -22,6 +22,7 @@
 - [x] **Phase 113:** Production Truth & Observability - revenue-eligible KPI contract (cancelled/returned/refunded/failed orders excluded), honest admin empty/fallback states, consistent 2FA-session headers, bounded client/server error-boundary telemetry, release tag/health metadata and 11-language Phase 113 copy.
 - [x] **Phase 114:** Checkout, Payment & Data-Store Consistency - payment intent lifecycle guards (cancelled/paid/refunded/COD method-switch/conflicting active attempts), confirm/refund ownership and amount clamps, gateway failed/refunded state handling, notification retry after failed/muted attempts, Razorpay entity hardening, safe SQLite/JSON read fallbacks, odd-paise GST split consistency, and the Phase 114 contract suite.
 - [x] **Phase 115:** Route Guardrails, Render Root Safety & Catalog Health - public banner/CMS vs admin source-of-truth boundaries, Render root/dotfile 404 safety without directory listings, non-destructive catalogue category normalization with missing/malformed health checks across import/export/completeness, admin gateway ownership markers, 11-language shared search parity with INR formatting, and the Phase 115 contract suite.
+- [x] **Phase 116:** Repo Hygiene & Test Centralization - centralized active regression manifest and npm gate entrypoints, history-preserving isolation of `scratch/` and `legacy-archive/` from runtime/static/Docker/CI/archive entrypoints, QA static server private-path blocking, read-only post-deploy verification generator with fresh `release-evidence/` summary, and the Phase 116 contract suite.
 
 ---
 

@@ -129,6 +129,10 @@ jobs:
         shell: pwsh
         run: npm ci
 
+      - name: Verify repository hygiene guardrails
+        shell: pwsh
+        run: npm run verify:hygiene
+
       - name: Install Playwright browsers
         shell: pwsh
         run: npm run smoke:install-browsers

@@ -14,8 +14,10 @@ backend/src/data/db.json.bak
 backend/src/data/*.sqlite
 backend/src/data/*.sqlite-*
 
-# QA / test reports and artifacts
+# QA / test reports and artifacts (Phase 116: isolate test/archive trees)
 scratch/
+legacy-archive/
+release-evidence/
 qa-reports/
 qa-*.png
 qa-*.pdf
