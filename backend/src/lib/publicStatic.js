@@ -18,6 +18,10 @@
 
    Phase 116 hygiene: `scratch/` (QA suites) and `legacy-archive/` (retained
    history only) are explicitly denied and never part of the runtime surface.
+
+   Phase 117 SEO: `/llms.txt`, `/sitemap.xml` and `/robots.txt` are served by
+   `seoRoutes` above this middleware; `/seo/` metadata endpoints stay dynamic
+   and are never served as static files.
    ========================================================================== */
 "use strict";
 
@@ -37,6 +41,7 @@ const PUBLIC_STATIC_DENY_PREFIXES = Object.freeze([
   "/node_modules",
   "/scratch",
   "/scripts",
+  "/seo",
   "/tools",
   "/imports",
   "/qa-reports",

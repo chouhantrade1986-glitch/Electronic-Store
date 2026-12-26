@@ -38,6 +38,7 @@ const PRIVATE_STATIC_PREFIXES = Object.freeze([
   "/scratch",
   "/legacy-archive",
   "/scripts",
+  "/seo",
   "/tools",
   "/docs",
   "/imports",

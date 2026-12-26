@@ -7,22 +7,85 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="stylesheet" href="android-compat.css?v=20260410a" />
   <title>Product Details - ElectroMart</title>
-  <!-- Phase 75: canonical, description and social card metadata -->
+  <!-- Phase 75/117: canonical, description, social card metadata and static Product/Breadcrumb JSON-LD -->
   <meta name="description" content="View full specifications, live INR pricing, stock availability, ratings and verified reviews for this product on ElectroMart - India's trusted electronics store." />
   <link rel="canonical" href="https://electromart.in/product-detail.html" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
-  <meta property="og:type" content="website" />
+  <meta property="og:type" content="product" />
   <meta property="og:site_name" content="ElectroMart" />
   <meta property="og:locale" content="en_IN" />
   <meta property="og:title" content="Product Details" />
   <meta property="og:description" content="View full specifications, live INR pricing, stock availability, ratings and verified reviews for this product on ElectroMart - India's trusted electronics store." />
   <meta property="og:url" content="https://electromart.in/product-detail.html" />
   <meta property="og:image" content="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="ElectroMart product preview" />
+  <meta property="product:price:currency" content="INR" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@electromart" />
   <meta name="twitter:title" content="Product Details" />
   <meta name="twitter:description" content="View full specifications, live INR pricing, stock availability, ratings and verified reviews for this product on ElectroMart - India's trusted electronics store." />
   <meta name="twitter:url" content="https://electromart.in/product-detail.html" />
   <meta name="twitter:image" content="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
+  <!-- Phase 117: static Product + BreadcrumbList JSON-LD refreshed with live catalogue data -->
+  <script type="application/ld+json" id="pdpProductJsonLd">
+  {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    "@id": "https://electromart.in/product-detail.html#product",
+    "name": "ElectroMart Product",
+    "description": "Buy products online at ElectroMart with genuine warranty, transparent INR pricing and fast delivery across India.",
+    "sku": "EM-PRODUCT",
+    "category": "Electronics",
+    "brand": {
+      "@type": "Brand",
+      "name": "ElectroMart"
+    },
+    "image": [
+      "https://electromart.in/product-placeholder.svg"
+    ],
+    "offers": {
+      "@type": "Offer",
+      "url": "https://electromart.in/product-detail.html",
+      "priceCurrency": "INR",
+      "price": 0,
+      "availability": "https://schema.org/InStock",
+      "itemCondition": "https://schema.org/NewCondition",
+      "seller": {
+        "@type": "Organization",
+        "name": "ElectroMart"
+      }
+    }
+  }
+  </script>
+  <script type="application/ld+json" id="pdpBreadcrumbJsonLd">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "@id": "https://electromart.in/product-detail.html#breadcrumb",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Home",
+        "item": "https://electromart.in/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Products",
+        "item": "https://electromart.in/products.html"
+      },
+      {
+        "@type": "ListItem",
+        "position": 3,
+        "name": "Product Details",
+        "item": "https://electromart.in/product-detail.html"
+      }
+    ]
+  }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1079,6 +1142,7 @@
   <script src="auth-state.js?v=20260313b"></script>
   <script src="shared-search.js?v=20261218a"></script>
   <script src="inr-format.js?v=20261225a"></script>
+  <script src="social-share.js?v=20261226a"></script>
   <script src="reviews.js"></script>
   <script src="android-compat.js?v=20260410a"></script>
   <script src="bundle-engine.js" defer></script>

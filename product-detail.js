@@ -5348,6 +5348,18 @@ function applyProductSeo(product, options = {}) {
   upsertSeoMeta("name", "twitter:image", seo.images[0]);
   upsertJsonLdScript("pdpProductJsonLd", seo.productLd);
   upsertJsonLdScript("pdpBreadcrumbJsonLd", seo.breadcrumbLd);
+  try {
+    if (window.ElectroMartShare && typeof window.ElectroMartShare.buildProductSharePayload === "function") {
+      seo.share = window.ElectroMartShare.buildProductSharePayload(product, {
+        title: seo.title,
+        url: seo.canonical,
+        language: currentLang
+      });
+      window.ELECTROMART_PDP_SHARE = seo.share;
+    }
+  } catch (error) {
+    /* Social share payloads are progressive enhancement and must never block PDP rendering. */
+  }
   window.ELECTROMART_PDP_SEO = seo;
   return seo;
 }

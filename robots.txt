@@ -1,9 +1,11 @@
 # ElectroMart robots.txt
 # Public storefront and product pages are crawlable; account and admin surfaces are not.
+# Product structured data and LLM guide: /llms.txt
 
 User-agent: *
 Allow: /
 Allow: /seller-onboarding.html
+Allow: /llms.txt
 Disallow: /admin
 Disallow: /admin.html
 Disallow: /seller
@@ -22,11 +24,14 @@ Disallow: /wishlist.html
 Disallow: /registry.html
 Disallow: /language-settings.html
 Disallow: /api/
+Disallow: /seo/
 Disallow: /backend/
 Disallow: /qa-
 Disallow: /qa-reports/
 Disallow: /qa-baselines/
 Disallow: /release-evidence/
+Disallow: /scratch/
+Disallow: /legacy-archive/
 Disallow: /tools/
 Disallow: /scripts/
 Disallow: /imports/
