@@ -652,7 +652,9 @@ async function dispatchOrderStatusNotification(db, order, meta = {}) {
   getNotificationChannels().forEach((channel) => {
     const duplicate = db.orderNotifications.find((item) => {
       const itemChannel = normalizeChannel(item && item.channel ? item.channel : "email");
-      return String(item && item.orderId ? item.orderId : "") === String(order.id || "")
+      const itemStatus = String(item && item.status ? item.status : "").trim().toLowerCase();
+      return itemStatus === "sent"
+        && String(item && item.orderId ? item.orderId : "") === String(order.id || "")
         && String(item && item.eventKey ? item.eventKey : "") === eventKey
         && String(item && item.eventCreatedAt ? item.eventCreatedAt : "") === String(latestEvent.createdAt || "")
         && itemChannel === channel;

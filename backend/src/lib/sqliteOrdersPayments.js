@@ -9,7 +9,15 @@ function parseRow(row) {
   if (!row || !row.json) {
     return null;
   }
-  return decryptPiiFields(JSON.parse(String(row.json || "{}")));
+  try {
+    const parsed = JSON.parse(String(row.json || "{}"));
+    if (!parsed || typeof parsed !== "object") {
+      return null;
+    }
+    return decryptPiiFields(parsed);
+  } catch (error) {
+    return null;
+  }
 }
 
 function listSqliteOrders(filters = {}) {

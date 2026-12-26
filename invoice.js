@@ -90,8 +90,13 @@ const STATUS_HISTORY_LABELS = {
   cancelled: "Cancelled"
 };
 
+function safeAmount(value, fallback = 0) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 function money(value) {
-  return inrFormatter.format(Number(value || 0));
+  return inrFormatter.format(safeAmount(value, 0));
 }
 
 function readSession() {
@@ -266,35 +271,50 @@ function getStatusEvent(order, key) {
 }
 
 function normalizeOrder(order) {
-  const items = Array.isArray(order.items) ? order.items : [];
-  const subtotal = Number(order.subtotal || items.reduce((sum, item) => {
-    return sum + Number(item.quantity || 1) * Number(item.price || 0);
-  }, 0));
-  const shipping = Number(order.shipping || (items.length ? 19 : 0));
-  const tax = Number(typeof order.tax === "number" ? order.tax : (order.tax || Math.round(subtotal * 0.18 * 100) / 100));
-  const couponCode = String(order.couponCode || "").trim().toUpperCase();
-  const discount = Number(order.discount || Math.max(0, subtotal + shipping + tax - Number(order.total || subtotal + shipping + tax)));
-  const total = Number(order.total || subtotal + shipping + tax - discount);
+  const source = order && typeof order === "object" ? order : {};
+  const toFiniteNumber = (value, fallback = 0) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  };
+  const items = Array.isArray(source.items)
+    ? source.items.filter((item) => item && typeof item === "object")
+    : [];
+  const computedSubtotal = items.reduce((sum, item) => {
+    return sum + toFiniteNumber(item.quantity || 1, 1) * toFiniteNumber(item.price, 0);
+  }, 0);
+  const subtotal = toFiniteNumber(source.subtotal || computedSubtotal, computedSubtotal);
+  const defaultShipping = items.length ? 19 : 0;
+  const shipping = toFiniteNumber(source.shipping || defaultShipping, defaultShipping);
+  const computedTax = Math.round((subtotal * 0.18 + Number.EPSILON) * 100) / 100;
+  const tax = toFiniteNumber(typeof source.tax === "number" ? source.tax : (source.tax || computedTax), computedTax);
+  const couponCode = String(source.couponCode || "").trim().toUpperCase();
+  const requestedTotal = toFiniteNumber(source.total, NaN);
+  const requestedDiscount = toFiniteNumber(source.discount, NaN);
+  const subtotalPlusCharges = subtotal + shipping + tax;
+  const discount = Number.isFinite(requestedDiscount) && requestedDiscount > 0
+    ? requestedDiscount
+    : Math.max(0, subtotalPlusCharges - (Number.isFinite(requestedTotal) && requestedTotal > 0 ? requestedTotal : subtotalPlusCharges));
+  const total = Number.isFinite(requestedTotal) && requestedTotal > 0 ? requestedTotal : subtotalPlusCharges - discount;
 
   return {
-    id: String(order.id || ""),
-    createdAt: order.createdAt || new Date().toISOString(),
-    paymentMethod: String(order.paymentMethod || "N/A"),
-    paymentStatus: String(order.paymentStatus || "pending"),
-    status: String(order.status || "processing"),
-    shippingAddress: String(order.shippingAddress || "N/A"),
-    courierName: String(order.courierName || order.courier || "").trim(),
-    trackingNumber: String(order.trackingNumber || order.awb || "").trim(),
-    estimatedDelivery: String(order.estimatedDelivery || "").trim(),
-    deliverySlot: order.deliverySlot && typeof order.deliverySlot === "object"
+    id: String(source.id || ""),
+    createdAt: source.createdAt || new Date().toISOString(),
+    paymentMethod: String(source.paymentMethod || "N/A"),
+    paymentStatus: String(source.paymentStatus || "pending"),
+    status: String(source.status || "processing"),
+    shippingAddress: String(source.shippingAddress || "N/A"),
+    courierName: String(source.courierName || source.courier || "").trim(),
+    trackingNumber: String(source.trackingNumber || source.awb || "").trim(),
+    estimatedDelivery: String(source.estimatedDelivery || "").trim(),
+    deliverySlot: source.deliverySlot && typeof source.deliverySlot === "object"
       ? {
-          slotId: String(order.deliverySlot.slotId || "std-morning"),
-          label: String(order.deliverySlot.label || "Morning"),
-          eta: String(order.deliverySlot.eta || "Tomorrow 7 AM - 11 AM")
+          slotId: String(source.deliverySlot.slotId || "std-morning"),
+          label: String(source.deliverySlot.label || "Morning"),
+          eta: String(source.deliverySlot.eta || "Tomorrow 7 AM - 11 AM")
         }
       : null,
-    reservationUntil: String(order.reservationUntil || "").trim(),
-    statusHistory: normalizeStatusHistory(order.statusHistory, order.createdAt, order.status),
+    reservationUntil: String(source.reservationUntil || "").trim(),
+    statusHistory: normalizeStatusHistory(source.statusHistory, source.createdAt, source.status),
     items: items.flatMap((item) => {
       const catalog = window.EM_CATALOG && Array.isArray(window.EM_CATALOG) ? window.EM_CATALOG : [];
       const prod = catalog.find((p) => String(p.id) === String(item.productId || item.id));
@@ -320,31 +340,37 @@ function normalizeOrder(order) {
       }
       const isRenewedItem = Boolean(item.isRenewed || (prod && prod.isRenewed));
       const grade = item.renewedGrade || (prod && prod.renewedGrade) || "A";
-      let displayName = item.name || (prod ? prod.title : "Item");
+      let displayName = String(item.name || (prod ? prod.title : "Item"));
       if (isRenewedItem && !displayName.includes("Certified Renewed")) {
         displayName = `[Certified Renewed - Grade ${grade}] ${displayName} (6M Warranty)`;
       }
+      const quantity = toFiniteNumber(item.quantity || 1, 1);
+      const unitPrice = toFiniteNumber(item.price || (prod ? prod.price : 0), 0);
+      const fallbackLineTotal = quantity * unitPrice;
       const normalizedItem = {
         id: item.productId || item.id || (prod ? prod.id : ""),
         name: displayName,
-        quantity: Number(item.quantity || 1),
-        price: Number(item.price || (prod ? prod.price : 0)),
-        lineTotal: Number(item.lineTotal || Number(item.quantity || 1) * Number(item.price || (prod ? prod.price : 0))),
+        quantity,
+        price: unitPrice,
+        lineTotal: toFiniteNumber(item.lineTotal || fallbackLineTotal, fallbackLineTotal),
         hsnSac: hsn,
-        gstRate: typeof item.gstRate === "number" ? item.gstRate : (prod && typeof prod.gstRate === "number" ? prod.gstRate : null),
+        gstRate: typeof item.gstRate === "number" && Number.isFinite(item.gstRate)
+          ? item.gstRate
+          : (prod && typeof prod.gstRate === "number" && Number.isFinite(prod.gstRate) ? prod.gstRate : null),
         isRenewed: isRenewedItem,
         renewedGrade: grade
       };
-      if (!item.protectionPlan) {
+      if (!item.protectionPlan || typeof item.protectionPlan !== "object") {
         return [normalizedItem];
       }
       const protection = item.protectionPlan;
+      const protectionPrice = toFiniteNumber(protection.price || 0, 0);
       return [normalizedItem, {
         id: `protection:${protection.id || "plan"}:${normalizedItem.id}`,
         name: `ElectroMart Protect - ${protection.shortName || protection.name || "Device Protection Plan"}`,
         quantity: normalizedItem.quantity,
-        price: Number(protection.price || 0),
-        lineTotal: Number(protection.price || 0) * normalizedItem.quantity,
+        price: protectionPrice,
+        lineTotal: protectionPrice * normalizedItem.quantity,
         hsnSac: String(protection.sacCode || "998714"),
         gstRate: 0.18,
         isProtectionPlan: true,
@@ -356,8 +382,8 @@ function normalizeOrder(order) {
     tax,
     discount,
     couponCode,
-    coinsRedeemed: Number(order.coinsRedeemed || 0),
-    coinsDiscount: Number(order.coinsDiscount || 0),
+    coinsRedeemed: toFiniteNumber(source.coinsRedeemed || 0, 0),
+    coinsDiscount: toFiniteNumber(source.coinsDiscount || 0, 0),
     total
   };
 }
@@ -450,8 +476,12 @@ async function fetchOrderFromApi(orderId) {
   if (!response.ok) {
     return null;
   }
-  const data = await response.json().catch(() => null);
-  return data ? normalizeOrder(data) : null;
+  try {
+    const data = await response.json();
+    return data && typeof data === "object" ? normalizeOrder(data) : null;
+  } catch (error) {
+    return null;
+  }
 }
 
 function findOfflineOrder(orderId) {
@@ -463,7 +493,7 @@ function buildUpiUri(amount, invoiceNumber) {
   const params = new URLSearchParams({
     pa: UPI_CONFIG.upiId,
     pn: UPI_CONFIG.payeeName,
-    am: Number(amount || 0).toFixed(2),
+    am: safeAmount(amount, 0).toFixed(2),
     cu: "INR",
     tn: `Invoice ${invoiceNumber}`
   });
@@ -512,7 +542,7 @@ function numberToWordsIndian(value) {
 }
 
 function formatAmountInWords(amount) {
-  const value = Number(amount || 0);
+  const value = Math.max(0, safeAmount(amount, 0));
   const rupees = Math.floor(value);
   const paise = Math.round((value - rupees) * 100);
   const rupeeWords = numberToWordsIndian(rupees);
@@ -523,23 +553,36 @@ function formatAmountInWords(amount) {
 }
 
 function calculateInvoiceTaxSplit(taxAmount, sameState) {
-  const numericTax = Number(taxAmount || 0);
-  if (sameState) {
-    const half = numericTax / 2;
-    return { cgstAmount: half, sgstAmount: half, igstAmount: 0 };
+  const numericTax = Number(taxAmount);
+  if (!Number.isFinite(numericTax) || numericTax <= 0) {
+    return { cgstAmount: 0, sgstAmount: 0, igstAmount: 0 };
   }
-  return { cgstAmount: 0, sgstAmount: 0, igstAmount: numericTax };
+  const roundedTax = Math.round((numericTax + Number.EPSILON) * 100) / 100;
+  if (!sameState) {
+    return { cgstAmount: 0, sgstAmount: 0, igstAmount: roundedTax };
+  }
+  const totalPaise = Math.round(roundedTax * 100);
+  const cgstPaise = Math.ceil(totalPaise / 2);
+  const sgstPaise = totalPaise - cgstPaise;
+  return {
+    cgstAmount: cgstPaise / 100,
+    sgstAmount: sgstPaise / 100,
+    igstAmount: 0
+  };
 }
 
 function render(order) {
+  if (!order || typeof order !== "object") {
+    return;
+  }
   const profile = readProfile() || {};
   const session = readSession() || {};
   const buyerAddress = String(profile.address || order.shippingAddress || "N/A");
   const buyerState = extractState(order.shippingAddress || profile.address || "");
   const sameState = String(buyerState).toLowerCase() === String(SELLER_INFO.state).toLowerCase();
   const shippingCoupon = SHIPPING_ONLY_COUPONS.has(String(order.couponCode || "").toUpperCase());
-  const taxableValue = Math.max(0, Number(order.subtotal || 0) - (shippingCoupon ? 0 : Number(order.discount || 0)));
-  const gstAmount = Number(order.tax || 0);
+  const taxableValue = Math.max(0, safeAmount(order.subtotal, 0) - (shippingCoupon ? 0 : safeAmount(order.discount, 0)));
+  const gstAmount = Math.max(0, safeAmount(order.tax, 0));
   const effectiveRate = taxableValue > 0 ? (gstAmount / taxableValue) * 100 : 0;
   const invoiceDateValue = new Date(order.createdAt);
   const due = addDays(order.createdAt, DEFAULT_PAYMENT_DUE_DAYS);
@@ -548,12 +591,12 @@ function render(order) {
   const settled = ["paid", "authorized", "captured", "refund_pending", "refunded"].includes(paymentStatus);
   const paymentOpen = paymentStatus === "pending" || paymentStatus === "failed";
 
-  invoiceNo.textContent = `INV-${String(order.id).slice(0, 8).toUpperCase()}`;
-  orderIdValue.textContent = order.id;
+  invoiceNo.textContent = `INV-${String(order.id || "").slice(0, 8).toUpperCase()}`;
+  orderIdValue.textContent = String(order.id || "");
   invoiceDate.textContent = invoiceDateValue.toLocaleDateString("en-IN");
   supplyDate.textContent = invoiceDateValue.toLocaleDateString("en-IN");
   dueDate.textContent = due.toLocaleDateString("en-IN");
-  paymentMethod.textContent = order.paymentMethod.toUpperCase();
+  paymentMethod.textContent = String(order.paymentMethod || "N/A").toUpperCase();
 
   sellerName.textContent = SELLER_INFO.legalName;
   sellerAddress.textContent = SELLER_INFO.address;
@@ -635,15 +678,26 @@ function render(order) {
     }
   }
 
+  const renderItems = Array.isArray(order.items)
+    ? order.items.filter((item) => item && typeof item === "object")
+    : [];
+  const renderSubtotal = safeAmount(order.subtotal, 0);
+  const renderShipping = safeAmount(order.shipping, 0);
+  const renderDiscount = Math.max(0, safeAmount(order.discount, 0));
+  const renderTotal = safeAmount(order.total, 0);
+  const renderTaxableValue = Math.max(0, renderSubtotal - (shippingCoupon ? 0 : renderDiscount));
+  const renderGstAmount = Math.max(0, safeAmount(order.tax, 0));
+  const renderEffectiveRate = renderTaxableValue > 0 ? (renderGstAmount / renderTaxableValue) * 100 : 0;
+
   let totalCgst = 0;
   let totalSgst = 0;
   let totalIgst = 0;
-  const gstRateLabel = `${effectiveRate.toFixed(2)}%`;
+  const gstRateLabel = `${renderEffectiveRate.toFixed(2)}%`;
 
-  invoiceItems.innerHTML = order.items.map((item, index) => {
-    const itemTaxable = Number(item.lineTotal || 0);
-    const itemRate = typeof item.gstRate === "number" ? (item.gstRate * 100) : effectiveRate;
-    const itemTax = taxableValue > 0 ? (itemTaxable / taxableValue) * gstAmount : (itemTaxable * itemRate / 100);
+  invoiceItems.innerHTML = renderItems.map((item, index) => {
+    const itemTaxable = Math.max(0, safeAmount(item.lineTotal, 0));
+    const itemRate = typeof item.gstRate === "number" && Number.isFinite(item.gstRate) ? (item.gstRate * 100) : renderEffectiveRate;
+    const itemTax = renderTaxableValue > 0 ? (itemTaxable / renderTaxableValue) * renderGstAmount : (itemTaxable * itemRate / 100);
     const cgstRate = sameState ? (itemRate / 2) : 0;
     const sgstRate = sameState ? (itemRate / 2) : 0;
     const igstRate = sameState ? 0 : itemRate;
@@ -679,18 +733,18 @@ function render(order) {
     `;
   }).join("");
 
-  subtotalValue.textContent = money(taxableValue);
+  subtotalValue.textContent = money(renderTaxableValue);
   if (discountRow && discountValue) {
-    discountRow.hidden = Number(order.discount || 0) <= 0;
-    discountValue.textContent = `-${money(order.discount || 0)}`;
+    discountRow.hidden = renderDiscount <= 0;
+    discountValue.textContent = `-${money(renderDiscount)}`;
   }
   if (couponRow && couponCodeValue) {
     couponRow.hidden = !order.couponCode;
     couponCodeValue.textContent = order.couponCode || "-";
   }
   if (coinsRow && coinsValue) {
-    const coinsRedeemed = Number(order.coinsRedeemed || 0);
-    const coinsDiscount = Number(order.coinsDiscount || 0);
+    const coinsRedeemed = Math.max(0, safeAmount(order.coinsRedeemed, 0));
+    const coinsDiscount = Math.max(0, safeAmount(order.coinsDiscount, 0));
     coinsRow.hidden = coinsDiscount <= 0 && coinsRedeemed <= 0;
     const coinSuffix = coinsRedeemed > 0 ? ` (${coinsRedeemed.toLocaleString("en-IN")} Coins)` : "";
     coinsValue.textContent = coinsDiscount > 0 ? `-${money(coinsDiscount)}${coinSuffix}` : coinSuffix.trim();
@@ -699,10 +753,10 @@ function render(order) {
   cgstValue.textContent = money(totalCgst);
   sgstValue.textContent = money(totalSgst);
   igstValue.textContent = money(totalIgst);
-  shippingValue.textContent = money(order.shipping);
-  taxValue.textContent = money(gstAmount);
-  totalValue.textContent = money(order.total);
-  amountWords.textContent = formatAmountInWords(order.total);
+  shippingValue.textContent = money(renderShipping);
+  taxValue.textContent = money(renderGstAmount);
+  totalValue.textContent = money(renderTotal);
+  amountWords.textContent = formatAmountInWords(renderTotal);
   if (paymentStatus === "refunded") {
     paymentTermsLine.textContent = "Payment was refunded to the original payment method after cancellation.";
   } else if (paymentStatus === "refund_pending") {

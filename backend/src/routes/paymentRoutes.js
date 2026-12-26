@@ -666,6 +666,18 @@ router.post("/intent", requireAuth, piiEncryption, paymentIntentLimiter, async (
         method,
         provider: useRazorpay ? "razorpay" : undefined
       });
+      if (result.ok === false) {
+        return {
+          ready: true,
+          statusCode: result.status || 409,
+          body: {
+            message: result.message || "Unable to prepare payment intent.",
+            payment: result.payment || null,
+            order: withNormalizedOrderStatusHistory(order),
+            blocked: true
+          }
+        };
+      }
       const user = db.users.find((item) => item.id === order.userId) || {};
       const statusCode = result.created ? 201 : 200;
 

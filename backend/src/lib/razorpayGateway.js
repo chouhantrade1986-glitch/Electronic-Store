@@ -124,12 +124,17 @@ function assertRazorpayEnabled() {
   }
 }
 
+function safeMoneyNumber(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 function toSubunits(amount) {
-  return Math.max(0, Math.round(Number(amount || 0) * 100));
+  return Math.max(0, Math.round(safeMoneyNumber(amount) * 100));
 }
 
 function fromSubunits(amount) {
-  return Number((Number(amount || 0) / 100).toFixed(2));
+  return Number((safeMoneyNumber(amount) / 100).toFixed(2));
 }
 
 async function callRazorpayApi(path, options = {}) {
@@ -268,9 +273,10 @@ function verifyRazorpayCheckoutSignature(details = {}) {
   if (!config.keySecret) {
     return false;
   }
-  const orderId = String(details.razorpay_order_id || details.orderId || "").trim();
-  const paymentId = String(details.razorpay_payment_id || details.paymentId || "").trim();
-  const signature = String(details.razorpay_signature || details.signature || "").trim();
+  const source = details && typeof details === "object" ? details : {};
+  const orderId = String(source.razorpay_order_id || source.orderId || "").trim();
+  const paymentId = String(source.razorpay_payment_id || source.paymentId || "").trim();
+  const signature = String(source.razorpay_signature || source.signature || "").trim();
   if (!orderId || !paymentId || !signature) {
     return false;
   }
@@ -318,43 +324,46 @@ function buildRazorpayCheckoutPayload(payment, order, user) {
 }
 
 function buildGatewayFailure(entity = {}) {
+  const source = entity && typeof entity === "object" ? entity : {};
   return {
-    code: String(entity.error_code || entity.code || "").trim() || "gateway_failure",
-    message: String(entity.error_description || entity.description || entity.error_reason || entity.reason || "Payment failed at Razorpay.").trim()
+    code: String(source.error_code || source.code || "").trim() || "gateway_failure",
+    message: String(source.error_description || source.description || source.error_reason || source.reason || "Payment failed at Razorpay.").trim()
   };
 }
 
 function summarizeGatewayEntity(entity = {}) {
+  const source = entity && typeof entity === "object" ? entity : {};
   const summary = {
-    id: entity.id,
-    entity: entity.entity,
-    status: entity.status,
-    order_id: entity.order_id,
-    amount: entity.amount,
-    method: entity.method,
-    fee: entity.fee,
-    tax: entity.tax
+    id: source.id,
+    entity: source.entity,
+    status: source.status,
+    order_id: source.order_id,
+    amount: source.amount,
+    method: source.method,
+    fee: source.fee,
+    tax: source.tax
   };
-  if (entity.error_code || entity.error_description || entity.error_reason) {
+  if (source.error_code || source.error_description || source.error_reason) {
     summary.error = {
-      code: entity.error_code || "",
-      description: entity.error_description || "",
-      reason: entity.error_reason || ""
+      code: source.error_code || "",
+      description: source.error_description || "",
+      reason: source.error_reason || ""
     };
   }
   return summary;
 }
 
 function mapRazorpayPaymentEntity(entity = {}) {
-  const gatewayStatus = String(entity.status || "").trim().toLowerCase();
+  const source = entity && typeof entity === "object" ? entity : {};
+  const gatewayStatus = String(source.status || "").trim().toLowerCase();
   let status = "requires_confirmation";
-  if (String(entity.refund_status || "").trim().toLowerCase() === "full") {
+  if (String(source.refund_status || "").trim().toLowerCase() === "full") {
     status = "refunded";
   } else if (gatewayStatus === "captured") {
     status = "captured";
   } else if (gatewayStatus === "authorized") {
     status = "authorized";
-  } else if (gatewayStatus === "failed") {
+  } else if (gatewayStatus === "failed" || gatewayStatus === "cancelled" || gatewayStatus === "canceled") {
     status = "failed";
   }
 
@@ -362,33 +371,35 @@ function mapRazorpayPaymentEntity(entity = {}) {
     provider: "razorpay",
     status,
     gatewayStatus,
-    gatewayOrderId: String(entity.order_id || "").trim(),
-    gatewayPaymentId: String(entity.id || "").trim(),
-    gatewayMethod: String(entity.method || "").trim().toLowerCase(),
-    gatewayFee: Number(entity.fee || 0),
-    gatewayTax: Number(entity.tax || 0),
-    email: String(entity.email || "").trim(),
-    contact: String(entity.contact || "").trim(),
-    failure: gatewayStatus === "failed" ? buildGatewayFailure(entity) : null,
-    gatewayPayload: summarizeGatewayEntity(entity)
+    gatewayOrderId: String(source.order_id || "").trim(),
+    gatewayPaymentId: String(source.id || "").trim(),
+    gatewayMethod: String(source.method || "").trim().toLowerCase(),
+    gatewayFee: safeMoneyNumber(source.fee),
+    gatewayTax: safeMoneyNumber(source.tax),
+    email: String(source.email || "").trim(),
+    contact: String(source.contact || "").trim(),
+    failure: status === "failed" ? buildGatewayFailure(source) : null,
+    gatewayPayload: summarizeGatewayEntity(source)
   };
 }
 
 function mapRazorpayRefundEntity(entity = {}) {
-  const gatewayStatus = String(entity.status || "").trim().toLowerCase();
+  const source = entity && typeof entity === "object" ? entity : {};
+  const gatewayStatus = String(source.status || "").trim().toLowerCase();
   const refunded = gatewayStatus === "processed";
+  const failed = gatewayStatus === "failed" || gatewayStatus === "cancelled" || gatewayStatus === "canceled" || gatewayStatus === "rejected";
   return {
     provider: "razorpay",
-    status: refunded ? "refunded" : "refund_pending",
+    status: failed ? "failed" : (refunded ? "refunded" : "refund_pending"),
     gatewayStatus,
-    gatewayRefundId: String(entity.id || "").trim(),
-    amountRefunded: fromSubunits(entity.amount || 0),
+    gatewayRefundId: String(source.id || "").trim(),
+    amountRefunded: failed ? 0 : fromSubunits(source.amount || 0),
     gatewayPayload: {
-      id: entity.id,
-      entity: entity.entity,
-      payment_id: entity.payment_id,
-      amount: entity.amount,
-      status: entity.status
+      id: source.id,
+      entity: source.entity,
+      payment_id: source.payment_id,
+      amount: source.amount,
+      status: source.status
     }
   };
 }

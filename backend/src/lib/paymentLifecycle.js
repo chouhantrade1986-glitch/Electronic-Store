@@ -266,14 +266,65 @@ function applyGatewayMetadata(payment, gatewayResult = {}) {
   return payment;
 }
 
+function buildBlockedPaymentIntentResult(order, status, message, extra = {}) {
+  return {
+    ok: false,
+    blocked: true,
+    status,
+    message,
+    payment: null,
+    order,
+    created: false,
+    reused: false,
+    ...extra
+  };
+}
+
 function createPaymentIntent(db, order, user, options = {}) {
   ensurePaymentCollections(db);
 
+  if (!order || typeof order !== "object") {
+    return buildBlockedPaymentIntentResult(order, 404, "Order not found.");
+  }
+
   const method = normalizePaymentMethod(options.method || order.paymentMethod);
   const createdAt = toIsoDate(options.at || new Date().toISOString());
+  const orderStatus = String(order.status || "").trim().toLowerCase();
+  const orderPaymentStatus = String(order.paymentStatus || "").trim().toLowerCase();
+  if (orderStatus === "cancelled") {
+    return buildBlockedPaymentIntentResult(order, 409, "Cancelled orders cannot receive payment intents.");
+  }
+  if (orderPaymentStatus === "paid" || orderPaymentStatus === "captured") {
+    return buildBlockedPaymentIntentResult(order, 409, "This order is already paid.");
+  }
+  if (orderPaymentStatus === "refunded" || orderPaymentStatus === "refund_pending") {
+    return buildBlockedPaymentIntentResult(order, 409, "Refunded orders require a fresh checkout.");
+  }
+
+  const latestPayment = getLatestPaymentForOrder(db, order.id);
+  if (latestPayment) {
+    if (latestPayment.status === "captured") {
+      return buildBlockedPaymentIntentResult(order, 409, "This order is already paid.", { payment: latestPayment });
+    }
+    if (latestPayment.status === "refunded" || latestPayment.status === "refund_pending") {
+      return buildBlockedPaymentIntentResult(order, 409, "Refunded orders require a fresh checkout.", { payment: latestPayment });
+    }
+    if (latestPayment.status === "authorized" && latestPayment.method === "cod" && method !== "cod") {
+      return buildBlockedPaymentIntentResult(order, 409, "This order is already confirmed for Cash on Delivery. Place a fresh order to switch payment methods.", { payment: latestPayment });
+    }
+  }
+
   const latestActivePayment = getLatestPaymentForOrder(db, order.id, (payment) => {
     return payment.method === method && ACTIVE_PAYMENT_STATUSES.has(payment.status);
   });
+  if (!latestActivePayment) {
+    const conflictingActivePayment = getLatestPaymentForOrder(db, order.id, (payment) => {
+      return payment.method !== method && ACTIVE_PAYMENT_STATUSES.has(payment.status);
+    });
+    if (conflictingActivePayment) {
+      return buildBlockedPaymentIntentResult(order, 409, "Complete or cancel the active payment attempt before switching payment methods.", { payment: conflictingActivePayment });
+    }
+  }
 
   if (latestActivePayment) {
     updateOrderPaymentState(order, mapPaymentStatusToOrderStatus(latestActivePayment.status), {
@@ -282,13 +333,12 @@ function createPaymentIntent(db, order, user, options = {}) {
       clearFailure: true
     });
     return {
+      ok: true,
       payment: latestActivePayment,
       created: false,
       reused: true
     };
   }
-
-  const latestPayment = getLatestPaymentForOrder(db, order.id);
   const payment = normalizePaymentRecord({
     id: randomUUID(),
     orderId: order.id,
@@ -331,6 +381,7 @@ function createPaymentIntent(db, order, user, options = {}) {
   });
 
   return {
+    ok: true,
     payment,
     created: true,
     reused: false
@@ -388,9 +439,27 @@ function getFailureFromDetails(method, details = {}) {
 
 function confirmPayment(db, payment, order, options = {}) {
   ensurePaymentCollections(db);
+  if (!payment || typeof payment !== "object" || !order || typeof order !== "object") {
+    return {
+      ok: false,
+      status: 404,
+      payment: payment || null,
+      order: order || null,
+      message: "Payment or order not found."
+    };
+  }
 
   const at = toIsoDate(options.at || new Date().toISOString());
   const normalizedPayment = Object.assign(payment, normalizePaymentRecord(payment));
+  if (normalizedPayment.orderId && order.id && String(normalizedPayment.orderId) !== String(order.id)) {
+    return {
+      ok: false,
+      status: 409,
+      payment: normalizedPayment,
+      order,
+      message: "Payment does not belong to this order."
+    };
+  }
   const gatewayResult = options.gatewayResult && typeof options.gatewayResult === "object" ? options.gatewayResult : null;
   applyGatewayMetadata(normalizedPayment, gatewayResult);
 
@@ -400,9 +469,16 @@ function confirmPayment(db, payment, order, options = {}) {
       message: String(gatewayResult.failure.message || "").trim() || "Payment failed at the gateway."
     }
     : null;
-  const failure = providerFailure || getFailureFromDetails(normalizedPayment.method, options.details);
   const currentOrderStatus = String(order && order.status ? order.status : "").trim().toLowerCase();
   const gatewayStatus = gatewayResult && gatewayResult.status ? normalizePaymentStatus(gatewayResult.status, normalizedPayment.method) : "";
+  const gatewayDeclined = gatewayStatus === "failed" || gatewayStatus === "cancelled";
+  const failure = providerFailure
+    || (gatewayDeclined ? {
+      code: String(gatewayResult.failureCode || "gateway_payment_failed").trim() || "gateway_payment_failed",
+      message: String(gatewayResult.failureMessage || (gatewayStatus === "cancelled" ? "Payment was cancelled at the gateway." : "Payment failed at the gateway.")).trim()
+        || "Payment failed at the gateway."
+    } : null)
+    || getFailureFromDetails(normalizedPayment.method, options.details);
   const successStatus = gatewayStatus === "captured" ? "captured" : "";
 
   if (currentOrderStatus === "cancelled") {
@@ -458,6 +534,29 @@ function confirmPayment(db, payment, order, options = {}) {
     };
   }
 
+  const orderPaymentStatus = String(order.paymentStatus || "").trim().toLowerCase();
+  if (orderPaymentStatus === "paid" || orderPaymentStatus === "captured" || orderPaymentStatus === "refunded" || orderPaymentStatus === "refund_pending") {
+    return {
+      ok: false,
+      status: 409,
+      payment: normalizedPayment,
+      order,
+      message: orderPaymentStatus === "paid" || orderPaymentStatus === "captured"
+        ? "This order is already paid."
+        : "Refunded orders cannot be confirmed for payment."
+    };
+  }
+
+  if (gatewayStatus === "refunded" || gatewayStatus === "refund_pending") {
+    return {
+      ok: false,
+      status: 409,
+      payment: normalizedPayment,
+      order,
+      message: "Refunded payments cannot be confirmed again."
+    };
+  }
+
   if (failure) {
     normalizedPayment.status = "failed";
     normalizedPayment.failedAt = at;
@@ -497,9 +596,17 @@ function confirmPayment(db, payment, order, options = {}) {
     };
   }
 
+  const expectedAmount = asMoney(normalizedPayment.amount);
+  const reportedCaptured = gatewayResult && gatewayResult.amountCaptured !== undefined
+    ? asMoney(gatewayResult.amountCaptured)
+    : expectedAmount;
+  const capturedAmount = expectedAmount > 0
+    ? Math.min(reportedCaptured > 0 ? reportedCaptured : expectedAmount, expectedAmount)
+    : Math.max(0, reportedCaptured);
   normalizedPayment.status = successStatus || "captured";
   normalizedPayment.capturedAt = at;
-  normalizedPayment.amountCaptured = normalizedPayment.amount;
+  normalizedPayment.amountCaptured = capturedAmount;
+  normalizedPayment.amountAuthorized = Math.max(asMoney(normalizedPayment.amountAuthorized), capturedAmount);
   normalizedPayment.failureCode = "";
   normalizedPayment.failureMessage = "";
   appendPaymentEvent(normalizedPayment, "captured", "Payment captured successfully.", at);
@@ -521,8 +628,26 @@ function confirmPayment(db, payment, order, options = {}) {
 
 function refundPayment(db, payment, order, options = {}) {
   ensurePaymentCollections(db);
+  if (!payment || typeof payment !== "object" || !order || typeof order !== "object") {
+    return {
+      ok: false,
+      status: 404,
+      payment: payment || null,
+      order: order || null,
+      message: "Payment or order not found."
+    };
+  }
   const at = toIsoDate(options.at || new Date().toISOString());
   const normalizedPayment = Object.assign(payment, normalizePaymentRecord(payment));
+  if (normalizedPayment.orderId && order.id && String(normalizedPayment.orderId) !== String(order.id)) {
+    return {
+      ok: false,
+      status: 409,
+      payment: normalizedPayment,
+      order,
+      message: "Payment does not belong to this order."
+    };
+  }
   const gatewayResult = options.gatewayResult && typeof options.gatewayResult === "object" ? options.gatewayResult : null;
   applyGatewayMetadata(normalizedPayment, gatewayResult);
 
@@ -570,16 +695,38 @@ function refundPayment(db, payment, order, options = {}) {
     };
   }
 
+  const capturedAmount = asMoney(normalizedPayment.amountCaptured || normalizedPayment.amount);
+  if (!(capturedAmount > 0)) {
+    return {
+      ok: false,
+      status: 409,
+      payment: normalizedPayment,
+      order,
+      message: "Captured refundable amount is missing for this payment."
+    };
+  }
+
   const refundStatus = gatewayResult && gatewayResult.status
     ? String(gatewayResult.status).trim().toLowerCase()
     : "refunded";
+  if (refundStatus === "failed" || refundStatus === "cancelled" || refundStatus === "rejected") {
+    return {
+      ok: false,
+      status: 409,
+      payment: normalizedPayment,
+      order,
+      message: "Refund could not be completed by the payment gateway."
+    };
+  }
   const pendingRefund = refundStatus === "refund_pending" || refundStatus === "pending" || refundStatus === "created" || refundStatus === "processed_pending";
+  const requestedRefund = gatewayResult && gatewayResult.amountRefunded !== undefined
+    ? asMoney(gatewayResult.amountRefunded)
+    : capturedAmount;
+  const refundedAmount = Math.min(Math.max(requestedRefund > 0 ? requestedRefund : capturedAmount, 0), capturedAmount);
 
   normalizedPayment.status = pendingRefund ? "refund_pending" : "refunded";
   normalizedPayment.refundedAt = at;
-  normalizedPayment.amountRefunded = gatewayResult && gatewayResult.amountRefunded !== undefined
-    ? asMoney(gatewayResult.amountRefunded)
-    : (normalizedPayment.amountCaptured || normalizedPayment.amount);
+  normalizedPayment.amountRefunded = refundedAmount;
   appendPaymentEvent(
     normalizedPayment,
     pendingRefund ? "refund_pending" : "refunded",

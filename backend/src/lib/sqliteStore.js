@@ -1124,18 +1124,40 @@ function readFallbackValueFromAppState(appState, config) {
   return config.kind === "collection" ? [] : null;
 }
 
+function safeParseJson(value, fallback) {
+  try {
+    const raw = value === undefined || value === null ? "" : String(value);
+    const parsed = JSON.parse(raw);
+    return parsed === undefined ? fallback : parsed;
+  } catch (error) {
+    return fallback;
+  }
+}
+
 function readManagedTable(db, config, appState) {
   if (config.kind === "singleton" || config.kind === "nestedSingleton") {
     const row = db.prepare(`SELECT json FROM ${config.table} LIMIT 1`).get();
     if (row && row.json) {
-      return JSON.parse(String(row.json || "{}"));
+      const parsed = safeParseJson(row.json, undefined);
+      if (parsed !== undefined) {
+        return parsed;
+      }
     }
     return readFallbackValueFromAppState(appState, config);
   }
 
   const rows = db.prepare(`SELECT json FROM ${config.table} ORDER BY ordinal ASC`).all();
   if (rows.length > 0) {
-    return rows.map((row) => JSON.parse(String(row.json || "{}")));
+    const parsedRows = [];
+    rows.forEach((row) => {
+      const parsed = safeParseJson(row && row.json, undefined);
+      if (parsed !== undefined && parsed !== null) {
+        parsedRows.push(parsed);
+      }
+    });
+    if (parsedRows.length > 0) {
+      return parsedRows;
+    }
   }
   return readFallbackValueFromAppState(appState, config);
 }
@@ -1210,7 +1232,10 @@ function writeAppState(db, snapshot) {
 function readAppState(db) {
   const rows = db.prepare("SELECT state_key, json FROM app_state ORDER BY state_key ASC").all();
   return rows.reduce((accumulator, row) => {
-    accumulator[String(row.state_key)] = JSON.parse(String(row.json || "null"));
+    const parsed = safeParseJson(row && row.json, undefined);
+    if (parsed !== undefined) {
+      accumulator[String(row.state_key)] = parsed;
+    }
     return accumulator;
   }, {});
 }
@@ -1267,17 +1292,24 @@ function importJsonSnapshotToSqlite(snapshot, options = {}) {
 }
 
 function bootstrapSqliteFromJsonFile(jsonFilePath) {
-  if (sqliteSnapshotExists()) {
+  try {
+    if (sqliteSnapshotExists()) {
+      return false;
+    }
+    if (!fs.existsSync(jsonFilePath)) {
+      return false;
+    }
+    const raw = fs.readFileSync(jsonFilePath, "utf8");
+    const cleanRaw = raw ? raw.replace(/^\uFEFF/, "") : "{}";
+    const snapshot = safeParseJson(cleanRaw, undefined);
+    if (!snapshot || typeof snapshot !== "object") {
+      return false;
+    }
+    importJsonSnapshotToSqlite(snapshot);
+    return true;
+  } catch (error) {
     return false;
   }
-  if (!fs.existsSync(jsonFilePath)) {
-    return false;
-  }
-  const raw = fs.readFileSync(jsonFilePath, "utf8");
-  const cleanRaw = raw ? raw.replace(/^\uFEFF/, "") : "{}";
-  const snapshot = JSON.parse(cleanRaw);
-  importJsonSnapshotToSqlite(snapshot);
-  return true;
 }
 
 module.exports = {

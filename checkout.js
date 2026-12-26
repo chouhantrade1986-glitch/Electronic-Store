@@ -3113,6 +3113,13 @@ async function handlePlaceOrder() {
           window.location.href = `thank-you.html?orderId=${encodeURIComponent(paidOrderId || "")}`;
           return;
         }
+        if (error.status === 409 && lowerMessage.includes("refunded")) {
+          pendingGatewayOrderContext = null;
+          rotateCheckoutIdempotencyKey();
+          clearCheckoutIdempotencyKey();
+          clearCheckoutCartFingerprint();
+          throw error;
+        }
         if (pendingGatewayOrderContext?.orderId && (error.status === 404 || (error.status === 409 && lowerMessage.includes("cancelled")))) {
           pendingGatewayOrderContext = null;
           order = await createOrReuseOnlineOrder(session, orderPayload);
@@ -3139,6 +3146,13 @@ async function handlePlaceOrder() {
           pendingGatewayOrderContext = null;
           window.location.href = `thank-you.html?orderId=${encodeURIComponent(paidOrderId || "")}`;
           return;
+        }
+        if (error.status === 409 && lowerMessage.includes("refunded")) {
+          pendingGatewayOrderContext = null;
+          rotateCheckoutIdempotencyKey();
+          clearCheckoutIdempotencyKey();
+          clearCheckoutCartFingerprint();
+          throw error;
         }
         if (pendingGatewayOrderContext?.orderId && (error.status === 404 || (error.status === 409 && lowerMessage.includes("cancelled")))) {
           pendingGatewayOrderContext = null;

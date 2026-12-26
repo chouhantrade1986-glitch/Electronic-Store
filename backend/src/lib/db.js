@@ -123,20 +123,41 @@ function normalizeReadSnapshot(db) {
 function readDb() {
   if (isSqliteProviderEnabled()) {
     bootstrapSqliteFromJsonFile(dbPath);
-    return normalizeReadSnapshot(decryptPiiFields(readSqliteSnapshot()));
+    try {
+      return normalizeReadSnapshot(decryptPiiFields(readSqliteSnapshot()));
+    } catch (sqliteError) {
+      const sqliteBackup = readDbFile(dbBackupPath);
+      if (sqliteBackup.ok) {
+        try {
+          return normalizeReadSnapshot(decryptPiiFields(sqliteBackup.data));
+        } catch (_backupError) {
+          // fall through to the original SQLite read error
+        }
+      }
+      throw sqliteError;
+    }
   }
 
   const primary = readDbFile(dbPath);
+  let primaryError = primary.ok ? null : primary.error;
   if (primary.ok) {
-    return normalizeReadSnapshot(decryptPiiFields(primary.data));
+    try {
+      return normalizeReadSnapshot(decryptPiiFields(primary.data));
+    } catch (error) {
+      primaryError = error;
+    }
   }
 
   const backup = readDbFile(dbBackupPath);
   if (backup.ok) {
-    return normalizeReadSnapshot(decryptPiiFields(backup.data));
+    try {
+      return normalizeReadSnapshot(decryptPiiFields(backup.data));
+    } catch (_backupError) {
+      // fall through to the primary snapshot error
+    }
   }
 
-  throw primary.error;
+  throw primaryError || new Error("Unable to read database snapshot.");
 }
 
 function writeDb(db) {
@@ -198,8 +219,15 @@ function persistSerializedDb(serializedDb) {
 
 function serializeEncryptedBackup(snapshotContents) {
   const cleanSnapshot = String(snapshotContents || "{}").replace(/^\uFEFF/, "");
-  const snapshot = JSON.parse(cleanSnapshot);
-  return JSON.stringify(encryptPiiFields(snapshot), null, 2);
+  try {
+    const snapshot = JSON.parse(cleanSnapshot);
+    if (!snapshot || typeof snapshot !== "object") {
+      return JSON.stringify({}, null, 2);
+    }
+    return JSON.stringify(encryptPiiFields(snapshot), null, 2);
+  } catch (error) {
+    return JSON.stringify({}, null, 2);
+  }
 }
 
 async function acquireWriteLock() {
