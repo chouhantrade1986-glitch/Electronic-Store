@@ -501,6 +501,15 @@ curl -s https://api.electromart.in/api/metrics
 - [ ] **Cold-start restore:** `startServer()` restores persisted telemetry once before serving requests; corrupt or oversized telemetry files are ignored and overwritten only on the next valid snapshot. The storefront PWA shows a localized 11-language update banner when a new service worker activates and an offline saved-cart count/restore card on `offline.html` plus an offline notice on `cart.html`.
 - [ ] **Keep-alive:** continue pinging `/api/health/ready` (read-only, cheap, outside rate limits) every 10-14 minutes from a free monitor; verify `/api/health` reports `coldStart` metadata and sanitized durability status after a wake-up.
 
+### 17.8 B2B corporate growth, festive bundles & attribution (Phase 124)
+
+- [ ] **Corporate onboarding & seats:** `POST /api/corporate/growth/accounts` validates company name, GSTIN (`isValidGstinFormat`), email and Indian phone; duplicate GSTIN returns `409 GSTIN_ALREADY_REGISTERED`. Owners/admins manage up to 10 active seats; the owner seat is protected (`409 OWNER_SEAT_PROTECTED`) and revoked seats stay in history.
+- [ ] **Credit-terms request flow:** owner/admin/finance roles submit INR requests (₹10,000-₹50,00,000, 15/30/45/60 days); pending duplicates return `409 CREDIT_TERMS_REQUEST_PENDING`. Only a 2FA-verified admin can approve (`POST /api/admin/b2b/growth/credit-terms/:id/approve`) or reject (`.../reject`), with every decision recorded in `adminAuditTrail` under category `b2b_growth`.
+- [ ] **B2B tiered price-list CSV:** `GET /api/corporate/growth/price-list.csv` and admin `GET /api/admin/b2b/growth/price-list.csv` export active `b2b`, `b2c` or `all` catalog prices in INR (₹) with volume tiers, formula-injection neutralization (`escapeCsvCell`), `text/csv; charset=utf-8`, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`.
+- [ ] **Campaign/coupon attribution:** 2FA-gated `GET /api/admin/b2b/growth/attribution(.json|/summary)` derives ROI from revenue-eligible orders only (cancelled, refunded, returned, failed and RTO excluded), splits stacked coupon codes with the remainder assigned to the last code, returns INR totals (`grossRevenueInr`, `discountInr`, `netRevenueInr`, `revenuePerDiscountRupee`) and writes an audit entry.
+- [ ] **Localized festive bundles:** `GET /api/corporate/growth/festive-bundles(.json)` serves three Diwali bundle definitions with localized names/taglines in all 11 Indian languages, matching `translations.js` `phase124` keys and pure ElectroMart branding.
+- [ ] **Verification:** `node --test backend/tests/phase124-b2b-festive-growth.test.js`, full frontend/backend regression, security audit, brand-safety scan and read-only Render post-deploy summary all pass.
+
 ---
 
 ## 18. Post-Launch Cyber Defense, Social Link Safety & Incident Response / लॉन्च-पश्चात साइबर सुरक्षा (Phase 80)

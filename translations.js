@@ -51163,3 +51163,156 @@ const PHASE123_SCALE_RESILIENCE_I18N = {
   }
 })();
 /* PHASE123_SCALE_RESILIENCE_I18N_END */
+
+const PHASE124_B2B_GROWTH_I18N = {
+  en: {
+    b2b_growth_title: "Corporate & B2B Growth Hub",
+    b2b_growth_subtitle: "Onboard your company, manage buyer seats, request credit terms and download GST-ready price lists in INR (₹).",
+    b2b_growth_price_list_cta: "Download B2B price list (CSV)",
+    b2b_growth_credit_terms_cta: "Request credit terms",
+    b2b_growth_seat_management: "Buyer seats & permissions",
+    b2b_growth_attribution_title: "Campaign & coupon ROI attribution",
+    festive_bundle_section_title: "Festive B2B bundles",
+    festive_bundle_badge: "{percent}% bulk saving on {units}+ units",
+    festive_bundle_quote_cta: "Request B2B quote",
+    festive_bundle_gst_note: "GST invoice with Input Tax Credit eligible"
+  },
+  hi: {
+    b2b_growth_title: "कॉर्पोरेट और B2B ग्रोथ हब",
+    b2b_growth_subtitle: "अपनी कंपनी ऑनबोर्ड करें, बायर सीट प्रबंधित करें, क्रेडिट शर्तें मांगें और INR (₹) में GST-तैयार मूल्य सूची डाउनलोड करें।",
+    b2b_growth_price_list_cta: "B2B मूल्य सूची डाउनलोड करें (CSV)",
+    b2b_growth_credit_terms_cta: "क्रेडिट शर्तें मांगें",
+    b2b_growth_seat_management: "बायर सीट और अनुमतियां",
+    b2b_growth_attribution_title: "कैंपेन और कूपन ROI एट्रिब्यूशन",
+    festive_bundle_section_title: "त्योहारी B2B बंडल",
+    festive_bundle_badge: "{units}+ यूनिट पर {percent}% बल्क बचत",
+    festive_bundle_quote_cta: "B2B कोटेशन मांगें",
+    festive_bundle_gst_note: "GST इनवॉइस के साथ इनपुट टैक्स क्रेडिट योग्य"
+  },
+  ta: {
+    b2b_growth_title: "கார்ப்பரேட் மற்றும் B2B வளர்ச்சி மையம்",
+    b2b_growth_subtitle: "உங்கள் நிறுவனத்தை பதிவு செய்து, வாங்குபவர் இடங்களை நிர்வகித்து, கடன் விதிமுறைகளைக் கோரி, INR (₹) இல் GST தயார் விலைப்பட்டியலை பதிவிறக்கவும்.",
+    b2b_growth_price_list_cta: "B2B விலைப்பட்டியலை பதிவிறக்கவும் (CSV)",
+    b2b_growth_credit_terms_cta: "கடன் விதிமுறைகளைக் கோருக",
+    b2b_growth_seat_management: "வாங்குபவர் இடங்கள் மற்றும் அனுமதிகள்",
+    b2b_growth_attribution_title: "பிரச்சாரம் மற்றும் கூப்பன் ROI பங்கீடு",
+    festive_bundle_section_title: "பண்டிகை B2B தொகுப்புகள்",
+    festive_bundle_badge: "{units}+ யூனிட்டுகளுக்கு {percent}% மொத்த சேமிப்பு",
+    festive_bundle_quote_cta: "B2B விலைப்படி கோருக",
+    festive_bundle_gst_note: "GST விலைப்பட்டியலுடன் உள்ளீட்டு வரி வரவு தகுதி"
+  },
+  te: {
+    b2b_growth_title: "కార్పొరేట్ మరియు B2B వృద్ధి కేంద్రం",
+    b2b_growth_subtitle: "మీ కంపెనీని ఆన్‌బోర్డ్ చేయండి, కొనుగోలుదారు సీట్లను నిర్వహించండి, క్రెడిట్ నిబంధనలను అడగండి మరియు INR (₹)లో GST సిద్ధ ధరల జాబితాను డౌన్‌లోడ్ చేయండి.",
+    b2b_growth_price_list_cta: "B2B ధరల జాబితా డౌన్‌లోడ్ (CSV)",
+    b2b_growth_credit_terms_cta: "క్రెడిట్ నిబంధనలు అడగండి",
+    b2b_growth_seat_management: "కొనుగోలుదారు సీట్లు మరియు అనుమతులు",
+    b2b_growth_attribution_title: "క్యాంపెయిన్ మరియు కూపన్ ROI అట్రిబ్యూషన్",
+    festive_bundle_section_title: "పండుగ B2B బండిల్స్",
+    festive_bundle_badge: "{units}+ యూనిట్లపై {percent}% బల్క్ ఆదా",
+    festive_bundle_quote_cta: "B2B కోట్ అడగండి",
+    festive_bundle_gst_note: "GST ఇన్వాయిస్‌తో ఇన్‌పుట్ ట్యాక్స్ క్రెడిట్ అర్హత"
+  },
+  kn: {
+    b2b_growth_title: "ಕಾರ್ಪೊರೇಟ್ ಮತ್ತು B2B ಬೆಳವಣಿಗೆ ಕೇಂದ್ರ",
+    b2b_growth_subtitle: "ನಿಮ್ಮ ಕಂಪನಿಯನ್ನು ಆನ್‌ಬೋರ್ಡ್ ಮಾಡಿ, ಖರೀದಿದಾರರ ಸ್ಥಾನಗಳನ್ನು ನಿರ್ವಹಿಸಿ, ಕ್ರೆಡಿಟ್ ನಿಯಮಗಳನ್ನು ವಿನಂತಿಸಿ ಮತ್ತು INR (₹) ನಲ್ಲಿ GST ಸಿದ್ಧ ಬೆಲೆಪಟ್ಟಿಯನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ.",
+    b2b_growth_price_list_cta: "B2B ಬೆಲೆಪಟ್ಟಿ ಡೌನ್‌ಲೋಡ್ (CSV)",
+    b2b_growth_credit_terms_cta: "ಕ್ರೆಡಿಟ್ ನಿಯಮಗಳನ್ನು ವಿನಂತಿಸಿ",
+    b2b_growth_seat_management: "ಖರೀದಿದಾರರ ಸ್ಥಾನಗಳು ಮತ್ತು ಅನುಮತಿಗಳು",
+    b2b_growth_attribution_title: "ಪ್ರಚಾರ ಮತ್ತು ಕೂಪನ್ ROI ಆಟ್ರಿಬ್ಯೂಷನ್",
+    festive_bundle_section_title: "ಹಬ್ಬದ B2B ಬಂಡಲ್‌ಗಳು",
+    festive_bundle_badge: "{units}+ ಘಟಕಗಳಿಗೆ {percent}% ಬೃಹತ್ ಉಳಿತಾಯ",
+    festive_bundle_quote_cta: "B2B ಕೋಟ್ ವಿನಂತಿಸಿ",
+    festive_bundle_gst_note: "GST ಇನ್‌ವಾಯ್ಸ್‌ನೊಂದಿಗೆ ಇನ್‌ಪುಟ್ ಟ್ಯಾಕ್ಸ್ ಕ್ರೆಡಿಟ್ ಅರ್ಹತೆ"
+  },
+  ml: {
+    b2b_growth_title: "കോർപ്പറേറ്റ്, B2B വളർച്ചാ കേന്ദ്രം",
+    b2b_growth_subtitle: "നിങ്ങളുടെ കമ്പനി ഓൺബോർഡ് ചെയ്യുക, ബയർ സീറ്റുകൾ നിയന്ത്രിക്കുക, ക്രെഡിറ്റ് നിബന്ധനകൾ അഭ്യർത്ഥിക്കുക, INR (₹) യിൽ GST തയ്യാറായ വിലപ്പട്ടിക ഡൗൺലോഡ് ചെയ്യുക.",
+    b2b_growth_price_list_cta: "B2B വിലപ്പട്ടിക ഡൗൺലോഡ് (CSV)",
+    b2b_growth_credit_terms_cta: "ക്രെഡിറ്റ് നിബന്ധനകൾ അഭ്യർത്ഥിക്കുക",
+    b2b_growth_seat_management: "ബയർ സീറ്റുകളും അനുമതികളും",
+    b2b_growth_attribution_title: "കാമ്പെയിൻ, കൂപ്പൺ ROI ആട്രിബ്യൂഷൻ",
+    festive_bundle_section_title: "ഉത്സവ B2B പാക്കേജുകൾ",
+    festive_bundle_badge: "{units}+ യൂണിറ്റുകൾക്ക് {percent}% ബൾക്ക് ലാഭം",
+    festive_bundle_quote_cta: "B2B ക്വോട്ട് അഭ്യർത്ഥിക്കുക",
+    festive_bundle_gst_note: "GST ഇൻവോയ്സോടെ ഇൻപുട്ട് ടാക്സ് ക്രെഡിറ്റ് യോഗ്യം"
+  },
+  bn: {
+    b2b_growth_title: "কর্পোরেট ও B2B গ্রোথ হাব",
+    b2b_growth_subtitle: "আপনার কোম্পানি অনবোর্ড করুন, ক্রেতা আসন পরিচালনা করুন, ক্রেডিট শর্ত চান এবং INR (₹)-এ GST-প্রস্তুত মূল্য তালিকা ডাউনলোড করুন।",
+    b2b_growth_price_list_cta: "B2B মূল্য তালিকা ডাউনলোড (CSV)",
+    b2b_growth_credit_terms_cta: "ক্রেডিট শর্ত চান",
+    b2b_growth_seat_management: "ক্রেতা আসন ও অনুমতি",
+    b2b_growth_attribution_title: "ক্যাম্পেইন ও কুপন ROI অ্যাট্রিবিউশন",
+    festive_bundle_section_title: "উৎসব B2B বান্ডেল",
+    festive_bundle_badge: "{units}+ ইউনিটে {percent}% বাল্ক সঞ্চয়",
+    festive_bundle_quote_cta: "B2B কোটেশন চান",
+    festive_bundle_gst_note: "GST ইনভয়েসের সঙ্গে ইনপুট ট্যাক্স ক্রেডিট যোগ্য"
+  },
+  mr: {
+    b2b_growth_title: "कॉर्पोरेट आणि B2B वाढ केंद्र",
+    b2b_growth_subtitle: "तुमची कंपनी ऑनबोर्ड करा, खरेदीदार जागा व्यवस्थापित करा, क्रेडिट अटी मागवा आणि INR (₹) मध्ये GST-तयार किंमत यादी डाउनलोड करा.",
+    b2b_growth_price_list_cta: "B2B किंमत यादी डाउनलोड करा (CSV)",
+    b2b_growth_credit_terms_cta: "क्रेडिट अटी मागवा",
+    b2b_growth_seat_management: "खरेदीदार जागा आणि परवानग्या",
+    b2b_growth_attribution_title: "मोहीम आणि कूपन ROI एट्रिब्युशन",
+    festive_bundle_section_title: "सणांचे B2B बंडल",
+    festive_bundle_badge: "{units}+ युनिटवर {percent}% घाऊक बचत",
+    festive_bundle_quote_cta: "B2B कोटेशन मागवा",
+    festive_bundle_gst_note: "GST इनव्हॉइससह इनपुट टॅक्स क्रेडिट पात्र"
+  },
+  ur: {
+    b2b_growth_title: "کارپوریٹ اور B2B ترقی مرکز",
+    b2b_growth_subtitle: "اپنی کمپنی آن بورڈ کریں، خریدار سیٹس کا انتظام کریں، کریڈٹ شرائط طلب کریں اور INR (₹) میں GST کے لیے تیار قیمت فہرست ڈاؤن لوڈ کریں۔",
+    b2b_growth_price_list_cta: "B2B قیمت فہرست ڈاؤن لوڈ کریں (CSV)",
+    b2b_growth_credit_terms_cta: "کریڈٹ شرائط طلب کریں",
+    b2b_growth_seat_management: "خریدار سیٹس اور اجازتیں",
+    b2b_growth_attribution_title: "مہم اور کوپن ROI انتساب",
+    festive_bundle_section_title: "تہوار B2B بنڈل",
+    festive_bundle_badge: "{units}+ یونٹس پر {percent}% بلک بچت",
+    festive_bundle_quote_cta: "B2B کوٹیشن طلب کریں",
+    festive_bundle_gst_note: "GST انوائس کے ساتھ ان پٹ ٹیکس کریڈٹ کے اہل"
+  },
+  pa: {
+    b2b_growth_title: "ਕਾਰਪੋਰੇਟ ਅਤੇ B2B ਵਿਕਾਸ ਕੇਂਦਰ",
+    b2b_growth_subtitle: "ਆਪਣੀ ਕੰਪਨੀ ਆਨਬੋਰਡ ਕਰੋ, ਖਰੀਦਦਾਰ ਸੀਟਾਂ ਦਾ ਪ੍ਰਬੰਧ ਕਰੋ, ਕ੍ਰੈਡਿਟ ਸ਼ਰਤਾਂ ਮੰਗੋ ਅਤੇ INR (₹) ਵਿੱਚ GST-ਤਿਆਰ ਮੁੱਲ ਸੂਚੀ ਡਾਊਨਲੋਡ ਕਰੋ।",
+    b2b_growth_price_list_cta: "B2B ਮੁੱਲ ਸੂਚੀ ਡਾਊਨਲੋਡ ਕਰੋ (CSV)",
+    b2b_growth_credit_terms_cta: "ਕ੍ਰੈਡਿਟ ਸ਼ਰਤਾਂ ਮੰਗੋ",
+    b2b_growth_seat_management: "ਖਰੀਦਦਾਰ ਸੀਟਾਂ ਅਤੇ ਇਜਾਜ਼ਤਾਂ",
+    b2b_growth_attribution_title: "ਮੁਹਿੰਮ ਅਤੇ ਕੂਪਨ ROI ਐਟ੍ਰਿਬਿਊਸ਼ਨ",
+    festive_bundle_section_title: "ਤਿਉਹਾਰੀ B2B ਬੰਡਲ",
+    festive_bundle_badge: "{units}+ ਯੂਨਿਟਾਂ 'ਤੇ {percent}% ਥੋਕ ਬਚਤ",
+    festive_bundle_quote_cta: "B2B ਕੋਟੇਸ਼ਨ ਮੰਗੋ",
+    festive_bundle_gst_note: "GST ਇਨਵੌਇਸ ਨਾਲ ਇਨਪੁਟ ਟੈਕਸ ਕ੍ਰੈਡਿਟ ਯੋਗ"
+  },
+  gu: {
+    b2b_growth_title: "કોર્પોરેટ અને B2B વૃદ્ધિ હબ",
+    b2b_growth_subtitle: "તમારી કંપની ઓનબોર્ડ કરો, ખરીદનાર બેઠકોનું સંચાલન કરો, ક્રેડિટ શરતો મંગાવો અને INR (₹) માં GST-તૈયાર ભાવ યાદી ડાઉનલોડ કરો.",
+    b2b_growth_price_list_cta: "B2B ભાવ યાદી ડાઉનલોડ કરો (CSV)",
+    b2b_growth_credit_terms_cta: "ક્રેડિટ શરતો મંગાવો",
+    b2b_growth_seat_management: "ખરીદનાર બેઠકો અને પરવાનગીઓ",
+    b2b_growth_attribution_title: "ઝુંબેશ અને કૂપન ROI એટ્રિબ્યુશન",
+    festive_bundle_section_title: "તહેવાર B2B બંડલ",
+    festive_bundle_badge: "{units}+ યુનિટ પર {percent}% જથ્થાબંધ બચત",
+    festive_bundle_quote_cta: "B2B ક્વોટ મંગાવો",
+    festive_bundle_gst_note: "GST ઇન્વોઇસ સાથે ઇનપુટ ટેક્સ ક્રેડિટ પાત્ર"
+  }
+};
+
+(function attachPhase124B2bGrowthI18n() {
+  if (typeof window !== "undefined") {
+    [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+      if (!dictionarySet) return;
+      Object.keys(PHASE124_B2B_GROWTH_I18N).forEach((lang) => {
+        if (!dictionarySet[lang]) dictionarySet[lang] = {};
+        Object.keys(PHASE124_B2B_GROWTH_I18N[lang]).forEach((key) => {
+          if (dictionarySet[lang][key] === undefined || dictionarySet[lang][key] === null || String(dictionarySet[lang][key]).trim() === "") {
+            dictionarySet[lang][key] = PHASE124_B2B_GROWTH_I18N[lang][key];
+          }
+        });
+      });
+    });
+    window.PHASE124_B2B_GROWTH_I18N = PHASE124_B2B_GROWTH_I18N;
+  }
+})();
+/* PHASE124_B2B_GROWTH_I18N_END */

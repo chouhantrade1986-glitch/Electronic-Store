@@ -181,6 +181,42 @@ const LOCK_BYPASS_RULES = [
   {
     method: "POST",
     pattern: /^\/api\/admin\/cms\/(?:publish|rollback|presets\/apply)\/?$/i
+  },
+  {
+    // Phase 124: corporate onboarding, seat management and credit-terms
+    // requests take the write lock inside their handlers after validation.
+    method: "POST",
+    pattern: /^\/api\/corporate\/growth\/accounts\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/corporate\/growth\/accounts\/[^/]+\/seats\/?$/i
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/api\/corporate\/growth\/accounts\/[^/]+\/seats\/[^/]+\/?$/i
+  },
+  {
+    method: "DELETE",
+    pattern: /^\/api\/corporate\/growth\/accounts\/[^/]+\/seats\/[^/]+\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/corporate\/growth\/accounts\/[^/]+\/credit-terms\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/corporate\/growth\/accounts\/[^/]+\/credit-terms\/[^/]+\/cancel\/?$/i
+  },
+  {
+    // Phase 124: admin B2B growth status and credit-terms decisions lock
+    // inside their handlers after auth + 2FA + validation.
+    method: "POST",
+    pattern: /^\/api\/admin\/b2b\/growth\/accounts\/[^/]+\/status\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/b2b\/growth\/credit-terms\/[^/]+\/(?:approve|reject)\/?$/i
   }
 ];
 

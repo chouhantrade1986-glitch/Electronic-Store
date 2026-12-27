@@ -52,6 +52,8 @@ const logisticsRoutes = require("./routes/logisticsRoutes");
 const exchangeRoutes = require("./routes/exchangeRoutes");
 const giftCardRoutes = require("./routes/giftCardRoutes");
 const corporateRoutes = require("./routes/corporateRoutes");
+const corporateGrowthRoutes = require("./routes/corporateGrowthRoutes");
+const adminB2bGrowthRoutes = require("./routes/adminB2bGrowthRoutes");
 const loyaltyRoutes = require("./routes/loyaltyRoutes");
 const coinsRoutes = require("./routes/coinsRoutes");
 const seoRoutes = require("./routes/seoRoutes");
@@ -163,6 +165,7 @@ function createApp(options = {}) {
   app.use("/api/invoices", invoiceRoutes);
   app.use("/api/exchange", exchangeRoutes);
   app.use("/api/gift-cards", giftCardRoutes);
+  app.use("/api/corporate/growth", corporateGrowthRoutes);
   app.use("/api/corporate/itc", gstItcRoutes);
   app.use("/api/corporate", corporateRoutes);
   app.use("/api/loyalty", loyaltyRoutes);
@@ -174,6 +177,7 @@ function createApp(options = {}) {
   app.use("/api/cms", storefrontCmsRoutes);
   app.use("/api/payments", paymentRoutes);
   app.use("/api/admin/analytics", adminAnalyticsRoutes);
+  app.use("/api/admin/b2b/growth", adminB2bGrowthRoutes);
   app.use("/api/admin/b2b", adminB2bRoutes);
   app.use("/api/admin/cms", adminCmsRoutes);
   app.use("/api/admin/support", adminSupportRoutes);
