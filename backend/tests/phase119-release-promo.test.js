@@ -364,7 +364,7 @@ test("Phase 119 fresh release-evidence summary is read-only, branded and include
   }
 
   const roadmap = fs.readFileSync(path.join(ROOT, "ROADMAP.md"), "utf8");
-  assert.match(roadmap, /^# ElectroMart Master Roadmap \(Phases 1-119\)/m);
+  assert.match(roadmap, /^# ElectroMart Master Roadmap \(Phases 1-\d+\)/m);
   assert.equal((roadmap.match(/^- \[x\] \*\*Phase 119:/gm) || []).length, 1);
   assert.match(roadmap, /^- \[x\] \*\*Phase 119:\*\* Final Release Verification & Promo\/Coupon Guardrails/m);
   assert.equal((roadmap.match(/^- \[x\] \*\*Phase 117:/gm) || []).length, 1);

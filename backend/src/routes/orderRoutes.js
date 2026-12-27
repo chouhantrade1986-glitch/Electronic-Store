@@ -104,6 +104,7 @@ const {
   resolveCouponList,
   validateCouponForCart
 } = require("../lib/couponEngine");
+const { markCartRecoveredForOrder } = require("../lib/cartRecoveryEngine");
 const { getStoreSettings } = require("../lib/storeSettings");
 
 const piiEncryption = require("../middleware/piiEncryption");
@@ -907,6 +908,7 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     });
   }
   db.orders.push(order);
+  markCartRecoveredForOrder(db, req.user.id, order, { source: "order-route" });
   // Phase 85: deduct redeemed points atomically under the order write lock
   // (all validations above used this same ledger snapshot). A duplicate call
   // for the same orderId is refused/no-op, so points can never double-spend.

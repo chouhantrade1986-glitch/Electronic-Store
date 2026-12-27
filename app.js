@@ -221,8 +221,46 @@
     document.body.insertBefore(bar, document.body.firstChild);
   }
 
+  function pushServerCartEvent(record) {
+    var auth = window.ElectroMartAuth;
+    var token = auth && typeof auth.getToken === "function" ? String(auth.getToken() || "") : "";
+    if (!token || typeof fetch !== "function") return;
+    var configured = String(
+      window.__ELECTROMART_CONFIG__ && window.__ELECTROMART_CONFIG__.apiBaseUrl || "/api"
+    ).trim().replace(/\/+$/, "");
+    var eventType = record && record.count ? "cart_updated" : "cart_cleared";
+    var items = record && Array.isArray(record.items)
+      ? record.items.map(function (item) {
+        return { productId: String(item.productId), quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)) };
+      })
+      : [];
+    var syncKey = "electromart_cart_recovery_sync_v1";
+    var fingerprint = eventType + ":" + JSON.stringify(items);
+    try {
+      if (sessionStorage.getItem(syncKey) === fingerprint) return;
+      sessionStorage.setItem(syncKey, fingerprint);
+    } catch (error) {}
+    fetch(configured + "/cart-recovery/events", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: "Bearer " + token
+      },
+      body: JSON.stringify({ eventType: eventType, items: items, source: "storefront-abandoned-bar" }),
+      keepalive: true
+    }).then(function (response) {
+      if (!response.ok) throw new Error("Cart sync failed");
+    }).catch(function () {
+      try {
+        if (sessionStorage.getItem(syncKey) === fingerprint) sessionStorage.removeItem(syncKey);
+      } catch (error) {}
+    });
+  }
+
   function refresh() {
     var record = syncAbandonedRecord();
+    pushServerCartEvent(record);
     paintBar(record);
     if (typeof window.applyGlobalThemeTranslation === "function") {
       try {

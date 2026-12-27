@@ -104,5 +104,8 @@
     "defaultBaseUrl": "https://electromart-k4oy.onrender.com",
     "evidenceDirectory": "release-evidence",
     "evidencePrefix": "postdeploy-verification-summary-"
+  },
+  "phaseContracts": {
+    "phase120": "backend/tests/phase120-cart-recovery.test.js"
   }
 }

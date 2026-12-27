@@ -11,6 +11,7 @@ const { buildReadinessSnapshot, buildRuntimeHealthSnapshot } = require("./lib/ru
 const { registerIncidentHooks } = require("./lib/alertingPolicy");
 const { startOrderReservationExpiryScheduler } = require("./lib/orderReservationExpiryScheduler");
 const { startPhoneVerificationAutomationScheduler } = require("./lib/phoneVerificationAutomationScheduler");
+const { startCartRecoveryScheduler } = require("./lib/cartRecoveryScheduler");
 const {
   attachRequestContext,
   errorHandler,
@@ -64,6 +65,8 @@ const alertRoutes = require("./routes/alertRoutes");
 const adminAlertRoutes = require("./routes/adminAlertRoutes");
 const perfRoutes = require("./routes/perfRoutes");
 const adminPerfRoutes = require("./routes/adminPerfRoutes");
+const cartRecoveryRoutes = require("./routes/cartRecoveryRoutes");
+const adminCartRecoveryRoutes = require("./routes/adminCartRecoveryRoutes");
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || "0.0.0.0";
@@ -169,6 +172,8 @@ function createApp(options = {}) {
   app.use("/api/admin/support", adminSupportRoutes);
   app.use("/api/admin/alerts", adminAlertRoutes);
   app.use("/api/admin/perf", adminPerfRoutes);
+  app.use("/api/cart-recovery", cartRecoveryRoutes);
+  app.use("/api/admin/cart-recovery", adminCartRecoveryRoutes);
   app.use("/api", logisticsRoutes);
   app.use("/api/admin", dispatchRoutes);
   app.use("/api/admin", adminRoutes);
@@ -210,6 +215,7 @@ function startServer(options = {}) {
     });
     startOrderReservationExpiryScheduler();
     startPhoneVerificationAutomationScheduler();
+    startCartRecoveryScheduler();
   });
 }
 

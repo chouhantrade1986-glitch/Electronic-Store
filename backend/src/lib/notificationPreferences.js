@@ -4,6 +4,7 @@ const DEFAULT_NOTIFICATION_PREFERENCES = {
   whatsappEnabled: false,
   smsProvider: "twilio",
   whatsappProvider: "twilio",
+  cartRecoveryEnabled: true,
   orderShipped: true,
   orderDelivered: true,
   orderCancelled: true
@@ -17,6 +18,7 @@ function normalizeNotificationPreferences(value) {
     whatsappEnabled: source.whatsappEnabled === true,
     smsProvider: String(source.smsProvider || "twilio"),
     whatsappProvider: String(source.whatsappProvider || "twilio"),
+    cartRecoveryEnabled: source.cartRecoveryEnabled !== false,
     orderShipped: source.orderShipped !== false,
     orderDelivered: source.orderDelivered !== false,
     orderCancelled: source.orderCancelled !== false
