@@ -50636,3 +50636,157 @@ var PHASE113_PRODUCTION_TRUTH_I18N = {
   }
 })();
 /* PHASE113_PRODUCTION_TRUTH_I18N_END */
+
+/* Phase 121 - referral & affiliate growth share copy (11 Indian languages) */
+var PHASE121_REFERRAL_I18N = {
+  en: {
+    ref_title: "Refer friends, earn rewards",
+    ref_subtitle: "Share your ElectroMart referral code. Friends get ElectroMart Coins and you earn ElectroMart Pay Wallet rewards after their first qualifying order.",
+    ref_code_label: "Your referral code",
+    ref_copy_code: "Copy code",
+    ref_share: "Share with friends",
+    ref_reward_wallet: "Earn up to {amount} in your ElectroMart Pay Wallet",
+    ref_reward_coins: "Your friend gets up to {coins} in ElectroMart Coins",
+    ref_terms: "Rewards are capped and credited after a qualifying order within the attribution window. Self-referrals, duplicate accounts and duplicate devices are not eligible.",
+    ref_payout_ledger: "Referral payout ledger",
+    ref_no_referrals: "No referrals yet. Share your code to get started."
+  },
+  hi: {
+    ref_title: "दोस्तों को रेफ़र करें, इनाम पाएं",
+    ref_subtitle: "अपना ElectroMart रेफ़रल कोड साझा करें। दोस्तों को ElectroMart Coins मिलेंगे और उनके पहले योग्य ऑर्डर के बाद आपको ElectroMart Pay Wallet में इनाम मिलेगा।",
+    ref_code_label: "आपका रेफ़रल कोड",
+    ref_copy_code: "कोड कॉपी करें",
+    ref_share: "दोस्तों के साथ साझा करें",
+    ref_reward_wallet: "अपने ElectroMart Pay Wallet में {amount} तक कमाएं",
+    ref_reward_coins: "आपके दोस्त को ElectroMart Coins में {coins} तक मिलेंगे",
+    ref_terms: "इनाम सीमित हैं और एट्रिब्यूशन अवधि के भीतर योग्य ऑर्डर के बाद जमा होते हैं। स्वयं को रेफ़र करना, डुप्लिकेट खाते और डुप्लिकेट डिवाइस पात्र नहीं हैं।",
+    ref_payout_ledger: "रेफ़रल भुगतान लेजर",
+    ref_no_referrals: "अभी कोई रेफ़रल नहीं है। शुरू करने के लिए अपना कोड साझा करें।"
+  },
+  ta: {
+    ref_title: "நண்பர்களை அழைத்து பரிசுகள் பெறுங்கள்",
+    ref_subtitle: "உங்கள் ElectroMart ரெஃபரல் குறியீட்டைப் பகிருங்கள். நண்பர்களுக்கு ElectroMart Coins கிடைக்கும், அவர்களின் முதல் தகுதியான ஆர்டருக்குப் பிறகு உங்களுக்கு ElectroMart Pay Wallet பரிசுகள் கிடைக்கும்.",
+    ref_code_label: "உங்கள் ரெஃபரல் குறியீடு",
+    ref_copy_code: "குறியீட்டை நகலெடு",
+    ref_share: "நண்பர்களுடன் பகிருங்கள்",
+    ref_reward_wallet: "உங்கள் ElectroMart Pay Wallet இல் {amount} வரை சம்பாதிக்கலாம்",
+    ref_reward_coins: "உங்கள் நண்பருக்கு ElectroMart Coins இல் {coins} வரை கிடைக்கும்",
+    ref_terms: "பரிசுகள் வரம்புடன், கால அளவுக்குள் தகுதியான ஆர்டருக்குப் பிறகு வழங்கப்படும். சுய பரிந்துரை, நகல் கணக்குகள், நகல் சாதனங்கள் தகுதியில்லை.",
+    ref_payout_ledger: "ரெஃபரல் பணப்பட்டுவாடா பேரேடு",
+    ref_no_referrals: "இன்னும் பரிந்துரைகள் இல்லை. தொடங்க உங்கள் குறியீட்டைப் பகிருங்கள்."
+  },
+  te: {
+    ref_title: "స్నేహితులను రెఫర్ చేయండి, రివార్డులు పొందండి",
+    ref_subtitle: "మీ ElectroMart రెఫరల్ కోడ్‌ను పంచుకోండి. స్నేహితులకు ElectroMart Coins లభిస్తాయి, వారి మొదటి అర్హత ఆర్డర్ తర్వాత మీకు ElectroMart Pay Wallet రివార్డులు లభిస్తాయి.",
+    ref_code_label: "మీ రెఫరల్ కోడ్",
+    ref_copy_code: "కోడ్ కాపీ చేయండి",
+    ref_share: "స్నేహితులతో పంచుకోండి",
+    ref_reward_wallet: "మీ ElectroMart Pay Wallet లో {amount} వరకు సంపాదించండి",
+    ref_reward_coins: "మీ స్నేహితుడికి ElectroMart Coins లో {coins} వరకు లభిస్తుంది",
+    ref_terms: "రివార్డులు పరిమితితో, అట్రిబ్యూషన్ వ్యవధిలో అర్హత ఆర్డర్ తర్వాత జమ అవుతాయి. స్వీయ రెఫరల్, నకిలీ ఖాతాలు మరియు నకిలీ పరికరాలు అర్హత కలిగినవి కావు.",
+    ref_payout_ledger: "రెఫరల్ చెల్లింపుల లెడ్జర్",
+    ref_no_referrals: "ఇంకా రెఫరల్స్ లేవు. ప్రారంభించడానికి మీ కోడ్‌ను పంచుకోండి."
+  },
+  kn: {
+    ref_title: "ಸ್ನೇಹಿತರನ್ನು ರೆಫರ್ ಮಾಡಿ, ಬಹುಮಾನ ಪಡೆಯಿರಿ",
+    ref_subtitle: "ನಿಮ್ಮ ElectroMart ರೆಫರಲ್ ಕೋಡ್ ಹಂಚಿಕೊಳ್ಳಿ. ಸ್ನೇಹಿತರಿಗೆ ElectroMart Coins ಸಿಗುತ್ತದೆ ಮತ್ತು ಅವರ ಮೊದಲ ಅರ್ಹ ಆರ್ಡರ್ ನಂತರ ನಿಮಗೆ ElectroMart Pay Wallet ಬಹುಮಾನ ಸಿಗುತ್ತದೆ.",
+    ref_code_label: "ನಿಮ್ಮ ರೆಫರಲ್ ಕೋಡ್",
+    ref_copy_code: "ಕೋಡ್ ನಕಲಿಸಿ",
+    ref_share: "ಸ್ನೇಹಿತರೊಂದಿಗೆ ಹಂಚಿಕೊಳ್ಳಿ",
+    ref_reward_wallet: "ನಿಮ್ಮ ElectroMart Pay Wallet ನಲ್ಲಿ {amount} ವರೆಗೆ ಗಳಿಸಿ",
+    ref_reward_coins: "ನಿಮ್ಮ ಸ್ನೇಹಿತರಿಗೆ ElectroMart Coins ನಲ್ಲಿ {coins} ವರೆಗೆ ಸಿಗುತ್ತದೆ",
+    ref_terms: "ಬಹುಮಾನಗಳು ಮಿತಿಯೊಂದಿಗೆ, ಅಟ್ರಿಬ್ಯೂಶನ್ ಅವಧಿಯಲ್ಲಿ ಅರ್ಹ ಆರ್ಡರ್ ನಂತರ ಜಮೆಯಾಗುತ್ತವೆ. ಸ್ವಯಂ ರೆಫರಲ್, ನಕಲಿ ಖಾತೆಗಳು ಮತ್ತು ನಕಲಿ ಸಾಧನಗಳು ಅರ್ಹವಲ್ಲ.",
+    ref_payout_ledger: "ರೆಫರಲ್ ಪಾವತಿ ಲೆಡ್ಜರ್",
+    ref_no_referrals: "ಇನ್ನೂ ರೆಫರಲ್‌ಗಳಿಲ್ಲ. ಪ್ರಾರಂಭಿಸಲು ನಿಮ್ಮ ಕೋಡ್ ಹಂಚಿಕೊಳ್ಳಿ."
+  },
+  ml: {
+    ref_title: "സുഹൃത്തുക്കളെ റെഫർ ചെയ്ത് സമ്മാനങ്ങൾ നേടുക",
+    ref_subtitle: "നിങ്ങളുടെ ElectroMart റെഫറൽ കോഡ് പങ്കിടുക. സുഹൃത്തുക്കൾക്ക് ElectroMart Coins ലഭിക്കും, അവരുടെ ആദ്യ യോഗ്യമായ ഓർഡറിന് ശേഷം നിങ്ങൾക്ക് ElectroMart Pay Wallet സമ്മാനങ്ങൾ ലഭിക്കും.",
+    ref_code_label: "നിങ്ങളുടെ റെഫറൽ കോഡ്",
+    ref_copy_code: "കോഡ് പകർത്തുക",
+    ref_share: "സുഹൃത്തുക്കളുമായി പങ്കിടുക",
+    ref_reward_wallet: "നിങ്ങളുടെ ElectroMart Pay Wallet ൽ {amount} വരെ സമ്പാദിക്കുക",
+    ref_reward_coins: "നിങ്ങളുടെ സുഹൃത്തിന് ElectroMart Coins ൽ {coins} വരെ ലഭിക്കും",
+    ref_terms: "സമ്മാനങ്ങൾ പരിധിയോടെ, അട്രിബ്യൂഷൻ കാലയളവിൽ യോഗ്യമായ ഓർഡറിന് ശേഷം ക്രെഡിറ്റ് ചെയ്യും. സ്വയം റെഫറൽ, തനിപ്പകർപ്പ് അക്കൗണ്ടുകൾ, തനിപ്പകർപ്പ് ഉപകരണങ്ങൾ യോഗ്യമല്ല.",
+    ref_payout_ledger: "റെഫറൽ പേയൗട്ട് ലെഡ്ജർ",
+    ref_no_referrals: "ഇതുവരെ റെഫറലുകളില്ല. തുടങ്ങാൻ നിങ്ങളുടെ കോഡ് പങ്കിടുക."
+  },
+  bn: {
+    ref_title: "বন্ধুদের রেফার করুন, পুরস্কার পান",
+    ref_subtitle: "আপনার ElectroMart রেফারেল কোড শেয়ার করুন। বন্ধুরা ElectroMart Coins পাবেন এবং তাদের প্রথম যোগ্য অর্ডারের পর আপনি ElectroMart Pay Wallet পুরস্কার পাবেন।",
+    ref_code_label: "আপনার রেফারেল কোড",
+    ref_copy_code: "কোড কপি করুন",
+    ref_share: "বন্ধুদের সাথে শেয়ার করুন",
+    ref_reward_wallet: "আপনার ElectroMart Pay Wallet-এ {amount} পর্যন্ত আয় করুন",
+    ref_reward_coins: "আপনার বন্ধু ElectroMart Coins-এ {coins} পর্যন্ত পাবেন",
+    ref_terms: "পুরস্কার সীমিত এবং অ্যাট্রিবিউশন সময়ের মধ্যে যোগ্য অর্ডারের পর যোগ হয়। নিজেকে রেফার, ডুপ্লিকেট অ্যাকাউন্ট ও ডুপ্লিকেট ডিভাইস যোগ্য নয়।",
+    ref_payout_ledger: "রেফারেল পেআউট লেজার",
+    ref_no_referrals: "এখনও কোনো রেফারেল নেই। শুরু করতে আপনার কোড শেয়ার করুন।"
+  },
+  mr: {
+    ref_title: "मित्रांना रेफर करा, बक्षिसे मिळवा",
+    ref_subtitle: "तुमचा ElectroMart रेफरल कोड शेअर करा. मित्रांना ElectroMart Coins मिळतील आणि त्यांच्या पहिल्या पात्र ऑर्डरनंतर तुम्हाला ElectroMart Pay Wallet बक्षिसे मिळतील.",
+    ref_code_label: "तुमचा रेफरल कोड",
+    ref_copy_code: "कोड कॉपी करा",
+    ref_share: "मित्रांसोबत शेअर करा",
+    ref_reward_wallet: "तुमच्या ElectroMart Pay Wallet मध्ये {amount} पर्यंत कमवा",
+    ref_reward_coins: "तुमच्या मित्राला ElectroMart Coins मध्ये {coins} पर्यंत मिळतील",
+    ref_terms: "बक्षिसे मर्यादित आहेत आणि अॅट्रिब्यूशन कालावधीत पात्र ऑर्डरनंतर जमा होतात. स्वतःला रेफर करणे, डुप्लिकेट खाती आणि डुप्लिकेट डिव्हाइस पात्र नाहीत.",
+    ref_payout_ledger: "रेफरल पेआउट लेजर",
+    ref_no_referrals: "अजून कोणतेही रेफरल नाही. सुरू करण्यासाठी तुमचा कोड शेअर करा."
+  },
+  ur: {
+    ref_title: "دوستوں کو ریفر کریں، انعام پائیں",
+    ref_subtitle: "اپنا ElectroMart ریفرل کوڈ شیئر کریں۔ دوستوں کو ElectroMart Coins ملیں گے اور ان کے پہلے اہل آرڈر کے بعد آپ کو ElectroMart Pay Wallet انعامات ملیں گے۔",
+    ref_code_label: "آپ کا ریفرل کوڈ",
+    ref_copy_code: "کوڈ کاپی کریں",
+    ref_share: "دوستوں کے ساتھ شیئر کریں",
+    ref_reward_wallet: "اپنے ElectroMart Pay Wallet میں {amount} تک کمائیں",
+    ref_reward_coins: "آپ کے دوست کو ElectroMart Coins میں {coins} تک ملیں گے",
+    ref_terms: "انعامات محدود ہیں اور اٹریبیوشن مدت میں اہل آرڈر کے بعد جمع ہوتے ہیں۔ خود کو ریفر کرنا، ڈپلیکیٹ اکاؤنٹس اور ڈپلیکیٹ ڈیوائسز اہل نہیں ہیں۔",
+    ref_payout_ledger: "ریفرل پے آؤٹ لیجر",
+    ref_no_referrals: "ابھی تک کوئی ریفرل نہیں۔ شروع کرنے کے لیے اپنا کوڈ شیئر کریں۔"
+  },
+  pa: {
+    ref_title: "ਦੋਸਤਾਂ ਨੂੰ ਰੈਫਰ ਕਰੋ, ਇਨਾਮ ਪਾਓ",
+    ref_subtitle: "ਆਪਣਾ ElectroMart ਰੈਫਰਲ ਕੋਡ ਸਾਂਝਾ ਕਰੋ। ਦੋਸਤਾਂ ਨੂੰ ElectroMart Coins ਮਿਲਣਗੇ ਅਤੇ ਉਨ੍ਹਾਂ ਦੀ ਪਹਿਲੀ ਯੋਗ ਆਰਡਰ ਤੋਂ ਬਾਅਦ ਤੁਹਾਨੂੰ ElectroMart Pay Wallet ਇਨਾਮ ਮਿਲਣਗੇ।",
+    ref_code_label: "ਤੁਹਾਡਾ ਰੈਫਰਲ ਕੋਡ",
+    ref_copy_code: "ਕੋਡ ਕਾਪੀ ਕਰੋ",
+    ref_share: "ਦੋਸਤਾਂ ਨਾਲ ਸਾਂਝਾ ਕਰੋ",
+    ref_reward_wallet: "ਆਪਣੇ ElectroMart Pay Wallet ਵਿੱਚ {amount} ਤੱਕ ਕਮਾਓ",
+    ref_reward_coins: "ਤੁਹਾਡੇ ਦੋਸਤ ਨੂੰ ElectroMart Coins ਵਿੱਚ {coins} ਤੱਕ ਮਿਲਣਗੇ",
+    ref_terms: "ਇਨਾਮ ਸੀਮਿਤ ਹਨ ਅਤੇ ਐਟ੍ਰਿਬਿਊਸ਼ਨ ਮਿਆਦ ਵਿੱਚ ਯੋਗ ਆਰਡਰ ਤੋਂ ਬਾਅਦ ਜਮ੍ਹਾ ਹੁੰਦੇ ਹਨ। ਆਪਣੇ ਆਪ ਨੂੰ ਰੈਫਰ ਕਰਨਾ, ਡੁਪਲੀਕੇਟ ਖਾਤੇ ਅਤੇ ਡੁਪਲੀਕੇਟ ਡਿਵਾਈਸ ਯੋਗ ਨਹੀਂ ਹਨ।",
+    ref_payout_ledger: "ਰੈਫਰਲ ਭੁਗਤਾਨ ਲੇਜਰ",
+    ref_no_referrals: "ਹਾਲੇ ਕੋਈ ਰੈਫਰਲ ਨਹੀਂ। ਸ਼ੁਰੂ ਕਰਨ ਲਈ ਆਪਣਾ ਕੋਡ ਸਾਂਝਾ ਕਰੋ।"
+  },
+  gu: {
+    ref_title: "મિત્રોને રેફર કરો, ઇનામ મેળવો",
+    ref_subtitle: "તમારો ElectroMart રેફરલ કોડ શેર કરો. મિત્રોને ElectroMart Coins મળશે અને તેમના પહેલા પાત્ર ઓર્ડર પછી તમને ElectroMart Pay Wallet ઇનામ મળશે.",
+    ref_code_label: "તમારો રેફરલ કોડ",
+    ref_copy_code: "કોડ કોપી કરો",
+    ref_share: "મિત્રો સાથે શેર કરો",
+    ref_reward_wallet: "તમારા ElectroMart Pay Wallet માં {amount} સુધી કમાઓ",
+    ref_reward_coins: "તમારા મિત્રને ElectroMart Coins માં {coins} સુધી મળશે",
+    ref_terms: "ઇનામ મર્યાદા સાથે છે અને એટ્રિબ્યુશન સમયગાળામાં પાત્ર ઓર્ડર પછી જમા થાય છે. જાતે રેફર કરવું, ડુપ્લિકેટ ખાતાં અને ડુપ્લિકેટ ડિવાઇસ પાત્ર નથી.",
+    ref_payout_ledger: "રેફરલ પેઆઉટ લેજર",
+    ref_no_referrals: "હજી કોઈ રેફરલ નથી. શરૂ કરવા માટે તમારો કોડ શેર કરો."
+  }
+};
+
+(function attachPhase121ReferralI18n() {
+  if (typeof window !== "undefined") {
+    [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+      if (!dictionarySet) return;
+      Object.keys(PHASE121_REFERRAL_I18N).forEach((lang) => {
+        if (!dictionarySet[lang]) dictionarySet[lang] = {};
+        Object.keys(PHASE121_REFERRAL_I18N[lang]).forEach((key) => {
+          if (dictionarySet[lang][key] === undefined || dictionarySet[lang][key] === null || String(dictionarySet[lang][key]).trim() === "") {
+            dictionarySet[lang][key] = PHASE121_REFERRAL_I18N[lang][key];
+          }
+        });
+      });
+    });
+    window.PHASE121_REFERRAL_I18N = PHASE121_REFERRAL_I18N;
+  }
+})();
+/* PHASE121_REFERRAL_I18N_END */

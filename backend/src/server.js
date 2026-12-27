@@ -67,6 +67,8 @@ const perfRoutes = require("./routes/perfRoutes");
 const adminPerfRoutes = require("./routes/adminPerfRoutes");
 const cartRecoveryRoutes = require("./routes/cartRecoveryRoutes");
 const adminCartRecoveryRoutes = require("./routes/adminCartRecoveryRoutes");
+const referralRoutes = require("./routes/referralRoutes");
+const adminReferralRoutes = require("./routes/adminReferralRoutes");
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || "0.0.0.0";
@@ -174,6 +176,8 @@ function createApp(options = {}) {
   app.use("/api/admin/perf", adminPerfRoutes);
   app.use("/api/cart-recovery", cartRecoveryRoutes);
   app.use("/api/admin/cart-recovery", adminCartRecoveryRoutes);
+  app.use("/api/referrals", referralRoutes);
+  app.use("/api/admin/referrals", adminReferralRoutes);
   app.use("/api", logisticsRoutes);
   app.use("/api/admin", dispatchRoutes);
   app.use("/api/admin", adminRoutes);
