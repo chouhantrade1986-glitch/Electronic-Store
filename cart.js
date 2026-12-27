@@ -939,8 +939,15 @@ function getPricingBreakdown(rows) {
     subtotal,
     shipping
   );
-  const appliedCoupon = COUPONS[coupon.code] || null;
-  const nonShippingDiscount = coupon.valid && appliedCoupon?.type !== "shipping" ? coupon.amount : 0;
+  const couponParts = coupon.valid
+    ? String(coupon.code || "").split(/[+,]/).map((part) => normalizeCouponCode(part)).filter(Boolean)
+    : [];
+  const shippingComponentDiscount = couponParts
+    .filter((part) => COUPONS[part] && COUPONS[part].type === "shipping")
+    .reduce((sum, part) => sum + Math.min(shipping, Number(COUPONS[part].value || 0)), 0);
+  const nonShippingDiscount = coupon.valid
+    ? Math.max(0, Number(coupon.amount || 0) - shippingComponentDiscount)
+    : 0;
   const discountRatio = subtotal > 0 ? Math.max(0, 1 - (nonShippingDiscount / subtotal)) : 1;
 
   let totalGst = 0;

@@ -42,6 +42,7 @@ function parseArgs(argv = []) {
     else if (raw.startsWith("--max-attempts=")) options.maxAttempts = raw.slice("--max-attempts=".length);
     else if (raw.startsWith("--retry-ms=")) options.retryMs = raw.slice("--retry-ms=".length);
     else if (raw.startsWith("--timeout-ms=")) options.timeoutMs = raw.slice("--timeout-ms=".length);
+    else if (raw === "--include-seo" || raw === "--seo") options.includeSeo = true;
   }
   return options;
 }
@@ -69,8 +70,82 @@ function timestampSlug(date) {
   return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 }
 
-function buildChecks() {
+function buildSeoChecks() {
   return [
+    {
+      id: "seo-root-tags",
+      path: "/",
+      validate(response, body) {
+        const requirements = [
+          { label: "title", ok: /<title[^>]*>[\s\S]*ElectroMart[\s\S]*<\/title>/i.test(body) },
+          { label: "canonical", ok: /<link\b(?=[^>]*\brel=["']canonical["'])(?=[^>]*\bhref=["']https?:\/\/)[^>]*>/i.test(body) },
+          { label: "description", ok: /<meta\b(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["'][^"']{10,})[^>]*>/i.test(body) },
+          { label: "og:title", ok: /<meta\b(?=[^>]*\bproperty=["']og:title["'])(?=[^>]*\bcontent=["'][^"']+)[^>]*>/i.test(body) },
+          { label: "og:description", ok: /<meta\b(?=[^>]*\bproperty=["']og:description["'])(?=[^>]*\bcontent=["'][^"']+)[^>]*>/i.test(body) },
+          { label: "og:url", ok: /<meta\b(?=[^>]*\bproperty=["']og:url["'])(?=[^>]*\bcontent=["'][^"']+)[^>]*>/i.test(body) },
+          { label: "og:image", ok: /<meta\b(?=[^>]*\bproperty=["']og:image["'])(?=[^>]*\bcontent=["'][^"']+)[^>]*>/i.test(body) },
+          { label: "twitter:card", ok: /<meta\b(?=[^>]*\b(?:name|property)=["']twitter:card["'])(?=[^>]*\bcontent=["'][^"']+)[^>]*>/i.test(body) },
+          { label: "json-ld", ok: /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?"@context"\s*:\s*"https:\/\/schema\.org"[\s\S]*?"@type"\s*:[\s\S]*?<\/script>/i.test(body) }
+        ];
+        const missing = requirements.filter((entry) => !entry.ok).map((entry) => entry.label);
+        const passed = response.status === 200 && missing.length === 0;
+        return {
+          passed,
+          detail: passed
+            ? "title, canonical, description, OpenGraph/Twitter and JSON-LD present"
+            : `status ${response.status}, missing: ${missing.join(", ") || "seo tags"}`
+        };
+      }
+    },
+    {
+      id: "seo-robots",
+      path: "/robots.txt",
+      validate(response, body) {
+        const passed = response.status === 200
+          && /User-agent:/i.test(body)
+          && /Sitemap:\s*https?:\/\//i.test(body)
+          && /Disallow:\s*\/admin/i.test(body)
+          && !/localhost|127\.0\.0\.1/i.test(body);
+        return {
+          passed,
+          detail: passed ? "robots.txt served with crawl policy and public sitemap" : `status ${response.status}, robots policy invalid`
+        };
+      }
+    },
+    {
+      id: "seo-sitemap",
+      path: "/sitemap.xml",
+      validate(response, body) {
+        const locations = (body.match(/<loc>/g) || []).length;
+        const passed = response.status === 200
+          && /<urlset\b/i.test(body)
+          && /<\/urlset>/i.test(body)
+          && locations > 0
+          && !/localhost|127\.0\.0\.1/i.test(body);
+        return {
+          passed,
+          detail: passed ? `sitemap.xml served with ${locations} URL entries` : `status ${response.status}, sitemap invalid`
+        };
+      }
+    },
+    {
+      id: "seo-llms",
+      path: "/llms.txt",
+      validate(response, body) {
+        const passed = response.status === 200
+          && /^#\s+ElectroMart\b/m.test(body)
+          && !/localhost|127\.0\.0\.1/i.test(body);
+        return {
+          passed,
+          detail: passed ? "llms.txt served with ElectroMart guide" : `status ${response.status}, llms.txt invalid`
+        };
+      }
+    }
+  ];
+}
+
+function buildChecks(options = {}) {
+  const checks = [
     {
       id: "storefront-root",
       path: "/",
@@ -177,6 +252,10 @@ function buildChecks() {
       }
     }
   ];
+  if (options && options.includeSeo === true) {
+    checks.push(...buildSeoChecks());
+  }
+  return checks;
 }
 
 async function probeWithRetry(baseUrl, check, options) {
@@ -224,7 +303,7 @@ async function verifyPostDeployTarget(options = {}) {
     throw new Error("Global fetch is required for post-deploy verification");
   }
   const checks = [];
-  for (const check of buildChecks()) {
+  for (const check of buildChecks({ includeSeo: options.includeSeo === true })) {
     if (!options.fetchImpl && !/^https?:\/\//i.test(baseUrl)) {
       throw new Error(`Unsupported verification base URL: ${baseUrl}`);
     }
@@ -297,7 +376,8 @@ async function main() {
     commit: options.commit || resolveCommit(),
     maxAttempts: options.maxAttempts ? Number(options.maxAttempts) : 5,
     retryMs: options.retryMs ? Number(options.retryMs) : 3000,
-    timeoutMs: options.timeoutMs ? Number(options.timeoutMs) : 15000
+    timeoutMs: options.timeoutMs ? Number(options.timeoutMs) : 15000,
+    includeSeo: options.includeSeo === true
   });
   const outputPath = options.output
     ? path.resolve(process.cwd(), options.output)

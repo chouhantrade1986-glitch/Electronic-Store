@@ -854,6 +854,12 @@ function updateCouponRecord(db, codeOrId, patch = {}, options = {}) {
     usedCount: current.usedCount,
     updatedAt: String(options.now || new Date().toISOString())
   }, { source: current.source || "seller-central" });
+  // Phase 119: changing an existing flat coupon to percent must still obey
+  // the 100% ceiling even when the patch does not resend discountValue.
+  if (next.discountType === "percent" && Number(next.discountValue) > 100) {
+    const message = "Percentage discounts cannot exceed 100%.";
+    return { ok: false, status: 400, errors: [message], message };
+  }
   collection[index] = next;
   return { ok: true, status: 200, coupon: publicCouponView(next), record: next };
 }

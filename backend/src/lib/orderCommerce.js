@@ -254,8 +254,33 @@ function buildOrderPricing(items, products, options = {}) {
     };
   }
 
-  const nonShippingDiscount = couponResult.valid && couponResult.coupon && couponResult.coupon.type !== "shipping"
-    ? couponResult.amount
+  // Phase 119: a stacked promo can combine a shipping voucher with a rupee
+  // discount. Classify each component from the server breakdown so GST is
+  // reduced only by product discounts, regardless of the code order.
+  const couponViews = Array.isArray(couponResult.coupons) && couponResult.coupons.length
+    ? couponResult.coupons
+    : (couponResult.coupon ? [couponResult.coupon] : []);
+  const couponTypeByCode = new Map(
+    couponViews
+      .filter((entry) => entry && entry.code)
+      .map((entry) => [normalizeCouponCode(entry.code), entry.type || entry.discountType || "flat"])
+  );
+  const couponBreakdown = Array.isArray(couponResult.breakdown) && couponResult.breakdown.length
+    ? couponResult.breakdown
+    : (couponResult.valid && couponResult.coupon
+      ? [{ code: couponResult.coupon.code, amount: couponResult.amount }]
+      : []);
+  const shippingComponentDiscount = couponResult.valid
+    ? roundCurrency(couponBreakdown.reduce((sum, entry) => {
+      const code = normalizeCouponCode(entry && entry.code);
+      return couponTypeByCode.get(code) === "shipping"
+        ? sum + Number(entry && entry.amount || 0)
+        : sum;
+    }, 0))
+    : 0;
+  const totalCouponDiscount = couponResult.valid ? Number(couponResult.amount || 0) : 0;
+  const nonShippingDiscount = couponResult.valid
+    ? roundCurrency(Math.max(0, totalCouponDiscount - Math.min(totalCouponDiscount, shippingComponentDiscount)))
     : 0;
   const discountRatio = subtotal > 0 ? Math.max(0, 1 - (nonShippingDiscount / subtotal)) : 1;
 

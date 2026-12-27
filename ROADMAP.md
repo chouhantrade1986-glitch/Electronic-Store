@@ -1,4 +1,4 @@
-# ElectroMart Master Roadmap (Phases 1-118)
+# ElectroMart Master Roadmap (Phases 1-119)
 
 **Status:** Joint Architect–OpenCode Roadmap Lock  
 **Current live baseline:** `d6dec80` (Phases 1–107 complete)  
@@ -25,6 +25,7 @@
 - [x] **Phase 116:** Repo Hygiene & Test Centralization - centralized active regression manifest and npm gate entrypoints, history-preserving isolation of `scratch/` and `legacy-archive/` from runtime/static/Docker/CI/archive entrypoints, QA static server private-path blocking, read-only post-deploy verification generator with fresh `release-evidence/` summary, and the Phase 116 contract suite.
 - [x] **Phase 117:** SEO, Schema.org & Social Conversion - hardened `seoCatalog` (`llms.txt`, `robots.txt`, canonical/OG/Twitter metadata, `Product` + `BreadcrumbList` JSON-LD with `INR`/`₹` offers and 11-language share payloads), `/llms.txt` and `/seo/product/:id(.json)` routes, `/seo/` static blocking, dependency-free `social-share.js`, storefront structured-data templates (`index.html`, `products.html`, `product-detail.html`), synced static `robots.txt`/`llms.txt`, and `backend/tests/phase117-seo-social.test.js`.
 - [x] **Phase 118:** B2B RFQ Pipeline, Bulk Tier Pricing & Storefront CMS Presets - hardened RFQ follow-up statuses (`POST /api/b2b/rfqs/:id/follow-up`, `POST /api/admin/b2b/rfqs/:id/follow-up`, query filters, expiry persistence), bulk tier pricing (`resolveBulkTier`, `POST /api/b2b/rfqs/estimate`, `GET /api/b2b/tiers`, empty-cart guard, `₹` INR formatting), period-scoped GST ITC summary consistency (`GET /api/corporate/itc/claims`), seasonal/festive CMS presets (`GET /api/cms/presets`, 2FA-gated `POST /api/admin/cms/presets/apply`, `admin-cms.css` preset cards & hero themes, 11 languages + English fallback), `writeLockMiddleware` bypass alignment, and `backend/tests/phase118-b2b-cms.test.js`.
+- [x] **Phase 119:** Final Release Verification & Promo/Coupon Guardrails - audited promo validation and INR (`₹`) discount math, fixed stacked shipping-vs-product discount GST allocation across backend pricing and `cart.js`, bounded admin percent edits to 100%, extended the read-only post-deploy summary with SEO/discovery probes, committed a fresh 14-check Render evidence summary, and added `backend/tests/phase119-release-promo.test.js`.
 
 ---
 
