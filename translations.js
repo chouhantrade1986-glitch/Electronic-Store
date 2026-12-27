@@ -50790,3 +50790,234 @@ var PHASE121_REFERRAL_I18N = {
   }
 })();
 /* PHASE121_REFERRAL_I18N_END */
+
+/* Phase 122 - seller finance & order ops admin copy (11 Indian languages) */
+var PHASE122_SELLER_OPS_I18N = {
+  en: {
+    seller_ops_rto_low: "Low RTO risk",
+    seller_ops_rto_medium: "Medium RTO risk",
+    seller_ops_rto_high: "High RTO risk",
+    seller_ops_payment_cod: "Cash on Delivery",
+    seller_ops_payment_prepaid: "Prepaid",
+    seller_ops_action_cod_verify: "COD verification required",
+    seller_ops_action_prepaid_safe: "Prepaid - standard dispatch",
+    seller_ops_action_standard_dispatch: "Standard dispatch approved",
+    seller_ops_action_manual_review: "Manual review required",
+    seller_ops_action_blocked_cod: "COD blocked - prepaid only",
+    seller_ops_courier_reliable: "Courier performing well",
+    seller_ops_courier_watch: "Courier needs monitoring",
+    seller_ops_courier_poor: "Courier underperforming",
+    seller_ops_export_orders: "Export orders CSV",
+    seller_ops_export_refunds: "Export refunds CSV",
+    seller_ops_export_gst: "Export GST tax splits CSV",
+    seller_ops_digest_title: "ElectroMart daily sales & restock digest"
+  },
+  hi: {
+    seller_ops_rto_low: "कम RTO जोखिम",
+    seller_ops_rto_medium: "मध्यम RTO जोखिम",
+    seller_ops_rto_high: "उच्च RTO जोखिम",
+    seller_ops_payment_cod: "कैश ऑन डिलीवरी",
+    seller_ops_payment_prepaid: "प्रीपेड",
+    seller_ops_action_cod_verify: "COD सत्यापन आवश्यक",
+    seller_ops_action_prepaid_safe: "प्रीपेड - मानक डिस्पैच",
+    seller_ops_action_standard_dispatch: "मानक डिस्पैच स्वीकृत",
+    seller_ops_action_manual_review: "मैन्युअल समीक्षा आवश्यक",
+    seller_ops_action_blocked_cod: "COD ब्लॉक - केवल प्रीपेड",
+    seller_ops_courier_reliable: "कूरियर अच्छा प्रदर्शन कर रहा है",
+    seller_ops_courier_watch: "कूरियर की निगरानी आवश्यक",
+    seller_ops_courier_poor: "कूरियर खराब प्रदर्शन कर रहा है",
+    seller_ops_export_orders: "ऑर्डर CSV एक्सपोर्ट करें",
+    seller_ops_export_refunds: "रिफंड CSV एक्सपोर्ट करें",
+    seller_ops_export_gst: "GST टैक्स स्प्लिट CSV एक्सपोर्ट करें",
+    seller_ops_digest_title: "ElectroMart दैनिक बिक्री और रीस्टॉक डाइजेस्ट"
+  },
+  ta: {
+    seller_ops_rto_low: "குறைந்த RTO ஆபத்து",
+    seller_ops_rto_medium: "நடுத்தர RTO ஆபத்து",
+    seller_ops_rto_high: "அதிக RTO ஆபத்து",
+    seller_ops_payment_cod: "டெலிவரியில் பணம்",
+    seller_ops_payment_prepaid: "முன்பணம்",
+    seller_ops_action_cod_verify: "COD சரிபார்ப்பு தேவை",
+    seller_ops_action_prepaid_safe: "முன்பணம் - நிலையான அனுப்புதல்",
+    seller_ops_action_standard_dispatch: "நிலையான அனுப்புதல் அனுமதிக்கப்பட்டது",
+    seller_ops_action_manual_review: "கைமுறை மதிப்பாய்வு தேவை",
+    seller_ops_action_blocked_cod: "COD தடுக்கப்பட்டது - முன்பணம் மட்டும்",
+    seller_ops_courier_reliable: "கூரியர் நல்ல செயல்திறன்",
+    seller_ops_courier_watch: "கூரியர் கண்காணிப்பு தேவை",
+    seller_ops_courier_poor: "கூரியர் குறைந்த செயல்திறன்",
+    seller_ops_export_orders: "ஆர்டர் CSV ஏற்றுமதி",
+    seller_ops_export_refunds: "ரீஃபண்ட் CSV ஏற்றுமதி",
+    seller_ops_export_gst: "GST வரி பிரிவு CSV ஏற்றுமதி",
+    seller_ops_digest_title: "ElectroMart தினசரி விற்பனை & ரீஸ்டாக் சுருக்கம்"
+  },
+  te: {
+    seller_ops_rto_low: "తక్కువ RTO ప్రమాదం",
+    seller_ops_rto_medium: "మధ్యస్థ RTO ప్రమాదం",
+    seller_ops_rto_high: "అధిక RTO ప్రమాదం",
+    seller_ops_payment_cod: "క్యాష్ ఆన్ డెలివరీ",
+    seller_ops_payment_prepaid: "ప్రీపెయిడ్",
+    seller_ops_action_cod_verify: "COD ధృవీకరణ అవసరం",
+    seller_ops_action_prepaid_safe: "ప్రీపెయిడ్ - ప్రామాణిక పంపిణీ",
+    seller_ops_action_standard_dispatch: "ప్రామాణిక పంపిణీ ఆమోదించబడింది",
+    seller_ops_action_manual_review: "మాన్యువల్ సమీక్ష అవసరం",
+    seller_ops_action_blocked_cod: "COD నిషేధించబడింది - ప్రీపెయిడ్ మాత్రమే",
+    seller_ops_courier_reliable: "కూరియర్ బాగా పనిచేస్తోంది",
+    seller_ops_courier_watch: "కూరియర్ పర్యవేక్షణ అవసరం",
+    seller_ops_courier_poor: "కూరియర్ బలహీనంగా పనిచేస్తోంది",
+    seller_ops_export_orders: "ఆర్డర్ల CSV ఎగుమతి",
+    seller_ops_export_refunds: "రీఫండ్ల CSV ఎగుమతి",
+    seller_ops_export_gst: "GST పన్ను విభజన CSV ఎగుమతి",
+    seller_ops_digest_title: "ElectroMart దైనిక అమ్మకాలు & రీస్టాక్ డైజెస్ట్"
+  },
+  kn: {
+    seller_ops_rto_low: "ಕಡಿಮೆ RTO ಅಪಾಯ",
+    seller_ops_rto_medium: "ಮಧ್ಯಮ RTO ಅಪಾಯ",
+    seller_ops_rto_high: "ಹೆಚ್ಚಿನ RTO ಅಪಾಯ",
+    seller_ops_payment_cod: "ಕ್ಯಾಶ್ ಆನ್ ಡೆಲಿವರಿ",
+    seller_ops_payment_prepaid: "ಪ್ರಿಪೇಯ್ಡ್",
+    seller_ops_action_cod_verify: "COD ಪರಿಶೀಲನೆ ಅಗತ್ಯವಿದೆ",
+    seller_ops_action_prepaid_safe: "ಪ್ರಿಪೇಯ್ಡ್ - ಪ್ರಮಾಣಿತ ರವಾನೆ",
+    seller_ops_action_standard_dispatch: "ಪ್ರಮಾಣಿತ ರವಾನೆ ಅನುಮೋದಿಸಲಾಗಿದೆ",
+    seller_ops_action_manual_review: "ಕೈಪಿಡಿ ಪರಿಶೀಲನೆ ಅಗತ್ಯವಿದೆ",
+    seller_ops_action_blocked_cod: "COD ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ - ಪ್ರಿಪೇಯ್ಡ್ ಮಾತ್ರ",
+    seller_ops_courier_reliable: "ಕೂರಿಯರ್ ಉತ್ತಮವಾಗಿ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತಿದೆ",
+    seller_ops_courier_watch: "ಕೂರಿಯರ್ ಮೇಲ್ವಿಚಾರಣೆ ಅಗತ್ಯವಿದೆ",
+    seller_ops_courier_poor: "ಕೂರಿಯರ್ ಕಳಪೆಯಾಗಿ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತಿದೆ",
+    seller_ops_export_orders: "ಆರ್ಡರ್ CSV ರಫ್ತು",
+    seller_ops_export_refunds: "ರಿಫಂಡ್ CSV ರಫ್ತು",
+    seller_ops_export_gst: "GST ತೆರಿಗೆ ವಿಭಜನೆ CSV ರಫ್ತು",
+    seller_ops_digest_title: "ElectroMart ದೈನಂದಿನ ಮಾರಾಟ ಮತ್ತು ರೀಸ್ಟಾಕ್ ಸಾರಾಂಶ"
+  },
+  ml: {
+    seller_ops_rto_low: "കുറഞ്ഞ RTO അപകടം",
+    seller_ops_rto_medium: "ഇടത്തരം RTO അപകടം",
+    seller_ops_rto_high: "ഉയർന്ന RTO അപകടം",
+    seller_ops_payment_cod: "ഡെലിവറിയിൽ പണം",
+    seller_ops_payment_prepaid: "പ്രീപെയ്ഡ്",
+    seller_ops_action_cod_verify: "COD പരിശോധന ആവശ്യമാണ്",
+    seller_ops_action_prepaid_safe: "പ്രീപെയ്ഡ് - സാധാരണ അയയ്ക്കൽ",
+    seller_ops_action_standard_dispatch: "സാധാരണ അയയ്ക്കൽ അംഗീകരിച്ചു",
+    seller_ops_action_manual_review: "കൈകൊണ്ടുള്ള പരിശോധന ആവശ്യമാണ്",
+    seller_ops_action_blocked_cod: "COD തടഞ്ഞു - പ്രീപെയ്ഡ് മാത്രം",
+    seller_ops_courier_reliable: "കൊറിയർ നന്നായി പ്രവർത്തിക്കുന്നു",
+    seller_ops_courier_watch: "കൊറിയർ നിരീക്ഷണം ആവശ്യമാണ്",
+    seller_ops_courier_poor: "കൊറിയർ മോശമായി പ്രവർത്തിക്കുന്നു",
+    seller_ops_export_orders: "ഓർഡർ CSV കയറ്റുമതി",
+    seller_ops_export_refunds: "റീഫണ്ട് CSV കയറ്റുമതി",
+    seller_ops_export_gst: "GST നികുതി വിഭജനം CSV കയറ്റുമതി",
+    seller_ops_digest_title: "ElectroMart ദൈനംദിന വിൽപ്പനയും റീസ്റ്റോക്ക് സംഗ്രഹവും"
+  },
+  bn: {
+    seller_ops_rto_low: "কম RTO ঝুঁকি",
+    seller_ops_rto_medium: "মাঝারি RTO ঝুঁকি",
+    seller_ops_rto_high: "উচ্চ RTO ঝুঁকি",
+    seller_ops_payment_cod: "ক্যাশ অন ডেলিভারি",
+    seller_ops_payment_prepaid: "প্রিপেইড",
+    seller_ops_action_cod_verify: "COD যাচাই প্রয়োজন",
+    seller_ops_action_prepaid_safe: "প্রিপেইড - সাধারণ ডিসপ্যাচ",
+    seller_ops_action_standard_dispatch: "সাধারণ ডিসপ্যাচ অনুমোদিত",
+    seller_ops_action_manual_review: "ম্যানুয়াল পর্যালোচনা প্রয়োজন",
+    seller_ops_action_blocked_cod: "COD ব্লক - শুধুমাত্র প্রিপেইড",
+    seller_ops_courier_reliable: "কুরিয়ার ভালো পারফর্ম করছে",
+    seller_ops_courier_watch: "কুরিয়ার মনিটরিং প্রয়োজন",
+    seller_ops_courier_poor: "কুরিয়ার দুর্বল পারফর্ম করছে",
+    seller_ops_export_orders: "অর্ডার CSV এক্সপোর্ট",
+    seller_ops_export_refunds: "রিফান্ড CSV এক্সপোর্ট",
+    seller_ops_export_gst: "GST কর বিভাজন CSV এক্সপোর্ট",
+    seller_ops_digest_title: "ElectroMart দৈনিক বিক্রি ও রিস্টক ডাইজেস্ট"
+  },
+  mr: {
+    seller_ops_rto_low: "कमी RTO धोका",
+    seller_ops_rto_medium: "मध्यम RTO धोका",
+    seller_ops_rto_high: "उच्च RTO धोका",
+    seller_ops_payment_cod: "कॅश ऑन डिलिव्हरी",
+    seller_ops_payment_prepaid: "प्रीपेड",
+    seller_ops_action_cod_verify: "COD पडताळणी आवश्यक",
+    seller_ops_action_prepaid_safe: "प्रीपेड - मानक डिस्पॅच",
+    seller_ops_action_standard_dispatch: "मानक डिस्पॅच मंजूर",
+    seller_ops_action_manual_review: "मॅन्युअल पुनरावलोकन आवश्यक",
+    seller_ops_action_blocked_cod: "COD अवरोधित - फक्त प्रीपेड",
+    seller_ops_courier_reliable: "कूरियर चांगली कामगिरी करत आहे",
+    seller_ops_courier_watch: "कूरियरवर देखरेख आवश्यक",
+    seller_ops_courier_poor: "कूरियर खराब कामगिरी करत आहे",
+    seller_ops_export_orders: "ऑर्डर CSV निर्यात",
+    seller_ops_export_refunds: "रिफंड CSV निर्यात",
+    seller_ops_export_gst: "GST कर विभाजन CSV निर्यात",
+    seller_ops_digest_title: "ElectroMart दैनिक विक्री आणि रीस्टॉक डायजेस्ट"
+  },
+  ur: {
+    seller_ops_rto_low: "کم RTO خطرہ",
+    seller_ops_rto_medium: "درمیانہ RTO خطرہ",
+    seller_ops_rto_high: "زیادہ RTO خطرہ",
+    seller_ops_payment_cod: "کیش آن ڈیلیوری",
+    seller_ops_payment_prepaid: "پری پیڈ",
+    seller_ops_action_cod_verify: "COD تصدیق درکار",
+    seller_ops_action_prepaid_safe: "پری پیڈ - معیاری ترسیل",
+    seller_ops_action_standard_dispatch: "معیاری ترسیل منظور",
+    seller_ops_action_manual_review: "دستی جائزہ درکار",
+    seller_ops_action_blocked_cod: "COD مسدود - صرف پری پیڈ",
+    seller_ops_courier_reliable: "کورئیر اچھی کارکردگی دکھا رہا ہے",
+    seller_ops_courier_watch: "کورئیر کی نگرانی درکار",
+    seller_ops_courier_poor: "کورئیر کمزور کارکردگی دکھا رہا ہے",
+    seller_ops_export_orders: "آرڈر CSV برآمد کریں",
+    seller_ops_export_refunds: "ریفنڈ CSV برآمد کریں",
+    seller_ops_export_gst: "GST ٹیکس تقسیم CSV برآمد کریں",
+    seller_ops_digest_title: "ElectroMart روزانہ فروخت اور ری اسٹاک ڈائجسٹ"
+  },
+  pa: {
+    seller_ops_rto_low: "ਘੱਟ RTO ਜੋਖਮ",
+    seller_ops_rto_medium: "ਦਰਮਿਆਨਾ RTO ਜੋਖਮ",
+    seller_ops_rto_high: "ਵੱਧ RTO ਜੋਖਮ",
+    seller_ops_payment_cod: "ਕੈਸ਼ ਆਨ ਡਿਲੀਵਰੀ",
+    seller_ops_payment_prepaid: "ਪ੍ਰੀਪੇਡ",
+    seller_ops_action_cod_verify: "COD ਪੁਸ਼ਟੀ ਲੋੜੀਂਦੀ",
+    seller_ops_action_prepaid_safe: "ਪ੍ਰੀਪੇਡ - ਮਿਆਰੀ ਡਿਸਪੈਚ",
+    seller_ops_action_standard_dispatch: "ਮਿਆਰੀ ਡਿਸਪੈਚ ਮਨਜ਼ੂਰ",
+    seller_ops_action_manual_review: "ਦਸਤੀ ਸਮੀਖਿਆ ਲੋੜੀਂਦੀ",
+    seller_ops_action_blocked_cod: "COD ਬਲੌਕ - ਸਿਰਫ਼ ਪ੍ਰੀਪੇਡ",
+    seller_ops_courier_reliable: "ਕੂਰੀਅਰ ਵਧੀਆ ਪ੍ਰਦਰਸ਼ਨ ਕਰ ਰਿਹਾ ਹੈ",
+    seller_ops_courier_watch: "ਕੂਰੀਅਰ ਦੀ ਨਿਗਰਾਨੀ ਲੋੜੀਂਦੀ",
+    seller_ops_courier_poor: "ਕੂਰੀਅਰ ਕਮਜ਼ੋਰ ਪ੍ਰਦਰਸ਼ਨ ਕਰ ਰਿਹਾ ਹੈ",
+    seller_ops_export_orders: "ਆਰਡਰ CSV ਨਿਰਯਾਤ ਕਰੋ",
+    seller_ops_export_refunds: "ਰਿਫੰਡ CSV ਨਿਰਯਾਤ ਕਰੋ",
+    seller_ops_export_gst: "GST ਟੈਕਸ ਵੰਡ CSV ਨਿਰਯਾਤ ਕਰੋ",
+    seller_ops_digest_title: "ElectroMart ਰੋਜ਼ਾਨਾ ਵਿਕਰੀ ਅਤੇ ਰੀਸਟਾਕ ਡਾਈਜੈਸਟ"
+  },
+  gu: {
+    seller_ops_rto_low: "ઓછું RTO જોખમ",
+    seller_ops_rto_medium: "મધ્યમ RTO જોખમ",
+    seller_ops_rto_high: "ઊંચું RTO જોખમ",
+    seller_ops_payment_cod: "કેશ ઓન ડિલિવરી",
+    seller_ops_payment_prepaid: "પ્રીપેઇડ",
+    seller_ops_action_cod_verify: "COD ચકાસણી જરૂરી",
+    seller_ops_action_prepaid_safe: "પ્રીપેઇડ - પ્રમાણભૂત ડિસ્પેચ",
+    seller_ops_action_standard_dispatch: "પ્રમાણભૂત ડિસ્પેચ મંજૂર",
+    seller_ops_action_manual_review: "મેન્યુઅલ સમીક્ષા જરૂરી",
+    seller_ops_action_blocked_cod: "COD બ્લોક - ફક્ત પ્રીપેઇડ",
+    seller_ops_courier_reliable: "કુરિયર સારું પ્રદર્શન કરી રહ્યું છે",
+    seller_ops_courier_watch: "કુરિયરની દેખરેખ જરૂરી",
+    seller_ops_courier_poor: "કુરિયર નબળું પ્રદર્શન કરી રહ્યું છે",
+    seller_ops_export_orders: "ઓર્ડર CSV નિકાસ કરો",
+    seller_ops_export_refunds: "રિફંડ CSV નિકાસ કરો",
+    seller_ops_export_gst: "GST કર વિભાજન CSV નિકાસ કરો",
+    seller_ops_digest_title: "ElectroMart દૈનિક વેચાણ અને રીસ્ટોક ડાયજેસ્ટ"
+  }
+};
+
+(function attachPhase122SellerOpsI18n() {
+  if (typeof window !== "undefined") {
+    [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+      if (!dictionarySet) return;
+      Object.keys(PHASE122_SELLER_OPS_I18N).forEach((lang) => {
+        if (!dictionarySet[lang]) dictionarySet[lang] = {};
+        Object.keys(PHASE122_SELLER_OPS_I18N[lang]).forEach((key) => {
+          if (dictionarySet[lang][key] === undefined || dictionarySet[lang][key] === null || String(dictionarySet[lang][key]).trim() === "") {
+            dictionarySet[lang][key] = PHASE122_SELLER_OPS_I18N[lang][key];
+          }
+        });
+      });
+    });
+    window.PHASE122_SELLER_OPS_I18N = PHASE122_SELLER_OPS_I18N;
+  }
+})();
+/* PHASE122_SELLER_OPS_I18N_END */

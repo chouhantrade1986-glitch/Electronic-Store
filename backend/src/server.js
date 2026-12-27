@@ -12,6 +12,7 @@ const { registerIncidentHooks } = require("./lib/alertingPolicy");
 const { startOrderReservationExpiryScheduler } = require("./lib/orderReservationExpiryScheduler");
 const { startPhoneVerificationAutomationScheduler } = require("./lib/phoneVerificationAutomationScheduler");
 const { startCartRecoveryScheduler } = require("./lib/cartRecoveryScheduler");
+const { startSellerDigestScheduler } = require("./lib/sellerOpsDigestScheduler");
 const {
   attachRequestContext,
   errorHandler,
@@ -69,6 +70,7 @@ const cartRecoveryRoutes = require("./routes/cartRecoveryRoutes");
 const adminCartRecoveryRoutes = require("./routes/adminCartRecoveryRoutes");
 const referralRoutes = require("./routes/referralRoutes");
 const adminReferralRoutes = require("./routes/adminReferralRoutes");
+const adminSellerFinanceRoutes = require("./routes/adminSellerFinanceRoutes");
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || "0.0.0.0";
@@ -178,6 +180,7 @@ function createApp(options = {}) {
   app.use("/api/admin/cart-recovery", adminCartRecoveryRoutes);
   app.use("/api/referrals", referralRoutes);
   app.use("/api/admin/referrals", adminReferralRoutes);
+  app.use("/api/admin/seller-finance", adminSellerFinanceRoutes);
   app.use("/api", logisticsRoutes);
   app.use("/api/admin", dispatchRoutes);
   app.use("/api/admin", adminRoutes);
@@ -220,6 +223,7 @@ function startServer(options = {}) {
     startOrderReservationExpiryScheduler();
     startPhoneVerificationAutomationScheduler();
     startCartRecoveryScheduler();
+    startSellerDigestScheduler();
   });
 }
 
