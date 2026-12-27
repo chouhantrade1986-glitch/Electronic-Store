@@ -3,6 +3,12 @@ const path = require("path");
 const crypto = require("crypto");
 const { DatabaseSync } = require("node:sqlite");
 const { formatBackupId, resolveBackupConfig } = require("./dataBackup");
+const {
+  decryptBackupBuffer,
+  isEncryptedBackupBuffer
+} = require("./backupCrypto");
+const { decryptPiiFields } = require("../middleware/piiEncryption");
+const { getManagedTableDefinitions } = require("./sqliteStore");
 
 function asBoolean(value, fallback) {
   if (value === undefined || value === null || value === "") {
@@ -39,9 +45,31 @@ function safeReadJson(filePath, fallback) {
   }
 }
 
-function writeJson(filePath, payload) {
+let atomicWriteCounter = 0;
+
+function writeBufferAtomic(filePath, payload) {
   ensureDir(path.dirname(filePath));
-  fs.writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+  atomicWriteCounter += 1;
+  const tempPath = `${filePath}.${process.pid}.${Date.now()}.${atomicWriteCounter}.tmp`;
+  const buffer = Buffer.isBuffer(payload) ? payload : Buffer.from(String(payload || ""), "utf8");
+  try {
+    const fd = fs.openSync(tempPath, "w");
+    try {
+      fs.writeFileSync(fd, buffer);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(tempPath, filePath);
+  } finally {
+    if (fs.existsSync(tempPath)) {
+      fs.rmSync(tempPath, { force: true });
+    }
+  }
+}
+
+function writeJson(filePath, payload) {
+  writeBufferAtomic(filePath, `${JSON.stringify(payload, null, 2)}\n`);
 }
 
 function hashFile(filePath, algorithm = "sha256") {
@@ -154,6 +182,45 @@ function verifyBackupEntryFiles(entry, verifyChecksums = true) {
   };
 }
 
+function materializeRestoredArtifact(item, sourcePath, restoredPath) {
+  const encryptionMode = String(
+    item && item.encryption && item.encryption.mode ? item.encryption.mode : ""
+  ).trim().toLowerCase();
+
+  if (encryptionMode === "file") {
+    const decrypted = decryptBackupBuffer(fs.readFileSync(sourcePath));
+    writeBufferAtomic(restoredPath, decrypted);
+    return {
+      decrypted: true,
+      encryptionMode: "file"
+    };
+  }
+
+  if (encryptionMode === "pii-fields") {
+    const parsed = JSON.parse(fs.readFileSync(sourcePath, "utf8").replace(/^\uFEFF/, ""));
+    const decrypted = decryptPiiFields(parsed);
+    writeBufferAtomic(restoredPath, `${JSON.stringify(decrypted, null, 2)}\n`);
+    return {
+      decrypted: true,
+      encryptionMode: "pii-fields"
+    };
+  }
+
+  const raw = fs.readFileSync(sourcePath);
+  if (isEncryptedBackupBuffer(raw)) {
+    writeBufferAtomic(restoredPath, decryptBackupBuffer(raw));
+    return {
+      decrypted: true,
+      encryptionMode: "file"
+    };
+  }
+  writeBufferAtomic(restoredPath, raw);
+  return {
+    decrypted: false,
+    encryptionMode: encryptionMode || "none"
+  };
+}
+
 function copyBackupArtifacts(entry, destinationDir) {
   const files = Array.isArray(entry && entry.files) ? entry.files : [];
   const artifactsDir = path.join(destinationDir, "artifacts");
@@ -163,14 +230,16 @@ function copyBackupArtifacts(entry, destinationDir) {
     const sourcePath = String(item && item.backupPath ? item.backupPath : "").trim();
     const fileName = String(path.basename(sourcePath || `${item.kind || "artifact"}.bin`)).trim() || "artifact.bin";
     const restoredPath = path.join(artifactsDir, fileName);
-    fs.copyFileSync(sourcePath, restoredPath);
+    const materialized = materializeRestoredArtifact(item, sourcePath, restoredPath);
     return {
       kind: String(item && item.kind ? item.kind : ""),
       sourcePath,
       restoredPath: path.resolve(restoredPath),
       checksum: String(item && item.checksum ? item.checksum : ""),
       checksumAlgorithm: String(item && item.checksumAlgorithm ? item.checksumAlgorithm : "sha256"),
-      sizeBytes: Number(item && item.sizeBytes ? item.sizeBytes : 0)
+      sizeBytes: Number(item && item.sizeBytes ? item.sizeBytes : 0),
+      encryption: item && item.encryption ? item.encryption : { mode: "none", keyCompatible: false },
+      decrypted: materialized.decrypted
     };
   });
 }
@@ -242,9 +311,182 @@ function runSqliteSmokeCheck(filePath) {
   }
 }
 
-function runPostRestoreSmokeCheck(entry, restoredArtifacts = []) {
+function resolveCollectionKeyForTable(tableName, definitions) {
+  const config = Object.values(definitions || {}).find((item) => item && item.table === tableName && !item.nestedKey);
+  if (config && config.key) {
+    return String(config.key);
+  }
+  return String(tableName);
+}
+
+function computeJsonParity(payload) {
+  const collections = {};
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+    Object.keys(payload).forEach((key) => {
+      if (Array.isArray(payload[key])) {
+        collections[key] = payload[key].length;
+      }
+    });
+  }
+  return collections;
+}
+
+function inspectRestoredSqlite(filePath) {
+  let db = null;
+  try {
+    db = new DatabaseSync(filePath, { readOnly: true });
+    const integrityRows = db.prepare("PRAGMA integrity_check").all() || [];
+    const integrityValues = integrityRows.map((row) => String(Object.values(row)[0] || ""));
+    const integrityOk = integrityValues.length === 1 && integrityValues[0].trim().toLowerCase() === "ok";
+    const tableRows = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC"
+    ).all();
+    const definitions = getManagedTableDefinitions();
+    const collections = {};
+    tableRows.map((row) => String(row.name || "")).forEach((tableName) => {
+      const quoted = `"${tableName.replace(/"/g, '""')}"`;
+      const row = db.prepare(`SELECT COUNT(*) AS count FROM ${quoted}`).get() || {};
+      collections[resolveCollectionKeyForTable(tableName, definitions)] = Number(row.count || 0);
+    });
+    return {
+      ok: true,
+      integrity: integrityOk ? "ok" : "failed",
+      tables: tableRows.map((row) => String(row.name || "")),
+      collections
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      integrity: "failed",
+      message: error && error.message ? error.message : String(error),
+      tables: [],
+      collections: {}
+    };
+  } finally {
+    if (db) {
+      try {
+        db.close();
+      } catch (error) {
+        /* ignore close errors */
+      }
+    }
+  }
+}
+
+function compareCollectionParity(expectedCollections, actualCollections) {
+  const expected = expectedCollections && typeof expectedCollections === "object" ? expectedCollections : null;
+  const actual = actualCollections && typeof actualCollections === "object" ? actualCollections : {};
+  if (!expected || Object.keys(expected).length === 0) {
+    return {
+      matched: true,
+      expected: expected || {},
+      actual,
+      mismatches: []
+    };
+  }
+  const mismatches = [];
+  const keys = new Set([...Object.keys(expected), ...Object.keys(actual)]);
+  keys.forEach((key) => {
+    const expectedValue = Object.prototype.hasOwnProperty.call(expected, key) ? Number(expected[key]) : undefined;
+    const actualValue = Object.prototype.hasOwnProperty.call(actual, key) ? Number(actual[key]) : undefined;
+    if (expectedValue !== actualValue) {
+      mismatches.push({
+        collection: key,
+        expected: expectedValue === undefined ? null : expectedValue,
+        actual: actualValue === undefined ? null : actualValue
+      });
+    }
+  });
+  return {
+    matched: mismatches.length === 0,
+    expected,
+    actual,
+    mismatches
+  };
+}
+
+function computeRestoreParity(entry, restoredArtifacts = []) {
+  const provider = String(entry && entry.provider ? entry.provider : "").trim().toLowerCase();
+  const expectedCollections = entry && entry.parity && entry.parity.collections
+    ? entry.parity.collections
+    : null;
+
+  if (provider === "sqlite") {
+    const sqliteArtifact = restoredArtifacts.find((item) => item.kind === "sqlite-database");
+    if (!sqliteArtifact) {
+      return {
+        ok: false,
+        provider,
+        integrity: "failed",
+        collectionsMatch: false,
+        expected: expectedCollections || {},
+        actual: {},
+        mismatches: [{ collection: "*", expected: "sqlite-database", actual: "missing" }]
+      };
+    }
+    const inspection = inspectRestoredSqlite(sqliteArtifact.restoredPath);
+    const comparison = compareCollectionParity(expectedCollections, inspection.collections);
+    return {
+      ok: inspection.ok && inspection.integrity === "ok" && comparison.matched,
+      provider,
+      integrity: inspection.integrity,
+      integrityError: inspection.message || "",
+      collectionsMatch: comparison.matched,
+      expected: comparison.expected,
+      actual: comparison.actual,
+      mismatches: comparison.mismatches
+    };
+  }
+
+  if (provider === "json") {
+    const primaryArtifact = restoredArtifacts.find((item) => item.kind === "json-primary");
+    if (!primaryArtifact) {
+      return {
+        ok: false,
+        provider,
+        integrity: "not-applicable",
+        collectionsMatch: false,
+        expected: expectedCollections || {},
+        actual: {},
+        mismatches: [{ collection: "*", expected: "json-primary", actual: "missing" }]
+      };
+    }
+    let payload = null;
+    let parseError = "";
+    try {
+      payload = JSON.parse(fs.readFileSync(primaryArtifact.restoredPath, "utf8").replace(/^\uFEFF/, ""));
+    } catch (error) {
+      parseError = error && error.message ? error.message : String(error);
+    }
+    const inspection = { ok: !parseError, integrity: parseError ? "failed" : "ok", collections: computeJsonParity(payload), message: parseError };
+    const comparison = compareCollectionParity(expectedCollections, inspection.collections);
+    return {
+      ok: inspection.ok && comparison.matched,
+      provider,
+      integrity: inspection.integrity,
+      integrityError: inspection.message || "",
+      collectionsMatch: comparison.matched,
+      expected: comparison.expected,
+      actual: comparison.actual,
+      mismatches: comparison.mismatches
+    };
+  }
+
+  return {
+    ok: true,
+    provider,
+    integrity: "not-applicable",
+    collectionsMatch: true,
+    expected: expectedCollections || {},
+    actual: {},
+    mismatches: []
+  };
+}
+
+function runPostRestoreSmokeCheck(entry, restoredArtifacts = [], precomputedParity = null) {
   const provider = String(entry && entry.provider ? entry.provider : "").trim().toLowerCase();
   const checks = [];
+  const parity = precomputedParity || computeRestoreParity(entry, restoredArtifacts);
 
   if (provider === "sqlite") {
     const sqliteArtifact = restoredArtifacts.find((item) => item.kind === "sqlite-database");
@@ -258,6 +500,23 @@ function runPostRestoreSmokeCheck(entry, restoredArtifacts = []) {
       });
     } else {
       checks.push(runSqliteSmokeCheck(sqliteArtifact.restoredPath));
+      checks.push({
+        name: "sqlite-integrity-check",
+        passed: parity.integrity === "ok",
+        details: {
+          integrity: parity.integrity,
+          ...(parity.integrityError ? { message: parity.integrityError } : {})
+        }
+      });
+      checks.push({
+        name: "sqlite-collection-parity",
+        passed: parity.collectionsMatch === true,
+        details: {
+          expected: parity.expected,
+          actual: parity.actual,
+          mismatches: parity.mismatches
+        }
+      });
     }
 
     const compatibilityArtifact = restoredArtifacts.find((item) => item.kind === "compatibility-json-snapshot");
@@ -276,6 +535,15 @@ function runPostRestoreSmokeCheck(entry, restoredArtifacts = []) {
       });
     } else {
       checks.push(runJsonSmokeCheck(primaryJsonArtifact.restoredPath, "json-primary-smoke"));
+      checks.push({
+        name: "json-collection-parity",
+        passed: parity.collectionsMatch === true,
+        details: {
+          expected: parity.expected,
+          actual: parity.actual,
+          mismatches: parity.mismatches
+        }
+      });
     }
 
     const jsonBackupArtifact = restoredArtifacts.find((item) => item.kind === "json-backup");
@@ -286,7 +554,8 @@ function runPostRestoreSmokeCheck(entry, restoredArtifacts = []) {
 
   return {
     passed: checks.every((item) => item.passed === true),
-    checks
+    checks,
+    parity
   };
 }
 
@@ -331,6 +600,7 @@ function runRestoreDrill(options = {}) {
   let selectedBackup = null;
   let verification = null;
   let restoredArtifacts = [];
+  let restoreParity = null;
   let smoke = null;
   let failureMessage = "";
   let ok = false;
@@ -359,9 +629,14 @@ function runRestoreDrill(options = {}) {
     restoredArtifacts = copyBackupArtifacts(selectedBackup, drillRoot);
     stageTimers.restoreMs = Math.max(0, Date.now() - restoreStartedMs);
 
+    restoreParity = computeRestoreParity(selectedBackup, restoredArtifacts);
+    if (!restoreParity.ok) {
+      throw new Error("Post-restore collection parity checks failed.");
+    }
+
     const smokeStartedMs = Date.now();
     if (config.smokeCheckEnabled) {
-      smoke = runPostRestoreSmokeCheck(selectedBackup, restoredArtifacts);
+      smoke = runPostRestoreSmokeCheck(selectedBackup, restoredArtifacts, restoreParity);
       if (!smoke.passed) {
         throw new Error("Post-restore smoke checks failed.");
       }
@@ -374,7 +649,8 @@ function runRestoreDrill(options = {}) {
           details: {
             reason: "Smoke checks disabled by configuration."
           }
-        }]
+        }],
+        parity: restoreParity
       };
     }
     stageTimers.smokeMs = Math.max(0, Date.now() - smokeStartedMs);
@@ -408,7 +684,8 @@ function runRestoreDrill(options = {}) {
         provider: String(selectedBackup.provider || ""),
         backupRoot: String(selectedBackup.backupRoot || ""),
         fileCount: Number(selectedBackup.fileCount || 0),
-        totalSizeBytes: Number(selectedBackup.totalSizeBytes || 0)
+        totalSizeBytes: Number(selectedBackup.totalSizeBytes || 0),
+        parity: selectedBackup.parity || null
       }
       : null,
     verification: verification || {
@@ -417,7 +694,16 @@ function runRestoreDrill(options = {}) {
     },
     restore: {
       drillRoot: path.resolve(drillRoot),
-      restoredFiles: restoredArtifacts
+      restoredFiles: restoredArtifacts,
+      parity: restoreParity || {
+        ok: false,
+        provider: "",
+        integrity: "failed",
+        collectionsMatch: false,
+        expected: {},
+        actual: {},
+        mismatches: []
+      }
     },
     smoke: smoke || {
       passed: false,

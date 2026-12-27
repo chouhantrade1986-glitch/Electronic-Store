@@ -28,9 +28,19 @@ const CONTEXTUAL_PII_FIELD_NAMES = new Map([
   ["answererName", new Set(["productAnswers"])],
   ["answer", new Set(["productAnswers"])],
   ["name", new Set(["users", "pendingUser"])],
+  ["customerName", new Set(["afterSalesCases"])],
+  ["customerMobile", new Set(["afterSalesCases"])],
+  ["fullName", new Set(["pickupAddress"])],
+  ["addressLine", new Set(["pickupAddress"])],
+  ["pickupAddress", new Set(["afterSalesCases"])],
+  ["accountNumber", new Set(["refundSettlement"])],
+  ["ifsc", new Set(["refundSettlement"])],
+  ["actorEmail", new Set(["adminAuditTrail", "securityAuditLog"])],
+  ["actorName", new Set(["adminAuditTrail", "securityAuditLog"])],
+  ["ip", new Set(["adminAuditTrail", "securityAuditLog"])],
   ["code", new Set(["authOtpChallenges"])],
-  ["destination", new Set(["authOtpChallenges", "orderNotifications"])],
-  ["identifier", new Set(["authOtpChallenges"])],
+  ["destination", new Set(["authOtpChallenges", "orderNotifications", "orderOtpChallenges", "phoneVerificationReminders"])],
+  ["identifier", new Set(["authOtpChallenges", "securityAuditLog"])],
   ["pendingCode", new Set(["phoneVerification"])],
   ["pendingMobile", new Set(["phoneVerification"])],
   ["verifiedForMobile", new Set(["phoneVerification"])]
@@ -45,6 +55,10 @@ function isPiiFieldName(key, parentKey, fieldNames, includeContextualFields) {
   }
   const allowedParents = CONTEXTUAL_PII_FIELD_NAMES.get(key);
   return Boolean(allowedParents && allowedParents.has(parentKey));
+}
+
+function isPiiEncryptionConfigured(env = process.env) {
+  return Boolean(String(env && env.PII_ENCRYPTION_KEY || "").trim());
 }
 
 function resolvePiiEncryptionKey() {
@@ -139,6 +153,22 @@ function transformPiiFields(record, fieldNames, includeContextualFields, transfo
   return transformed;
 }
 
+function encryptPiiFieldsWithContext(record, contextKey) {
+  if (!contextKey || record === null || record === undefined || typeof record !== "object") {
+    return encryptPiiFields(record);
+  }
+  const wrapped = transformPiiFields({ [contextKey]: record }, PII_FIELD_NAMES, true, encryptPiiValue);
+  return wrapped[contextKey];
+}
+
+function decryptPiiFieldsWithContext(record, contextKey) {
+  if (!contextKey || record === null || record === undefined || typeof record !== "object") {
+    return decryptPiiFields(record);
+  }
+  const wrapped = transformPiiFields({ [contextKey]: record }, PII_FIELD_NAMES, true, decryptPiiValue);
+  return wrapped[contextKey];
+}
+
 function piiEncryption(req, res, next) {
   if (!res.locals) {
     res.locals = {};
@@ -155,6 +185,9 @@ function piiEncryption(req, res, next) {
 
 module.exports = piiEncryption;
 module.exports.decryptPiiFields = decryptPiiFields;
+module.exports.decryptPiiFieldsWithContext = decryptPiiFieldsWithContext;
 module.exports.decryptPiiValue = decryptPiiValue;
 module.exports.encryptPiiFields = encryptPiiFields;
+module.exports.encryptPiiFieldsWithContext = encryptPiiFieldsWithContext;
 module.exports.encryptPiiValue = encryptPiiValue;
+module.exports.isPiiEncryptionConfigured = isPiiEncryptionConfigured;

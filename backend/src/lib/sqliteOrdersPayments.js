@@ -1,11 +1,15 @@
 const { getSqliteDb, isSqliteProviderEnabled } = require("./sqliteStore");
-const { decryptPiiFields, encryptPiiFields } = require("../middleware/piiEncryption");
+const {
+  decryptPiiFieldsWithContext,
+  encryptPiiFieldsWithContext,
+  isPiiEncryptionConfigured
+} = require("../middleware/piiEncryption");
 
 function isSqliteOrderPaymentQueriesEnabled() {
   return isSqliteProviderEnabled();
 }
 
-function parseRow(row) {
+function parseRow(row, contextKey = "") {
   if (!row || !row.json) {
     return null;
   }
@@ -14,10 +18,17 @@ function parseRow(row) {
     if (!parsed || typeof parsed !== "object") {
       return null;
     }
-    return decryptPiiFields(parsed);
+    return decryptPiiFieldsWithContext(parsed, contextKey);
   } catch (error) {
     return null;
   }
+}
+
+function encryptManagedItem(item, contextKey) {
+  if (!isPiiEncryptionConfigured()) {
+    return item;
+  }
+  return encryptPiiFieldsWithContext(item, contextKey);
 }
 
 function listSqliteOrders(filters = {}) {
@@ -44,13 +55,13 @@ function listSqliteOrders(filters = {}) {
   }
 
   sql += " ORDER BY COALESCE(updated_at, created_at, '') DESC, ordinal ASC";
-  return db.prepare(sql).all(...params).map(parseRow).filter(Boolean);
+  return db.prepare(sql).all(...params).map((row) => parseRow(row, "orders")).filter(Boolean);
 }
 
 function getSqliteOrderById(orderId) {
   const db = getSqliteDb();
   const row = db.prepare("SELECT json FROM orders WHERE id = ? LIMIT 1").get(String(orderId || ""));
-  return parseRow(row);
+  return parseRow(row, "orders");
 }
 
 function listSqlitePayments(filters = {}) {
@@ -77,7 +88,7 @@ function listSqlitePayments(filters = {}) {
   }
 
   sql += " ORDER BY COALESCE(updated_at, created_at, '') DESC, ordinal ASC";
-  return db.prepare(sql).all(...params).map(parseRow).filter(Boolean);
+  return db.prepare(sql).all(...params).map((row) => parseRow(row, "payments")).filter(Boolean);
 }
 
 function getSqlitePaymentById(paymentId) {
@@ -116,15 +127,16 @@ function replaceOrdersTable(db, orders) {
   );
   orders.forEach((order, index) => {
     const item = order && typeof order === "object" ? order : {};
+    const storedItem = encryptManagedItem(item, "orders");
     statement.run(
-      String(item.id || `order-${index + 1}`),
+      String(storedItem.id || `order-${index + 1}`),
       index,
-      String(item.userId || ""),
-      String(item.status || "").toLowerCase(),
-      String(item.paymentStatus || "").toLowerCase(),
-      String(item.createdAt || ""),
-      String(item.updatedAt || item.paymentUpdatedAt || item.createdAt || ""),
-      JSON.stringify(encryptPiiFields(item))
+      String(storedItem.userId || ""),
+      String(storedItem.status || "").toLowerCase(),
+      String(storedItem.paymentStatus || "").toLowerCase(),
+      String(storedItem.createdAt || ""),
+      String(storedItem.updatedAt || storedItem.paymentUpdatedAt || storedItem.createdAt || ""),
+      JSON.stringify(storedItem)
     );
   });
 }
@@ -136,17 +148,18 @@ function replaceExchangeQuotesTable(db, quotes) {
   );
   quotes.forEach((quote, index) => {
     const item = quote && typeof quote === "object" ? quote : {};
+    const storedItem = encryptManagedItem(item, "exchangeQuotes");
     statement.run(
-      String(item.id || `exchange-quote-${index + 1}`),
+      String(storedItem.id || `exchange-quote-${index + 1}`),
       index,
-      String(item.userId || ""),
-      String(item.targetProductId || ""),
-      String(item.status || "").toUpperCase(),
-      String(item.expiresAt || ""),
-      String(item.createdAt || ""),
-      String(item.usedAt || ""),
-      String(item.orderId || ""),
-      JSON.stringify(item)
+      String(storedItem.userId || ""),
+      String(storedItem.targetProductId || ""),
+      String(storedItem.status || "").toUpperCase(),
+      String(storedItem.expiresAt || ""),
+      String(storedItem.createdAt || ""),
+      String(storedItem.usedAt || ""),
+      String(storedItem.orderId || ""),
+      JSON.stringify(storedItem)
     );
   });
 }
@@ -158,15 +171,16 @@ function replacePaymentsTable(db, payments) {
   );
   payments.forEach((payment, index) => {
     const item = payment && typeof payment === "object" ? payment : {};
+    const storedItem = encryptManagedItem(item, "payments");
     statement.run(
-      String(item.id || `payment-${index + 1}`),
+      String(storedItem.id || `payment-${index + 1}`),
       index,
-      String(item.orderId || ""),
-      String(item.provider || "").toLowerCase(),
-      String(item.status || "").toLowerCase(),
-      String(item.createdAt || ""),
-      String(item.updatedAt || item.createdAt || ""),
-      JSON.stringify(item)
+      String(storedItem.orderId || ""),
+      String(storedItem.provider || "").toLowerCase(),
+      String(storedItem.status || "").toLowerCase(),
+      String(storedItem.createdAt || ""),
+      String(storedItem.updatedAt || storedItem.createdAt || ""),
+      JSON.stringify(storedItem)
     );
   });
 }
@@ -178,19 +192,20 @@ function replaceProductsTable(db, products) {
   );
   products.forEach((product, index) => {
     const item = product && typeof product === "object" ? product : {};
+    const storedItem = encryptManagedItem(item, "products");
     statement.run(
-      String(item.id || `product-${index + 1}`),
+      String(storedItem.id || `product-${index + 1}`),
       index,
-      String(item.sku || "").toUpperCase(),
-      String(item.name || ""),
-      String(item.brand || ""),
-      String(item.category || "").toLowerCase(),
-      String(item.status || "").toLowerCase(),
-      String(item.segment || "").toLowerCase(),
-      asNumber(item.price, 0),
-      asNumber(item.stock, 0),
-      String(item.updatedAt || ""),
-      JSON.stringify(item)
+      String(storedItem.sku || "").toUpperCase(),
+      String(storedItem.name || ""),
+      String(storedItem.brand || ""),
+      String(storedItem.category || "").toLowerCase(),
+      String(storedItem.status || "").toLowerCase(),
+      String(storedItem.segment || "").toLowerCase(),
+      asNumber(storedItem.price, 0),
+      asNumber(storedItem.stock, 0),
+      String(storedItem.updatedAt || ""),
+      JSON.stringify(storedItem)
     );
   });
 }
@@ -202,16 +217,17 @@ function replaceOrderNotificationsTable(db, notifications) {
   );
   notifications.forEach((notification, index) => {
     const item = notification && typeof notification === "object" ? notification : {};
+    const storedItem = encryptManagedItem(item, "orderNotifications");
     statement.run(
-      String(item.id || `notification-${index + 1}`),
+      String(storedItem.id || `notification-${index + 1}`),
       index,
-      String(item.orderId || ""),
-      String(item.userId || ""),
-      String(item.channel || "").toLowerCase(),
-      String(item.eventKey || "").toLowerCase(),
-      String(item.status || "").toLowerCase(),
-      String(item.createdAt || ""),
-      JSON.stringify(item)
+      String(storedItem.orderId || ""),
+      String(storedItem.userId || ""),
+      String(storedItem.channel || "").toLowerCase(),
+      String(storedItem.eventKey || "").toLowerCase(),
+      String(storedItem.status || "").toLowerCase(),
+      String(storedItem.createdAt || ""),
+      JSON.stringify(storedItem)
     );
   });
 }
@@ -223,12 +239,13 @@ function replacePaymentWebhookEventsTable(db, events) {
   );
   events.forEach((event, index) => {
     const item = event && typeof event === "object" ? event : {};
+    const storedItem = encryptManagedItem(item, "paymentWebhookEvents");
     statement.run(
-      String(item.id || `webhook-event-${index + 1}`),
+      String(storedItem.id || `webhook-event-${index + 1}`),
       index,
-      String(item.event || "").toLowerCase(),
-      String(item.createdAt || ""),
-      JSON.stringify(item)
+      String(storedItem.event || "").toLowerCase(),
+      String(storedItem.createdAt || ""),
+      JSON.stringify(storedItem)
     );
   });
 }
@@ -240,15 +257,16 @@ function replaceAfterSalesCasesTable(db, cases) {
   );
   cases.forEach((caseItem, index) => {
     const item = caseItem && typeof caseItem === "object" ? caseItem : {};
+    const storedItem = encryptManagedItem(item, "afterSalesCases");
     statement.run(
-      String(item.id || `after-sales-${index + 1}`),
+      String(storedItem.id || `after-sales-${index + 1}`),
       index,
-      String(item.orderId || ""),
-      String(item.userId || ""),
-      String(item.type || "").toLowerCase(),
-      String(item.status || "").toLowerCase(),
-      String(item.updatedAt || item.createdAt || ""),
-      JSON.stringify(item)
+      String(storedItem.orderId || ""),
+      String(storedItem.userId || ""),
+      String(storedItem.type || "").toLowerCase(),
+      String(storedItem.status || "").toLowerCase(),
+      String(storedItem.updatedAt || storedItem.createdAt || ""),
+      JSON.stringify(storedItem)
     );
   });
 }
@@ -260,18 +278,19 @@ function replaceAdminAuditTrailTable(db, auditEntries) {
   );
   auditEntries.forEach((entry, index) => {
     const item = entry && typeof entry === "object" ? entry : {};
+    const storedItem = encryptManagedItem(item, "adminAuditTrail");
     statement.run(
-      String(item.id || `admin-audit-${index + 1}`),
+      String(storedItem.id || `admin-audit-${index + 1}`),
       index,
-      String(item.category || "").toLowerCase(),
-      String(item.actionKey || "").toLowerCase(),
-      String(item.actorEmail || "").toLowerCase(),
-      String(item.entityId || ""),
-      String(item.orderId || ""),
-      String(item.paymentId || ""),
-      String(item.caseId || ""),
-      String(item.createdAt || ""),
-      JSON.stringify(item)
+      String(storedItem.category || "").toLowerCase(),
+      String(storedItem.actionKey || "").toLowerCase(),
+      String(storedItem.actorEmail || "").toLowerCase(),
+      String(storedItem.entityId || ""),
+      String(storedItem.orderId || ""),
+      String(storedItem.paymentId || ""),
+      String(storedItem.caseId || ""),
+      String(storedItem.createdAt || ""),
+      JSON.stringify(storedItem)
     );
   });
 }

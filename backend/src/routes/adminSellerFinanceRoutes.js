@@ -17,7 +17,7 @@
 "use strict";
 
 const express = require("express");
-const { readDb, writeDb } = require("../lib/db");
+const { readDb, writeDb, withWriteLock } = require("../lib/db");
 const {
   requireAdmin,
   requireAdminTwoFactorSession,
@@ -63,82 +63,108 @@ const EXPORT_ACTION_LABELS = Object.freeze({
   gst: "GST tax split CSV exported"
 });
 
-function serveCsvExport(kind, req, res) {
-  const db = readDb();
-  ensureSellerFinanceCollections(db);
-  const result = buildSellerFinanceExport(db, kind, {
-    from: req.query.from,
-    to: req.query.to,
-    status: req.query.status,
-    taxType: req.query.taxType
-  });
-  if (!result.ok) {
-    return res.status(result.status || 400).json({
-      ok: false,
-      code: result.code || "EXPORT_FAILED",
-      message: result.message || "Unable to build the requested export.",
-      ...(result.errors ? { errors: result.errors } : {})
+async function serveCsvExport(kind, req, res) {
+  return withWriteLock(async () => {
+    const db = readDb();
+    ensureSellerFinanceCollections(db);
+    const result = buildSellerFinanceExport(db, kind, {
+      from: req.query.from,
+      to: req.query.to,
+      status: req.query.status,
+      taxType: req.query.taxType
     });
-  }
-
-  recordSellerFinanceAudit(db, req, {
-    actionKey: `seller_finance_${kind}_csv_exported`,
-    actionLabel: EXPORT_ACTION_LABELS[kind] || "Seller finance CSV exported",
-    entityType: "seller_finance_export",
-    entityId: kind,
-    summary: `Exported ${result.rowCount} ${kind} row(s) in INR (${result.currency}).`,
-    details: {
-      kind,
-      rowCount: result.rowCount,
-      currency: result.currency,
-      filename: result.filename,
-      from: req.query.from || "",
-      to: req.query.to || "",
-      status: req.query.status || "",
-      taxType: req.query.taxType || "",
-      totals: result.totals
+    if (!result.ok) {
+      return res.status(result.status || 400).json({
+        ok: false,
+        code: result.code || "EXPORT_FAILED",
+        message: result.message || "Unable to build the requested export.",
+        ...(result.errors ? { errors: result.errors } : {})
+      });
     }
-  });
-  writeDb(db);
 
-  setNoStore(res);
-  res.setHeader("Content-Type", result.contentType);
-  res.setHeader("Content-Disposition", `attachment; filename="${result.filename}"`);
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  return res.status(200).send(result.csv);
+    recordSellerFinanceAudit(db, req, {
+      actionKey: `seller_finance_${kind}_csv_exported`,
+      actionLabel: EXPORT_ACTION_LABELS[kind] || "Seller finance CSV exported",
+      entityType: "seller_finance_export",
+      entityId: kind,
+      summary: `Exported ${result.rowCount} ${kind} row(s) in INR (${result.currency}).`,
+      details: {
+        kind,
+        rowCount: result.rowCount,
+        currency: result.currency,
+        filename: result.filename,
+        from: req.query.from || "",
+        to: req.query.to || "",
+        status: req.query.status || "",
+        taxType: req.query.taxType || "",
+        totals: result.totals
+      }
+    });
+    writeDb(db);
+
+    setNoStore(res);
+    res.setHeader("Content-Type", result.contentType);
+    res.setHeader("Content-Disposition", `attachment; filename="${result.filename}"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.status(200).send(result.csv);
+  });
 }
 
-router.get(["/exports/orders", "/exports/orders.csv"], (req, res) => serveCsvExport("orders", req, res));
-router.get(["/exports/refunds", "/exports/refunds.csv"], (req, res) => serveCsvExport("refunds", req, res));
-router.get(["/exports/gst", "/exports/gst.csv"], (req, res) => serveCsvExport("gst", req, res));
+router.get(["/exports/orders", "/exports/orders.csv"], async (req, res, next) => {
+  try {
+    return await serveCsvExport("orders", req, res);
+  } catch (error) {
+    return next(error);
+  }
+});
+router.get(["/exports/refunds", "/exports/refunds.csv"], async (req, res, next) => {
+  try {
+    return await serveCsvExport("refunds", req, res);
+  } catch (error) {
+    return next(error);
+  }
+});
+router.get(["/exports/gst", "/exports/gst.csv"], async (req, res, next) => {
+  try {
+    return await serveCsvExport("gst", req, res);
+  } catch (error) {
+    return next(error);
+  }
+});
 
-router.get(["/rto-risk", "/rto-risk/summary"], (req, res) => {
-  const db = readDb();
-  ensureSellerFinanceCollections(db);
-  const report = buildRtoRiskReport(db, {
-    language: req.query.lang || req.query.language || "en",
-    limit: req.query.limit || 50
-  });
-  recordSellerFinanceAudit(db, req, {
-    actionKey: "seller_ops_rto_risk_viewed",
-    actionLabel: "Courier and RTO risk report viewed",
-    entityType: "seller_ops_rto_risk",
-    entityId: "summary",
-    summary: `Viewed RTO risk report: ${report.summary.highRisk} high-risk order(s), ${report.summary.highRiskCodOrders} high-risk COD order(s).`,
-    details: {
-      language: report.language,
-      currency: report.currency,
-      totalOrders: report.summary.totalOrders,
-      highRisk: report.summary.highRisk,
-      mediumRisk: report.summary.mediumRisk,
-      lowRisk: report.summary.lowRisk,
-      highRiskCodOrders: report.summary.highRiskCodOrders,
-      codVerificationRequired: report.summary.codVerificationRequired
-    }
-  });
-  writeDb(db);
-  setNoStore(res);
-  return res.json({ ...report, auditLogged: true });
+router.get(["/rto-risk", "/rto-risk/summary"], async (req, res, next) => {
+  try {
+    return await withWriteLock(async () => {
+      const db = readDb();
+      ensureSellerFinanceCollections(db);
+      const report = buildRtoRiskReport(db, {
+        language: req.query.lang || req.query.language || "en",
+        limit: req.query.limit || 50
+      });
+      recordSellerFinanceAudit(db, req, {
+        actionKey: "seller_ops_rto_risk_viewed",
+        actionLabel: "Courier and RTO risk report viewed",
+        entityType: "seller_ops_rto_risk",
+        entityId: "summary",
+        summary: `Viewed RTO risk report: ${report.summary.highRisk} high-risk order(s), ${report.summary.highRiskCodOrders} high-risk COD order(s).`,
+        details: {
+          language: report.language,
+          currency: report.currency,
+          totalOrders: report.summary.totalOrders,
+          highRisk: report.summary.highRisk,
+          mediumRisk: report.summary.mediumRisk,
+          lowRisk: report.summary.lowRisk,
+          highRiskCodOrders: report.summary.highRiskCodOrders,
+          codVerificationRequired: report.summary.codVerificationRequired
+        }
+      });
+      writeDb(db);
+      setNoStore(res);
+      return res.json({ ...report, auditLogged: true });
+    });
+  } catch (error) {
+    return next(error);
+  }
 });
 
 router.get(["/digests", "/digest/latest"], (req, res) => {

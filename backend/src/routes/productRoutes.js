@@ -1,6 +1,6 @@
 const express = require("express");
 const { randomUUID } = require("crypto");
-const { readDb, writeDb } = require("../lib/db");
+const { readDb, writeDb, withWriteLock } = require("../lib/db");
 const { requireAuth, requireAdmin } = require("../middleware/authMiddleware");
 const { appendAdminAuditEntry, ensureAdminAuditTrailCollection } = require("../lib/adminAuditTrail");
 const {
@@ -687,35 +687,41 @@ router.post("/:id/back-in-stock-request", (req, res) => {
   });
 });
 
-router.get("/back-in-stock/unsubscribe", (req, res) => {
-  const db = readDb();
-  ensureBackInStockCollections(db);
-  const result = unsubscribeBackInStockRequestByToken(db, req.query && req.query.token ? req.query.token : "");
-  if (!result.ok) {
-    const message = result.message || "Unable to unsubscribe this request.";
-    if (req.accepts(["json", "html"]) === "json") {
-      return res.status(result.status || 400).json({ message });
-    }
-    return res.status(result.status || 400).type("html").send(`
-      <html><body style="font-family:Arial,sans-serif;padding:24px">
-        <h2>Unsubscribe Failed</h2>
-        <p>${message}</p>
-      </body></html>
-    `);
+router.get("/back-in-stock/unsubscribe", async (req, res, next) => {
+  try {
+    return await withWriteLock(async () => {
+      const db = readDb();
+      ensureBackInStockCollections(db);
+      const result = unsubscribeBackInStockRequestByToken(db, req.query && req.query.token ? req.query.token : "");
+      if (!result.ok) {
+        const message = result.message || "Unable to unsubscribe this request.";
+        if (req.accepts(["json", "html"]) === "json") {
+          return res.status(result.status || 400).json({ message });
+        }
+        return res.status(result.status || 400).type("html").send(`
+          <html><body style="font-family:Arial,sans-serif;padding:24px">
+            <h2>Unsubscribe Failed</h2>
+            <p>${message}</p>
+          </body></html>
+        `);
+      }
+      writeDb(db);
+      const message = result.already
+        ? "You were already unsubscribed from this product alert."
+        : "You have been unsubscribed from this product alert.";
+      if (req.accepts(["json", "html"]) === "json") {
+        return res.json({ message, request: result.request });
+      }
+      return res.type("html").send(`
+        <html><body style="font-family:Arial,sans-serif;padding:24px">
+          <h2>Unsubscribed Successfully</h2>
+          <p>${message}</p>
+        </body></html>
+      `);
+    });
+  } catch (error) {
+    return next(error);
   }
-  writeDb(db);
-  const message = result.already
-    ? "You were already unsubscribed from this product alert."
-    : "You have been unsubscribed from this product alert.";
-  if (req.accepts(["json", "html"]) === "json") {
-    return res.json({ message, request: result.request });
-  }
-  return res.type("html").send(`
-    <html><body style="font-family:Arial,sans-serif;padding:24px">
-      <h2>Unsubscribed Successfully</h2>
-      <p>${message}</p>
-    </body></html>
-  `);
 });
 
 router.post("/", requireAuth, requireAdmin, (req, res) => {

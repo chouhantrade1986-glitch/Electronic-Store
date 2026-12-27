@@ -1,7 +1,7 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const { randomUUID, timingSafeEqual } = require("crypto");
-const { readDb, writeDb } = require("../lib/db");
+const { readDb, writeDb, withWriteLock } = require("../lib/db");
 const { signToken } = require("../lib/auth");
 const { requireAuth } = require("../middleware/authMiddleware");
 const { createMemoryRateLimiter, resolveClientIp } = require("../middleware/rateLimitMiddleware");
@@ -984,30 +984,32 @@ router.post("/admin/login", piiEncryption, adminLoginLimiter, async (req, res) =
   }
 });
 
-router.get("/social/authorize", (req, res) => {
+router.get("/social/authorize", async (req, res) => {
   const provider = String((req.query && req.query.provider) || "").trim().toLowerCase();
   const label = SOCIAL_PROVIDER_LABELS[provider];
   if (!label) {
     return res.status(400).json({ message: "Unsupported social provider." });
   }
   try {
-    const db = readDb();
-    if (!Array.isArray(db.users)) {
-      return res.status(500).json({ message: "Authentication store is unavailable." });
-    }
-    const handshake = buildSocialOauthHandshake(provider);
-    ensureSocialAuthStateCollection(db).unshift(handshake);
-    writeDb(db);
-    return res.json({
-      provider,
-      state: handshake.state,
-      nonce: handshake.nonce,
-      consentVersion: GDPR_CONSENT_VERSION,
-      expiresAt: handshake.expiresAt,
-      scope: "openid email profile",
-      responseType: "code",
-      codeChallengeMethod: "S256",
-      authorizationUrl: `/api/auth/social/callback?provider=${encodeURIComponent(provider)}&state=${encodeURIComponent(handshake.state)}&nonce=${encodeURIComponent(handshake.nonce)}`
+    return await withWriteLock(async () => {
+      const db = readDb();
+      if (!Array.isArray(db.users)) {
+        return res.status(500).json({ message: "Authentication store is unavailable." });
+      }
+      const handshake = buildSocialOauthHandshake(provider);
+      ensureSocialAuthStateCollection(db).unshift(handshake);
+      writeDb(db);
+      return res.json({
+        provider,
+        state: handshake.state,
+        nonce: handshake.nonce,
+        consentVersion: GDPR_CONSENT_VERSION,
+        expiresAt: handshake.expiresAt,
+        scope: "openid email profile",
+        responseType: "code",
+        codeChallengeMethod: "S256",
+        authorizationUrl: `/api/auth/social/callback?provider=${encodeURIComponent(provider)}&state=${encodeURIComponent(handshake.state)}&nonce=${encodeURIComponent(handshake.nonce)}`
+      });
     });
   } catch (error) {
     console.error("Error during social authorize handshake:", error);

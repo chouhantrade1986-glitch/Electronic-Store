@@ -1,6 +1,8 @@
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
+const { DatabaseSync } = require("node:sqlite");
 const {
   dbBackupPath,
   dbPath,
@@ -8,8 +10,19 @@ const {
   getSqliteDbPath,
   readDb
 } = require("./db");
+const { encryptPiiFields } = require("../middleware/piiEncryption");
+const { getManagedTableDefinitions } = require("./sqliteStore");
+const {
+  buildFieldEncryptionMetadata,
+  buildFileEncryptionMetadata,
+  buildNoEncryptionMetadata,
+  encryptBackupBuffer,
+  isBackupEncryptionConfigured
+} = require("./backupCrypto");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const SQLITE_HEADER = "SQLite format 3\u0000";
+let manifestWriteCounter = 0;
 
 function asBoolean(value, fallback) {
   if (value === undefined || value === null || value === "") {
@@ -124,6 +137,27 @@ function hashFile(filePath, algorithm = "sha256") {
   return hashBuffer(contents, algorithm);
 }
 
+function writeAtomicFile(filePath, contents) {
+  ensureDir(path.dirname(filePath));
+  manifestWriteCounter += 1;
+  const tempPath = `${filePath}.${process.pid}.${Date.now()}.${manifestWriteCounter}.tmp`;
+  const payload = Buffer.isBuffer(contents) ? contents : Buffer.from(String(contents), "utf8");
+  try {
+    const fd = fs.openSync(tempPath, "w");
+    try {
+      fs.writeFileSync(fd, payload);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(tempPath, filePath);
+  } finally {
+    if (fs.existsSync(tempPath)) {
+      fs.rmSync(tempPath, { force: true });
+    }
+  }
+}
+
 function safeReadManifest(filePath) {
   try {
     const raw = fs.readFileSync(filePath, "utf8");
@@ -142,8 +176,7 @@ function safeReadManifest(filePath) {
 }
 
 function writeManifest(filePath, payload) {
-  ensureDir(path.dirname(filePath));
-  fs.writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+  writeAtomicFile(filePath, `${JSON.stringify(payload, null, 2)}\n`);
 }
 
 function isPathInside(parentPath, targetPath) {
@@ -163,6 +196,223 @@ function normalizeRunDirectoryName(backupId, provider) {
   return `${backupId}-${safeProvider}`;
 }
 
+function computeSnapshotParity(snapshot) {
+  const collections = {};
+  if (snapshot && typeof snapshot === "object" && !Array.isArray(snapshot)) {
+    Object.keys(snapshot).forEach((key) => {
+      const value = snapshot[key];
+      if (Array.isArray(value)) {
+        collections[key] = value.length;
+      }
+    });
+  }
+  const values = Object.values(collections);
+  return {
+    collections,
+    totalCollections: Object.keys(collections).length,
+    totalRows: values.reduce((sum, count) => sum + Number(count || 0), 0)
+  };
+}
+
+function resolveCollectionKeyForTable(tableName, definitions) {
+  const config = Object.values(definitions || {}).find((item) => item && item.table === tableName);
+  if (config && !config.nestedKey && config.key) {
+    return String(config.key);
+  }
+  return tableName;
+}
+
+function inspectSqliteDatabase(filePath, definitions = getManagedTableDefinitions()) {
+  let handle = null;
+  try {
+    handle = new DatabaseSync(filePath, { readOnly: true });
+    const integrityRows = handle.prepare("PRAGMA integrity_check").all() || [];
+    const integrityValues = integrityRows.map((row) => String(Object.values(row)[0] || ""));
+    const integrityOk = integrityValues.length === 1 && integrityValues[0].trim().toLowerCase() === "ok";
+    const tableRows = handle.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC"
+    ).all();
+    const tables = tableRows.map((row) => String(row.name || ""));
+    const collections = {};
+    tables.forEach((tableName) => {
+      const quoted = `"${String(tableName).replace(/"/g, '""')}"`;
+      const countRow = handle.prepare(`SELECT COUNT(*) AS count FROM ${quoted}`).get() || {};
+      const key = resolveCollectionKeyForTable(tableName, definitions);
+      collections[key] = Number(countRow.count || 0);
+    });
+    const values = Object.values(collections);
+    return {
+      ok: integrityOk,
+      integrity: integrityOk ? "ok" : "failed",
+      tables,
+      parity: {
+        collections,
+        totalCollections: Object.keys(collections).length,
+        totalRows: values.reduce((sum, count) => sum + Number(count || 0), 0)
+      }
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      integrity: "failed",
+      errorCode: "SQLITE_SNAPSHOT_INSPECT_FAILED",
+      message: error && error.message ? error.message : String(error),
+      tables: [],
+      parity: {
+        collections: {},
+        totalCollections: 0,
+        totalRows: 0
+      }
+    };
+  } finally {
+    if (handle) {
+      try {
+        handle.close();
+      } catch (error) {
+        /* ignore close errors */
+      }
+    }
+  }
+}
+
+function isSqliteFile(filePath) {
+  try {
+    const stats = fs.statSync(filePath);
+    if (!stats.isFile() || stats.size < 16) {
+      return false;
+    }
+    const header = Buffer.alloc(16);
+    const fd = fs.openSync(filePath, "r");
+    try {
+      fs.readSync(fd, header, 0, 16, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return header.toString("utf8") === SQLITE_HEADER;
+  } catch (error) {
+    return false;
+  }
+}
+
+function createSqliteConsistentSnapshot(sourcePath) {
+  if (!isSqliteFile(sourcePath)) {
+    return {
+      ok: false,
+      fallback: true,
+      snapshotMethod: "file-copy-fallback",
+      consistentSnapshot: false,
+      checkpoint: {
+        ok: false,
+        skipped: true,
+        mode: "FULL",
+        busy: false,
+        log: -1,
+        checkpointed: -1,
+        errorCode: "SQLITE_HEADER_INVALID"
+      },
+      integrity: "unavailable",
+      parity: {
+        collections: {},
+        totalCollections: 0,
+        totalRows: 0
+      }
+    };
+  }
+
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "electromart-backup-snapshot-"));
+  const snapshotPath = path.join(workDir, "snapshot.sqlite");
+  let connection = null;
+  try {
+    connection = new DatabaseSync(sourcePath);
+    connection.exec("PRAGMA busy_timeout = 5000;");
+    let checkpoint = {
+      ok: false,
+      skipped: false,
+      mode: "FULL",
+      busy: false,
+      log: -1,
+      checkpointed: -1,
+      errorCode: ""
+    };
+    try {
+      const row = connection.prepare("PRAGMA wal_checkpoint(FULL)").get() || {};
+      const busy = Number(row.busy !== undefined ? row.busy : 0) !== 0;
+      checkpoint = {
+        ok: !busy,
+        skipped: false,
+        mode: "FULL",
+        busy,
+        log: Number(row.log !== undefined ? row.log : -1),
+        checkpointed: Number(row.checkpointed !== undefined ? row.checkpointed : -1),
+        errorCode: busy ? "SQLITE_CHECKPOINT_BUSY" : ""
+      };
+    } catch (checkpointError) {
+      checkpoint = {
+        ok: false,
+        skipped: false,
+        mode: "FULL",
+        busy: false,
+        log: -1,
+        checkpointed: -1,
+        errorCode: "SQLITE_CHECKPOINT_FAILED"
+      };
+    }
+    connection.prepare("VACUUM INTO ?").run(snapshotPath);
+    connection.close();
+    connection = null;
+
+    const inspection = inspectSqliteDatabase(snapshotPath);
+    if (!inspection.ok) {
+      throw new Error(`SQLite snapshot integrity check failed: ${inspection.integrity}`);
+    }
+    return {
+      ok: true,
+      fallback: false,
+      snapshotPath,
+      workDir,
+      snapshotMethod: "vacuum-into",
+      consistentSnapshot: true,
+      checkpoint,
+      integrity: inspection.integrity,
+      tables: inspection.tables,
+      parity: inspection.parity
+    };
+  } catch (error) {
+    if (connection) {
+      try {
+        connection.close();
+      } catch (closeError) {
+        /* ignore */
+      }
+    }
+    try {
+      fs.rmSync(workDir, { recursive: true, force: true });
+    } catch (cleanupError) {
+      /* ignore */
+    }
+    throw error;
+  }
+}
+
+function buildArtifactRecord(params) {
+  const payload = Buffer.isBuffer(params.payload) ? params.payload : Buffer.from(String(params.payload || ""), "utf8");
+  const backupPath = String(params.backupPath || "").trim();
+  const dryRun = params.dryRun === true;
+  if (!dryRun && backupPath) {
+    writeAtomicFile(backupPath, payload);
+  }
+  return {
+    kind: String(params.kind || "artifact").trim() || "artifact",
+    sourcePath: params.sourcePath ? path.resolve(params.sourcePath) : params.sourcePath,
+    backupPath: backupPath ? path.resolve(backupPath) : "",
+    sizeBytes: payload.length,
+    checksumAlgorithm: params.checksumAlgorithm,
+    checksum: hashBuffer(payload, params.checksumAlgorithm),
+    encryption: params.encryption || buildNoEncryptionMetadata(),
+    ...(params.parity ? { parity: params.parity } : {})
+  };
+}
+
 function copySourceFile(params = {}) {
   const sourcePath = String(params.sourcePath || "").trim();
   if (!sourcePath || !fs.existsSync(sourcePath)) {
@@ -175,22 +425,18 @@ function copySourceFile(params = {}) {
   const kind = String(params.kind || "artifact").trim() || "artifact";
   const targetFileName = String(params.targetFileName || path.basename(sourcePath)).trim() || path.basename(sourcePath);
   const backupPath = backupRoot ? path.join(backupRoot, targetFileName) : "";
-  const sizeBytes = Number(fs.statSync(sourcePath).size || 0);
-
-  if (!dryRun && backupPath) {
-    ensureDir(path.dirname(backupPath));
-    fs.copyFileSync(sourcePath, backupPath);
-  }
-
-  const checksum = hashFile(dryRun ? sourcePath : backupPath, checksumAlgorithm);
-  return {
+  const rawBuffer = fs.readFileSync(sourcePath);
+  const encrypted = params.encryptFile === true;
+  const payload = encrypted ? encryptBackupBuffer(rawBuffer) : rawBuffer;
+  return buildArtifactRecord({
     kind,
-    sourcePath: path.resolve(sourcePath),
-    backupPath: backupPath ? path.resolve(backupPath) : "",
-    sizeBytes,
+    sourcePath,
+    backupPath,
+    payload,
     checksumAlgorithm,
-    checksum
-  };
+    dryRun,
+    encryption: encrypted ? buildFileEncryptionMetadata() : (params.encryption || buildNoEncryptionMetadata())
+  });
 }
 
 function writeCompatibilitySnapshot(params = {}) {
@@ -199,23 +445,57 @@ function writeCompatibilitySnapshot(params = {}) {
   const targetFileName = String(params.targetFileName || "compatibility-db.json").trim() || "compatibility-db.json";
   const checksumAlgorithm = String(params.checksumAlgorithm || "sha256").trim().toLowerCase() || "sha256";
   const dryRun = params.dryRun === true;
-  const serialized = `${JSON.stringify(snapshot, null, 2)}\n`;
-  const payloadBuffer = Buffer.from(serialized, "utf8");
+  const encrypted = isBackupEncryptionConfigured(params.env || process.env);
+  const storedSnapshot = encrypted ? encryptPiiFields(snapshot) : snapshot;
+  const serialized = `${JSON.stringify(storedSnapshot, null, 2)}\n`;
   const backupPath = backupRoot ? path.join(backupRoot, targetFileName) : "";
-
-  if (!dryRun && backupPath) {
-    ensureDir(path.dirname(backupPath));
-    fs.writeFileSync(backupPath, serialized, "utf8");
-  }
-
-  return {
+  return buildArtifactRecord({
     kind: "compatibility-json-snapshot",
     sourcePath: "runtime-snapshot",
-    backupPath: backupPath ? path.resolve(backupPath) : "",
-    sizeBytes: Number(payloadBuffer.length || 0),
+    backupPath,
+    payload: serialized,
     checksumAlgorithm,
-    checksum: hashBuffer(payloadBuffer, checksumAlgorithm)
-  };
+    dryRun,
+    encryption: encrypted ? buildFieldEncryptionMetadata() : buildNoEncryptionMetadata(),
+    parity: computeSnapshotParity(snapshot)
+  });
+}
+
+function readJsonSnapshotArtifact(sourcePath, params = {}) {
+  const raw = fs.readFileSync(sourcePath, "utf8");
+  const checksumAlgorithm = String(params.checksumAlgorithm || "sha256").trim().toLowerCase() || "sha256";
+  const targetFileName = String(params.targetFileName || path.basename(sourcePath)).trim() || path.basename(sourcePath);
+  const backupPath = params.backupRoot ? path.join(params.backupRoot, targetFileName) : "";
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw.replace(/^\uFEFF/, ""));
+  } catch (error) {
+    parsed = null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return buildArtifactRecord({
+      kind: params.kind,
+      sourcePath,
+      backupPath,
+      payload: raw,
+      checksumAlgorithm,
+      dryRun: params.dryRun === true,
+      encryption: buildNoEncryptionMetadata()
+    });
+  }
+  const encrypted = isBackupEncryptionConfigured(params.env || process.env);
+  const storedSnapshot = encrypted ? encryptPiiFields(parsed) : parsed;
+  const serialized = `${JSON.stringify(storedSnapshot, null, 2)}\n`;
+  return buildArtifactRecord({
+    kind: params.kind,
+    sourcePath,
+    backupPath,
+    payload: serialized,
+    checksumAlgorithm,
+    dryRun: params.dryRun === true,
+    encryption: encrypted ? buildFieldEncryptionMetadata() : buildNoEncryptionMetadata(),
+    parity: computeSnapshotParity(parsed)
+  });
 }
 
 function planRetention(entries = [], config = {}, nowValue = new Date()) {
@@ -298,139 +578,188 @@ function runDatastoreBackup(options = {}) {
   }
 
   const files = [];
-  if (provider === "sqlite") {
-    const sqliteArtifact = copySourceFile({
-      sourcePath: sourcePaths.sqlitePath,
-      backupRoot,
-      checksumAlgorithm: config.checksumAlgorithm,
-      dryRun,
-      kind: "sqlite-database",
-      targetFileName: path.basename(sourcePaths.sqlitePath)
-    });
-    if (sqliteArtifact) {
-      files.push(sqliteArtifact);
-    }
+  let parity = computeSnapshotParity({});
+  let checkpoint = {
+    ok: false,
+    skipped: true,
+    mode: "FULL",
+    busy: false,
+    log: -1,
+    checkpointed: -1
+  };
+  let consistency = {
+    snapshotMethod: "atomic-file",
+    consistentSnapshot: true
+  };
+  let sqliteInfo = null;
+  let sqliteSnapshot = null;
 
-    const sqliteWalArtifact = copySourceFile({
-      sourcePath: `${sourcePaths.sqlitePath}-wal`,
-      backupRoot,
-      checksumAlgorithm: config.checksumAlgorithm,
-      dryRun,
-      kind: "sqlite-wal",
-      targetFileName: `${path.basename(sourcePaths.sqlitePath)}-wal`
-    });
-    if (sqliteWalArtifact) {
-      files.push(sqliteWalArtifact);
-    }
+  try {
+    if (provider === "sqlite") {
+      sqliteSnapshot = createSqliteConsistentSnapshot(sourcePaths.sqlitePath);
+      checkpoint = sqliteSnapshot.checkpoint;
+      consistency = {
+        snapshotMethod: sqliteSnapshot.snapshotMethod,
+        consistentSnapshot: sqliteSnapshot.consistentSnapshot
+      };
+      if (sqliteSnapshot.ok) {
+        const rawBuffer = fs.readFileSync(sqliteSnapshot.snapshotPath);
+        const encryptFile = isBackupEncryptionConfigured(env);
+        const payload = encryptFile ? encryptBackupBuffer(rawBuffer, env) : rawBuffer;
+        files.push(buildArtifactRecord({
+          kind: "sqlite-database",
+          sourcePath: sourcePaths.sqlitePath,
+          backupPath: path.join(backupRoot, path.basename(sourcePaths.sqlitePath)),
+          payload,
+          checksumAlgorithm: config.checksumAlgorithm,
+          dryRun,
+          encryption: encryptFile ? buildFileEncryptionMetadata() : buildNoEncryptionMetadata()
+        }));
+        parity = sqliteSnapshot.parity;
+      } else if (fs.existsSync(sourcePaths.sqlitePath)) {
+        const fallbackArtifact = copySourceFile({
+          sourcePath: sourcePaths.sqlitePath,
+          backupRoot,
+          checksumAlgorithm: config.checksumAlgorithm,
+          dryRun,
+          kind: "sqlite-database",
+          targetFileName: path.basename(sourcePaths.sqlitePath),
+          encryptFile: isBackupEncryptionConfigured(env),
+          env
+        });
+        if (fallbackArtifact) {
+          files.push(fallbackArtifact);
+        }
+      }
 
-    const sqliteShmArtifact = copySourceFile({
-      sourcePath: `${sourcePaths.sqlitePath}-shm`,
-      backupRoot,
-      checksumAlgorithm: config.checksumAlgorithm,
-      dryRun,
-      kind: "sqlite-shm",
-      targetFileName: `${path.basename(sourcePaths.sqlitePath)}-shm`
-    });
-    if (sqliteShmArtifact) {
-      files.push(sqliteShmArtifact);
-    }
+      if (config.includeCompatibilitySnapshot) {
+        const snapshot = typeof options.readCompatibilitySnapshot === "function"
+          ? options.readCompatibilitySnapshot()
+          : readDb();
+        const compatArtifact = writeCompatibilitySnapshot({
+          snapshot,
+          backupRoot,
+          checksumAlgorithm: config.checksumAlgorithm,
+          dryRun,
+          targetFileName: "compatibility-db.json",
+          env
+        });
+        files.push(compatArtifact);
+        if (!sqliteSnapshot || !sqliteSnapshot.ok) {
+          parity = computeSnapshotParity(snapshot);
+        }
+      }
 
-    if (config.includeCompatibilitySnapshot) {
-      const snapshot = typeof options.readCompatibilitySnapshot === "function"
-        ? options.readCompatibilitySnapshot()
-        : readDb();
-      files.push(writeCompatibilitySnapshot({
-        snapshot,
-        backupRoot,
-        checksumAlgorithm: config.checksumAlgorithm,
-        dryRun,
-        targetFileName: "compatibility-db.json"
-      }));
-    }
-  } else {
-    const primaryJsonArtifact = copySourceFile({
-      sourcePath: sourcePaths.jsonPrimaryPath,
-      backupRoot,
-      checksumAlgorithm: config.checksumAlgorithm,
-      dryRun,
-      kind: "json-primary",
-      targetFileName: path.basename(sourcePaths.jsonPrimaryPath)
-    });
-    if (primaryJsonArtifact) {
-      files.push(primaryJsonArtifact);
-    }
+      sqliteInfo = {
+        consistentSnapshot: Boolean(sqliteSnapshot && sqliteSnapshot.consistentSnapshot),
+        snapshotMethod: sqliteSnapshot ? sqliteSnapshot.snapshotMethod : "file-copy-fallback",
+        checkpoint,
+        integrity: sqliteSnapshot ? sqliteSnapshot.integrity : "unavailable",
+        tables: sqliteSnapshot && Array.isArray(sqliteSnapshot.tables) ? sqliteSnapshot.tables : []
+      };
+    } else {
+      const primaryJsonArtifact = fs.existsSync(sourcePaths.jsonPrimaryPath)
+        ? readJsonSnapshotArtifact(sourcePaths.jsonPrimaryPath, {
+          kind: "json-primary",
+          backupRoot,
+          checksumAlgorithm: config.checksumAlgorithm,
+          dryRun,
+          env
+        })
+        : null;
+      if (primaryJsonArtifact) {
+        files.push(primaryJsonArtifact);
+        parity = primaryJsonArtifact.parity || parity;
+      }
 
-    if (config.includeJsonBackup) {
-      const backupJsonArtifact = copySourceFile({
-        sourcePath: sourcePaths.jsonBackupPath,
-        backupRoot,
-        checksumAlgorithm: config.checksumAlgorithm,
-        dryRun,
-        kind: "json-backup",
-        targetFileName: path.basename(sourcePaths.jsonBackupPath)
-      });
-      if (backupJsonArtifact) {
+      if (config.includeJsonBackup && fs.existsSync(sourcePaths.jsonBackupPath)) {
+        const backupJsonArtifact = readJsonSnapshotArtifact(sourcePaths.jsonBackupPath, {
+          kind: "json-backup",
+          backupRoot,
+          checksumAlgorithm: config.checksumAlgorithm,
+          dryRun,
+          env
+        });
         files.push(backupJsonArtifact);
+      }
+      consistency = {
+        snapshotMethod: "atomic-json-snapshot",
+        consistentSnapshot: true
+      };
+    }
+
+    if (files.length === 0) {
+      throw new Error(`No datastore artifacts found for provider "${provider}".`);
+    }
+
+    const totalSizeBytes = files.reduce((sum, item) => sum + Number(item && item.sizeBytes ? item.sizeBytes : 0), 0);
+    const createdAt = now.toISOString();
+    const backupEntry = {
+      id: backupId,
+      createdAt,
+      provider,
+      backupRoot: path.resolve(backupRoot),
+      totalSizeBytes,
+      fileCount: files.length,
+      files,
+      parity,
+      ...(provider === "sqlite" && sqliteInfo ? { sqlite: sqliteInfo } : {}),
+      sourceVersion: resolveSourceVersion(env)
+    };
+
+    const manifest = safeReadManifest(config.manifestPath);
+    const retentionPlan = planRetention([backupEntry, ...(manifest.entries || [])], config, now);
+    const removedEntries = removePrunedArtifacts(retentionPlan.pruned, config.rootDir, dryRun);
+    const manifestPayload = {
+      version: 1,
+      updatedAt: createdAt,
+      retention: {
+        maxBackups: config.maxBackups,
+        maxAgeDays: Number.isFinite(config.maxAgeDays) ? config.maxAgeDays : null
+      },
+      entries: retentionPlan.kept
+    };
+
+    if (!dryRun) {
+      writeManifest(config.manifestPath, manifestPayload);
+    }
+
+    return {
+      ok: true,
+      dryRun,
+      createdAt,
+      backupId,
+      provider,
+      backupRoot: path.resolve(backupRoot),
+      totalSizeBytes,
+      fileCount: files.length,
+      files,
+      parity,
+      checkpoint,
+      consistency,
+      ...(sqliteInfo ? { sqlite: sqliteInfo } : {}),
+      manifestPath: path.resolve(config.manifestPath),
+      retention: {
+        maxBackups: config.maxBackups,
+        maxAgeDays: Number.isFinite(config.maxAgeDays) ? config.maxAgeDays : null,
+        keptEntries: retentionPlan.kept.length,
+        prunedEntries: removedEntries.length
+      },
+      pruned: removedEntries
+    };
+  } finally {
+    if (sqliteSnapshot && sqliteSnapshot.workDir) {
+      try {
+        fs.rmSync(sqliteSnapshot.workDir, { recursive: true, force: true });
+      } catch (cleanupError) {
+        /* ignore temp cleanup errors */
       }
     }
   }
-
-  if (files.length === 0) {
-    throw new Error(`No datastore artifacts found for provider "${provider}".`);
-  }
-
-  const totalSizeBytes = files.reduce((sum, item) => sum + Number(item && item.sizeBytes ? item.sizeBytes : 0), 0);
-  const createdAt = now.toISOString();
-  const backupEntry = {
-    id: backupId,
-    createdAt,
-    provider,
-    backupRoot: path.resolve(backupRoot),
-    totalSizeBytes,
-    fileCount: files.length,
-    files,
-    sourceVersion: resolveSourceVersion(env)
-  };
-
-  const manifest = safeReadManifest(config.manifestPath);
-  const retentionPlan = planRetention([backupEntry, ...(manifest.entries || [])], config, now);
-  const removedEntries = removePrunedArtifacts(retentionPlan.pruned, config.rootDir, dryRun);
-  const manifestPayload = {
-    version: 1,
-    updatedAt: createdAt,
-    retention: {
-      maxBackups: config.maxBackups,
-      maxAgeDays: Number.isFinite(config.maxAgeDays) ? config.maxAgeDays : null
-    },
-    entries: retentionPlan.kept
-  };
-
-  if (!dryRun) {
-    writeManifest(config.manifestPath, manifestPayload);
-  }
-
-  return {
-    ok: true,
-    dryRun,
-    createdAt,
-    backupId,
-    provider,
-    backupRoot: path.resolve(backupRoot),
-    totalSizeBytes,
-    fileCount: files.length,
-    files,
-    manifestPath: path.resolve(config.manifestPath),
-    retention: {
-      maxBackups: config.maxBackups,
-      maxAgeDays: Number.isFinite(config.maxAgeDays) ? config.maxAgeDays : null,
-      keptEntries: retentionPlan.kept.length,
-      prunedEntries: removedEntries.length
-    },
-    pruned: removedEntries
-  };
 }
 
 module.exports = {
+  computeSnapshotParity,
   formatBackupId,
   planRetention,
   resolveBackupConfig,

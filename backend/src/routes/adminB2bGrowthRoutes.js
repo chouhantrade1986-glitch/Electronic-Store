@@ -69,26 +69,32 @@ function errorResponse(res, result) {
   });
 }
 
-router.get("/accounts", (req, res) => {
-  const db = readDb();
-  const accounts = listCorporateAccounts(db, {
-    status: req.query && req.query.status,
-    search: req.query && (req.query.search || req.query.q)
-  });
-  recordGrowthAudit(db, req, {
-    actionKey: "b2b_corporate_accounts_viewed",
-    actionLabel: "Corporate accounts viewed",
-    entityType: "corporate_account",
-    entityId: "list",
-    summary: `Viewed ${accounts.length} corporate B2B account(s).`,
-    details: {
-      count: accounts.length,
-      status: req.query && req.query.status ? String(req.query.status).slice(0, 20) : "",
-      currency: "INR"
-    }
-  });
-  writeDb(db);
-  return res.json({ ok: true, currency: "INR", count: accounts.length, accounts, auditLogged: true });
+router.get("/accounts", async (req, res, next) => {
+  try {
+    return await withWriteLock(async () => {
+      const db = readDb();
+      const accounts = listCorporateAccounts(db, {
+        status: req.query && req.query.status,
+        search: req.query && (req.query.search || req.query.q)
+      });
+      recordGrowthAudit(db, req, {
+        actionKey: "b2b_corporate_accounts_viewed",
+        actionLabel: "Corporate accounts viewed",
+        entityType: "corporate_account",
+        entityId: "list",
+        summary: `Viewed ${accounts.length} corporate B2B account(s).`,
+        details: {
+          count: accounts.length,
+          status: req.query && req.query.status ? String(req.query.status).slice(0, 20) : "",
+          currency: "INR"
+        }
+      });
+      writeDb(db);
+      return res.json({ ok: true, currency: "INR", count: accounts.length, accounts, auditLogged: true });
+    });
+  } catch (error) {
+    return next(error);
+  }
 });
 
 router.post("/accounts/:id/status", async (req, res, next) => {
@@ -132,31 +138,37 @@ router.post("/accounts/:id/status", async (req, res, next) => {
   }
 });
 
-router.get("/credit-terms", (req, res) => {
-  const rawStatus = req.query && req.query.status ? String(req.query.status).trim().toLowerCase() : "";
-  if (rawStatus && !CREDIT_TERMS_STATUSES.includes(rawStatus)) {
-    return res.status(400).json({
-      ok: false,
-      code: "INVALID_CREDIT_TERMS_FILTER",
-      message: `Unsupported credit terms status filter "${rawStatus}".`
-    });
-  }
-  const db = readDb();
-  const requests = listAllCreditTerms(db, { status: rawStatus });
-  recordGrowthAudit(db, req, {
-    actionKey: "b2b_credit_terms_viewed",
-    actionLabel: "Corporate credit terms requests viewed",
-    entityType: "corporate_credit_terms",
-    entityId: "list",
-    summary: `Viewed ${requests.length} corporate credit terms request(s).`,
-    details: {
-      count: requests.length,
-      status: rawStatus,
-      currency: "INR"
+router.get("/credit-terms", async (req, res, next) => {
+  try {
+    const rawStatus = req.query && req.query.status ? String(req.query.status).trim().toLowerCase() : "";
+    if (rawStatus && !CREDIT_TERMS_STATUSES.includes(rawStatus)) {
+      return res.status(400).json({
+        ok: false,
+        code: "INVALID_CREDIT_TERMS_FILTER",
+        message: `Unsupported credit terms status filter "${rawStatus}".`
+      });
     }
-  });
-  writeDb(db);
-  return res.json({ ok: true, currency: "INR", count: requests.length, requests, auditLogged: true });
+    return await withWriteLock(async () => {
+      const db = readDb();
+      const requests = listAllCreditTerms(db, { status: rawStatus });
+      recordGrowthAudit(db, req, {
+        actionKey: "b2b_credit_terms_viewed",
+        actionLabel: "Corporate credit terms requests viewed",
+        entityType: "corporate_credit_terms",
+        entityId: "list",
+        summary: `Viewed ${requests.length} corporate credit terms request(s).`,
+        details: {
+          count: requests.length,
+          status: rawStatus,
+          currency: "INR"
+        }
+      });
+      writeDb(db);
+      return res.json({ ok: true, currency: "INR", count: requests.length, requests, auditLogged: true });
+    });
+  } catch (error) {
+    return next(error);
+  }
 });
 
 function reviewDecision(decision, actionKey, actionLabel) {
@@ -223,54 +235,66 @@ router.post("/credit-terms/:id/reject", reviewDecision(
   "Corporate credit terms rejected"
 ));
 
-router.get(["/price-list", "/price-list.csv"], (req, res) => {
-  const db = readDb();
-  const result = buildCorporatePriceListCsv(db, { segment: req.query && req.query.segment });
-  if (!result.ok) return errorResponse(res, result);
-  recordGrowthAudit(db, req, {
-    actionKey: "b2b_price_list_csv_exported",
-    actionLabel: "B2B tiered price-list CSV exported",
-    entityType: "b2b_price_list_export",
-    entityId: result.totals.segment,
-    summary: `Exported ${result.rowCount} B2B tier price row(s) in ${result.totals.currency} (${result.totals.segment}).`,
-    details: {
-      rowCount: result.rowCount,
-      filename: result.filename,
-      segment: result.totals.segment,
-      currency: result.totals.currency,
-      tierCount: result.totals.tierCount
-    }
-  });
-  writeDb(db);
-  res.setHeader("Content-Type", result.contentType);
-  res.setHeader("Content-Disposition", `attachment; filename="${result.filename}"`);
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  return res.status(200).send(result.csv);
+router.get(["/price-list", "/price-list.csv"], async (req, res, next) => {
+  try {
+    return await withWriteLock(async () => {
+      const db = readDb();
+      const result = buildCorporatePriceListCsv(db, { segment: req.query && req.query.segment });
+      if (!result.ok) return errorResponse(res, result);
+      recordGrowthAudit(db, req, {
+        actionKey: "b2b_price_list_csv_exported",
+        actionLabel: "B2B tiered price-list CSV exported",
+        entityType: "b2b_price_list_export",
+        entityId: result.totals.segment,
+        summary: `Exported ${result.rowCount} B2B tier price row(s) in ${result.totals.currency} (${result.totals.segment}).`,
+        details: {
+          rowCount: result.rowCount,
+          filename: result.filename,
+          segment: result.totals.segment,
+          currency: result.totals.currency,
+          tierCount: result.totals.tierCount
+        }
+      });
+      writeDb(db);
+      res.setHeader("Content-Type", result.contentType);
+      res.setHeader("Content-Disposition", `attachment; filename="${result.filename}"`);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      return res.status(200).send(result.csv);
+    });
+  } catch (error) {
+    return next(error);
+  }
 });
 
-router.get(["/attribution", "/attribution.json", "/attribution/summary"], (req, res) => {
-  const db = readDb();
-  const summary = buildCouponAttributionSummary(db, { now: req.query && req.query.now });
-  recordGrowthAudit(db, req, {
-    actionKey: "b2b_campaign_attribution_viewed",
-    actionLabel: "Campaign and coupon ROI attribution viewed",
-    entityType: "campaign_attribution",
-    entityId: "summary",
-    summary: `Viewed coupon attribution: ${summary.attributedOrders} attributed order(s), net revenue ${summary.totals.netRevenueInr} INR across ${summary.count} code(s).`,
-    details: {
-      ordersAnalyzed: summary.ordersAnalyzed,
-      eligibleOrders: summary.eligibleOrders,
-      attributedOrders: summary.attributedOrders,
-      excludedOrders: summary.excludedOrders,
-      grossRevenueInr: summary.totals.grossRevenueInr,
-      discountInr: summary.totals.discountInr,
-      netRevenueInr: summary.totals.netRevenueInr,
-      currency: summary.currency,
-      topCampaign: summary.topCampaign ? summary.topCampaign.code : ""
-    }
-  });
-  writeDb(db);
-  return res.json({ ...summary, auditLogged: true });
+router.get(["/attribution", "/attribution.json", "/attribution/summary"], async (req, res, next) => {
+  try {
+    return await withWriteLock(async () => {
+      const db = readDb();
+      const summary = buildCouponAttributionSummary(db, { now: req.query && req.query.now });
+      recordGrowthAudit(db, req, {
+        actionKey: "b2b_campaign_attribution_viewed",
+        actionLabel: "Campaign and coupon ROI attribution viewed",
+        entityType: "campaign_attribution",
+        entityId: "summary",
+        summary: `Viewed coupon attribution: ${summary.attributedOrders} attributed order(s), net revenue ${summary.totals.netRevenueInr} INR across ${summary.count} code(s).`,
+        details: {
+          ordersAnalyzed: summary.ordersAnalyzed,
+          eligibleOrders: summary.eligibleOrders,
+          attributedOrders: summary.attributedOrders,
+          excludedOrders: summary.excludedOrders,
+          grossRevenueInr: summary.totals.grossRevenueInr,
+          discountInr: summary.totals.discountInr,
+          netRevenueInr: summary.totals.netRevenueInr,
+          currency: summary.currency,
+          topCampaign: summary.topCampaign ? summary.topCampaign.code : ""
+        }
+      });
+      writeDb(db);
+      return res.json({ ...summary, auditLogged: true });
+    });
+  } catch (error) {
+    return next(error);
+  }
 });
 
 module.exports = router;

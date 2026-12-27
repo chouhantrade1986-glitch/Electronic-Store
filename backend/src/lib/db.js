@@ -38,6 +38,21 @@ const { normalizeCatalogProductCategories } = require("./catalogCategoryNormaliz
 
 const dbPath = path.join(__dirname, "..", "data", "db.json");
 const dbBackupPath = `${dbPath}.bak`;
+let tempFileCounter = 0;
+
+function resolveJsonDbPaths(env = process.env) {
+  const override = String(env && (env.EM_DB_JSON_PATH || env.DB_JSON_PATH) || "").trim();
+  const primaryPath = override ? path.resolve(override) : dbPath;
+  return {
+    primaryPath,
+    backupPath: `${primaryPath}.bak`
+  };
+}
+
+function nextTempPath(targetPath) {
+  tempFileCounter += 1;
+  return `${targetPath}.${process.pid}.${Date.now()}.${tempFileCounter}.tmp`;
+}
 
 let writeLockTail = Promise.resolve();
 
@@ -122,24 +137,13 @@ function normalizeReadSnapshot(db) {
 }
 
 function readDb() {
+  const jsonPaths = resolveJsonDbPaths();
   if (isSqliteProviderEnabled()) {
-    bootstrapSqliteFromJsonFile(dbPath);
-    try {
-      return normalizeReadSnapshot(decryptPiiFields(readSqliteSnapshot()));
-    } catch (sqliteError) {
-      const sqliteBackup = readDbFile(dbBackupPath);
-      if (sqliteBackup.ok) {
-        try {
-          return normalizeReadSnapshot(decryptPiiFields(sqliteBackup.data));
-        } catch (_backupError) {
-          // fall through to the original SQLite read error
-        }
-      }
-      throw sqliteError;
-    }
+    bootstrapSqliteFromJsonFile(jsonPaths.primaryPath);
+    return normalizeReadSnapshot(decryptPiiFields(readSqliteSnapshot()));
   }
 
-  const primary = readDbFile(dbPath);
+  const primary = readDbFile(jsonPaths.primaryPath);
   let primaryError = primary.ok ? null : primary.error;
   if (primary.ok) {
     try {
@@ -149,7 +153,7 @@ function readDb() {
     }
   }
 
-  const backup = readDbFile(dbBackupPath);
+  const backup = readDbFile(jsonPaths.backupPath);
   if (backup.ok) {
     try {
       return normalizeReadSnapshot(decryptPiiFields(backup.data));
@@ -196,24 +200,41 @@ function writeFileWithFsync(filePath, contents) {
   }
 }
 
-function persistSerializedDb(serializedDb) {
-  const tempPath = `${dbPath}.${process.pid}.${Date.now()}.tmp`;
-  writeFileWithFsync(tempPath, serializedDb);
+function writeAtomicFileSafely(targetPath, contents) {
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  const tempPath = nextTempPath(targetPath);
   try {
-    if (fs.existsSync(dbPath)) {
-      const previousSnapshot = fs.readFileSync(dbPath, "utf8");
-      writeFileWithFsync(dbBackupPath, serializeEncryptedBackup(previousSnapshot));
-    }
-    fs.copyFileSync(tempPath, dbPath);
-    const dbFd = fs.openSync(dbPath, "r+");
-    try {
-      fs.fsyncSync(dbFd);
-    } finally {
-      fs.closeSync(dbFd);
-    }
+    writeFileWithFsync(tempPath, contents);
+    fs.renameSync(tempPath, targetPath);
   } finally {
     if (fs.existsSync(tempPath)) {
       fs.rmSync(tempPath, { force: true });
+    }
+  }
+}
+
+function persistSerializedDb(serializedDb) {
+  const { primaryPath, backupPath } = resolveJsonDbPaths();
+  const primaryTempPath = nextTempPath(primaryPath);
+  let backupTempPath = "";
+  let wroteBackup = false;
+  try {
+    fs.mkdirSync(path.dirname(primaryPath), { recursive: true });
+    writeFileWithFsync(primaryTempPath, serializedDb);
+    if (fs.existsSync(primaryPath)) {
+      const previousSnapshot = fs.readFileSync(primaryPath, "utf8");
+      backupTempPath = nextTempPath(backupPath);
+      writeFileWithFsync(backupTempPath, serializeEncryptedBackup(previousSnapshot));
+      fs.renameSync(backupTempPath, backupPath);
+      wroteBackup = true;
+    }
+    fs.renameSync(primaryTempPath, primaryPath);
+  } finally {
+    if (fs.existsSync(primaryTempPath)) {
+      fs.rmSync(primaryTempPath, { force: true });
+    }
+    if (backupTempPath && !wroteBackup && fs.existsSync(backupTempPath)) {
+      fs.rmSync(backupTempPath, { force: true });
     }
   }
 }
@@ -271,7 +292,12 @@ function shouldSeedDemoUsers() {
 }
 
 function ensureSeedData() {
-  const db = readDb();
+  const jsonPaths = resolveJsonDbPaths();
+  const noJsonSnapshotYet = !isSqliteProviderEnabled()
+    && !fs.existsSync(jsonPaths.primaryPath)
+    && !fs.existsSync(jsonPaths.backupPath);
+  const db = noJsonSnapshotYet ? {} : readDb();
+  const beforeSnapshot = JSON.stringify(db);
 
   if (!db.users || db.users.length === 0) {
     db.users = shouldSeedDemoUsers() ? createSeededDemoUsers() : [];
@@ -408,7 +434,9 @@ function ensureSeedData() {
   }
 
   applyAdminProvisioningPolicy(db, process.env);
-  writeDb(db);
+  if (JSON.stringify(db) !== beforeSnapshot) {
+    writeDb(db);
+  }
   assertAdminProvisioningGuardrails(db, process.env);
 }
 
@@ -420,6 +448,7 @@ module.exports = {
   getSqliteDbPath,
   isSqliteProviderEnabled,
   readDb,
+  resolveJsonDbPaths,
   serializeEncryptedBackup,
   shouldSeedDemoUsers,
   withWriteLock,

@@ -1,6 +1,10 @@
 const fs = require("fs");
 const path = require("path");
 const { DatabaseSync } = require("node:sqlite");
+const {
+  encryptPiiFieldsWithContext,
+  isPiiEncryptionConfigured
+} = require("../middleware/piiEncryption");
 
 const SQLITE_FILENAME = "electromart.sqlite";
 const VALID_SQLITE_NORMALIZATION_MODES = new Set(["compat", "strict"]);
@@ -1319,14 +1323,23 @@ function resolveManagedValue(snapshot, config) {
   return snapshot[config.key];
 }
 
+function prepareManagedItem(item, config) {
+  const safeItem = item && typeof item === "object" ? item : {};
+  if (!isPiiEncryptionConfigured()) {
+    return safeItem;
+  }
+  return encryptPiiFieldsWithContext(safeItem, config.key);
+}
+
 function writeManagedTable(db, config, value) {
   clearTable(db, config.table);
 
   if (config.kind === "singleton" || config.kind === "nestedSingleton") {
-    const safeItem = value && typeof value === "object" ? value : null;
-    if (!safeItem) {
+    const rawItem = value && typeof value === "object" ? value : null;
+    if (!rawItem) {
       return;
     }
+    const safeItem = prepareManagedItem(rawItem, config);
     const placeholders = ["?", ...config.columns.map(() => "?"), "?"].join(", ");
     const statement = db.prepare(
       `INSERT INTO ${config.table} (${config.idColumn}, ${config.columns.join(", ")}, json) VALUES (${placeholders})`
@@ -1344,7 +1357,7 @@ function writeManagedTable(db, config, value) {
     `INSERT INTO ${config.table} (id, ordinal, ${config.columns.join(", ")}, json) VALUES (${placeholders})`
   );
   (Array.isArray(value) ? value : []).forEach((item, index) => {
-    const safeItem = item && typeof item === "object" ? item : {};
+    const safeItem = prepareManagedItem(item, config);
     statement.run(
       String(safeItem.id || `${config.key}-${index + 1}`),
       index,
@@ -1435,6 +1448,13 @@ function getSqliteNormalizationStatus(snapshot, options = {}) {
   };
 }
 
+function prepareAppStateValue(key, value) {
+  if (!isPiiEncryptionConfigured()) {
+    return value;
+  }
+  return encryptPiiFieldsWithContext(value, String(key));
+}
+
 function writeAppState(db, snapshot) {
   clearTable(db, "app_state");
   const statement = db.prepare("INSERT INTO app_state (state_key, json) VALUES (?, ?)");
@@ -1466,10 +1486,10 @@ function writeAppState(db, snapshot) {
         if (Object.keys(clone).length === 0) {
           return;
         }
-        statement.run(String(key), JSON.stringify(clone));
+        statement.run(String(key), JSON.stringify(prepareAppStateValue(key, clone)));
         return;
       }
-      statement.run(String(key), JSON.stringify(value));
+      statement.run(String(key), JSON.stringify(prepareAppStateValue(key, value)));
     });
 }
 
@@ -1564,6 +1584,7 @@ module.exports = {
   closeSqliteDb,
   getDbProvider,
   getManagedStateSchema,
+  getManagedTableDefinitions: () => MANAGED_TABLES,
   getSqliteAppStateSummary,
   getSqliteDb,
   getSqliteDbPath,

@@ -1,11 +1,12 @@
 /* ==========================================================================
-   ElectroMart — verified datastore backup manager (Phase 76)
+   ElectroMart — verified datastore backup manager (Phase 76 / Phase 126)
    --------------------------------------------------------------------------
    `dataBackup.js` already owns the copy + manifest + retention pipeline. This
    module adds the piece an operator actually needs before trusting a snapshot:
 
      • createVerifiedBackup()  — run the backup, then prove every artefact is
-       readable (JSON parses, SQLite carries its 16-byte header, size > 0)
+       readable (JSON parses, SQLite carries its 16-byte header, encrypted
+       envelopes decrypt cleanly with the configured key, size > 0)
      • verifyArtifact()        — reusable integrity check for one file
      • verifyBackupRun()       — re-verify a manifest entry after the fact
 
@@ -22,6 +23,10 @@ const {
   resolveBackupConfig,
   runDatastoreBackup
 } = require("./dataBackup");
+const {
+  decryptBackupBuffer,
+  isEncryptedBackupBuffer
+} = require("./backupCrypto");
 
 const SQLITE_HEADER = "SQLite format 3\u0000";
 
@@ -39,6 +44,12 @@ function classifyArtifact(artifact = {}) {
     return "json";
   }
   return "binary";
+}
+
+function hasSqliteHeader(buffer) {
+  return Buffer.isBuffer(buffer)
+    && buffer.length >= 16
+    && buffer.subarray(0, 16).toString("utf8") === SQLITE_HEADER;
 }
 
 /**
@@ -81,7 +92,12 @@ function verifyArtifact(artifact = {}) {
 
   if (result.type === "json") {
     try {
-      JSON.parse(fs.readFileSync(targetPath, "utf8"));
+      const raw = fs.readFileSync(targetPath, "utf8");
+      if (isEncryptedBackupBuffer(Buffer.from(raw, "utf8"))) {
+        result.reason = "unexpected_encrypted_json_envelope";
+        return result;
+      }
+      JSON.parse(raw.replace(/^\uFEFF/, ""));
       result.ok = true;
     } catch (error) {
       result.reason = "invalid_json";
@@ -90,17 +106,25 @@ function verifyArtifact(artifact = {}) {
   }
 
   if (result.type === "sqlite") {
-    const header = Buffer.alloc(16);
-    const fd = fs.openSync(targetPath, "r");
     try {
-      fs.readSync(fd, header, 0, 16, 0);
-    } finally {
-      fs.closeSync(fd);
-    }
-    if (header.toString("utf8") === SQLITE_HEADER) {
-      result.ok = true;
-    } else {
-      result.reason = "invalid_sqlite_header";
+      const raw = fs.readFileSync(targetPath);
+      let candidate = raw;
+      if (isEncryptedBackupBuffer(raw)) {
+        result.encrypted = true;
+        try {
+          candidate = decryptBackupBuffer(raw);
+        } catch (decryptError) {
+          result.reason = "encrypted_artifact_unreadable";
+          return result;
+        }
+      }
+      if (hasSqliteHeader(candidate)) {
+        result.ok = true;
+      } else {
+        result.reason = "invalid_sqlite_header";
+      }
+    } catch (error) {
+      result.reason = "unreadable";
     }
     return result;
   }
