@@ -271,7 +271,7 @@ test("phase95: GET /api/admin/inventory/alerts returns admin-only inventory aler
   const updated = await patchJson("/api/admin/inventory-settings", {
     defaultLowStockThreshold: 2,
     restockTarget: 12
-  }, authHeaders(ADMIN_ID));
+  }, adminMfaHeaders());
   assert.equal(updated.response.status, 200);
   assert.equal(updated.body.defaultLowStockThreshold, 2);
 

@@ -54,6 +54,8 @@ function normalizePaymentStatus(value, method = "cod") {
     "requires_confirmation",
     "authorized",
     "captured",
+    "partial_paid",
+    "payment_mismatch",
     "failed",
     "cancelled",
     "refund_pending",
@@ -97,6 +99,12 @@ function defaultEventMessage(status) {
   }
   if (status === "failed") {
     return "Payment failed.";
+  }
+  if (status === "partial_paid") {
+    return "Partial payment captured. Balance is still due.";
+  }
+  if (status === "payment_mismatch") {
+    return "Payment verification failed due to a mismatch.";
   }
   if (status === "cancelled") {
     return "Payment closed.";
@@ -596,13 +604,96 @@ function confirmPayment(db, payment, order, options = {}) {
     };
   }
 
+  // Phase 125: exact INR / paise / order-total reconciliation before capture.
   const expectedAmount = asMoney(normalizedPayment.amount);
+  const paymentCurrency = String(normalizedPayment.currency || "INR").trim().toUpperCase() || "INR";
+  const gatewayCurrency = gatewayResult && gatewayResult.currency !== undefined && gatewayResult.currency !== null && String(gatewayResult.currency).trim() !== ""
+    ? String(gatewayResult.currency).trim().toUpperCase()
+    : "INR";
+  const rejectMismatch = (reason, code, message, statusPatch = {}) => {
+    normalizedPayment.status = statusPatch.paymentStatus || "payment_mismatch";
+    normalizedPayment.failureCode = code;
+    normalizedPayment.failureMessage = message;
+    if (statusPatch.amountCaptured !== undefined) {
+      normalizedPayment.amountCaptured = statusPatch.amountCaptured;
+    }
+    appendPaymentEvent(normalizedPayment, normalizedPayment.status, message, at, { code });
+    const orderFailure = {
+      code: "payment_mismatch",
+      message,
+      at,
+      paymentId: normalizedPayment.id
+    };
+    updateOrderPaymentState(order, statusPatch.orderPaymentStatus || "payment_mismatch", {
+      at,
+      paymentId: normalizedPayment.id,
+      failure: orderFailure
+    });
+    return {
+      ok: false,
+      status: 409,
+      code: "PAYMENT_MISMATCH",
+      reason,
+      message,
+      payment: normalizedPayment,
+      order
+    };
+  };
+
+  if (paymentCurrency !== "INR" || gatewayCurrency !== "INR") {
+    return rejectMismatch(
+      "currency_mismatch",
+      "currency_mismatch",
+      `Payment currency ${paymentCurrency !== "INR" ? paymentCurrency : gatewayCurrency} is not supported. Only INR is accepted.`
+    );
+  }
+
+  const hasPrepaidSplit = Boolean(
+    order && order.paymentBreakdown
+    && (asMoney(order.paymentBreakdown.giftCardAmount) > 0 || asMoney(order.paymentBreakdown.walletAmount) > 0)
+  );
+  const authoritativeOrderAmount = hasPrepaidSplit
+    ? asMoney(order.paymentBreakdown.amountDue)
+    : asMoney(order && order.total);
+  if (authoritativeOrderAmount > 0 && Math.abs(expectedAmount - authoritativeOrderAmount) > 0.005) {
+    return rejectMismatch(
+      "order_total_mismatch",
+      "order_total_mismatch",
+      `Payment amount Rs ${expectedAmount.toFixed(2)} does not match the order total Rs ${authoritativeOrderAmount.toFixed(2)}.`
+    );
+  }
+
   const reportedCaptured = gatewayResult && gatewayResult.amountCaptured !== undefined
     ? asMoney(gatewayResult.amountCaptured)
     : expectedAmount;
+  const effectiveReported = reportedCaptured > 0 ? reportedCaptured : expectedAmount;
+  if (expectedAmount > 0 && effectiveReported + 0.005 < expectedAmount) {
+    return rejectMismatch(
+      "partial_payment",
+      "payment_mismatch",
+      `Only Rs ${effectiveReported.toFixed(2)} of Rs ${expectedAmount.toFixed(2)} was captured. The remaining balance is still due.`,
+      {
+        paymentStatus: "partial_paid",
+        orderPaymentStatus: "partial_paid",
+        amountCaptured: effectiveReported
+      }
+    );
+  }
   const capturedAmount = expectedAmount > 0
-    ? Math.min(reportedCaptured > 0 ? reportedCaptured : expectedAmount, expectedAmount)
-    : Math.max(0, reportedCaptured);
+    ? Math.min(effectiveReported, expectedAmount)
+    : Math.max(0, effectiveReported);
+  normalizedPayment.metadata = normalizedPayment.metadata && typeof normalizedPayment.metadata === "object"
+    ? normalizedPayment.metadata
+    : {};
+  if (expectedAmount > 0 && reportedCaptured > expectedAmount + 0.005) {
+    normalizedPayment.metadata.overpaymentDetected = {
+      reportedCaptured,
+      expectedAmount,
+      capturedAmount,
+      currency: paymentCurrency,
+      detectedAt: at
+    };
+  }
   normalizedPayment.status = successStatus || "captured";
   normalizedPayment.capturedAt = at;
   normalizedPayment.amountCaptured = capturedAmount;

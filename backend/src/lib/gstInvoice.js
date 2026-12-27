@@ -368,8 +368,16 @@ function buildGstInvoice(order = {}, options = {}) {
 
   const grossLines = round2(sum(lines.map((line) => line.lineTotal)));
   const shipping = toAmount(o.shipping);
-  const discountInput = Math.min(toAmount(o.discount), grossLines > 0 ? grossLines : toAmount(o.discount));
-  const discount = grossLines > 0 ? Math.max(0, discountInput) : Math.max(0, toAmount(o.discount));
+  // Phase 125: reconcile every checkout discount component exactly once.
+  const couponDiscount = Math.max(0, toAmount(o.discount));
+  const loyaltyDiscount = Math.max(0, toAmount(
+    o.loyaltyDiscount !== undefined ? o.loyaltyDiscount : (o.loyalty && o.loyalty.discount)
+  ));
+  const coinsDiscount = Math.max(0, toAmount(o.coinsDiscount));
+  const exchangeDiscount = Math.max(0, toAmount(o.exchangeDiscount));
+  const combinedDiscount = round2(couponDiscount + loyaltyDiscount + coinsDiscount + exchangeDiscount);
+  const discountInput = Math.min(combinedDiscount, grossLines > 0 ? grossLines : combinedDiscount);
+  const discount = Math.max(0, discountInput);
 
   // Allocate the order-level discount proportionally across line items.
   if (grossLines > 0 && discount > 0) {
@@ -500,6 +508,11 @@ function buildGstInvoice(order = {}, options = {}) {
     items: lines,
     subtotal: grossLines,
     discount,
+    couponDiscount,
+    loyaltyDiscount,
+    coinsDiscount,
+    exchangeDiscount,
+    totalDiscount: discount,
     shipping,
     taxableValue,
     cgstRate: intraState ? 9 : 0,

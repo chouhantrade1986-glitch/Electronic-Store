@@ -137,6 +137,22 @@ function fromSubunits(amount) {
   return Number((safeMoneyNumber(amount) / 100).toFixed(2));
 }
 
+function delayMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
+}
+
+function readPositiveIntEnv(name, fallback, allowZero = false) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === null || String(raw).trim() === "") {
+    return fallback;
+  }
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0 || (!allowZero && parsed === 0)) {
+    return fallback;
+  }
+  return Math.floor(parsed);
+}
+
 async function callRazorpayApi(path, options = {}) {
   assertRazorpayEnabled();
   const config = resolveRazorpayConfig();
@@ -150,38 +166,100 @@ async function callRazorpayApi(path, options = {}) {
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(options.body);
   }
-
-  const response = await fetch(`${RAZORPAY_API_BASE}${path}`, {
-    method,
-    headers,
-    body
-  });
-
-  const text = await response.text();
-  let payload = {};
-  try {
-    payload = text ? JSON.parse(text) : {};
-  } catch (error) {
-    payload = { raw: text };
+  const idempotencyKey = String(options.idempotencyKey || "").trim();
+  if (idempotencyKey) {
+    headers["X-Razorpay-Idempotency-Key"] = idempotencyKey.slice(0, 120);
   }
 
-  if (!response.ok) {
-    const errorMessage = payload && payload.error && payload.error.description
-      ? payload.error.description
-      : (payload && payload.message ? payload.message : `Razorpay request failed with status ${response.status}.`);
-    const error = new Error(errorMessage);
-    error.status = response.status;
-    error.payload = payload;
-    throw error;
+  const timeoutMs = readPositiveIntEnv("RAZORPAY_TIMEOUT_MS", 10000);
+  const maxRetries = readPositiveIntEnv("RAZORPAY_MAX_RETRIES", 2, true);
+  const retryBaseMs = readPositiveIntEnv("RAZORPAY_RETRY_BASE_MS", 150, true);
+  const url = `${RAZORPAY_API_BASE}${path}`;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try {
+        controller.abort();
+      } catch (error) {
+        // ignore abort errors
+      }
+    }, timeoutMs);
+    if (typeof timer.unref === "function") {
+      timer.unref();
+    }
+
+    let response;
+    let text;
+    try {
+      response = await fetch(url, {
+        method,
+        headers,
+        body,
+        signal: controller.signal
+      });
+      text = await response.text();
+    } catch (error) {
+      clearTimeout(timer);
+      const aborted = timedOut || (error && (error.name === "AbortError" || error.code === "ABORT_ERR"));
+      const retryable = aborted || !error || !error.status || error.status >= 500 || error.status === 429 || error.status === 408;
+      const normalized = aborted
+        ? Object.assign(new Error("Razorpay request timed out."), {
+          code: "RAZORPAY_TIMEOUT",
+          status: 504,
+          retryable: true
+        })
+        : Object.assign(new Error(error && error.message ? error.message : "Razorpay network request failed."), {
+          code: error && error.code ? error.code : "RAZORPAY_NETWORK_ERROR",
+          status: error && error.status ? error.status : 502,
+          retryable
+        });
+      if (normalized.retryable && attempt < maxRetries) {
+        await delayMs(retryBaseMs * (2 ** attempt));
+        continue;
+      }
+      throw normalized;
+    }
+    clearTimeout(timer);
+
+    let payload = {};
+    try {
+      payload = text ? JSON.parse(text) : {};
+    } catch (error) {
+      payload = { raw: text };
+    }
+
+    if (!response.ok) {
+      const errorMessage = payload && payload.error && payload.error.description
+        ? payload.error.description
+        : (payload && payload.message ? payload.message : `Razorpay request failed with status ${response.status}.`);
+      const error = new Error(errorMessage);
+      error.status = response.status;
+      error.payload = payload;
+      error.retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+      if (error.retryable && attempt < maxRetries) {
+        await delayMs(retryBaseMs * (2 ** attempt));
+        continue;
+      }
+      throw error;
+    }
+
+    return payload;
   }
 
-  return payload;
+  const fallbackError = new Error("Razorpay request failed after retries.");
+  fallbackError.status = 502;
+  fallbackError.retryable = true;
+  throw fallbackError;
 }
 
 async function createRazorpayOrder(payment, order, user) {
   const receipt = payment.receiptId || `PAY-${String(payment.id || "").slice(0, 8).toUpperCase()}`;
   const payload = await callRazorpayApi("/orders", {
     method: "POST",
+    idempotencyKey: `order:${String(payment && payment.id ? payment.id : receipt)}`,
     body: {
       amount: toSubunits(payment.amount || order.total),
       currency: String(payment.currency || "INR").trim().toUpperCase() || "INR",
@@ -228,16 +306,20 @@ async function fetchRazorpayPayment(paymentId) {
 }
 
 async function captureRazorpayPayment(paymentId, amount, currency = "INR") {
-  return callRazorpayApi(`/payments/${encodeURIComponent(String(paymentId || "").trim())}/capture`, {
+  const normalizedPaymentId = String(paymentId || "").trim();
+  const amountSubunits = toSubunits(amount);
+  return callRazorpayApi(`/payments/${encodeURIComponent(normalizedPaymentId)}/capture`, {
     method: "POST",
+    idempotencyKey: `capture:${normalizedPaymentId}:${amountSubunits}`,
     body: {
-      amount: toSubunits(amount),
+      amount: amountSubunits,
       currency: String(currency || "INR").trim().toUpperCase() || "INR"
     }
   });
 }
 
 async function createRazorpayRefund(paymentId, options = {}) {
+  const normalizedPaymentId = String(paymentId || "").trim();
   const body = {};
   if (options.amount !== undefined && options.amount !== null) {
     body.amount = toSubunits(options.amount);
@@ -245,9 +327,12 @@ async function createRazorpayRefund(paymentId, options = {}) {
   if (options.notes && typeof options.notes === "object") {
     body.notes = options.notes;
   }
+  const idempotencyKey = String(options.idempotencyKey || "").trim()
+    || `refund:${normalizedPaymentId}:${body.amount || 0}`;
 
-  return callRazorpayApi(`/payments/${encodeURIComponent(String(paymentId || "").trim())}/refund`, {
+  return callRazorpayApi(`/payments/${encodeURIComponent(normalizedPaymentId)}/refund`, {
     method: "POST",
+    idempotencyKey,
     body
   });
 }
@@ -367,10 +452,19 @@ function mapRazorpayPaymentEntity(entity = {}) {
     status = "failed";
   }
 
+  const amount = fromSubunits(source.amount !== undefined ? source.amount : 0);
+  const capturedSubunits = source.amount_captured !== undefined
+    ? source.amount_captured
+    : (source.amount_paid !== undefined ? source.amount_paid : source.amount);
+  const amountCaptured = status === "captured" ? fromSubunits(capturedSubunits || 0) : 0;
+
   return {
     provider: "razorpay",
     status,
     gatewayStatus,
+    amount,
+    amountCaptured,
+    currency: String(source.currency || "INR").trim().toUpperCase() || "INR",
     gatewayOrderId: String(source.order_id || "").trim(),
     gatewayPaymentId: String(source.id || "").trim(),
     gatewayMethod: String(source.method || "").trim().toLowerCase(),
@@ -406,6 +500,7 @@ function mapRazorpayRefundEntity(entity = {}) {
 
 module.exports = {
   buildRazorpayCheckoutPayload,
+  callRazorpayApi,
   captureRazorpayPayment,
   createPaymentGatewayOrder,
   createRazorpayOrder,

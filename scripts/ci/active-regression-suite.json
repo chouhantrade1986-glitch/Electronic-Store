@@ -110,6 +110,7 @@
     "phase121": "backend/tests/phase121-referral-growth.test.js",
     "phase122": "backend/tests/phase122-seller-ops-finance.test.js",
     "phase123": "backend/tests/phase123-scale-resilience.test.js",
-    "phase124": "backend/tests/phase124-b2b-festive-growth.test.js"
+    "phase124": "backend/tests/phase124-b2b-festive-growth.test.js",
+    "phase125": "backend/tests/phase125-payment-integrity.test.js"
   }
 }

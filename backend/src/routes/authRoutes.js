@@ -1,6 +1,6 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
-const { randomUUID } = require("crypto");
+const { randomUUID, timingSafeEqual } = require("crypto");
 const { readDb, writeDb } = require("../lib/db");
 const { signToken } = require("../lib/auth");
 const { requireAuth } = require("../middleware/authMiddleware");
@@ -369,7 +369,12 @@ router.post("/admin/bootstrap", piiEncryption, adminBootstrapLimiter, (req, res)
     || req.headers["x-admin-bootstrap-secret"]
     || ""
   ).trim();
-  if (!providedSecret || providedSecret !== bootstrapSecret) {
+  const providedSecretBuffer = Buffer.from(providedSecret, "utf8");
+  const bootstrapSecretBuffer = Buffer.from(bootstrapSecret, "utf8");
+  const bootstrapSecretMatches = Boolean(providedSecret)
+    && providedSecretBuffer.length === bootstrapSecretBuffer.length
+    && timingSafeEqual(providedSecretBuffer, bootstrapSecretBuffer);
+  if (!bootstrapSecretMatches) {
     return rejectInvalidBootstrapSecret(res);
   }
 

@@ -282,6 +282,9 @@ test("PATCH /users/:id/role responds with 200 through the real admin route while
       role: "admin",
       email: "admin@example.com",
       sessionVersion: 1
+    }, {
+      adminTwoFactorVerified: true,
+      adminTwoFactorVerifiedAt: "2026-12-26T10:00:00.000Z"
     });
     const response = await fetch(`http://127.0.0.1:${port}/api/admin/users/user-1/role`, {
       method: "PATCH",

@@ -37,6 +37,12 @@ const {
   isRazorpayEnabled,
   mapRazorpayRefundEntity
 } = require("./razorpayGateway");
+const {
+  beginPaymentIntent,
+  completePaymentIntent,
+  ensurePaymentIdempotencyIntentCollection,
+  failPaymentIntent
+} = require("./paymentResilience");
 
 const REFUND_SETTLEMENT_PREFIX = "RS-";
 
@@ -361,19 +367,31 @@ async function settleAfterSalesRefund(db, params = {}) {
     return { ok: false, status: 503, message: "Razorpay refund is not configured on this backend." };
   }
 
-  let refundGatewayResult = null;
-  if (latestPayment.provider === "razorpay" && latestPayment.status === "captured" && isRazorpayEnabled()) {
-    const gatewayPaymentId = String(
-      latestPayment && latestPayment.metadata && latestPayment.metadata.gatewayPaymentId
-        ? latestPayment.metadata.gatewayPaymentId
-        : ""
-    ).trim();
+  let refundGatewayResult = params.gatewayRefundResult || null;
+  const gatewayPaymentId = String(
+    latestPayment && latestPayment.metadata && latestPayment.metadata.gatewayPaymentId
+      ? latestPayment.metadata.gatewayPaymentId
+      : ""
+  ).trim();
+  if (!refundGatewayResult && latestPayment.provider === "razorpay" && latestPayment.status === "captured" && isRazorpayEnabled()) {
     if (!gatewayPaymentId) {
       return { ok: false, status: 409, message: "Gateway payment reference missing for refund." };
     }
+    ensurePaymentIdempotencyIntentCollection(db);
+    beginPaymentIntent(db, {
+      key: settlementId,
+      operation: "after_sales_refund",
+      paymentId: latestPayment.id || "",
+      orderId: order.id || "",
+      amount,
+      currency: latestPayment.currency || "INR",
+      provider: latestPayment.provider || "razorpay",
+      gatewayPaymentId
+    });
     try {
       const gatewayRefund = await createRazorpayRefund(gatewayPaymentId, {
         amount,
+        idempotencyKey: settlementId,
         notes: {
           internalOrderId: String(order.id || "").slice(0, 40),
           afterSalesCaseId: String(caseId || "").slice(0, 40),
@@ -382,6 +400,7 @@ async function settleAfterSalesRefund(db, params = {}) {
       });
       refundGatewayResult = mapRazorpayRefundEntity(gatewayRefund);
     } catch (error) {
+      failPaymentIntent(db, settlementId, error);
       return {
         ok: false,
         status: error.status || 502,
@@ -395,6 +414,7 @@ async function settleAfterSalesRefund(db, params = {}) {
     gatewayResult: refundGatewayResult
   });
   if (!paymentUpdate.ok) {
+    failPaymentIntent(db, settlementId, new Error(paymentUpdate.message || "refund_failed"));
     return {
       ok: false,
       status: paymentUpdate.status || 409,
@@ -409,6 +429,11 @@ async function settleAfterSalesRefund(db, params = {}) {
       ? paymentUpdate.payment.metadata.gatewayRefundId
       : (refundGatewayResult && refundGatewayResult.gatewayRefundId) || ""
   ).trim();
+  completePaymentIntent(db, settlementId, {
+    gatewayRefundId,
+    gatewayPaymentId,
+    responseStatus: 200
+  });
   const settledAmount = roundMoney(
     paymentUpdate.payment && paymentUpdate.payment.amountRefunded !== undefined
       ? paymentUpdate.payment.amountRefunded

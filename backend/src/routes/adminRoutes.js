@@ -47,7 +47,17 @@ const {
   validateShipmentUpdate
 } = require("../lib/shipmentTracking");
 const { changeUserRole } = require("../lib/adminAccounts");
-const { dispatchOrderStatusNotification, listOrderNotifications, resendOrderNotification } = require("../lib/orderNotifications");
+const { listOrderNotifications, resendOrderNotification } = require("../lib/orderNotifications");
+const {
+  beginPaymentIntent,
+  completePaymentIntent,
+  enqueueNotificationOutbox,
+  ensurePaymentIdempotencyIntentCollection,
+  ensurePaymentOutboxCollection,
+  failPaymentIntent,
+  flushPaymentOutboxEntry,
+  resolveIdempotencyKey
+} = require("../lib/paymentResilience");
 const { phoneVerificationPublicView } = require("../lib/phoneVerification");
 const {
   getPhoneVerificationAutomationSnapshot
@@ -96,7 +106,7 @@ const {
   normalizeRefundDestination,
   updateAfterSalesCase
 } = require("../lib/afterSalesCases");
-const { settleAfterSalesRefund } = require("../lib/refundSettlement");
+const { settleAfterSalesRefund, settlementStatusOf, roundMoney } = require("../lib/refundSettlement");
 const {
   appendAdminAuditEntry,
   ensureAdminAuditTrailCollection,
@@ -186,7 +196,7 @@ function asNumber(value) {
 
 function persistAdminMutation(db, collections) {
   if (isSqliteOrderPaymentQueriesEnabled()) {
-    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "loyaltyLedger", "coinsLedger"].includes(collection))) {
+    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "loyaltyLedger", "coinsLedger", "paymentIdempotencyIntents", "paymentOutbox"].includes(collection))) {
       writeDb(db);
       return;
     }
@@ -770,7 +780,7 @@ router.delete("/flash-deals/:id", requireAdminTwoFactorSession, piiEncryption, a
   return res.json({ ok: true, deletedId: result.deletedId });
 });
 
-router.get("/dashboard", (req, res) => {
+router.get("/dashboard", requireAdminTwoFactorSession, (req, res) => {
   const db = readDb();
   ensureBackInStockCollections(db);
   const orderSource = isSqliteOrderPaymentQueriesEnabled() ? listSqliteOrders({}) : db.orders;
@@ -815,7 +825,7 @@ router.get("/users", (req, res) => {
   return res.json({ count: users.length, users });
 });
 
-router.patch("/users/:id/role", (req, res) => {
+router.patch("/users/:id/role", requireAdminTwoFactorSession, (req, res) => {
   const db = readDb();
   const roleResult = changeUserRole(db, req.params.id, req.body && req.body.role, {
     actorId: req.user && req.user.id,
@@ -998,6 +1008,120 @@ router.patch("/after-sales/:id", requireAdminTwoFactorSession, piiEncryption, as
   }
 
   try {
+    const settlementIntentKey = `RS-${String(req.params.id || "").trim()}`;
+    let precomputedGatewayRefund = null;
+    const preclaim = await withWriteLock(async () => {
+      const preDb = readDb();
+      ensureAfterSalesCollections(preDb);
+      ensurePaymentIdempotencyIntentCollection(preDb);
+      const preCase = preDb.afterSalesCases.find((item) => item.id === req.params.id);
+      if (!preCase) {
+        return { skip: true };
+      }
+      const preOrder = preDb.orders.find((item) => item.id === preCase.orderId);
+      if (!preOrder) {
+        return { skip: true };
+      }
+      const preNextType = requestedTypeRaw ? normalizeAfterSalesType(requestedTypeRaw) : preCase.type;
+      const preNextStatus = normalizeAfterSalesStatus(requestedStatus, preNextType);
+      if (!(preNextStatus === "refund_pending" || preNextStatus === "refunded")) {
+        return { skip: true };
+      }
+      const preExistingStatus = settlementStatusOf(preCase);
+      if (
+        (preCase.refundSettlement && typeof preCase.refundSettlement === "object"
+          && (preCase.refundSettlement.settlementId || preExistingStatus))
+        || preExistingStatus === "refunded"
+        || preExistingStatus === "pending"
+      ) {
+        return { skip: true };
+      }
+      const otherSettled = preDb.afterSalesCases.find((item) => {
+        if (!item || item.id === preCase.id) return false;
+        if (String(item.orderId || "") !== String(preOrder.id || "")) return false;
+        const status = settlementStatusOf(item);
+        return status === "refunded" || status === "pending";
+      });
+      if (otherSettled) {
+        return { skip: true };
+      }
+      const preDestination = normalizeRefundDestination(
+        req.body && req.body.refundDestination !== undefined
+          ? req.body.refundDestination
+          : preCase.refundDestination,
+        preCase.refundDestination || "wallet"
+      );
+      if (preDestination !== "original") {
+        return { skip: true };
+      }
+      const preLatestPayment = getLatestPaymentForOrder(preDb, preOrder.id);
+      if (
+        !preLatestPayment
+        || preLatestPayment.provider !== "razorpay"
+        || preLatestPayment.status !== "captured"
+        || !isRazorpayEnabled()
+      ) {
+        return { skip: true };
+      }
+      const preGatewayPaymentId = String(
+        preLatestPayment.metadata && preLatestPayment.metadata.gatewayPaymentId
+          ? preLatestPayment.metadata.gatewayPaymentId
+          : ""
+      ).trim();
+      if (!preGatewayPaymentId) {
+        return { skip: true };
+      }
+      const rawPreAmount = req.body && req.body.refundAmount !== undefined
+        ? req.body.refundAmount
+        : preCase.refundAmount;
+      const preAmount = roundMoney(rawPreAmount);
+      if (!Number.isFinite(Number(rawPreAmount)) || preAmount <= 0) {
+        return { skip: true };
+      }
+      beginPaymentIntent(preDb, {
+        key: settlementIntentKey,
+        operation: "after_sales_refund",
+        paymentId: preLatestPayment.id || "",
+        orderId: preOrder.id || "",
+        amount: preAmount,
+        currency: preLatestPayment.currency || "INR",
+        provider: preLatestPayment.provider || "razorpay",
+        gatewayPaymentId: preGatewayPaymentId
+      });
+      persistAdminMutation(preDb, ["paymentIdempotencyIntents"]);
+      return {
+        skip: false,
+        gatewayPaymentId: preGatewayPaymentId,
+        amount: preAmount,
+        orderId: preOrder.id || ""
+      };
+    });
+
+    if (!preclaim.skip) {
+      try {
+        const preGatewayRefund = await createRazorpayRefund(preclaim.gatewayPaymentId, {
+          amount: preclaim.amount,
+          idempotencyKey: settlementIntentKey,
+          notes: {
+            internalOrderId: String(preclaim.orderId || "").slice(0, 40),
+            afterSalesCaseId: String(req.params.id || "").slice(0, 40),
+            refundSettlementId: String(settlementIntentKey || "").slice(0, 40)
+          }
+        });
+        precomputedGatewayRefund = mapRazorpayRefundEntity(preGatewayRefund);
+      } catch (error) {
+        await withWriteLock(async () => {
+          const failedDb = readDb();
+          ensurePaymentIdempotencyIntentCollection(failedDb);
+          failPaymentIntent(failedDb, settlementIntentKey, error);
+          persistAdminMutation(failedDb, ["paymentIdempotencyIntents"]);
+        });
+        return res.status(error.status || 502).json({
+          message: error.message || "Unable to initiate gateway refund."
+        });
+      }
+    }
+
     const committed = await withWriteLock(async () => {
       const currentDb = readDb();
       ensureAfterSalesCollections(currentDb);
@@ -1030,7 +1154,8 @@ router.patch("/after-sales/:id", requireAdminTwoFactorSession, piiEncryption, as
           order,
           amount: req.body && req.body.refundAmount !== undefined ? req.body.refundAmount : caseItem.refundAmount,
           destination,
-          at: new Date().toISOString()
+          at: new Date().toISOString(),
+          gatewayRefundResult: precomputedGatewayRefund
         });
         if (!settlement.ok) {
           throw createHttpError(settlement.status || 409, settlement.message || "Unable to process refund for this case.");
@@ -1134,6 +1259,7 @@ router.patch("/after-sales/:id", requireAdminTwoFactorSession, piiEncryption, as
         "orders",
         "payments",
         "afterSalesCases",
+        "paymentIdempotencyIntents",
         "adminAuditTrail",
         "users",
         "giftCards",
@@ -1182,7 +1308,7 @@ router.get("/phone-verification-automation", (req, res) => {
   return res.json(getPhoneVerificationAutomationSnapshot(db, Number(req.query.limit || 50)));
 });
 
-router.patch("/phone-verification-automation/settings", piiEncryption, (req, res) => {
+router.patch("/phone-verification-automation/settings", requireAdminTwoFactorSession, piiEncryption, (req, res) => {
   const db = readDb();
   const currentSettings = ensurePhoneVerificationAutomationSettings(db);
   const channels = Array.isArray(req.body && req.body.channels) ? req.body.channels : [];
@@ -1208,7 +1334,7 @@ router.patch("/phone-verification-automation/settings", piiEncryption, (req, res
   });
 });
 
-router.post("/phone-verification-automation/run", piiEncryption, async (req, res) => {
+router.post("/phone-verification-automation/run", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
   const result = await executePhoneVerificationAutomationJob({
     limit: Number(req.body && req.body.limit ? req.body.limit : 25),
     actor: req.user && req.user.email ? req.user.email : "admin",
@@ -1221,7 +1347,7 @@ router.post("/phone-verification-automation/run", piiEncryption, async (req, res
   });
 });
 
-router.post("/order-notifications/:id/resend", piiEncryption, async (req, res) => {
+router.post("/order-notifications/:id/resend", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
   const db = readDb();
   const result = await resendOrderNotification(db, req.params.id, {
     triggeredBy: "admin-resend",
@@ -1363,7 +1489,7 @@ router.get("/inventory-settings", (req, res) => {
   return res.json(normalizeInventorySettings(db.inventorySettings, productSource));
 });
 
-router.patch("/inventory-settings", piiEncryption, (req, res) => {
+router.patch("/inventory-settings", requireAdminTwoFactorSession, piiEncryption, (req, res) => {
   const db = readDb();
   const productSource = isSqliteProductQueriesEnabled() ? listSqliteProducts({ status: "all" }) : db.products;
   const nextSettings = normalizeInventorySettings(req.body || {}, productSource);
@@ -1620,7 +1746,7 @@ router.get("/back-in-stock/requests", (req, res) => {
   });
 });
 
-router.post("/back-in-stock/notify/:productId", piiEncryption, async (req, res) => {
+router.post("/back-in-stock/notify/:productId", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
   const db = readDb();
   ensureBackInStockCollections(db);
   const productId = String(req.params.productId || "");
@@ -1649,7 +1775,7 @@ router.post("/back-in-stock/notify/:productId", piiEncryption, async (req, res) 
   }
 });
 
-router.patch("/back-in-stock/requests/:id/status", piiEncryption, (req, res) => {
+router.patch("/back-in-stock/requests/:id/status", requireAdminTwoFactorSession, piiEncryption, (req, res) => {
   const db = readDb();
   ensureBackInStockCollections(db);
   const result = setBackInStockRequestStatus(db, req.params.id, req.body && req.body.status);
@@ -1660,7 +1786,7 @@ router.patch("/back-in-stock/requests/:id/status", piiEncryption, (req, res) => 
   return res.json(result.request);
 });
 
-router.post("/media/upload-drive", piiEncryption, async (req, res) => {
+router.post("/media/upload-drive", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
   const payload = req.body || {};
   const files = Array.isArray(payload.files) ? payload.files : [];
   const folderId = String(payload.folderId || "").trim();
@@ -1727,7 +1853,7 @@ router.post("/media/upload-drive", piiEncryption, async (req, res) => {
   }
 });
 
-router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
+router.patch("/orders/:id/shipment", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
   try {
     const committed = await withWriteLock(async () => {
       const currentDb = readDb();
@@ -1806,12 +1932,18 @@ router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
         ? creditCoinsForDeliveredOrder(currentDb, currentOrder, { at })
         : null;
 
-      const notification = status !== previousStatus
-        ? await dispatchOrderStatusNotification(currentDb, currentOrder, {
+      ensurePaymentOutboxCollection(currentDb);
+      const outboxEntry = status !== previousStatus
+        ? enqueueNotificationOutbox(currentDb, {
+          orderId: currentOrder.id,
           eventKey: status,
+          userId: currentOrder.userId,
           triggeredBy: "admin-shipment-update",
           triggeredFrom: "seller-central-orders"
         })
+        : null;
+      const notification = outboxEntry
+        ? { queued: true, outboxId: outboxEntry.id }
         : { delivered: false, skipped: true, reason: "status-unchanged" };
 
       recordAdminAudit(currentDb, req, {
@@ -1841,6 +1973,7 @@ router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
       persistAdminMutation(currentDb, [
         "orders",
         "orderNotifications",
+        "paymentOutbox",
         "adminAuditTrail",
         "users",
         ...(loyaltyCredit && loyaltyCredit.credited ? ["loyaltyLedger"] : []),
@@ -1848,6 +1981,7 @@ router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
       ]);
 
       return {
+        outboxId: outboxEntry ? outboxEntry.id : "",
         status: 200,
         body: {
           ...withNormalizedOrderStatusHistory(currentOrder),
@@ -1873,6 +2007,13 @@ router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
       };
     });
 
+    if (committed.outboxId) {
+      try {
+        committed.body.notification = await flushPaymentOutboxEntry(committed.outboxId);
+      } catch (error) {
+        committed.body.notification = { queued: true, outboxId: committed.outboxId };
+      }
+    }
     return res.status(committed.status).json(committed.body);
   } catch (error) {
     return res.status(error.status || 500).json({
@@ -1881,7 +2022,7 @@ router.patch("/orders/:id/shipment", piiEncryption, async (req, res) => {
   }
 });
 
-router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
+router.patch("/orders/:id/status", requireAdminTwoFactorSession, piiEncryption, async (req, res) => {
   const { status } = req.body || {};
   const allowed = ["processing", "packed", "shipped", "out_for_delivery", "delivered", "cancelled"];
   if (!allowed.includes(status)) {
@@ -1914,7 +2055,9 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
     }
   }
 
+  const idempotencyKey = resolveIdempotencyKey(req, `admin-order-cancel:${String(order.id || "").trim()}`);
   let refundGatewayResult = null;
+  let cancellationGatewayPaymentId = "";
   if (previousStatus !== "cancelled" && status === "cancelled") {
     const latestPayment = getLatestPaymentForOrder(db, order.id);
     if (latestPayment && latestPayment.provider === "razorpay" && latestPayment.status === "captured" && !isRazorpayEnabled()) {
@@ -1925,9 +2068,26 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
       if (!gatewayPaymentId) {
         return res.status(409).json({ message: "Gateway payment reference missing for refund." });
       }
+      cancellationGatewayPaymentId = gatewayPaymentId;
+      await withWriteLock(async () => {
+        const intentDb = readDb();
+        ensurePaymentIdempotencyIntentCollection(intentDb);
+        beginPaymentIntent(intentDb, {
+          key: idempotencyKey,
+          operation: "admin_order_cancel_refund",
+          paymentId: latestPayment.id || "",
+          orderId: order.id,
+          amount: Number(latestPayment.amountCaptured || latestPayment.amount || 0),
+          currency: latestPayment.currency || "INR",
+          provider: latestPayment.provider || "razorpay",
+          gatewayPaymentId
+        });
+        persistAdminMutation(intentDb, ["paymentIdempotencyIntents"]);
+      });
       try {
         const gatewayRefund = await createRazorpayRefund(gatewayPaymentId, {
           amount: latestPayment.amountCaptured || latestPayment.amount,
+          idempotencyKey,
           notes: {
             internalOrderId: String(order.id || "").slice(0, 40),
             internalPaymentId: String(latestPayment.id || "").slice(0, 40)
@@ -1935,6 +2095,12 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
         });
         refundGatewayResult = mapRazorpayRefundEntity(gatewayRefund);
       } catch (error) {
+        await withWriteLock(async () => {
+          const failedDb = readDb();
+          ensurePaymentIdempotencyIntentCollection(failedDb);
+          failPaymentIntent(failedDb, idempotencyKey, error);
+          persistAdminMutation(failedDb, ["paymentIdempotencyIntents"]);
+        });
         return res.status(error.status || 502).json({
           message: error.message || "Unable to initiate payment refund for this cancellation."
         });
@@ -1997,9 +2163,19 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
           reason: "admin-cancel",
           at: cancelledAt
         });
-        cancelOrderPayments(currentDb, currentOrder, {
+        const cancellationPayment = cancelOrderPayments(currentDb, currentOrder, {
           at: cancelledAt,
           refundGatewayResult
+        });
+        const cancellationRefundId = String(
+          (refundGatewayResult && refundGatewayResult.gatewayRefundId)
+          || (cancellationPayment && cancellationPayment.payment && cancellationPayment.payment.metadata && cancellationPayment.payment.metadata.gatewayRefundId)
+          || ""
+        );
+        completePaymentIntent(currentDb, idempotencyKey, {
+          gatewayRefundId: cancellationRefundId,
+          gatewayPaymentId: cancellationGatewayPaymentId,
+          responseStatus: 200
         });
       }
 
@@ -2026,12 +2202,18 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
         })
         : null;
 
-      const notification = currentPreviousStatus !== status
-        ? await dispatchOrderStatusNotification(currentDb, currentOrder, {
+      ensurePaymentOutboxCollection(currentDb);
+      const outboxEntry = currentPreviousStatus !== status
+        ? enqueueNotificationOutbox(currentDb, {
+          orderId: currentOrder.id,
           eventKey: status,
+          userId: currentOrder.userId,
           triggeredBy: "admin-order-status-update",
           triggeredFrom: "admin-dashboard"
         })
+        : null;
+      const notification = outboxEntry
+        ? { queued: true, outboxId: outboxEntry.id }
         : { delivered: false, skipped: true, reason: "status-unchanged" };
       recordAdminAudit(currentDb, req, {
         category: "order",
@@ -2080,6 +2262,8 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
         "payments",
         "products",
         "orderNotifications",
+        "paymentOutbox",
+        "paymentIdempotencyIntents",
         "adminAuditTrail",
         "users",
         "giftCards",
@@ -2091,6 +2275,7 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
         ...(coinRefund && coinRefund.refunded ? ["coinsLedger"] : [])
       ]);
       return {
+        outboxId: outboxEntry ? outboxEntry.id : "",
         status: 200,
         body: {
           ...withNormalizedOrderStatusHistory(currentOrder),
@@ -2121,6 +2306,13 @@ router.patch("/orders/:id/status", piiEncryption, async (req, res) => {
       };
     });
 
+    if (committed.outboxId) {
+      try {
+        committed.body.notification = await flushPaymentOutboxEntry(committed.outboxId);
+      } catch (error) {
+        committed.body.notification = { queued: true, outboxId: committed.outboxId };
+      }
+    }
     return res.status(committed.status).json(committed.body);
   } catch (error) {
     return res.status(error.status || 500).json({

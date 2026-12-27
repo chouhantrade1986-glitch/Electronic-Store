@@ -9,6 +9,7 @@ const {
 const { normalizePhoneVerificationState } = require("./phoneVerification");
 const { normalizePhoneVerificationAutomationSettings } = require("./phoneVerificationAutomationSettings");
 const { normalizePaymentRecord } = require("./paymentLifecycle");
+const { prunePaymentWebhookEvents } = require("./paymentWebhookState");
 const {
   normalizePhoneVerificationAutomationRunEntry,
   normalizePhoneVerificationReminderRecord
@@ -340,15 +341,17 @@ function ensureSeedData() {
   if (!Array.isArray(db.paymentWebhookEvents)) {
     db.paymentWebhookEvents = [];
   } else {
-    // Prune events older than 90 days, then trim to last 200
-    const NINETY_DAYS_AGO = Date.now() - 90 * 24 * 60 * 60 * 1000;
-    db.paymentWebhookEvents = db.paymentWebhookEvents
-      .filter((item) => {
-        if (!item || typeof item !== "object") return false;
-        const createdAt = new Date(item.createdAt || item.timestamp || item.eventTime || item.time || 0).getTime();
-        return Number.isFinite(createdAt) && createdAt >= NINETY_DAYS_AGO;
-      })
-      .slice(-200);
+    // Phase 125: prune old terminal webhook history while retaining retryable
+    // failed/pending records for restart-safe deduplication.
+    db.paymentWebhookEvents = prunePaymentWebhookEvents(db.paymentWebhookEvents);
+  }
+
+  if (!Array.isArray(db.paymentIdempotencyIntents)) {
+    db.paymentIdempotencyIntents = [];
+  }
+
+  if (!Array.isArray(db.paymentOutbox)) {
+    db.paymentOutbox = [];
   }
 
   if (!Array.isArray(db.phoneVerificationReminders)) {

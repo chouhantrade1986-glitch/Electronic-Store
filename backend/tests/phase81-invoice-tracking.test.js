@@ -214,6 +214,12 @@ let baseUrl = "";
 
 function tokenFor(userId) {
   const user = fixtureDb.users.find((item) => item.id === userId);
+  if (user && user.role === "admin") {
+    return signToken(user, {
+      adminTwoFactorVerified: true,
+      adminTwoFactorVerifiedAt: "2026-12-26T10:00:00.000Z"
+    });
+  }
   return signToken(user);
 }
 

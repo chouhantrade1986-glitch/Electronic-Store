@@ -49,7 +49,7 @@ function signToken(user, options = {}) {
   };
   // Phase 82: Seller Central issues its session only after the step-up OTP, so
   // the token records that proof and privileged routes can demand it.
-  if (options && options.adminTwoFactorVerified === true) {
+  if (user && user.role === "admin" && options && options.adminTwoFactorVerified === true) {
     payload.adminMfa = true;
     payload.adminMfaAt = String(options.adminTwoFactorVerifiedAt || new Date().toISOString());
   }

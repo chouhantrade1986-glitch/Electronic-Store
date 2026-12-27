@@ -10,6 +10,17 @@ const { appendOrderStatusEvent, withNormalizedOrderStatusHistory } = require("..
 const { normalizeTracking } = require("../lib/shipmentTracking");
 const { dispatchOrderStatusNotification, listOrderNotificationsForUser } = require("../lib/orderNotifications");
 const {
+  beginPaymentIntent,
+  completePaymentIntent,
+  enqueueNotificationOutbox,
+  ensurePaymentIdempotencyIntentCollection,
+  ensurePaymentOutboxCollection,
+  failPaymentIntent,
+  flushPaymentOutboxEntry,
+  resolveIdempotencyKey,
+  runIdempotentPaymentOperation
+} = require("../lib/paymentResilience");
+const {
   getSqliteLatestPaymentForOrder,
   getSqliteOrderById,
   isSqliteOrderPaymentQueriesEnabled,
@@ -137,7 +148,7 @@ function createHttpError(status, message, code) {
 
 function persistOrderRouteMutation(db, collections) {
   if (isSqliteOrderPaymentQueriesEnabled()) {
-    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "corporateInvoices", "loyaltyLedger", "coinsLedger"].includes(collection))) {
+    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "corporateInvoices", "loyaltyLedger", "coinsLedger", "paymentIdempotencyIntents", "paymentOutbox"].includes(collection))) {
       writeDb(db);
       return;
     }
@@ -1497,37 +1508,112 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
   db.orderCancellationLog = db.orderCancellationLog.slice(0, 500);
   writeDb(db);
 
-  let refundGatewayResult = null;
-  const latestPayment = isSqliteOrderPaymentQueriesEnabled()
-    ? getSqliteLatestPaymentForOrder(order.id)
-    : getLatestPaymentForOrder(db, order.id);
-  if (latestPayment && latestPayment.provider === "razorpay" && latestPayment.status === "captured" && !isRazorpayEnabled()) {
-    return res.status(503).json({ message: "Razorpay refund is not configured on this backend." });
-  }
-  if (latestPayment && latestPayment.provider === "razorpay" && latestPayment.status === "captured" && isRazorpayEnabled()) {
-    const gatewayPaymentId = String(latestPayment && latestPayment.metadata && latestPayment.metadata.gatewayPaymentId ? latestPayment.metadata.gatewayPaymentId : "").trim();
-    if (!gatewayPaymentId) {
-      return res.status(409).json({ message: "Gateway payment reference missing for refund." });
-    }
-    try {
-      const gatewayRefund = await createRazorpayRefund(gatewayPaymentId, {
-        amount: latestPayment.amountCaptured || latestPayment.amount,
-        notes: {
-          internalOrderId: String(order.id || "").slice(0, 40),
-          internalPaymentId: String(latestPayment.id || "").slice(0, 40)
-        }
-      });
-      refundGatewayResult = mapRazorpayRefundEntity(gatewayRefund);
-    } catch (error) {
-      return res.status(error.status || 502).json({
-        message: error.message || "Unable to initiate payment refund for this cancellation."
-      });
-    }
-  }
+  const idempotencyKey = resolveIdempotencyKey(req, `order-cancel:${String(order.id || "").trim()}`);
+  const runCancellation = async () => {
+    const phaseOne = await withWriteLock(async () => {
+      const currentDb = readDb();
+      ensurePaymentIdempotencyIntentCollection(currentDb);
+      ensurePaymentOutboxCollection(currentDb);
+      const currentOrder = currentDb.orders.find((item) => item.id === req.params.id);
+      if (!currentOrder) {
+        throw createHttpError(404, "Order not found");
+      }
+      if (!canAccessOrderResource(req.user, currentOrder)) {
+        throw createHttpError(403, "You do not have permission to access this resource.", "FORBIDDEN_RESOURCE_ACCESS");
+      }
+      if (currentOrder.status === "delivered") {
+        throw createHttpError(400, "Delivered orders cannot be cancelled");
+      }
+      if (currentOrder.status === "cancelled") {
+        return {
+          alreadyCancelled: true,
+          status: 200,
+          body: {
+            message: "Order is already cancelled.",
+            ...withOrderAfterSales(currentDb, currentOrder),
+            notification: { skipped: true, reason: "already-cancelled" }
+          }
+        };
+      }
 
-  try {
+      const latestPayment = isSqliteOrderPaymentQueriesEnabled()
+        ? getSqliteLatestPaymentForOrder(currentOrder.id)
+        : getLatestPaymentForOrder(currentDb, currentOrder.id);
+      const needsGateway = Boolean(
+        latestPayment
+        && latestPayment.provider === "razorpay"
+        && latestPayment.status === "captured"
+      );
+      if (needsGateway && !isRazorpayEnabled()) {
+        throw createHttpError(503, "Razorpay refund is not configured on this backend.");
+      }
+      const gatewayPaymentId = String(
+        latestPayment && latestPayment.metadata && latestPayment.metadata.gatewayPaymentId
+          ? latestPayment.metadata.gatewayPaymentId
+          : ""
+      ).trim();
+      if (needsGateway && !gatewayPaymentId) {
+        throw createHttpError(409, "Gateway payment reference missing for refund.");
+      }
+      const amount = Number(
+        (latestPayment && (latestPayment.amountCaptured || latestPayment.amount)) || 0
+      );
+      beginPaymentIntent(currentDb, {
+        key: idempotencyKey,
+        operation: "order_cancel_refund",
+        paymentId: latestPayment ? latestPayment.id : "",
+        orderId: currentOrder.id,
+        amount,
+        currency: (latestPayment && latestPayment.currency) || "INR",
+        provider: (latestPayment && latestPayment.provider) || "simulated",
+        gatewayPaymentId
+      });
+      persistOrderRouteMutation(currentDb, ["paymentIdempotencyIntents"]);
+      return {
+        alreadyCancelled: false,
+        needsGateway,
+        gatewayPaymentId,
+        amount,
+        paymentId: latestPayment ? latestPayment.id : ""
+      };
+    });
+
+    if (phaseOne.alreadyCancelled) {
+      return { status: phaseOne.status, body: phaseOne.body };
+    }
+
+    let refundGatewayResult = null;
+    if (phaseOne.needsGateway) {
+      try {
+        const gatewayRefund = await createRazorpayRefund(phaseOne.gatewayPaymentId, {
+          amount: phaseOne.amount,
+          idempotencyKey,
+          notes: {
+            internalOrderId: String(order.id || "").slice(0, 40),
+            internalPaymentId: String(phaseOne.paymentId || "").slice(0, 40)
+          }
+        });
+        refundGatewayResult = mapRazorpayRefundEntity(gatewayRefund);
+      } catch (error) {
+        await withWriteLock(async () => {
+          const failedDb = readDb();
+          ensurePaymentIdempotencyIntentCollection(failedDb);
+          failPaymentIntent(failedDb, idempotencyKey, error);
+          persistOrderRouteMutation(failedDb, ["paymentIdempotencyIntents"]);
+        });
+        return {
+          status: error.status || 502,
+          body: {
+            message: error.message || "Unable to initiate payment refund for this cancellation."
+          }
+        };
+      }
+    }
+
     const committed = await withWriteLock(async () => {
       const currentDb = readDb();
+      ensurePaymentIdempotencyIntentCollection(currentDb);
+      ensurePaymentOutboxCollection(currentDb);
       const currentOrder = currentDb.orders.find((item) => item.id === req.params.id);
       if (!currentOrder) {
         throw createHttpError(404, "Order not found");
@@ -1584,16 +1670,33 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
       const coinRefund = refundCoinsForCancelledOrder(currentDb, currentOrder, {
         at: cancelledAt
       });
-      const notification = await dispatchOrderStatusNotification(currentDb, currentOrder, {
+      const outboxEntry = enqueueNotificationOutbox(currentDb, {
+        orderId: currentOrder.id,
         eventKey: "cancelled",
+        userId: currentOrder.userId,
         triggeredBy: "order-cancel",
         triggeredFrom: "customer"
+      });
+      const notification = outboxEntry
+        ? { queued: true, outboxId: outboxEntry.id }
+        : { skipped: true, reason: "notification-not-required" };
+      const gatewayRefundId = String(
+        (refundGatewayResult && refundGatewayResult.gatewayRefundId)
+        || (paymentUpdate && paymentUpdate.payment && paymentUpdate.payment.metadata && paymentUpdate.payment.metadata.gatewayRefundId)
+        || ""
+      );
+      completePaymentIntent(currentDb, idempotencyKey, {
+        gatewayRefundId,
+        gatewayPaymentId: phaseOne.gatewayPaymentId,
+        responseStatus: 200
       });
       persistOrderRouteMutation(currentDb, [
         "orders",
         "payments",
         "products",
         "orderNotifications",
+        "paymentOutbox",
+        "paymentIdempotencyIntents",
         "users",
         "giftCards",
         "giftCardRedemptions",
@@ -1606,6 +1709,7 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
         "coinsLedger"
       ]);
       return {
+        outboxId: outboxEntry ? outboxEntry.id : "",
         status: 200,
         body: {
           ...withOrderAfterSales(currentDb, currentOrder),
@@ -1624,6 +1728,18 @@ router.patch("/:id/cancel", requireAuth, piiEncryption, async (req, res) => {
       };
     });
 
+    if (committed.outboxId) {
+      try {
+        committed.body.notification = await flushPaymentOutboxEntry(committed.outboxId);
+      } catch (error) {
+        committed.body.notification = { queued: true, outboxId: committed.outboxId };
+      }
+    }
+    return { status: committed.status, body: committed.body };
+  };
+
+  try {
+    const committed = await runIdempotentPaymentOperation(idempotencyKey, runCancellation);
     return res.status(committed.status).json(committed.body);
   } catch (error) {
     return res.status(error.status || 500).json({
