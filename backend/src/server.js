@@ -6,7 +6,10 @@ const { ensureSeedData, getDbProvider } = require("./lib/db");
 const { assertRuntimeEnvPolicyConfigured } = require("./lib/envPolicy");
 const { buildFrontendConfigScript } = require("./lib/frontendConfig");
 const { logInfo } = require("./lib/logger");
-const { getMetricsSnapshot } = require("./lib/monitoring");
+const { getMetricsSnapshot, restoreMetricsState } = require("./lib/monitoring");
+const { restoreVitalsState } = require("./lib/webVitalsStore");
+const { restoreErrorBoundaryState } = require("./lib/errorBoundaryStore");
+const { restoreNotificationQueueState } = require("./lib/notificationQueueState");
 const { buildReadinessSnapshot, buildRuntimeHealthSnapshot } = require("./lib/runtimeHealth");
 const { registerIncidentHooks } = require("./lib/alertingPolicy");
 const { startOrderReservationExpiryScheduler } = require("./lib/orderReservationExpiryScheduler");
@@ -202,7 +205,38 @@ function createApp(options = {}) {
   return app;
 }
 
+function restoreTelemetryStoresOnColdStart() {
+  const result = {
+    metrics: { restored: false, records: 0 },
+    vitals: { restored: 0 },
+    errors: { restored: 0 },
+    notificationQueue: { restored: false }
+  };
+  try {
+    result.metrics = restoreMetricsState();
+  } catch (error) {
+    result.metrics = { restored: false, records: 0, errorCode: "TELEMETRY_RESTORE_FAILED" };
+  }
+  try {
+    result.vitals = restoreVitalsState();
+  } catch (error) {
+    result.vitals = { restored: 0, errorCode: "TELEMETRY_RESTORE_FAILED" };
+  }
+  try {
+    result.errors = restoreErrorBoundaryState();
+  } catch (error) {
+    result.errors = { restored: 0, errorCode: "TELEMETRY_RESTORE_FAILED" };
+  }
+  try {
+    result.notificationQueue = restoreNotificationQueueState();
+  } catch (error) {
+    result.notificationQueue = { restored: false, errorCode: "TELEMETRY_RESTORE_FAILED" };
+  }
+  return result;
+}
+
 function startServer(options = {}) {
+  restoreTelemetryStoresOnColdStart();
   const app = createApp(options);
   ensureSeedData();
   return app.listen(PORT, HOST, () => {
@@ -233,5 +267,6 @@ if (require.main === module) {
 
 module.exports = {
   createApp,
+  restoreTelemetryStoresOnColdStart,
   startServer
 };

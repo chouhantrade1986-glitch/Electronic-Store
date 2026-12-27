@@ -18,11 +18,17 @@
     pwa_install_desc: "Faster shopping, offline access and instant deal alerts.",
     pwa_install_btn: "Install",
     pwa_install_dismiss: "Not now",
-    pwa_install_close_aria: "Dismiss app install prompt"
+    pwa_install_close_aria: "Dismiss app install prompt",
+    pwa_update_title: "ElectroMart update ready",
+    pwa_update_desc: "A newer ElectroMart app version is available. Reload to use the latest storefront.",
+    pwa_update_btn: "Reload",
+    pwa_update_dismiss: "Later"
   };
 
   var deferredPrompt = null;
   var banner = null;
+  var updateBanner = null;
+  var hadServiceWorkerController = false;
 
   function storageGet(key) {
     try {
@@ -198,15 +204,117 @@
     storageRemove(SNOOZE_KEY);
   }
 
+  function removeUpdateBanner() {
+    if (updateBanner && updateBanner.parentNode) updateBanner.parentNode.removeChild(updateBanner);
+    updateBanner = null;
+  }
+
+  function refreshUpdateBannerCopy() {
+    if (!updateBanner) return;
+    var lang = currentLang();
+    if (document.documentElement && document.documentElement.setAttribute) {
+      document.documentElement.setAttribute("dir", lang === "ur" ? "rtl" : "ltr");
+    }
+    var title = updateBanner.querySelector("[data-em-pwa-update-title]");
+    var desc = updateBanner.querySelector("[data-em-pwa-update-desc]");
+    var reloadBtn = updateBanner.querySelector("[data-em-pwa-update-reload]");
+    var laterBtn = updateBanner.querySelector("[data-em-pwa-update-later]");
+    if (title) title.textContent = copy("pwa_update_title");
+    if (desc) desc.textContent = copy("pwa_update_desc");
+    if (reloadBtn) reloadBtn.textContent = copy("pwa_update_btn");
+    if (laterBtn) laterBtn.textContent = copy("pwa_update_dismiss");
+    updateBanner.setAttribute("aria-label", copy("pwa_update_title"));
+  }
+
+  function showUpdateBanner() {
+    if (updateBanner && document.body && document.body.contains(updateBanner)) {
+      refreshUpdateBannerCopy();
+      return updateBanner;
+    }
+    if (!document.body) return null;
+    updateBanner = document.createElement("aside");
+    updateBanner.className = "em-pwa-banner em-pwa-banner--update";
+    updateBanner.setAttribute("role", "status");
+    updateBanner.setAttribute("data-em-pwa-update", "true");
+
+    var copyWrap = document.createElement("div");
+    copyWrap.className = "em-pwa-banner__copy";
+    var title = document.createElement("strong");
+    title.className = "em-pwa-banner__title";
+    title.setAttribute("data-em-pwa-update-title", "true");
+    var desc = document.createElement("span");
+    desc.className = "em-pwa-banner__desc";
+    desc.setAttribute("data-em-pwa-update-desc", "true");
+    copyWrap.appendChild(title);
+    copyWrap.appendChild(desc);
+
+    var actions = document.createElement("div");
+    actions.className = "em-pwa-banner__actions";
+    var reloadBtn = document.createElement("button");
+    reloadBtn.type = "button";
+    reloadBtn.className = "em-pwa-banner__install";
+    reloadBtn.setAttribute("data-em-pwa-update-reload", "true");
+    var laterBtn = document.createElement("button");
+    laterBtn.type = "button";
+    laterBtn.className = "em-pwa-banner__dismiss";
+    laterBtn.setAttribute("data-em-pwa-update-later", "true");
+    actions.appendChild(reloadBtn);
+    actions.appendChild(laterBtn);
+
+    updateBanner.appendChild(copyWrap);
+    updateBanner.appendChild(actions);
+    document.body.appendChild(updateBanner);
+    refreshUpdateBannerCopy();
+
+    reloadBtn.addEventListener("click", function () {
+      try {
+        if (window.location && typeof window.location.reload === "function") {
+          window.location.reload();
+        }
+      } catch (error) {
+        /* Ignore blocked reload. */
+      }
+    });
+    laterBtn.addEventListener("click", function () {
+      removeUpdateBanner();
+    });
+    return updateBanner;
+  }
+
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
     try {
       var protocol = String((window.location && window.location.protocol) || "");
       if (protocol === "file:") return;
       if (window.isSecureContext === false) return;
-      navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(function () {
-        /* Registration failure must never affect the storefront. */
-      });
+      var container = navigator.serviceWorker;
+      hadServiceWorkerController = Boolean(container.controller);
+      if (typeof container.addEventListener === "function") {
+        container.addEventListener("message", function (event) {
+          if (event && event.data && event.data.type === "UPDATE_AVAILABLE") {
+            showUpdateBanner();
+          }
+        });
+        container.addEventListener("controllerchange", function () {
+          if (hadServiceWorkerController) showUpdateBanner();
+        });
+      }
+      container.register("sw.js", { scope: "./" })
+        .then(function (registration) {
+          if (!registration || typeof registration.addEventListener !== "function") return;
+          registration.addEventListener("updatefound", function () {
+            var installing = registration.installing;
+            if (!installing || typeof installing.addEventListener !== "function") return;
+            installing.addEventListener("statechange", function () {
+              if (installing.state === "installed" && container.controller) {
+                showUpdateBanner();
+              }
+            });
+          });
+        })
+        .catch(function () {
+          /* Registration failure must never affect the storefront. */
+        });
     } catch (error) {
       /* Ignore unsupported environments. */
     }
@@ -216,9 +324,11 @@
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
     window.addEventListener("languageChanged", refreshBannerCopy);
+    window.addEventListener("languageChanged", refreshUpdateBannerCopy);
     window.addEventListener("storage", function (event) {
       if (event && (event.key === "electromart_lang_v1" || event.key === "electromart_lang")) {
         refreshBannerCopy();
+        refreshUpdateBannerCopy();
       }
     });
     if (document.readyState === "complete") {
@@ -235,6 +345,8 @@
     isSnoozed: isSnoozed,
     snooze: snooze,
     showBanner: showBanner,
-    removeBanner: removeBanner
+    removeBanner: removeBanner,
+    showUpdateBanner: showUpdateBanner,
+    removeUpdateBanner: removeUpdateBanner
   };
 })();

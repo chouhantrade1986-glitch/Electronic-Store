@@ -1,7 +1,9 @@
 const fs = require("fs");
 const path = require("path");
 const { getDbProvider, getSqliteDbPath, isSqliteProviderEnabled, readDb } = require("./db");
-const { getSqliteNormalizationStatus } = require("./sqliteStore");
+const { getSqliteNormalizationStatus, getSqliteDurabilityHealth } = require("./sqliteStore");
+const { buildNotificationQueueSnapshot } = require("./notificationQueueState");
+const { getTelemetryPersistenceStatus } = require("./telemetryPersistence");
 const { resolveJwtSecret } = require("./auth");
 const { getOrderReservationExpirySchedulerStatus } = require("./orderReservationExpiryScheduler");
 const { getPhoneVerificationAutomationSchedulerStatus } = require("./phoneVerificationAutomationScheduler");
@@ -88,6 +90,12 @@ function buildRuntimeHealthSnapshot(options = {}) {
   const getSqliteNormalizationStatusFn = typeof options.getSqliteNormalizationStatus === "function"
     ? options.getSqliteNormalizationStatus
     : getSqliteNormalizationStatus;
+  const getSqliteDurabilityHealthFn = typeof options.getSqliteDurabilityHealth === "function"
+    ? options.getSqliteDurabilityHealth
+    : getSqliteDurabilityHealth;
+  const getTelemetryPersistenceStatusFn = typeof options.getTelemetryPersistenceStatus === "function"
+    ? options.getTelemetryPersistenceStatus
+    : getTelemetryPersistenceStatus;
   const resolveJwtSecretFn = typeof options.resolveJwtSecret === "function" ? options.resolveJwtSecret : resolveJwtSecret;
   const getOrderSchedulerStatusFn = typeof options.getOrderReservationExpirySchedulerStatus === "function"
     ? options.getOrderReservationExpirySchedulerStatus
@@ -127,10 +135,31 @@ function buildRuntimeHealthSnapshot(options = {}) {
       path: sqlitePath,
       filePresent: sqlitePath ? Boolean(pathExistsFn(sqlitePath)) : false
     };
+    try {
+      const durability = getSqliteDurabilityHealthFn({
+        env,
+        path: sqlitePath,
+        pathExists: pathExistsFn
+      });
+      datastore.sqlite.durability = durability;
+      if (durability && durability.ok === false && durability.filePresent === true) {
+        datastore.healthy = false;
+      }
+    } catch (error) {
+      datastore.sqlite.durability = {
+        ok: false,
+        filePresent: datastore.sqlite.filePresent,
+        probed: false,
+        integrity: "unavailable",
+        errorCode: "SQLITE_DURABILITY_UNAVAILABLE"
+      };
+    }
   }
 
+  let loadedDb = null;
   try {
     const db = readDbFn();
+    loadedDb = db;
     const usersCount = Array.isArray(db && db.users) ? db.users.length : 0;
     const productsCount = Array.isArray(db && db.products) ? db.products.length : 0;
     datastore.summary = {
@@ -143,6 +172,35 @@ function buildRuntimeHealthSnapshot(options = {}) {
   } catch (error) {
     datastore.healthy = false;
     datastore.error = String(error && error.message ? error.message : error);
+  }
+
+  let telemetry = {
+    enabled: false,
+    version: "phase123-v1"
+  };
+  try {
+    telemetry = {
+      ...getTelemetryPersistenceStatusFn(env),
+      ok: true
+    };
+  } catch (error) {
+    telemetry = {
+      enabled: false,
+      version: "phase123-v1",
+      ok: false,
+      errorCode: "TELEMETRY_STATUS_UNAVAILABLE"
+    };
+  }
+
+  const notifications = {
+    queueAvailable: Boolean(loadedDb)
+  };
+  if (loadedDb) {
+    try {
+      notifications.queue = buildNotificationQueueSnapshot(loadedDb, { maxRecent: 10 });
+    } catch (error) {
+      notifications.queueAvailable = false;
+    }
   }
 
   const auth = {
@@ -181,17 +239,24 @@ function buildRuntimeHealthSnapshot(options = {}) {
     orderReservationScheduler.healthy === true
   ];
   const ok = criticalDependencies.every(Boolean);
+  const uptimeSeconds = Math.max(0, Math.round(Number(processUptime()) || 0));
 
   return {
     ok,
     status: ok ? "ok" : "degraded",
     service: "electromart-backend",
     timestamp: nowIso,
-    uptimeSeconds: Math.max(0, Math.round(Number(processUptime()) || 0)),
+    uptimeSeconds,
     storageProvider,
     build: buildBuildMetadata(env),
     memory: buildMemorySnapshot(processMemoryUsage),
     catalogCache: getCatalogCacheStatsFn(),
+    coldStart: {
+      strategy: "lazy-datastore-readiness-with-telemetry-restore",
+      booting: uptimeSeconds <= 5,
+      telemetryPersistenceEnabled: telemetry.enabled === true,
+      sqliteDurabilityChecked: Boolean(datastore.sqlite && datastore.sqlite.durability)
+    },
     dependencies: {
       datastore,
       auth,
@@ -199,7 +264,9 @@ function buildRuntimeHealthSnapshot(options = {}) {
         orderReservation: orderReservationScheduler,
         phoneVerification: phoneVerificationScheduler
       },
-      integrations
+      integrations,
+      telemetry,
+      notifications
     }
   };
 }
@@ -220,6 +287,9 @@ function buildReadinessSnapshot(options = {}) {
   const getCatalogCacheStatsFn = typeof options.getCatalogCacheStats === "function"
     ? options.getCatalogCacheStats
     : () => catalogCache.stats();
+  const getTelemetryPersistenceStatusFn = typeof options.getTelemetryPersistenceStatus === "function"
+    ? options.getTelemetryPersistenceStatus
+    : getTelemetryPersistenceStatus;
   const env = options.env && typeof options.env === "object" ? options.env : process.env;
 
   const provider = String(getDbProviderFn() || "json").trim().toLowerCase() || "json";
@@ -256,13 +326,37 @@ function buildReadinessSnapshot(options = {}) {
     defaultTtlMs: Math.max(0, Number(cache.defaultTtlMs) || 0)
   };
 
+  let telemetry = { enabled: false, version: "phase123-v1" };
+  try {
+    const status = getTelemetryPersistenceStatusFn(env);
+    telemetry = {
+      enabled: status && status.enabled === true,
+      version: status && status.version ? status.version : "phase123-v1"
+    };
+  } catch (error) {
+    telemetry = { enabled: false, version: "phase123-v1" };
+  }
+  checks.telemetry = {
+    ok: true,
+    enabled: telemetry.enabled,
+    version: telemetry.version
+  };
+
+  const uptimeSeconds = Math.max(0, Math.round(Number(processUptime()) || 0));
+  checks.coldStart = {
+    ok: true,
+    strategy: "lazy-datastore-warm-on-first-read",
+    uptimeSeconds,
+    telemetryPersistenceEnabled: telemetry.enabled
+  };
+
   const ok = datastoreOk;
   return {
     ok,
     status: ok ? "ready" : "not_ready",
     service: "electromart-backend",
     timestamp: nowIso,
-    uptimeSeconds: Math.max(0, Math.round(Number(processUptime()) || 0)),
+    uptimeSeconds,
     build: buildBuildMetadata(env),
     memory: buildMemorySnapshot(processMemoryUsage),
     checks

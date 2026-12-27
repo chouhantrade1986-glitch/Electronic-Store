@@ -19,6 +19,8 @@
 "use strict";
 
 const PWA_VERSION = "phase112-v2";
+const UPDATE_MESSAGE_TYPE = "UPDATE_AVAILABLE";
+const VERSION_MESSAGE_TYPE = "SW_VERSION";
 const STATIC_CACHE = `electromart-static-${PWA_VERSION}`;
 const RUNTIME_CACHE = `electromart-runtime-${PWA_VERSION}`;
 const API_CACHE = `electromart-api-${PWA_VERSION}`;
@@ -72,6 +74,26 @@ self.addEventListener("install", (event) => {
   );
 });
 
+function notifyClientsUpdateAvailable() {
+  try {
+    if (!self.clients || typeof self.clients.matchAll !== "function") {
+      return Promise.resolve();
+    }
+    return self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        (clients || []).forEach((client) => {
+          if (client && typeof client.postMessage === "function") {
+            client.postMessage({ type: UPDATE_MESSAGE_TYPE, version: PWA_VERSION });
+          }
+        });
+      })
+      .catch(() => null);
+  } catch (error) {
+    return Promise.resolve();
+  }
+}
+
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
@@ -84,12 +106,23 @@ self.addEventListener("activate", (event) => {
         )
       )
       .then(() => self.clients.claim())
+      .then(() => notifyClientsUpdateAvailable())
   );
 });
 
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
+    return;
+  }
+  if (event.data && event.data.type === "CHECK_VERSION") {
+    try {
+      if (event.source && typeof event.source.postMessage === "function") {
+        event.source.postMessage({ type: VERSION_MESSAGE_TYPE, version: PWA_VERSION });
+      }
+    } catch (error) {
+      /* ignore */
+    }
   }
 });
 

@@ -8,6 +8,13 @@
    ========================================================================== */
 "use strict";
 
+const {
+  queueTelemetrySectionWrite,
+  readPersistedTelemetrySection,
+  persistTelemetrySectionNow
+} = require("./telemetryPersistence");
+
+const TELEMETRY_SECTION = "webVitals";
 const MAX_SAMPLES = 500;
 const MAX_BATCH = 20;
 
@@ -102,7 +109,58 @@ function recordVitalSamples(samples) {
     accepted.push(normalized);
   }
   while (SAMPLES.length > MAX_SAMPLES) SAMPLES.shift();
+  if (accepted.length > 0) scheduleVitalsPersistence();
   return accepted;
+}
+
+function buildVitalsPersistenceSnapshot() {
+  return {
+    version: "phase123-v1",
+    samples: SAMPLES.slice(-MAX_SAMPLES).map((sample) => ({
+      name: sample.name,
+      value: sample.value,
+      route: sample.route,
+      lang: sample.lang,
+      version: sample.version,
+      receivedAt: sample.receivedAt
+    }))
+  };
+}
+
+function scheduleVitalsPersistence(options = {}) {
+  return queueTelemetrySectionWrite(TELEMETRY_SECTION, buildVitalsPersistenceSnapshot, options);
+}
+
+function persistVitalsState(options = {}) {
+  return persistTelemetrySectionNow(TELEMETRY_SECTION, buildVitalsPersistenceSnapshot, options);
+}
+
+function restoreVitalsState(options = {}) {
+  const result = readPersistedTelemetrySection(TELEMETRY_SECTION, options);
+  if (!result.ok || !result.found || !result.section) {
+    return {
+      restored: 0,
+      errorCode: result.errorCode || ""
+    };
+  }
+  const persisted = Array.isArray(result.section.samples) ? result.section.samples.slice(-MAX_SAMPLES) : [];
+  if (!persisted.length) {
+    return { restored: 0, errorCode: "" };
+  }
+  SAMPLES.length = 0;
+  let restored = 0;
+  for (const sample of persisted) {
+    const normalized = normalizeVitalSample(sample);
+    if (!normalized) continue;
+    if (sample && typeof sample.receivedAt === "string") {
+      const received = new Date(sample.receivedAt);
+      if (!Number.isNaN(received.getTime())) normalized.receivedAt = received.toISOString();
+    }
+    SAMPLES.push(normalized);
+    restored += 1;
+  }
+  while (SAMPLES.length > MAX_SAMPLES) SAMPLES.shift();
+  return { restored, errorCode: "" };
 }
 
 function percentile(values, p) {
@@ -148,12 +206,16 @@ module.exports = {
   MAX_BATCH,
   METRIC_NAMES,
   METRIC_THRESHOLDS,
+  buildVitalsPersistenceSnapshot,
   buildVitalsSummary,
   classifyMetric,
   getRecentVitals,
   normalizeBatch,
   normalizeRoute,
   normalizeVitalSample,
+  persistVitalsState,
   recordVitalSamples,
-  resetVitals
+  resetVitals,
+  restoreVitalsState,
+  scheduleVitalsPersistence
 };

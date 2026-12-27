@@ -4,6 +4,14 @@ const { DatabaseSync } = require("node:sqlite");
 
 const SQLITE_FILENAME = "electromart.sqlite";
 const VALID_SQLITE_NORMALIZATION_MODES = new Set(["compat", "strict"]);
+const SAFE_SQLITE_EXTENSIONS = /\.(?:sqlite|sqlite3|db)$/i;
+const BLOCKED_SQLITE_BASENAMES = new Set([
+  "db.json",
+  "db.json.bak",
+  ".env",
+  "opencode.json",
+  "openconfig.json"
+]);
 
 const MANAGED_TABLES = {
   productQuestions: {
@@ -598,16 +606,70 @@ function assertNormalizationCoverage(snapshot, options = {}) {
   };
 }
 
-function getSqliteDbPath() {
-  const raw = String(process.env.SQLITE_DB_PATH || "").trim();
+function createSqlitePathError(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  return error;
+}
+
+function getSqliteDbPath(env = process.env) {
+  const raw = String(env && env.SQLITE_DB_PATH || "").trim();
   if (raw) {
     return path.resolve(raw);
   }
   return path.join(__dirname, "..", "data", SQLITE_FILENAME);
 }
 
+function validateSqliteTargetPath(filePath) {
+  const source = String(filePath || "").trim();
+  if (!source || source.includes("\u0000")) {
+    throw createSqlitePathError("SQLITE_PATH_UNSAFE", "SQLite target path is empty or invalid.");
+  }
+  if (/[\\/]$/.test(source)) {
+    throw createSqlitePathError("SQLITE_PATH_UNSAFE", "SQLite target must be a file path, not a directory.");
+  }
+  const resolved = path.resolve(source);
+  const basename = path.basename(resolved).toLowerCase();
+  if (BLOCKED_SQLITE_BASENAMES.has(basename)) {
+    throw createSqlitePathError("SQLITE_PATH_UNSAFE", "SQLite target must never point at a protected config or JSON datastore file.");
+  }
+  if (!SAFE_SQLITE_EXTENSIONS.test(basename)) {
+    throw createSqlitePathError("SQLITE_PATH_UNSAFE", "SQLite target must use a .sqlite, .sqlite3 or .db file extension.");
+  }
+  if (fs.existsSync(resolved)) {
+    let lstat;
+    try {
+      lstat = fs.lstatSync(resolved);
+    } catch (error) {
+      throw createSqlitePathError("SQLITE_PATH_UNSAFE", "SQLite target path cannot be inspected safely.");
+    }
+    if (lstat.isSymbolicLink()) {
+      throw createSqlitePathError("SQLITE_PATH_UNSAFE", "SQLite target must not be a symbolic link.");
+    }
+    if (!lstat.isFile()) {
+      throw createSqlitePathError("SQLITE_PATH_UNSAFE", "SQLite target exists but is not a regular file.");
+    }
+  }
+  return resolved;
+}
+
 function ensureDirectory(filePath) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const resolved = validateSqliteTargetPath(filePath);
+  const directory = path.dirname(resolved);
+  try {
+    fs.mkdirSync(directory, { recursive: true });
+  } catch (error) {
+    throw createSqlitePathError("SQLITE_DIRECTORY_UNSAFE", "SQLite target directory could not be prepared.");
+  }
+  try {
+    if (!fs.statSync(directory).isDirectory()) {
+      throw createSqlitePathError("SQLITE_DIRECTORY_UNSAFE", "SQLite target directory is not a directory.");
+    }
+  } catch (error) {
+    if (error && error.code === "SQLITE_DIRECTORY_UNSAFE") throw error;
+    throw createSqlitePathError("SQLITE_DIRECTORY_UNSAFE", "SQLite target directory is not accessible.");
+  }
+  return resolved;
 }
 
 function resolveBusyTimeoutMs() {
@@ -622,14 +684,29 @@ function getSqliteDb() {
   if (sqliteDb) {
     return sqliteDb;
   }
-  const filePath = getSqliteDbPath();
-  ensureDirectory(filePath);
-  sqliteDb = new DatabaseSync(filePath);
-  sqliteDb.exec("PRAGMA journal_mode = WAL;");
-  sqliteDb.exec("PRAGMA foreign_keys = ON;");
-  sqliteDb.exec(`PRAGMA busy_timeout = ${resolveBusyTimeoutMs()};`);
-  ensureSchema(sqliteDb);
-  return sqliteDb;
+  const filePath = ensureDirectory(getSqliteDbPath());
+  let opened = null;
+  try {
+    opened = new DatabaseSync(filePath);
+    opened.exec(`PRAGMA busy_timeout = ${resolveBusyTimeoutMs()};`);
+    opened.exec("PRAGMA journal_mode = WAL;");
+    opened.exec("PRAGMA synchronous = NORMAL;");
+    opened.exec("PRAGMA foreign_keys = ON;");
+    opened.exec("PRAGMA wal_autocheckpoint = 1000;");
+    ensureSchema(opened);
+    sqliteDb = opened;
+    return sqliteDb;
+  } catch (error) {
+    if (opened) {
+      try {
+        opened.close();
+      } catch (closeError) {
+        /* ignore: original open error wins */
+      }
+    }
+    sqliteDb = null;
+    throw error;
+  }
 }
 
 function ensureSchema(db) {
@@ -1042,8 +1119,175 @@ function closeSqliteDb() {
   if (!sqliteDb) {
     return;
   }
-  sqliteDb.close();
+  const db = sqliteDb;
   sqliteDb = null;
+  try {
+    checkpointSqliteDb(db, { mode: "TRUNCATE" });
+  } catch (error) {
+    /* best-effort checkpoint before close */
+  }
+  try {
+    db.close();
+  } catch (error) {
+    /* closing must always release the module handle */
+  }
+}
+
+function checkpointSqliteDb(db, options = {}) {
+  const target = db || sqliteDb;
+  if (!target) {
+    return { ok: false, skipped: true, mode: "PASSIVE", busy: false, log: -1, checkpointed: -1 };
+  }
+  const requested = String(options.mode || "PASSIVE").trim().toUpperCase();
+  const mode = ["PASSIVE", "FULL", "RESTART", "TRUNCATE"].includes(requested) ? requested : "PASSIVE";
+  try {
+    const row = target.prepare(`PRAGMA wal_checkpoint(${mode})`).get() || {};
+    const values = Object.values(row);
+    const busy = Number(row.busy !== undefined ? row.busy : values[0] || 0) !== 0;
+    const log = Number(row.log !== undefined ? row.log : values[1] || 0);
+    const checkpointed = Number(row.checkpointed !== undefined ? row.checkpointed : values[2] || 0);
+    return {
+      ok: !busy,
+      mode,
+      busy,
+      log,
+      checkpointed,
+      errorCode: busy ? "SQLITE_CHECKPOINT_BUSY" : ""
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      mode,
+      busy: false,
+      log: -1,
+      checkpointed: -1,
+      errorCode: "SQLITE_CHECKPOINT_FAILED"
+    };
+  }
+}
+
+function checkSqliteIntegrity(db, options = {}) {
+  const target = db || sqliteDb;
+  if (!target) {
+    return { ok: false, skipped: true, integrity: "no_connection", errorCode: "SQLITE_NO_CONNECTION" };
+  }
+  try {
+    const row = target.prepare("PRAGMA integrity_check").get() || {};
+    const values = Object.values(row).map((value) => String(value === undefined || value === null ? "" : value));
+    const ok = values.length === 1 && values[0].trim().toLowerCase() === "ok";
+    return {
+      ok,
+      skipped: false,
+      integrity: ok ? "ok" : "failed",
+      detailCount: ok ? 0 : Math.min(values.length, 20),
+      errorCode: ok ? "" : "SQLITE_INTEGRITY_FAILED"
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      skipped: false,
+      integrity: "failed",
+      detailCount: 1,
+      errorCode: "SQLITE_INTEGRITY_FAILED"
+    };
+  }
+}
+
+function readFileSizeSafe(filePath) {
+  try {
+    const stats = fs.statSync(filePath);
+    return stats.isFile() ? Math.max(0, Number(stats.size) || 0) : 0;
+  } catch (error) {
+    return 0;
+  }
+}
+
+function getSqliteDurabilityHealth(options = {}) {
+  const env = options.env && typeof options.env === "object" ? options.env : process.env;
+  let targetPath;
+  try {
+    targetPath = validateSqliteTargetPath(options.path || getSqliteDbPath(env));
+  } catch (error) {
+    return {
+      ok: false,
+      filePresent: false,
+      probed: false,
+      journalMode: "unknown",
+      integrity: "unavailable",
+      sizeBytes: 0,
+      walPresent: false,
+      walSizeBytes: 0,
+      shmPresent: false,
+      shmSizeBytes: 0,
+      errorCode: error && error.code ? error.code : "SQLITE_PATH_UNSAFE"
+    };
+  }
+  const actualExists = fs.existsSync(targetPath);
+  const pathExistsFn = typeof options.pathExists === "function" ? options.pathExists : fs.existsSync;
+  let filePresent = actualExists;
+  try {
+    filePresent = Boolean(pathExistsFn(targetPath));
+  } catch (error) {
+    filePresent = actualExists;
+  }
+  const walPath = `${targetPath}-wal`;
+  const shmPath = `${targetPath}-shm`;
+  const base = {
+    filePresent,
+    probed: false,
+    journalMode: "unknown",
+    integrity: "not_probed",
+    sizeBytes: actualExists ? readFileSizeSafe(targetPath) : 0,
+    walPresent: actualExists ? fs.existsSync(walPath) : false,
+    walSizeBytes: actualExists ? readFileSizeSafe(walPath) : 0,
+    shmPresent: actualExists ? fs.existsSync(shmPath) : false,
+    shmSizeBytes: actualExists ? readFileSizeSafe(shmPath) : 0
+  };
+  if (!filePresent || !actualExists || options.probe === false) {
+    return { ok: true, ...base };
+  }
+  let probeDb = null;
+  try {
+    probeDb = new DatabaseSync(targetPath, { readOnly: true });
+    try {
+      probeDb.exec("PRAGMA busy_timeout = 250;");
+    } catch (error) {
+      /* read-only handles may reject busy_timeout pragmas on some builds */
+    }
+    const integrity = checkSqliteIntegrity(probeDb);
+    let journalMode = "unknown";
+    try {
+      const journalRow = probeDb.prepare("PRAGMA journal_mode").get() || {};
+      const journalValue = journalRow.journal_mode !== undefined ? journalRow.journal_mode : Object.values(journalRow)[0];
+      journalMode = String(journalValue || "unknown").trim().toLowerCase() || "unknown";
+    } catch (error) {
+      journalMode = "unknown";
+    }
+    return {
+      ok: integrity.ok === true,
+      ...base,
+      probed: true,
+      journalMode,
+      integrity: integrity.integrity,
+      errorCode: integrity.ok ? "" : integrity.errorCode || "SQLITE_INTEGRITY_FAILED"
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      ...base,
+      probed: false,
+      integrity: "failed",
+      errorCode: "SQLITE_INTEGRITY_PROBE_FAILED"
+    };
+  } finally {
+    if (probeDb) {
+      try {
+        probeDb.close();
+      } catch (error) {
+        /* ignore */
+      }
+    }
+  }
 }
 
 function tableHasRows(db, tableName) {
@@ -1315,12 +1559,15 @@ function bootstrapSqliteFromJsonFile(jsonFilePath) {
 module.exports = {
   assertNormalizationCoverage,
   bootstrapSqliteFromJsonFile,
+  checkpointSqliteDb,
+  checkSqliteIntegrity,
   closeSqliteDb,
   getDbProvider,
   getManagedStateSchema,
   getSqliteAppStateSummary,
   getSqliteDb,
   getSqliteDbPath,
+  getSqliteDurabilityHealth,
   getSqliteNormalizationMode,
   getSqliteNormalizationStatus,
   importJsonSnapshotToSqlite,
@@ -1328,6 +1575,7 @@ module.exports = {
   readSqliteSnapshot,
   summarizeNormalizationCoverage,
   VALID_SQLITE_NORMALIZATION_MODES,
+  validateSqliteTargetPath,
   sqliteSnapshotExists,
   writeSqliteSnapshot
 };

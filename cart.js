@@ -190,6 +190,42 @@ function loadCartMap() {
   }
 }
 
+function getOfflineSavedCartCount() {
+  const cartMap = loadCartMap();
+  if (!cartMap || typeof cartMap !== "object" || Array.isArray(cartMap)) return 0;
+  return Object.keys(cartMap).reduce((total, key) => {
+    const qty = Number(cartMap[key]);
+    if (!Number.isFinite(qty) || qty <= 0) return total;
+    return total + Math.max(1, Math.floor(qty));
+  }, 0);
+}
+
+function syncOfflineSavedCartNotice() {
+  if (typeof document === "undefined" || !document.body || !cartItemsEl) return;
+  const existing = document.getElementById("emOfflineSavedCartNotice");
+  const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+  if (!isOffline) {
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    return;
+  }
+  const currentLang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+  const t = window.EM_TRANSLATIONS?.[currentLang] || window.EM_TRANSLATIONS?.en || {};
+  const count = getOfflineSavedCartCount();
+  const notice = existing || document.createElement("div");
+  notice.id = "emOfflineSavedCartNotice";
+  notice.className = "em-offline-saved-cart-notice";
+  notice.setAttribute("role", "status");
+  notice.setAttribute("aria-live", "polite");
+  const title = t.pwa_offline_cart_saved_title || "Your saved ElectroMart cart";
+  const detail = count > 0
+    ? `${title}: ${count} ${t.pwa_offline_cart_saved_items || "items saved"}`
+    : (t.pwa_offline_cart_saved_empty || "No saved items on this device yet.");
+  notice.textContent = detail;
+  if (!existing) {
+    cartItemsEl.parentNode.insertBefore(notice, cartItemsEl);
+  }
+}
+
 function saveCartMap(cartMap) {
   try {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartMap));
@@ -1218,6 +1254,7 @@ function scheduleTranslationRefresh() {
 
 function renderCart() {
   syncHeaderCartCount();
+  syncOfflineSavedCartNotice();
   const rows = getCartRows();
   const breakdown = getPricingBreakdown(rows);
   const { itemCount, subtotal, shipping, tax, total, coupon } = breakdown;
@@ -1770,6 +1807,9 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   window.addEventListener("protection:updated", () => {
     renderCart();
   });
+
+  window.addEventListener("online", syncOfflineSavedCartNotice);
+  window.addEventListener("offline", syncOfflineSavedCartNotice);
 }
 
 // Phase 58: defer the first paint of the cart so parsing/DOMContentLoaded are not

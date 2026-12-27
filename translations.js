@@ -51021,3 +51021,145 @@ var PHASE122_SELLER_OPS_I18N = {
   }
 })();
 /* PHASE122_SELLER_OPS_I18N_END */
+
+const PHASE123_SCALE_RESILIENCE_I18N = {
+  en: {
+    pwa_update_title: "ElectroMart update ready",
+    pwa_update_desc: "A newer ElectroMart app version is available. Reload to use the latest storefront.",
+    pwa_update_btn: "Reload",
+    pwa_update_dismiss: "Later",
+    pwa_offline_cart_saved_title: "Your saved ElectroMart cart",
+    pwa_offline_cart_saved_empty: "No saved items on this device yet.",
+    pwa_offline_cart_saved_items: "items saved",
+    pwa_offline_cart_saved_total: "Estimated total",
+    pwa_offline_cart_saved_open: "Open saved cart"
+  },
+  hi: {
+    pwa_update_title: "ElectroMart अपडेट तैयार है",
+    pwa_update_desc: "ElectroMart ऐप का नया संस्करण उपलब्ध है। नवीनतम स्टोरफ़्रंट के लिए रीलोड करें।",
+    pwa_update_btn: "रीलोड करें",
+    pwa_update_dismiss: "बाद में",
+    pwa_offline_cart_saved_title: "आपकी सहेजी गई ElectroMart कार्ट",
+    pwa_offline_cart_saved_empty: "इस डिवाइस पर अभी कोई सहेजा हुआ आइटम नहीं है।",
+    pwa_offline_cart_saved_items: "आइटम सहेजे गए",
+    pwa_offline_cart_saved_total: "अनुमानित कुल",
+    pwa_offline_cart_saved_open: "सहेजी गई कार्ट खोलें"
+  },
+  ta: {
+    pwa_update_title: "ElectroMart புதுப்பிப்பு தயார்",
+    pwa_update_desc: "ElectroMart செயலியின் புதிய பதிப்பு கிடைக்கிறது. சமீபத்திய ஸ்டோர்ஃபிரண்ட்டைப் பயன்படுத்த மீண்டும் ஏற்றவும்.",
+    pwa_update_btn: "மீண்டும் ஏற்று",
+    pwa_update_dismiss: "பின்னர்",
+    pwa_offline_cart_saved_title: "உங்கள் சேமித்த ElectroMart கார்ட்",
+    pwa_offline_cart_saved_empty: "இந்த சாதனத்தில் இன்னும் சேமித்த பொருட்கள் இல்லை.",
+    pwa_offline_cart_saved_items: "பொருட்கள் சேமிக்கப்பட்டன",
+    pwa_offline_cart_saved_total: "மதிப்பிடப்பட்ட மொத்தம்",
+    pwa_offline_cart_saved_open: "சேமித்த கார்ட்டைத் திறக்க"
+  },
+  te: {
+    pwa_update_title: "ElectroMart అప్‌డేట్ సిద్ధంగా ఉంది",
+    pwa_update_desc: "ElectroMart యాప్ యొక్క కొత్త వెర్షన్ అందుబాటులో ఉంది. తాజా స్టోర్‌ఫ్రంట్ కోసం రీలోడ్ చేయండి.",
+    pwa_update_btn: "రీలోడ్ చేయండి",
+    pwa_update_dismiss: "తర్వాత",
+    pwa_offline_cart_saved_title: "మీ సేవ్ చేసిన ElectroMart కార్ట్",
+    pwa_offline_cart_saved_empty: "ఈ పరికరంలో ఇంకా సేవ్ చేసిన వస్తువులు లేవు.",
+    pwa_offline_cart_saved_items: "వస్తువులు సేవ్ చేయబడ్డాయి",
+    pwa_offline_cart_saved_total: "అంచనా మొత్తం",
+    pwa_offline_cart_saved_open: "సేవ్ చేసిన కార్ట్ తెరవండి"
+  },
+  kn: {
+    pwa_update_title: "ElectroMart ಅಪ್‌ಡೇಟ್ ಸಿದ್ಧವಾಗಿದೆ",
+    pwa_update_desc: "ElectroMart ಅಪ್ಲಿಕೇಶನ್‌ನ ಹೊಸ ಆವೃತ್ತಿ ಲಭ್ಯವಿದೆ. ಇತ್ತೀಚಿನ ಸ್ಟೋರ್‌ಫ್ರಂಟ್ ಬಳಸಲು ಮರುಲೋಡ್ ಮಾಡಿ.",
+    pwa_update_btn: "ಮರುಲೋಡ್ ಮಾಡಿ",
+    pwa_update_dismiss: "ನಂತರ",
+    pwa_offline_cart_saved_title: "ನಿಮ್ಮ ಉಳಿಸಿದ ElectroMart ಕಾರ್ಟ್",
+    pwa_offline_cart_saved_empty: "ಈ ಸಾಧನದಲ್ಲಿ ಇನ್ನೂ ಉಳಿಸಿದ ವಸ್ತುಗಳಿಲ್ಲ.",
+    pwa_offline_cart_saved_items: "ವಸ್ತುಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ",
+    pwa_offline_cart_saved_total: "ಅಂದಾಜು ಒಟ್ಟು",
+    pwa_offline_cart_saved_open: "ಉಳಿಸಿದ ಕಾರ್ಟ್ ತೆರೆಯಿರಿ"
+  },
+  ml: {
+    pwa_update_title: "ElectroMart അപ്‌ഡേറ്റ് തയ്യാറാണ്",
+    pwa_update_desc: "ElectroMart ആപ്പിന്റെ പുതിയ പതിപ്പ് ലഭ്യമാണ്. ഏറ്റവും പുതിയ സ്റ്റോർഫ്രണ്ട് ഉപയോഗിക്കാൻ റീലോഡ് ചെയ്യുക.",
+    pwa_update_btn: "റീലോഡ് ചെയ്യുക",
+    pwa_update_dismiss: "പിന്നീട്",
+    pwa_offline_cart_saved_title: "നിങ്ങൾ സേവ് ചെയ്ത ElectroMart കാർട്ട്",
+    pwa_offline_cart_saved_empty: "ഈ ഉപകരണത്തിൽ സേവ് ചെയ്ത ഇനങ്ങളൊന്നുമില്ല.",
+    pwa_offline_cart_saved_items: "ഇനങ്ങൾ സേവ് ചെയ്തു",
+    pwa_offline_cart_saved_total: "കണക്കാക്കിയ ആകെ",
+    pwa_offline_cart_saved_open: "സേവ് ചെയ്ത കാർട്ട് തുറക്കുക"
+  },
+  bn: {
+    pwa_update_title: "ElectroMart আপডেট প্রস্তুত",
+    pwa_update_desc: "ElectroMart অ্যাপের নতুন সংস্করণ পাওয়া যাচ্ছে। সর্বশেষ স্টোরফ্রন্ট ব্যবহার করতে রিলোড করুন।",
+    pwa_update_btn: "রিলোড করুন",
+    pwa_update_dismiss: "পরে",
+    pwa_offline_cart_saved_title: "আপনার সংরক্ষিত ElectroMart কার্ট",
+    pwa_offline_cart_saved_empty: "এই ডিভাইসে এখনও কোনো সংরক্ষিত আইটেম নেই।",
+    pwa_offline_cart_saved_items: "আইটেম সংরক্ষিত",
+    pwa_offline_cart_saved_total: "আনুমানিক মোট",
+    pwa_offline_cart_saved_open: "সংরক্ষিত কার্ট খুলুন"
+  },
+  mr: {
+    pwa_update_title: "ElectroMart अपडेट तयार आहे",
+    pwa_update_desc: "ElectroMart अॅपची नवीन आवृत्ती उपलब्ध आहे. नवीनतम स्टोअरफ्रंट वापरण्यासाठी रीलोड करा.",
+    pwa_update_btn: "रीलोड करा",
+    pwa_update_dismiss: "नंतर",
+    pwa_offline_cart_saved_title: "तुमची जतन केलेली ElectroMart कार्ट",
+    pwa_offline_cart_saved_empty: "या डिव्हाइसवर अद्याप जतन केलेले आयटम नाहीत.",
+    pwa_offline_cart_saved_items: "आयटम जतन केले",
+    pwa_offline_cart_saved_total: "अंदाजे एकूण",
+    pwa_offline_cart_saved_open: "जतन केलेली कार्ट उघडा"
+  },
+  ur: {
+    pwa_update_title: "ElectroMart اپ ڈیٹ تیار ہے",
+    pwa_update_desc: "ElectroMart ایپ کا نیا ورژن دستیاب ہے۔ تازہ ترین اسٹور فرنٹ کے لیے دوبارہ لوڈ کریں۔",
+    pwa_update_btn: "دوبارہ لوڈ کریں",
+    pwa_update_dismiss: "بعد میں",
+    pwa_offline_cart_saved_title: "آپ کی محفوظ ElectroMart کارٹ",
+    pwa_offline_cart_saved_empty: "اس ڈیوائس پر ابھی کوئی محفوظ آئٹم نہیں ہے۔",
+    pwa_offline_cart_saved_items: "آئٹمز محفوظ ہیں",
+    pwa_offline_cart_saved_total: "تخمینی کل",
+    pwa_offline_cart_saved_open: "محفوظ کارٹ کھولیں"
+  },
+  pa: {
+    pwa_update_title: "ElectroMart ਅੱਪਡੇਟ ਤਿਆਰ ਹੈ",
+    pwa_update_desc: "ElectroMart ਐਪ ਦਾ ਨਵਾਂ ਸੰਸਕਰਣ ਉਪਲਬਧ ਹੈ। ਨਵੀਨਤਮ ਸਟੋਰਫ੍ਰੰਟ ਵਰਤਣ ਲਈ ਰੀਲੋਡ ਕਰੋ।",
+    pwa_update_btn: "ਰੀਲੋਡ ਕਰੋ",
+    pwa_update_dismiss: "ਬਾਅਦ ਵਿੱਚ",
+    pwa_offline_cart_saved_title: "ਤੁਹਾਡੀ ਸੰਭਾਲੀ ElectroMart ਕਾਰਟ",
+    pwa_offline_cart_saved_empty: "ਇਸ ਡਿਵਾਈਸ ਉੱਤੇ ਅਜੇ ਕੋਈ ਸੰਭਾਲੀ ਆਈਟਮ ਨਹੀਂ ਹੈ।",
+    pwa_offline_cart_saved_items: "ਆਈਟਮਾਂ ਸੰਭਾਲੀਆਂ ਗਈਆਂ",
+    pwa_offline_cart_saved_total: "ਅਨੁਮਾਨਿਤ ਕੁੱਲ",
+    pwa_offline_cart_saved_open: "ਸੰਭਾਲੀ ਕਾਰਟ ਖੋਲ੍ਹੋ"
+  },
+  gu: {
+    pwa_update_title: "ElectroMart અપડેટ તૈયાર છે",
+    pwa_update_desc: "ElectroMart એપનું નવું સંસ્કરણ ઉપલબ્ધ છે. નવીનતમ સ્ટોરફ્રન્ટ વાપરવા માટે રીલોડ કરો.",
+    pwa_update_btn: "રીલોડ કરો",
+    pwa_update_dismiss: "પછી",
+    pwa_offline_cart_saved_title: "તમારી સાચવેલી ElectroMart કાર્ટ",
+    pwa_offline_cart_saved_empty: "આ ઉપકરણ પર હજી કોઈ સાચવેલી આઇટમ નથી.",
+    pwa_offline_cart_saved_items: "આઇટમ્સ સાચવેલી છે",
+    pwa_offline_cart_saved_total: "અંદાજિત કુલ",
+    pwa_offline_cart_saved_open: "સાચવેલી કાર્ટ ખોલો"
+  }
+};
+
+(function attachPhase123ScaleResilienceI18n() {
+  if (typeof window !== "undefined") {
+    [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+      if (!dictionarySet) return;
+      Object.keys(PHASE123_SCALE_RESILIENCE_I18N).forEach((lang) => {
+        if (!dictionarySet[lang]) dictionarySet[lang] = {};
+        Object.keys(PHASE123_SCALE_RESILIENCE_I18N[lang]).forEach((key) => {
+          if (dictionarySet[lang][key] === undefined || dictionarySet[lang][key] === null || String(dictionarySet[lang][key]).trim() === "") {
+            dictionarySet[lang][key] = PHASE123_SCALE_RESILIENCE_I18N[lang][key];
+          }
+        });
+      });
+    });
+    window.PHASE123_SCALE_RESILIENCE_I18N = PHASE123_SCALE_RESILIENCE_I18N;
+  }
+})();
+/* PHASE123_SCALE_RESILIENCE_I18N_END */

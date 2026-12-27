@@ -112,6 +112,30 @@
       gap: 10px;
       margin-bottom: 22px;
     }
+    .offline-cart-summary {
+      margin: 0 0 20px;
+      padding: 12px 14px;
+      border: 1px solid #d8e0ea;
+      border-radius: 10px;
+      background: #f8fafc;
+      text-align: start;
+    }
+    .offline-cart-summary strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 14px;
+    }
+    .offline-cart-summary p {
+      margin: 0 0 6px;
+      font-size: 13.5px;
+    }
+    .offline-cart-summary a {
+      color: #0b6e8a;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .offline-cart-summary a:hover { text-decoration: underline; }
     .offline-btn {
       display: inline-flex;
       align-items: center;
@@ -170,6 +194,11 @@
       <div class="offline-icon" aria-hidden="true">!</div>
       <h1 id="offlineTitle" data-i18n="pwa_offline_title">You're offline</h1>
       <p data-i18n="pwa_offline_desc">Your connection dropped. Reconnect to continue shopping on ElectroMart or return to a saved page.</p>
+      <div class="offline-cart-summary" id="emOfflineCartSummary" role="status" aria-live="polite">
+        <strong data-i18n="pwa_offline_cart_saved_title">Your saved ElectroMart cart</strong>
+        <p id="emOfflineCartCount" data-i18n="pwa_offline_cart_saved_empty">No saved items on this device yet.</p>
+        <a href="cart.html" data-i18n="pwa_offline_cart_saved_open">Open saved cart</a>
+      </div>
       <div class="offline-actions">
         <button type="button" id="emOfflineRetry" class="offline-btn offline-btn--primary" data-i18n="pwa_offline_retry">Try Again</button>
         <a href="index.html" class="offline-btn offline-btn--secondary" data-i18n="pwa_offline_home">Back to ElectroMart</a>
@@ -197,6 +226,62 @@
           window.location.reload();
         });
       }
+
+      var CART_STORAGE_KEY = "electromart_cart_v1";
+      var SUPPORTED_LANGS = ["en", "hi", "ta", "te", "kn", "ml", "bn", "mr", "ur", "pa", "gu"];
+
+      function currentLang() {
+        var lang = "en";
+        try {
+          lang = String(window.localStorage.getItem("electromart_lang_v1") || window.localStorage.getItem("electromart_lang") || "en").trim().toLowerCase();
+        } catch (error) {
+          lang = "en";
+        }
+        return SUPPORTED_LANGS.indexOf(lang) === -1 ? "en" : lang;
+      }
+
+      function savedCartItemCount() {
+        try {
+          var raw = window.localStorage.getItem(CART_STORAGE_KEY);
+          var parsed = raw ? JSON.parse(raw) : {};
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return 0;
+          return Object.keys(parsed).reduce(function (total, key) {
+            var qty = Number(parsed[key]);
+            if (!isFinite(qty) || qty <= 0) return total;
+            return total + Math.max(1, Math.floor(qty));
+          }, 0);
+        } catch (error) {
+          return 0;
+        }
+      }
+
+      function translate(key) {
+        var dicts = window.EM_TRANSLATIONS || {};
+        var lang = currentLang();
+        var value = (dicts[lang] && dicts[lang][key]) || (dicts.en && dicts.en[key]) || "";
+        return typeof value === "string" ? value.trim() : "";
+      }
+
+      function updateOfflineCartSummary() {
+        var countEl = document.getElementById("emOfflineCartCount");
+        if (!countEl) return;
+        var count = savedCartItemCount();
+        if (count > 0) {
+          countEl.removeAttribute("data-i18n");
+          countEl.textContent = count + " " + (translate("pwa_offline_cart_saved_items") || "items saved");
+        } else {
+          countEl.setAttribute("data-i18n", "pwa_offline_cart_saved_empty");
+          countEl.textContent = translate("pwa_offline_cart_saved_empty") || "No saved items on this device yet.";
+        }
+      }
+
+      updateOfflineCartSummary();
+      window.addEventListener("languageChanged", updateOfflineCartSummary);
+      window.addEventListener("storage", function (event) {
+        if (!event || event.key === CART_STORAGE_KEY || event.key === "electromart_lang_v1" || event.key === "electromart_lang" || event.key === null) {
+          updateOfflineCartSummary();
+        }
+      });
     })();
   </script>
   <script src="footer.js"></script>

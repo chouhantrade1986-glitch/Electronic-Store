@@ -492,6 +492,15 @@ curl -s https://api.electromart.in/api/metrics
 - [ ] `backend/tests/phase78-deploy-artifacts.test.js` → PASS (free blueprint, env template, Render origin, sitemap/robots, preflight, static guard).
 - [ ] `node scratch/run_all_tests.js` → **108/108**, `npm --prefix backend run test:unit` → **245/245**, `npm run smoke:baseline:verify` → **13/13**, brand safety → **PASS**.
 
+### 17.7 Scale, cold-start & telemetry resilience (Phase 123)
+
+- [ ] **SQLite durability:** with `DB_PROVIDER=sqlite`, startup enables WAL mode, `synchronous=NORMAL`, `foreign_keys=ON`, `wal_autocheckpoint=1000` and configurable `SQLITE_BUSY_TIMEOUT_MS` (default 5000). Target paths are validated to `.sqlite`/`.sqlite3`/`.db` regular files inside the data directory; protected config/JSON basenames are rejected. Graceful close runs `PRAGMA wal_checkpoint(TRUNCATE)` before closing.
+- [ ] **Non-mutating durability health:** `/api/health` and `/api/health/ready` expose SQLite durability metadata (file/WAL/SHM presence and sizes, journal mode, `PRAGMA integrity_check`, sanitized error codes) via read-only probing; readiness errors stay `"datastore_unreadable"` and never echo filesystem paths or driver messages.
+- [ ] **Safe JSON -> SQLite migration:** dry-run first with `npm --prefix backend run job:migrate:sqlite`; apply only after reviewing the summary with `npm --prefix backend run job:migrate:sqlite -- --apply --strict-normalization`. Same-file targets and protected/non-SQLite targets are refused; apply checkpoints WAL, verifies integrity and collection counts, then closes cleanly.
+- [ ] **Bounded telemetry persistence:** `monitoring`, `webVitals`, `errorReports` and sanitized `notificationQueue` metadata persist to an atomically replaced `telemetry-state.json` (default 256 KB cap, debounced writes) only when persistence is explicitly enabled (`TELEMETRY_PERSISTENCE=enabled`, `TELEMETRY_STATE_PATH=...`) or in a production runtime profile. On free Render the filesystem is ephemeral, so treat this as cold-start continuity, not a system of record. Never store PII, destinations, emails, phone numbers or message bodies in telemetry state.
+- [ ] **Cold-start restore:** `startServer()` restores persisted telemetry once before serving requests; corrupt or oversized telemetry files are ignored and overwritten only on the next valid snapshot. The storefront PWA shows a localized 11-language update banner when a new service worker activates and an offline saved-cart count/restore card on `offline.html` plus an offline notice on `cart.html`.
+- [ ] **Keep-alive:** continue pinging `/api/health/ready` (read-only, cheap, outside rate limits) every 10-14 minutes from a free monitor; verify `/api/health` reports `coldStart` metadata and sanitized durability status after a wake-up.
+
 ---
 
 ## 18. Post-Launch Cyber Defense, Social Link Safety & Incident Response / लॉन्च-पश्चात साइबर सुरक्षा (Phase 80)

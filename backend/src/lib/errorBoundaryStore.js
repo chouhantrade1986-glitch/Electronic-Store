@@ -9,7 +9,13 @@
 "use strict";
 
 const crypto = require("crypto");
+const {
+  queueTelemetrySectionWrite,
+  readPersistedTelemetrySection,
+  persistTelemetrySectionNow
+} = require("./telemetryPersistence");
 
+const TELEMETRY_SECTION = "errorReports";
 const MAX_REPORTS = 300;
 const MAX_BATCH = 25;
 const MAX_MESSAGE_LENGTH = 240;
@@ -149,7 +155,63 @@ function recordErrorReports(reports) {
     accepted.push(normalized);
   }
   while (REPORTS.length > MAX_REPORTS) REPORTS.shift();
+  if (accepted.length > 0) scheduleErrorBoundaryPersistence();
   return accepted;
+}
+
+function buildErrorPersistenceSnapshot() {
+  return {
+    version: "phase123-v1",
+    reports: REPORTS.slice(-MAX_REPORTS).map((report) => ({
+      kind: report.kind,
+      name: report.name,
+      message: report.message,
+      route: report.route,
+      lang: report.lang,
+      component: report.component,
+      action: report.action,
+      code: report.code,
+      version: report.version,
+      occurredAt: report.occurredAt,
+      receivedAt: report.receivedAt
+    }))
+  };
+}
+
+function scheduleErrorBoundaryPersistence(options = {}) {
+  return queueTelemetrySectionWrite(TELEMETRY_SECTION, buildErrorPersistenceSnapshot, options);
+}
+
+function persistErrorBoundaryState(options = {}) {
+  return persistTelemetrySectionNow(TELEMETRY_SECTION, buildErrorPersistenceSnapshot, options);
+}
+
+function restoreErrorBoundaryState(options = {}) {
+  const result = readPersistedTelemetrySection(TELEMETRY_SECTION, options);
+  if (!result.ok || !result.found || !result.section) {
+    return {
+      restored: 0,
+      errorCode: result.errorCode || ""
+    };
+  }
+  const persisted = Array.isArray(result.section.reports) ? result.section.reports.slice(-MAX_REPORTS) : [];
+  if (!persisted.length) {
+    return { restored: 0, errorCode: "" };
+  }
+  REPORTS.length = 0;
+  let restored = 0;
+  for (const report of persisted) {
+    const normalized = normalizeErrorReport(report);
+    if (!normalized) continue;
+    if (report && typeof report.receivedAt === "string") {
+      const received = new Date(report.receivedAt);
+      if (!Number.isNaN(received.getTime())) normalized.receivedAt = received.toISOString();
+    }
+    REPORTS.push(normalized);
+    restored += 1;
+  }
+  while (REPORTS.length > MAX_REPORTS) REPORTS.shift();
+  return { restored, errorCode: "" };
 }
 
 function recordServerError(error, context = {}) {
@@ -228,6 +290,7 @@ module.exports = {
   MAX_MESSAGE_LENGTH,
   SUPPORTED_LANGS,
   SUPPORTED_KINDS,
+  buildErrorPersistenceSnapshot,
   buildErrorSummary,
   buildFingerprint,
   getRecentErrors,
@@ -236,8 +299,11 @@ module.exports = {
   normalizeKind,
   normalizeLanguage,
   normalizeRoute,
+  persistErrorBoundaryState,
   recordErrorReports,
   recordServerError,
   resetErrorReports,
+  restoreErrorBoundaryState,
+  scheduleErrorBoundaryPersistence,
   scrubSensitiveText
 };

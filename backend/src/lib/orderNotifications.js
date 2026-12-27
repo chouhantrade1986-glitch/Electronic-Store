@@ -7,6 +7,7 @@ const {
 } = require("./notificationPreferences");
 const { isPhoneVerifiedForCurrentMobile } = require("./phoneVerification");
 const { sendTwilioMessage } = require("./twilioDelivery");
+const { scheduleNotificationQueuePersistence } = require("./notificationQueueState");
 
 let smtpTransporterCache = null;
 let smtpTransporterCacheKey = "";
@@ -241,6 +242,14 @@ async function sendWithTwilio(channel, destination, payload) {
 function ensureOrderNotificationCollection(db) {
   if (!Array.isArray(db.orderNotifications)) {
     db.orderNotifications = [];
+  }
+}
+
+function noteNotificationQueueChanged(db) {
+  try {
+    scheduleNotificationQueuePersistence(db);
+  } catch (error) {
+    /* Queue telemetry persistence must never block notifications. */
   }
 }
 
@@ -788,6 +797,7 @@ async function dispatchOrderStatusNotification(db, order, meta = {}) {
     }
   }
 
+  noteNotificationQueueChanged(db);
   return summarizeNotificationBatch(results);
 }
 
@@ -850,6 +860,7 @@ async function resendOrderNotification(db, notificationId, meta = {}) {
         eventCreatedAt: now
       });
       db.orderNotifications.push(record);
+      noteNotificationQueueChanged(db);
       return {
         ok: true,
         status: 200,
@@ -875,6 +886,7 @@ async function resendOrderNotification(db, notificationId, meta = {}) {
         eventCreatedAt: now
       });
       db.orderNotifications.push(record);
+      noteNotificationQueueChanged(db);
       return {
         ok: false,
         status: 500,
@@ -915,6 +927,7 @@ async function resendOrderNotification(db, notificationId, meta = {}) {
       eventCreatedAt: latestEvent.createdAt
     });
     db.orderNotifications.push(record);
+    noteNotificationQueueChanged(db);
     return {
       ok: true,
       status: 200,
@@ -939,6 +952,7 @@ async function resendOrderNotification(db, notificationId, meta = {}) {
       eventCreatedAt: latestEvent.createdAt
     });
     db.orderNotifications.push(record);
+    noteNotificationQueueChanged(db);
     return {
       ok: false,
       status: 500,
@@ -1075,6 +1089,7 @@ async function sendTestNotification(db, user, meta = {}) {
   }
 
   const summary = summarizeNotificationBatch(results);
+  noteNotificationQueueChanged(db);
   return {
     ok: !summary.failed || summary.delivered,
     status: summary.failed && !summary.delivered ? 500 : 200,

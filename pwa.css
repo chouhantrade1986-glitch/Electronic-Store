@@ -90,3 +90,19 @@ html[dir="rtl"] .em-pwa-banner {
     transition: none;
   }
 }
+
+/* Phase 123: offline saved-cart summary on cart page */
+.em-offline-saved-cart-notice {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #d8e0ea;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+html[dir="rtl"] .em-offline-saved-cart-notice {
+  direction: rtl;
+  text-align: right;
+}

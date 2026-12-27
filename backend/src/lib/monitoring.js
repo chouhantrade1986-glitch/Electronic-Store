@@ -1,6 +1,13 @@
+const {
+  queueTelemetrySectionWrite,
+  readPersistedTelemetrySection
+} = require("./telemetryPersistence");
+
 const PROCESS_STARTED_AT_MS = Date.now();
 const PROCESS_STARTED_AT = new Date(PROCESS_STARTED_AT_MS).toISOString();
 const REQUEST_WINDOW_MS = 5 * 60 * 1000;
+const TELEMETRY_SECTION = "monitoring";
+const MAX_PERSISTED_MAP_ENTRIES = 50;
 
 const state = {
   totalRequests: 0,
@@ -105,6 +112,84 @@ function recordHttpRequest(payload = {}) {
   } else {
     purgeOldSamples(state.recentErrorTimestamps, nowMs);
   }
+  scheduleMetricsPersistence();
+}
+
+function buildMetricsPersistenceSnapshot() {
+  return {
+    version: "phase123-v1",
+    totalRequests: Math.max(0, Math.floor(state.totalRequests)),
+    totalErrors: Math.max(0, Math.floor(state.totalErrors)),
+    totalDurationMs: Math.max(0, Number(state.totalDurationMs) || 0),
+    maxDurationMs: Math.max(0, Number(state.maxDurationMs) || 0),
+    statusCodeCounts: mapToObject(state.statusCodeCounts, MAX_PERSISTED_MAP_ENTRIES),
+    routeCounts: mapToObject(state.routeCounts, MAX_PERSISTED_MAP_ENTRIES)
+  };
+}
+
+function scheduleMetricsPersistence(options = {}) {
+  return queueTelemetrySectionWrite(TELEMETRY_SECTION, buildMetricsPersistenceSnapshot, options);
+}
+
+function persistMetricsState(options = {}) {
+  return scheduleMetricsPersistence({ ...options, immediate: options.immediate !== false });
+}
+
+function toBoundedCounter(value, max = 1_000_000_000) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) return 0;
+  return Math.min(Math.floor(numeric), max);
+}
+
+function normalizePersistedRouteKey(key) {
+  const raw = String(key || "").trim();
+  const separator = raw.indexOf(" ");
+  if (separator <= 0) return "";
+  const method = raw.slice(0, separator).trim().toUpperCase();
+  if (!/^[A-Z]{1,10}$/.test(method)) return "";
+  const route = normalizeRoutePath(raw.slice(separator + 1));
+  return `${method} ${route}`;
+}
+
+function restoreMetricsState(options = {}) {
+  const result = readPersistedTelemetrySection(TELEMETRY_SECTION, options);
+  if (!result.ok || !result.found || !result.section) {
+    return {
+      restored: false,
+      records: 0,
+      errorCode: result.errorCode || ""
+    };
+  }
+  const source = result.section;
+  state.totalRequests = toBoundedCounter(source.totalRequests);
+  state.totalErrors = Math.min(state.totalRequests, toBoundedCounter(source.totalErrors));
+  state.totalDurationMs = Number.isFinite(Number(source.totalDurationMs)) && Number(source.totalDurationMs) > 0
+    ? Number(source.totalDurationMs)
+    : 0;
+  state.maxDurationMs = Number.isFinite(Number(source.maxDurationMs)) && Number(source.maxDurationMs) > 0
+    ? Number(source.maxDurationMs)
+    : 0;
+  state.statusCodeCounts.clear();
+  state.routeCounts.clear();
+  const statusSource = source.statusCodeCounts && typeof source.statusCodeCounts === "object" ? source.statusCodeCounts : {};
+  Object.entries(statusSource).slice(0, MAX_PERSISTED_MAP_ENTRIES).forEach(([statusKey, count]) => {
+    const key = String(statusKey || "").trim();
+    if (!/^(?:\d{3}|unknown)$/.test(key)) return;
+    const safeCount = toBoundedCounter(count);
+    if (safeCount > 0) state.statusCodeCounts.set(key, safeCount);
+  });
+  const routeSource = source.routeCounts && typeof source.routeCounts === "object" ? source.routeCounts : {};
+  Object.entries(routeSource).slice(0, MAX_PERSISTED_MAP_ENTRIES).forEach(([routeKey, count]) => {
+    const normalizedKey = normalizePersistedRouteKey(routeKey);
+    if (!normalizedKey) return;
+    const safeCount = toBoundedCounter(count);
+    if (safeCount > 0) state.routeCounts.set(normalizedKey, safeCount);
+  });
+  return {
+    restored: true,
+    records: state.totalRequests,
+    errorCode: ""
+  };
 }
 
 function getMetricsSnapshot() {
@@ -161,8 +246,12 @@ function resetMonitoringStateForTesting() {
 }
 
 module.exports = {
+  buildMetricsPersistenceSnapshot,
   getMetricsSnapshot,
   normalizeRoutePath,
+  persistMetricsState,
   recordHttpRequest,
-  resetMonitoringStateForTesting
+  resetMonitoringStateForTesting,
+  restoreMetricsState,
+  scheduleMetricsPersistence
 };
