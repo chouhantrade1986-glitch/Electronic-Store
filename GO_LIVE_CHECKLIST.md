@@ -516,7 +516,7 @@ curl -s https://api.electromart.in/api/metrics
 - [ ] **Container build order:** `Dockerfile` copies `backend/package*.json` to `./backend/`, runs `npm --prefix backend ci --omit=dev`, then copies `backend/`; never use `npm install` in the image.
 - [ ] **graceful shutdown:** `server.js` handles `SIGTERM` and `SIGINT` once by stopping all four schedulers, closing HTTP connections, draining in-flight write locks, checkpointing/closing SQLite WAL, and exiting non-zero if cleanup fails.
 - [ ] **PR/push CI gates:** `.github/workflows/release-guardrails.yml` runs `npm run verify:hygiene`, `npm run test:frontend`, backend `npm run test:unit`, `npm run test:contracts:sqlite`, `npm run test:contracts:razorpay`, `npm --prefix backend run security:audit`, and `npm run test:brand-safety` on `pull_request` and `push`.
-- [ ] **Current verified baseline:** 141 frontend suites and 78 backend test files (528 backend unit tests); `npm run test:regression` is the centralized 4-gate command. Historical section numbers above are preserved as phase history only.
+- [ ] **Current verified baseline:** 141 frontend suites and 79 backend test files (539 backend unit tests); `npm run test:regression` is the centralized 4-gate command. Historical section numbers above are preserved as phase history only.
 - [ ] **Protected-file truth:** `backend/src/data/db.json` and `db.json.bak` are tracked in git history; never modify them, and follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation. `backend/.env`, `opencode.json` and `openconfig.json` stay untouched.
 - [ ] **Read-only deployed check:** `npm --prefix backend run security:audit:live -- --url https://electromart-k4oy.onrender.com` plus `npm run release:summary:postdeploy` confirm the deployed health without writing data.
 
@@ -541,6 +541,14 @@ curl -s https://api.electromart.in/api/metrics
 - [ ] **Daily reconciliation:** admin-2FA `GET /api/admin/payments/reconciliation?date=YYYY-MM-DD&format=json|csv` compares orders against captured and refunded payments, flags mismatches and writes a `payment_reconciliation_mismatch_alert` audit entry when issues exist.
 - [ ] **Redacted smoke harness:** `npm --prefix backend run smoke:razorpay` (also import-safe `runRazorpaySandboxE2E`) refuses non-`rzp_test_` keys, redacts secrets and key previews, and verifies gateway order/payment plus checkout/webhook signatures.
 - [ ] **Verification:** Phase 131 contract plus full frontend/backend regression, security audit, brand-safety scan and read-only Render checks pass.
+
+### 17.12 Canonical GST pricing snapshot & invoice reconciliation (Phase 132)
+
+- [ ] **Frozen snapshot:** new orders persist `pricingSnapshot` (`schemaVersion: 132.1`, `taxPolicyVersion: GST-IN-2026.1`, integer paise and SHA-256 `snapshotHash`) built by `backend/src/lib/orderPricingSnapshot.js`; verify every invoice is reproducible from the snapshot and `GET /api/invoices/:id?rejectDrift=true` returns `409 INVOICE_DRIFT_DETECTED` on declared mismatch and `409 INVOICE_SNAPSHOT_HASH_MISMATCH` on tampering.
+- [ ] **Legacy fallback & backfill:** historical orders without snapshots keep Phase 81/104/114/119/125 invoice figures and report `reconciliation.source: "legacy_fallback"`; `planPricingSnapshotBackfill` remains dry-run by default before any `--apply` backfill.
+- [ ] **Credit notes & retention:** refund settlements create immutable `CN-<orderId>-<caseId|refundId|FULL>` GST credit notes in `creditNotes` (`credit_notes` SQLite table) referencing `originalSnapshotHash` without mutating the original invoice or snapshot; retain invoices, credit notes and snapshots for **8-year retention** (see `docs/GST-COMPLIANCE.md`).
+- [ ] **Invoice UI & i18n:** `invoice.html`/`invoice.js` render canonical breakdown rows (taxable value, product coupon, shipping coupon, loyalty, ElectroMart Coins, exchange, protection plan, CGST/SGST/IGST, shipping, grand total) in INR with 11-language `p132_*` labels.
+- [ ] **Verification:** `node --test backend/tests/phase132-gst-invoice-reconciliation.test.js` plus full frontend/backend regression, security audit, brand-safety scan and read-only Render checks pass.
 
 ---
 

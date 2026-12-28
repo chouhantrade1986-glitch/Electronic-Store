@@ -271,6 +271,27 @@ function replaceAfterSalesCasesTable(db, cases) {
   });
 }
 
+function replaceCreditNotesTable(db, creditNotes) {
+  db.exec("DELETE FROM credit_notes");
+  const statement = db.prepare(
+    "INSERT INTO credit_notes (id, ordinal, order_id, case_id, refund_id, credit_note_number, issued_at, json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+  );
+  creditNotes.forEach((creditNote, index) => {
+    const item = creditNote && typeof creditNote === "object" ? creditNote : {};
+    const storedItem = encryptManagedItem(item, "creditNotes");
+    statement.run(
+      String(storedItem.id || storedItem.creditNoteNumber || `credit-note-${index + 1}`),
+      index,
+      String(storedItem.orderId || ""),
+      String(storedItem.caseId || ""),
+      String(storedItem.refundId || storedItem.settlementId || ""),
+      String(storedItem.creditNoteNumber || ""),
+      String(storedItem.issuedAt || ""),
+      JSON.stringify(storedItem)
+    );
+  });
+}
+
 function replaceAdminAuditTrailTable(db, auditEntries) {
   db.exec("DELETE FROM admin_audit_trail");
   const statement = db.prepare(
@@ -303,6 +324,7 @@ const SQLITE_COLLECTION_WRITERS = {
   orderNotifications: replaceOrderNotificationsTable,
   paymentWebhookEvents: replacePaymentWebhookEventsTable,
   afterSalesCases: replaceAfterSalesCasesTable,
+  creditNotes: replaceCreditNotesTable,
   adminAuditTrail: replaceAdminAuditTrailTable
 };
 

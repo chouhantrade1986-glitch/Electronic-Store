@@ -34,6 +34,10 @@ const {
   reserveInventoryForOrder
 } = require("../lib/orderCommerce");
 const {
+  buildOrderPricingSnapshot,
+  fromPaise
+} = require("../lib/orderPricingSnapshot");
+const {
   finalizeOrderPaymentSources,
   reserveOrderPaymentSources,
   releaseOrderPaymentSources,
@@ -752,7 +756,35 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
 
   const createdAt = new Date().toISOString();
   const effectiveExchangeDiscount = exchangeQuotes.reduce((sum, quote) => sum + Number(quote.discountAmount || 0), 0);
-  const finalOrderTotal = Math.max(0, Number(pricing.total || 0) - effectiveExchangeDiscount);
+  const orderId = randomUUID();
+  // Phase 132: freeze the canonical paise-precise pricing snapshot at order
+  // creation. It becomes the single source of truth for invoices, credit notes
+  // and reconciliation; declared order totals are written from it so a fresh
+  // order can never drift from its own snapshot.
+  const pricingSnapshot = buildOrderPricingSnapshot({
+    id: orderId,
+    createdAt,
+    items: pricing.items,
+    shippingAddress: effectiveShippingAddress,
+    shipping: pricing.shipping,
+    expressDeliveryFee: expressFee,
+    discount: pricing.discount,
+    couponDiscount: pricing.couponDiscount,
+    shippingCouponDiscount: pricing.shippingCouponDiscount,
+    couponCode: pricing.couponCode,
+    couponCodes: pricing.couponCodes,
+    loyaltyDiscount: Number(loyaltyRedemption.discount || 0),
+    coinsDiscount: Number(coinRedemption.discount || 0),
+    exchangeDiscount: effectiveExchangeDiscount,
+    buyerGstin: corporateOrder.details && corporateOrder.details.gstin ? corporateOrder.details.gstin : ""
+  }, {
+    products: [...db.products, ...giftCardPurchase.products],
+    createdAt
+  });
+  const settledTotals = pricingSnapshot.totals;
+  const settledDiscounts = pricingSnapshot.discounts;
+  const settledShipping = pricingSnapshot.shipping;
+  const finalOrderTotal = fromPaise(settledTotals.grandTotalPaise);
   const exchangeDetails = exchangeQuotes.map((quote) => ({
     targetProductId: String(quote.targetProductId),
     targetProductName: pricing.items.find((item) => String(item.productId) === String(quote.targetProductId))?.name || "",
@@ -780,26 +812,30 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
     });
   }
   const order = {
-    id: randomUUID(),
+    id: orderId,
     userId: req.user.id,
     items: pricing.items,
     shippingAddress: encryptedShippingAddress,
     paymentMethod,
     couponCode: pricing.couponCode,
-    discount: pricing.discount,
+    couponCodes: pricing.couponCodes,
+    discount: fromPaise(settledDiscounts.couponPaise + settledDiscounts.shippingCouponPaise),
+    couponDiscount: fromPaise(settledDiscounts.couponPaise),
+    shippingCouponDiscount: fromPaise(settledDiscounts.shippingCouponPaise),
     loyaltyPointsRedeemed: Number(loyaltyRedemption.points || 0),
-    loyaltyDiscount: Number(loyaltyRedemption.discount || 0),
+    loyaltyDiscount: fromPaise(settledDiscounts.loyaltyPaise),
     coinsRedeemed: Number(coinRedemption.coins || 0),
-    coinsDiscount: Number(coinRedemption.discount || 0),
+    coinsDiscount: fromPaise(settledDiscounts.coinsPaise),
     deliverySlot,
     reservationUntil: effectiveReservationUntil,
     paymentStatus: "pending",
     status: "processing",
-    subtotal: pricing.subtotal,
-    shipping: pricing.shipping,
-    tax: pricing.tax,
+    subtotal: fromPaise(settledTotals.subtotalPaise),
+    shipping: fromPaise(settledShipping.grossPaise),
+    tax: fromPaise(settledTotals.gstPaise),
     total: finalOrderTotal,
-    exchangeDiscount: effectiveExchangeDiscount,
+    pricingSnapshot,
+    exchangeDiscount: fromPaise(settledDiscounts.exchangePaise),
     exchangeDetails: exchangeDetails.length > 0 ? exchangeDetails : null,
     ...(corporateOrder.details ? { corporateDetails: corporateOrder.details } : {}),
     ...(corporateOrder.details && corporateOrder.details.requestBulkInvoice

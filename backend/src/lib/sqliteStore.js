@@ -178,6 +178,21 @@ const MANAGED_TABLES = {
       ];
     }
   },
+  creditNotes: {
+    table: "credit_notes",
+    key: "creditNotes",
+    kind: "collection",
+    columns: ["order_id", "case_id", "refund_id", "credit_note_number", "issued_at"],
+    values(item) {
+      return [
+        String(item && item.orderId ? item.orderId : ""),
+        String(item && item.caseId ? item.caseId : ""),
+        String(item && (item.refundId || item.settlementId) ? (item.refundId || item.settlementId) : ""),
+        String(item && item.creditNoteNumber ? item.creditNoteNumber : ""),
+        String(item && item.issuedAt ? item.issuedAt : "")
+      ];
+    }
+  },
   corporateInvoices: {
     table: "corporate_invoices",
     key: "corporateInvoices",
@@ -902,6 +917,19 @@ function ensureSchema(db) {
       json TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_after_sales_order_id ON after_sales_cases(order_id);
+
+    CREATE TABLE IF NOT EXISTS credit_notes (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      order_id TEXT,
+      case_id TEXT,
+      refund_id TEXT,
+      credit_note_number TEXT,
+      issued_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_credit_notes_order_id ON credit_notes(order_id);
+    CREATE INDEX IF NOT EXISTS idx_credit_notes_case_id ON credit_notes(case_id);
 
     CREATE TABLE IF NOT EXISTS corporate_invoices (
       id TEXT PRIMARY KEY,

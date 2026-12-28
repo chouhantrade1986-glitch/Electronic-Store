@@ -117,6 +117,7 @@
     "phase128": "backend/tests/phase128-i18n-seo-inr.test.js",
     "phase129": "backend/tests/phase129-ci-deploy-truth.test.js",
     "phase130": "backend/tests/phase130-persistent-datastore-dr.test.js",
-    "phase131": "backend/tests/phase131-razorpay-reconciliation.test.js"
+    "phase131": "backend/tests/phase131-razorpay-reconciliation.test.js",
+    "phase132": "backend/tests/phase132-gst-invoice-reconciliation.test.js"
   }
 }

@@ -202,6 +202,13 @@ function buildOrderPricing(items, products, options = {}) {
     const price = roundCurrency(product.price);
     const gstRate = typeof product.gstRate === "number" ? product.gstRate : 0.18;
     const hsnCode = product.hsnCode || (String(product.category || "").toLowerCase().includes("battery") ? "85076000" : "84713010");
+    const protectionPlan = rawItem && rawItem.protectionPlan && typeof rawItem.protectionPlan === "object"
+      ? {
+        ...rawItem.protectionPlan,
+        price: roundCurrency(Math.max(0, Number(rawItem.protectionPlan.price || 0)))
+      }
+      : null;
+    const protectionPrice = protectionPlan ? protectionPlan.price : 0;
     enrichedItems.push({
       productId: String(product.id),
       sku: String(product.sku || ""),
@@ -213,7 +220,8 @@ function buildOrderPricing(items, products, options = {}) {
       stockReserved: quantity,
       hsnCode,
       gstRate,
-      lineTotal: roundCurrency(price * quantity)
+      ...(protectionPlan ? { protectionPlan } : {}),
+      lineTotal: roundCurrency((price + protectionPrice) * quantity)
     });
   }
 
@@ -300,6 +308,8 @@ function buildOrderPricing(items, products, options = {}) {
   const taxableSubtotal = roundCurrency(Math.max(0, subtotal - nonShippingDiscount));
   const tax = roundCurrency(totalGst);
   const discount = roundCurrency(couponResult.valid ? couponResult.amount : 0);
+  const couponDiscount = roundCurrency(nonShippingDiscount);
+  const shippingCouponDiscount = roundCurrency(Math.min(discount, Math.max(0, shippingComponentDiscount)));
   const total = roundCurrency(subtotal + shipping + tax - discount);
 
   return {
@@ -311,6 +321,8 @@ function buildOrderPricing(items, products, options = {}) {
     tax,
     total,
     discount,
+    couponDiscount,
+    shippingCouponDiscount,
     couponCode: couponResult.valid ? (couponResult.couponCode || (couponResult.coupon && couponResult.coupon.code) || couponResult.code) : "",
     couponCodes: couponResult.valid
       ? (couponResult.coupons && couponResult.coupons.length

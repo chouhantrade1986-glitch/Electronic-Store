@@ -56,6 +56,12 @@ function buildInvoiceSummary(order, options = {}) {
   return buildGstInvoice(order, options);
 }
 
+function wantsRejectDrift(req) {
+  const raw = req && req.query ? req.query.rejectDrift : "";
+  const flag = String(raw === undefined || raw === null ? "" : raw).trim().toLowerCase();
+  return flag === "1" || flag === "true" || flag === "yes";
+}
+
 router.get("/:id", requireAuth, (req, res) => {
   const orderId = normalizeInvoiceOrderId(req.params.id);
   if (!orderId) {
@@ -81,10 +87,38 @@ router.get("/:id", requireAuth, (req, res) => {
     return sendForbiddenResource(res);
   }
 
-  return res.json({
-    ok: true,
-    invoice: buildInvoiceSummary(order, { products: loadInvoiceProducts(db) })
-  });
+  const rejectDrift = wantsRejectDrift(req);
+  try {
+    const invoice = buildInvoiceSummary(order, {
+      products: loadInvoiceProducts(db),
+      rejectDrift
+    });
+    return res.json({
+      ok: true,
+      invoice,
+      reconciliation: invoice.reconciliation || null,
+      pricingSnapshot: invoice.pricingSnapshot || (order.pricingSnapshot && typeof order.pricingSnapshot === "object"
+        ? order.pricingSnapshot
+        : null)
+    });
+  } catch (error) {
+    if (error && (error.code === "INVOICE_DRIFT_DETECTED" || error.code === "INVOICE_SNAPSHOT_HASH_MISMATCH")) {
+      return res.status(error.status || 409).json({
+        ok: false,
+        code: error.code,
+        message: error.message || "Invoice reconciliation failed.",
+        reconciliation: error.reconciliation || {
+          source: "canonical_snapshot",
+          status: "rejected",
+          consistent: false,
+          driftDetected: error.code === "INVOICE_DRIFT_DETECTED",
+          rejected: true,
+          mismatches: []
+        }
+      });
+    }
+    throw error;
+  }
 });
 
 module.exports = router;

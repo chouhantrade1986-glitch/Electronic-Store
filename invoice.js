@@ -56,10 +56,20 @@ const invoiceItems = document.getElementById("invoiceItems");
 const subtotalValue = document.getElementById("subtotalValue");
 const discountRow = document.getElementById("discountRow");
 const discountValue = document.getElementById("discountValue");
+const couponDiscountRow = document.getElementById("couponDiscountRow");
+const couponDiscountValue = document.getElementById("couponDiscountValue");
+const shippingCouponRow = document.getElementById("shippingCouponRow");
+const shippingCouponValue = document.getElementById("shippingCouponValue");
 const couponRow = document.getElementById("couponRow");
 const couponCodeValue = document.getElementById("couponCodeValue");
+const loyaltyRow = document.getElementById("loyaltyRow");
+const loyaltyValue = document.getElementById("loyaltyValue");
 const coinsRow = document.getElementById("coinsRow");
 const coinsValue = document.getElementById("coinsValue");
+const exchangeRow = document.getElementById("exchangeRow");
+const exchangeValue = document.getElementById("exchangeValue");
+const protectionPlanRow = document.getElementById("protectionPlanRow");
+const protectionPlanValue = document.getElementById("protectionPlanValue");
 const gstRateValue = document.getElementById("gstRateValue");
 const cgstValue = document.getElementById("cgstValue");
 const sgstValue = document.getElementById("sgstValue");
@@ -82,6 +92,19 @@ const inrFormatter = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2
 });
 const SHIPPING_ONLY_COUPONS = new Set(["FREESHIP"]);
+const CANONICAL_INVOICE_I18N_KEYS = [
+  "p132_taxable_value",
+  "p132_coupon_discount",
+  "p132_shipping_coupon",
+  "p132_loyalty_discount",
+  "p132_exchange_discount",
+  "p132_protection_plan",
+  "p132_shipping",
+  "p132_cgst",
+  "p132_sgst",
+  "p132_igst",
+  "p132_grand_total"
+];
 const STATUS_HISTORY_LABELS = {
   ordered: "Order placed",
   processing: "Preparing for dispatch",
@@ -484,6 +507,37 @@ async function fetchOrderFromApi(orderId) {
   }
 }
 
+async function fetchInvoiceFromApi(orderId) {
+  const session = readSession();
+  if (!session || !session.token || !orderId) {
+    return null;
+  }
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}/invoices/${encodeURIComponent(orderId)}`, {
+      headers: { Authorization: `Bearer ${session.token}` }
+    });
+  } catch (error) {
+    return null;
+  }
+  if (!response.ok) {
+    return null;
+  }
+  try {
+    const data = await response.json();
+    const invoice = data && data.invoice && typeof data.invoice === "object" ? data.invoice : null;
+    if (!invoice) {
+      return null;
+    }
+    return {
+      invoice,
+      reconciliation: data.reconciliation || invoice.reconciliation || null
+    };
+  } catch (error) {
+    return null;
+  }
+}
+
 function findOfflineOrder(orderId) {
   const order = loadOfflineOrders().find((item) => String(item.id) === orderId);
   return order ? normalizeOrder(order) : null;
@@ -571,7 +625,142 @@ function calculateInvoiceTaxSplit(taxAmount, sameState) {
   };
 }
 
-function render(order) {
+function canonicalInvoiceLabel(key, fallback) {
+  try {
+    const lang = localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en";
+    const dictionary = window.EM_TRANSLATIONS && window.EM_TRANSLATIONS[lang];
+    if (dictionary && typeof dictionary[key] === "string" && dictionary[key].trim()) {
+      return dictionary[key];
+    }
+  } catch (error) {
+    // Fall back to the English label below.
+  }
+  return fallback;
+}
+
+function renderCanonicalInvoice(invoice, order) {
+  if (!invoice || typeof invoice !== "object") {
+    return;
+  }
+  const breakdown = invoice.breakdown && typeof invoice.breakdown === "object" ? invoice.breakdown : {};
+  const paiseToAmount = (value, fallback) => {
+    return value !== undefined && value !== null && Number.isFinite(Number(value))
+      ? Number(value) / 100
+      : safeAmount(fallback, 0);
+  };
+  const canonicalItems = Array.isArray(invoice.items) ? invoice.items : [];
+  if (invoiceNo && invoice.invoiceNumber) {
+    invoiceNo.textContent = String(invoice.invoiceNumber);
+  }
+  if (invoiceItems && canonicalItems.length) {
+    invoiceItems.innerHTML = canonicalItems.map((item, index) => {
+      const line = item && typeof item === "object" ? item : {};
+      const taxable = safeAmount(line.taxableValue, 0);
+      const cgstAmount = safeAmount(line.cgstAmount, 0);
+      const sgstAmount = safeAmount(line.sgstAmount, 0);
+      const igstAmount = safeAmount(line.igstAmount, 0);
+      const unitPrice = safeAmount(line.unitPrice !== undefined ? line.unitPrice : line.price, 0);
+      const serialEntry = (Array.isArray(order && order.serialNumbers) ? order.serialNumbers : [])
+        .find((entry) => String(entry && entry.productId || "") === String(line.productId || ""));
+      const serialMarkup = serialEntry && serialEntry.serialNumber
+        ? `<div class="invoice-serial" style="font-size:11px;color:#475569;margin-top:2px;">Serial / IMEI: <strong>${String(serialEntry.serialNumber).replace(/[<>&"]/g, "")}</strong></div>`
+        : "";
+      const safeName = String(line.name || "Item").replace(/[<>&"]/g, "");
+      const safeHsn = String(line.hsnCode || "").replace(/[<>&"]/g, "");
+      return `
+      <tr>
+        <td>${index + 1}</td>
+        <td>${safeName}${serialMarkup}</td>
+        <td>${safeHsn}</td>
+        <td>${safeAmount(line.quantity, 1)}</td>
+        <td>${money(unitPrice)}</td>
+        <td>${money(taxable)}</td>
+        <td>${safeAmount(line.cgstRate, 0).toFixed(2)}%</td>
+        <td>${money(cgstAmount)}</td>
+        <td>${safeAmount(line.sgstRate, 0).toFixed(2)}%</td>
+        <td>${money(sgstAmount)}</td>
+        <td>${safeAmount(line.igstRate, 0).toFixed(2)}%</td>
+        <td>${money(igstAmount)}</td>
+        <td>${money(safeAmount(line.total, taxable + cgstAmount + sgstAmount + igstAmount))}</td>
+      </tr>
+    `;
+    }).join("");
+  }
+
+  const taxableValue = paiseToAmount(breakdown.taxableValuePaise, invoice.taxableValue);
+  const couponDiscount = paiseToAmount(breakdown.couponDiscountPaise, invoice.couponDiscount);
+  const shippingCoupon = paiseToAmount(breakdown.shippingCouponPaise, invoice.shippingCouponDiscount);
+  const loyaltyDiscount = paiseToAmount(breakdown.loyaltyDiscountPaise, invoice.loyaltyDiscount);
+  const coinsDiscount = paiseToAmount(breakdown.coinsDiscountPaise, invoice.coinsDiscount);
+  const exchangeDiscount = paiseToAmount(breakdown.exchangeDiscountPaise, invoice.exchangeDiscount);
+  const protectionTotal = paiseToAmount(breakdown.protectionPlanPaise, invoice.protectionPlanTotal);
+  const shippingAmount = paiseToAmount(breakdown.shippingPaise, invoice.shipping);
+  const cgstAmount = paiseToAmount(breakdown.cgstPaise, invoice.cgstTotal);
+  const sgstAmount = paiseToAmount(breakdown.sgstPaise, invoice.sgstTotal);
+  const igstAmount = paiseToAmount(breakdown.igstPaise, invoice.igstTotal);
+  const gstAmount = paiseToAmount(breakdown.gstPaise, invoice.taxTotal !== undefined ? invoice.taxTotal : invoice.tax);
+  const grandTotal = paiseToAmount(breakdown.grandTotalPaise, invoice.grandTotal !== undefined ? invoice.grandTotal : invoice.total);
+  const effectiveRate = taxableValue > 0 ? (gstAmount / taxableValue) * 100 : safeAmount(invoice.gstRate, 0);
+  const totalDiscount = safeAmount(invoice.discount, couponDiscount + loyaltyDiscount + coinsDiscount + exchangeDiscount);
+
+  if (subtotalValue) subtotalValue.textContent = money(taxableValue);
+  if (discountRow && discountValue) {
+    discountRow.hidden = totalDiscount <= 0;
+    discountValue.textContent = `-${money(totalDiscount)}`;
+  }
+  if (couponDiscountRow && couponDiscountValue) {
+    couponDiscountRow.hidden = couponDiscount <= 0;
+    couponDiscountValue.textContent = `-${money(couponDiscount)}`;
+    couponDiscountRow.title = canonicalInvoiceLabel("p132_coupon_discount", "Product Coupon Discount");
+  }
+  if (shippingCouponRow && shippingCouponValue) {
+    shippingCouponRow.hidden = shippingCoupon <= 0;
+    shippingCouponValue.textContent = `-${money(shippingCoupon)}`;
+    shippingCouponRow.title = canonicalInvoiceLabel("p132_shipping_coupon", "Shipping Coupon Discount");
+  }
+  if (couponRow && couponCodeValue) {
+    const couponCode = String(invoice.couponCode || "").trim();
+    couponRow.hidden = !couponCode;
+    couponCodeValue.textContent = couponCode || "-";
+  }
+  if (loyaltyRow && loyaltyValue) {
+    loyaltyRow.hidden = loyaltyDiscount <= 0;
+    loyaltyValue.textContent = `-${money(loyaltyDiscount)}`;
+    loyaltyRow.title = canonicalInvoiceLabel("p132_loyalty_discount", "Loyalty Points Discount");
+  }
+  if (coinsRow && coinsValue) {
+    const coinsRedeemed = Math.max(0, safeAmount(order && order.coinsRedeemed, 0));
+    coinsRow.hidden = coinsDiscount <= 0 && coinsRedeemed <= 0;
+    const coinSuffix = coinsRedeemed > 0 ? ` (${coinsRedeemed.toLocaleString("en-IN")} Coins)` : "";
+    coinsValue.textContent = coinsDiscount > 0 ? `-${money(coinsDiscount)}${coinSuffix}` : coinSuffix.trim();
+  }
+  if (exchangeRow && exchangeValue) {
+    exchangeRow.hidden = exchangeDiscount <= 0;
+    exchangeValue.textContent = `-${money(exchangeDiscount)}`;
+    exchangeRow.title = canonicalInvoiceLabel("p132_exchange_discount", "Exchange Bonus Discount");
+  }
+  if (protectionPlanRow && protectionPlanValue) {
+    protectionPlanRow.hidden = protectionTotal <= 0;
+    protectionPlanValue.textContent = money(protectionTotal);
+  }
+  if (cgstValue) cgstValue.textContent = money(cgstAmount);
+  if (sgstValue) sgstValue.textContent = money(sgstAmount);
+  if (igstValue) igstValue.textContent = money(igstAmount);
+  if (shippingValue) shippingValue.textContent = money(shippingAmount);
+  if (taxValue) taxValue.textContent = money(gstAmount);
+  if (totalValue) totalValue.textContent = money(grandTotal);
+  if (gstRateValue) gstRateValue.textContent = `${effectiveRate.toFixed(2)}%`;
+  if (amountWords) amountWords.textContent = invoice.amountInWords || formatAmountInWords(grandTotal);
+  if (subtotalValue) subtotalValue.title = canonicalInvoiceLabel("p132_taxable_value", "Taxable Value");
+  if (shippingValue) shippingValue.title = canonicalInvoiceLabel("p132_shipping", "Shipping");
+  if (cgstValue) cgstValue.title = canonicalInvoiceLabel("p132_cgst", "CGST");
+  if (sgstValue) sgstValue.title = canonicalInvoiceLabel("p132_sgst", "SGST");
+  if (igstValue) igstValue.title = canonicalInvoiceLabel("p132_igst", "IGST");
+  if (totalValue) totalValue.title = canonicalInvoiceLabel("p132_grand_total", "Grand Total");
+  if (protectionPlanValue) protectionPlanValue.title = canonicalInvoiceLabel("p132_protection_plan", "Protection Plan");
+}
+
+function render(order, canonicalInvoice = null) {
   if (!order || typeof order !== "object") {
     return;
   }
@@ -771,6 +960,10 @@ function render(order) {
     paymentTermsLine.textContent = `Payment due by ${due.toLocaleDateString("en-IN")} (Net ${DEFAULT_PAYMENT_DUE_DAYS} days).`;
   }
 
+  if (canonicalInvoice && typeof canonicalInvoice === "object") {
+    renderCanonicalInvoice(canonicalInvoice, order);
+  }
+
   upsertInvoiceLog(order, settled ? order.createdAt : "");
 
   if (upiBlock) {
@@ -816,12 +1009,37 @@ async function initInvoice() {
   }
 
   const order = await fetchOrderFromApi(orderId) || findOfflineOrder(orderId);
-  if (!order) {
+  const canonicalResponse = await fetchInvoiceFromApi(orderId);
+  const canonicalInvoice = canonicalResponse && canonicalResponse.invoice ? canonicalResponse.invoice : null;
+  if (!order && !canonicalInvoice) {
     invoiceMessage.textContent = "Invoice not found for this order.";
     return;
   }
 
-  render(order);
+  const renderableOrder = order || normalizeOrder({
+    id: orderId,
+    createdAt: canonicalInvoice.issuedAt,
+    paymentStatus: canonicalInvoice.paymentStatus,
+    status: canonicalInvoice.status,
+    paymentMethod: canonicalInvoice.paymentMethod,
+    shippingAddress: canonicalInvoice.shippingAddress,
+    subtotal: canonicalInvoice.subtotal,
+    shipping: canonicalInvoice.shipping,
+    tax: canonicalInvoice.taxTotal,
+    total: canonicalInvoice.total,
+    discount: canonicalInvoice.discount,
+    couponCode: canonicalInvoice.couponCode,
+    items: Array.isArray(canonicalInvoice.items) ? canonicalInvoice.items.map((item) => ({
+      productId: item.productId,
+      name: item.name,
+      price: item.unitPrice,
+      quantity: item.quantity,
+      lineTotal: item.lineTotal,
+      hsnCode: item.hsnCode,
+      gstRate: Number(item.gstRate) > 1 ? Number(item.gstRate) / 100 : item.gstRate
+    })) : []
+  });
+  render(renderableOrder, canonicalInvoice);
   if (wantsPrintMode()) {
     // Give the browser one frame to paint the printable layout, then open the
     // native print / save-as-PDF dialog (Phase 81 download button contract).

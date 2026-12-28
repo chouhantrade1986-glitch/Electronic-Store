@@ -43,6 +43,7 @@ const {
   ensurePaymentIdempotencyIntentCollection,
   failPaymentIntent
 } = require("./paymentResilience");
+const { ensureRefundCreditNote } = require("./orderPricingSnapshot");
 
 const REFUND_SETTLEMENT_PREFIX = "RS-";
 
@@ -59,6 +60,28 @@ function roundMoney(value) {
 
 function buildSettlementId(caseId) {
   return `${REFUND_SETTLEMENT_PREFIX}${String(caseId || "").trim()}`;
+}
+
+function attachRefundCreditNote(db, order, params = {}) {
+  const options = params && typeof params === "object" ? params : {};
+  const caseId = String(options.caseId || "").trim();
+  const amount = roundMoney(options.amount);
+  if (!caseId || !(amount > 0)) {
+    return null;
+  }
+  try {
+    return ensureRefundCreditNote(db, order, {
+      caseId,
+      refundId: String(options.settlementId || "").trim(),
+      settlementId: String(options.settlementId || "").trim(),
+      amount,
+      destination: String(options.destination || ""),
+      reason: String(options.reason || "Customer refund"),
+      issuedAt: toIsoDate(options.at)
+    });
+  } catch (error) {
+    return null;
+  }
 }
 
 function settlementStatusOf(caseItem) {
@@ -256,6 +279,17 @@ async function settleAfterSalesRefund(db, params = {}) {
         ? "Wallet refund was already credited for this case."
         : "Refund credited to ElectroMart Pay Wallet."
     };
+    const creditNote = attachRefundCreditNote(db, order, {
+      caseId,
+      settlementId,
+      amount,
+      destination: "wallet",
+      reason: params.reason || caseItem.reason || caseItem.resolution || "Customer refund",
+      at
+    });
+    if (creditNote) {
+      settlement.creditNoteNumber = creditNote.creditNoteNumber;
+    }
     return {
       ok: true,
       duplicate: credit.duplicate === true,
@@ -265,6 +299,7 @@ async function settleAfterSalesRefund(db, params = {}) {
       destination: "wallet",
       amount,
       settlement,
+      creditNote,
       paymentUpdate,
       at,
       message: settlement.message
@@ -344,6 +379,17 @@ async function settleAfterSalesRefund(db, params = {}) {
         ? "Coins refund was already credited for this case."
         : "Refund credited as ElectroMart Coins."
     };
+    const creditNote = attachRefundCreditNote(db, order, {
+      caseId,
+      settlementId,
+      amount,
+      destination: "coins",
+      reason: params.reason || caseItem.reason || caseItem.resolution || "Customer refund",
+      at
+    });
+    if (creditNote) {
+      settlement.creditNoteNumber = creditNote.creditNoteNumber;
+    }
     return {
       ok: true,
       duplicate: credit.duplicate === true,
@@ -353,6 +399,7 @@ async function settleAfterSalesRefund(db, params = {}) {
       destination: "coins",
       amount,
       settlement,
+      creditNote,
       paymentUpdate,
       at,
       message: settlement.message
@@ -458,6 +505,19 @@ async function settleAfterSalesRefund(db, params = {}) {
       : "Refund initiated with the payment gateway.")
   };
 
+  const creditNote = refunded
+    ? attachRefundCreditNote(db, order, {
+        caseId,
+        settlementId: settledAmount > 0 ? settlementId : "",
+        amount: settledAmount,
+        destination: "original",
+        reason: params.reason || caseItem.reason || caseItem.resolution || "Customer refund",
+        at
+      })
+    : null;
+  if (creditNote) {
+    settlement.creditNoteNumber = creditNote.creditNoteNumber;
+  }
   return {
     ok: true,
     duplicate: paymentUpdate.alreadyProcessed === true,
@@ -467,6 +527,7 @@ async function settleAfterSalesRefund(db, params = {}) {
     destination: "original",
     amount: settledAmount,
     settlement,
+    creditNote,
     paymentUpdate,
     at,
     message: settlement.message

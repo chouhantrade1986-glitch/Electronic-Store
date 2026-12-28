@@ -51455,3 +51455,164 @@ const PHASE128_PLACEHOLDER_I18N = {
   }
 })();
 /* PHASE128_PLACEHOLDER_I18N_END */
+
+/* Phase 132: Canonical GST pricing snapshot invoice labels (all 11 languages) */
+const PHASE132_GST_INVOICE_I18N = {
+  en: {
+    p132_taxable_value: "Taxable Value",
+    p132_coupon_discount: "Product Coupon Discount",
+    p132_shipping_coupon: "Shipping Coupon Discount",
+    p132_loyalty_discount: "Loyalty Points Discount",
+    p132_exchange_discount: "Exchange Bonus Discount",
+    p132_protection_plan: "Protection Plan",
+    p132_shipping: "Shipping",
+    p132_cgst: "CGST",
+    p132_sgst: "SGST",
+    p132_igst: "IGST",
+    p132_grand_total: "Grand Total"
+  },
+  hi: {
+    p132_taxable_value: "कर योग्य मूल्य",
+    p132_coupon_discount: "उत्पाद कूपन छूट",
+    p132_shipping_coupon: "शिपिंग कूपन छूट",
+    p132_loyalty_discount: "लॉयल्टी पॉइंट छूट",
+    p132_exchange_discount: "एक्सचेंज बोनस छूट",
+    p132_protection_plan: "प्रोटेक्शन प्लान",
+    p132_shipping: "शिपिंग शुल्क",
+    p132_cgst: "सीजीएसटी",
+    p132_sgst: "एसजीएसटी",
+    p132_igst: "आईजीएसटी",
+    p132_grand_total: "कुल राशि"
+  },
+  ta: {
+    p132_taxable_value: "வரி விதிக்கக்கூடிய மதிப்பு",
+    p132_coupon_discount: "தயாரிப்பு கூப்பன் தள்ளுபடி",
+    p132_shipping_coupon: "ஷிப்பிங் கூப்பன் தள்ளுபடி",
+    p132_loyalty_discount: "விசுவாசப் புள்ளி தள்ளுபடி",
+    p132_exchange_discount: "பரிமாற்ற போனஸ் தள்ளுபடி",
+    p132_protection_plan: "பாதுகாப்பு திட்டம்",
+    p132_shipping: "ஷிப்பிங் கட்டணம்",
+    p132_cgst: "சிஜிஎஸ்டி",
+    p132_sgst: "எஸ்ஜிஎஸ்டி",
+    p132_igst: "ஐஜிஎஸ்டி",
+    p132_grand_total: "மொத்த தொகை"
+  },
+  te: {
+    p132_taxable_value: "పన్ను విధించదగిన విలువ",
+    p132_coupon_discount: "ఉత్పత్తి కూపన్ తగ్గింపు",
+    p132_shipping_coupon: "షిప్పింగ్ కూపన్ తగ్గింపు",
+    p132_loyalty_discount: "లాయల్టీ పాయింట్ల తగ్గింపు",
+    p132_exchange_discount: "ఎక్స్‌చేంజ్ బోనస్ తగ్గింపు",
+    p132_protection_plan: "ప్రొటెక్షన్ ప్లాన్",
+    p132_shipping: "షిప్పింగ్ రుసుము",
+    p132_cgst: "సిజిఎస్టి",
+    p132_sgst: "ఎస్‌జిఎస్‌టి",
+    p132_igst: "ఐజిఎస్‌టి",
+    p132_grand_total: "మొత్తం మొత్తం"
+  },
+  kn: {
+    p132_taxable_value: "ತೆರಿಗೆ ವಿಧಿಸಬಹುದಾದ ಮೌಲ್ಯ",
+    p132_coupon_discount: "ಉತ್ಪನ್ನ ಕೂಪನ್ ರಿಯಾಯಿತಿ",
+    p132_shipping_coupon: "ಶಿಪ್ಪಿಂಗ್ ಕೂಪನ್ ರಿಯಾಯಿತಿ",
+    p132_loyalty_discount: "ಲಾಯಲ್ಟಿ ಪಾಯಿಂಟ್ ರಿಯಾಯಿತಿ",
+    p132_exchange_discount: "ವಿನಿಮಯ ಬೋನಸ್ ರಿಯಾಯಿತಿ",
+    p132_protection_plan: "ರಕ್ಷಣಾ ಯೋಜನೆ",
+    p132_shipping: "ಶಿಪ್ಪಿಂಗ್ ಶುಲ್ಕ",
+    p132_cgst: "ಸಿಜಿಎಸ್ಟಿ",
+    p132_sgst: "ಎಸ್‌ಜಿಎಸ್‌ಟಿ",
+    p132_igst: "ಐಜಿಎಸ್‌ಟಿ",
+    p132_grand_total: "ಒಟ್ಟು ಮೊತ್ತ"
+  },
+  ml: {
+    p132_taxable_value: "നികുതി ബാധ്യതയുള്ള മൂല്യം",
+    p132_coupon_discount: "ഉൽപ്പന്ന കൂപ്പൺ കിഴിവ്",
+    p132_shipping_coupon: "ഷിപ്പിംഗ് കൂപ്പൺ കിഴിവ്",
+    p132_loyalty_discount: "ലോയൽറ്റി പോയിന്റ് കിഴിവ്",
+    p132_exchange_discount: "എക്സ്ചേഞ്ച് ബോണസ് കിഴിവ്",
+    p132_protection_plan: "സംരക്ഷണ പ്ലാൻ",
+    p132_shipping: "ഷിപ്പിംഗ് ചാർജ്",
+    p132_cgst: "സിജിഎസ്ടി",
+    p132_sgst: "എസ്ജിഎസ്ടി",
+    p132_igst: "ഐജിഎസ്ടി",
+    p132_grand_total: "ആകെ തുക"
+  },
+  bn: {
+    p132_taxable_value: "করযোগ্য মূল্য",
+    p132_coupon_discount: "পণ্য কুপন ছাড়",
+    p132_shipping_coupon: "শিপিং কুপন ছাড়",
+    p132_loyalty_discount: "লয়্যালিটি পয়েন্ট ছাড়",
+    p132_exchange_discount: "এক্সচেঞ্জ বোনাস ছাড়",
+    p132_protection_plan: "সুরক্ষা পরিকল্পনা",
+    p132_shipping: "শিপিং চার্জ",
+    p132_cgst: "সিজিএসটি",
+    p132_sgst: "এসজিএসটি",
+    p132_igst: "আইজিএসটি",
+    p132_grand_total: "মোট মূল্য"
+  },
+  mr: {
+    p132_taxable_value: "करपात्र मूल्य",
+    p132_coupon_discount: "उत्पादन कूपन सूट",
+    p132_shipping_coupon: "शिपिंग कूपन सूट",
+    p132_loyalty_discount: "लॉयल्टी पॉइंट सूट",
+    p132_exchange_discount: "एक्सचेंज बोनस सूट",
+    p132_protection_plan: "संरक्षण योजना",
+    p132_shipping: "शिपिंग शुल्क",
+    p132_cgst: "सीजीएसटी",
+    p132_sgst: "एसजीएसटी",
+    p132_igst: "आयजीएसटी",
+    p132_grand_total: "एकूण रक्कम"
+  },
+  ur: {
+    p132_taxable_value: "قابل ٹیکس قیمت",
+    p132_coupon_discount: "پروڈکٹ کوپن رعایت",
+    p132_shipping_coupon: "شپنگ کوپن رعایت",
+    p132_loyalty_discount: "لائلٹی پوائنٹس رعایت",
+    p132_exchange_discount: "ایکسچینج بونس رعایت",
+    p132_protection_plan: "تحفظ پلان",
+    p132_shipping: "شپنگ چارجز",
+    p132_cgst: "سی جی ایس ٹی",
+    p132_sgst: "ایس جی ایس ٹی",
+    p132_igst: "آئی جی ایس ٹی",
+    p132_grand_total: "کل رقم"
+  },
+  pa: {
+    p132_taxable_value: "ਕਰ ਯੋਗ ਮੁੱਲ",
+    p132_coupon_discount: "ਉਤਪਾਦ ਕੂਪਨ ਛੂਟ",
+    p132_shipping_coupon: "ਸ਼ਿਪਿੰਗ ਕੂਪਨ ਛੂਟ",
+    p132_loyalty_discount: "ਲੌਇਲਟੀ ਪੁਆਇੰਟ ਛੂਟ",
+    p132_exchange_discount: "ਐਕਸਚੇਂਜ ਬੋਨਸ ਛੂਟ",
+    p132_protection_plan: "ਸੁਰੱਖਿਆ ਯੋਜਨਾ",
+    p132_shipping: "ਸ਼ਿਪਿੰਗ ਖਰਚਾ",
+    p132_cgst: "ਸੀਜੀਐਸਟੀ",
+    p132_sgst: "ਐਸਜੀਐਸਟੀ",
+    p132_igst: "ਆਈਜੀਐਸਟੀ",
+    p132_grand_total: "ਕੁੱਲ ਰਕਮ"
+  },
+  gu: {
+    p132_taxable_value: "કરપાત્ર મૂલ્ય",
+    p132_coupon_discount: "ઉત્પાદન કૂપન ડિસ્કાઉન્ટ",
+    p132_shipping_coupon: "શિપિંગ કૂપન ડિસ્કાઉન્ટ",
+    p132_loyalty_discount: "લોયલ્ટી પોઇન્ટ ડિસ્કાઉન્ટ",
+    p132_exchange_discount: "એક્સચેન્જ બોનસ ડિસ્કાઉન્ટ",
+    p132_protection_plan: "પ્રોટેક્શન પ્લાન",
+    p132_shipping: "શિપિંગ ચાર્જ",
+    p132_cgst: "સીજીએસટી",
+    p132_sgst: "એસજીએસટી",
+    p132_igst: "આઇજીએસટી",
+    p132_grand_total: "કુલ રકમ"
+  }
+};
+
+(function attachPhase132GstInvoiceI18n() {
+  if (typeof window !== "undefined") {
+    [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+      if (!dictionarySet) return;
+      Object.keys(PHASE132_GST_INVOICE_I18N).forEach((lang) => {
+        dictionarySet[lang] = dictionarySet[lang] || {};
+        Object.assign(dictionarySet[lang], PHASE132_GST_INVOICE_I18N[lang]);
+      });
+    });
+    window.PHASE132_GST_INVOICE_I18N = PHASE132_GST_INVOICE_I18N;
+  }
+})();
+/* PHASE132_GST_INVOICE_I18N_END */

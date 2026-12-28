@@ -202,7 +202,7 @@ function asNumber(value) {
 
 function persistAdminMutation(db, collections) {
   if (isSqliteOrderPaymentQueriesEnabled()) {
-    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "loyaltyLedger", "coinsLedger", "paymentIdempotencyIntents", "paymentOutbox"].includes(collection))) {
+    if (collections.some((collection) => ["users", "giftCards", "giftCardRedemptions", "paymentSourceReservations", "loyaltyLedger", "coinsLedger", "creditNotes", "paymentIdempotencyIntents", "paymentOutbox"].includes(collection))) {
       writeDb(db);
       return;
     }
@@ -1265,6 +1265,7 @@ router.patch("/after-sales/:id", requireAdminTwoFactorSession, piiEncryption, as
         "orders",
         "payments",
         "afterSalesCases",
+        "creditNotes",
         "paymentIdempotencyIntents",
         "adminAuditTrail",
         "users",
