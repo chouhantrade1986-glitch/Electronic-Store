@@ -516,7 +516,7 @@ curl -s https://api.electromart.in/api/metrics
 - [ ] **Container build order:** `Dockerfile` copies `backend/package*.json` to `./backend/`, runs `npm --prefix backend ci --omit=dev`, then copies `backend/`; never use `npm install` in the image.
 - [ ] **graceful shutdown:** `server.js` handles `SIGTERM` and `SIGINT` once by stopping all four schedulers, closing HTTP connections, draining in-flight write locks, checkpointing/closing SQLite WAL, and exiting non-zero if cleanup fails.
 - [ ] **PR/push CI gates:** `.github/workflows/release-guardrails.yml` runs `npm run verify:hygiene`, `npm run test:frontend`, backend `npm run test:unit`, `npm run test:contracts:sqlite`, `npm run test:contracts:razorpay`, `npm --prefix backend run security:audit`, and `npm run test:brand-safety` on `pull_request` and `push`.
-- [ ] **Current verified baseline:** 141 frontend suites and 77 backend test files (516 backend unit tests); `npm run test:regression` is the centralized 4-gate command. Historical section numbers above are preserved as phase history only.
+- [ ] **Current verified baseline:** 141 frontend suites and 78 backend test files (528 backend unit tests); `npm run test:regression` is the centralized 4-gate command. Historical section numbers above are preserved as phase history only.
 - [ ] **Protected-file truth:** `backend/src/data/db.json` and `db.json.bak` are tracked in git history; never modify them, and follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation. `backend/.env`, `opencode.json` and `openconfig.json` stay untouched.
 - [ ] **Read-only deployed check:** `npm --prefix backend run security:audit:live -- --url https://electromart-k4oy.onrender.com` plus `npm run release:summary:postdeploy` confirm the deployed health without writing data.
 
@@ -530,6 +530,17 @@ curl -s https://api.electromart.in/api/metrics
 - [ ] **Remote restore drill:** run `npm --prefix backend run job:restore:drill -- --from-offsite` (or `--backup-id=<id>`) and confirm `source: "offsite"`, checksum verification and smoke parity; tampered artifacts must fail closed with a checksum/verification error.
 - [ ] **Backup freshness alert:** `ALERT_BACKUP_MAX_AGE_HOURS=26`; a latest backup older than 26 hours must raise the `backup-stale` alert and link to the backup runbook. Run the scheduled alert policy check with the backup manifest.
 - [ ] **Verification:** `node --test backend/tests/phase130-persistent-datastore-dr.test.js` plus full frontend/backend regression, security audit, brand-safety scan and read-only Render verification pass.
+
+### 17.11 Razorpay sandbox E2E, dispute handling & lean daily reconciliation (Phase 131)
+
+- [ ] **Sandbox E2E:** `node --test backend/tests/phase131-razorpay-reconciliation.test.js` proves order -> intent -> checkout signature verify -> `payment.captured` webhook -> paid order -> invoice readiness, failed-payment cancellation with inventory release, gateway timeout retry, duplicate webhook replay (`409 WEBHOOK_REPLAY_DETECTED`), out-of-order refund handling and partial/full refunds in isolated fixtures only.
+- [ ] **Environment key policy:** staging may use `rzp_test_` keys for sandbox testing; production runtime validation and `npm --prefix backend run preflight:prod` hard-fail any `rzp_test_` key and require `rzp_live_` keys.
+- [ ] **Canary rollout controls:** set `PAYMENT_CANARY_KILL_SWITCH=true` for emergency stop, `PAYMENT_CANARY_ENABLED=false` to disable online payments, `PAYMENT_CANARY_ALLOWLIST` for explicit order/user cohorts, `PAYMENT_CANARY_PERCENT` for deterministic percentage rollout, `PAYMENT_CANARY_MAX_ORDER_INR` for a per-order cap and `PAYMENT_CANARY_DAILY_CAP_INR` for the daily INR cap. Blocked intents return `503` with the matching `PAYMENT_CANARY_*` code; rollback by enabling the kill switch/feature-off flag or rolling back to the previous stable release.
+- [ ] **Disputes and failed refunds:** `payment.dispute.created`, `payment.dispute.updated`, `payment.dispute.closed` and `refund.failed` webhooks flag the payment/order for dispute or refund review and append an `adminAuditTrail` entry. Seller Central admins with 2FA resolve disputes via `PATCH /api/admin/payments/disputes/:paymentId/resolve` and acknowledge refund failures via `POST /api/admin/payments/refund-failures/:paymentId/acknowledge`.
+- [ ] **Settlement webhook is record-only:** `settlement.processed` stores settlement metadata on the webhook event without calling any Settlement API automation; finance reconciles settlements manually.
+- [ ] **Daily reconciliation:** admin-2FA `GET /api/admin/payments/reconciliation?date=YYYY-MM-DD&format=json|csv` compares orders against captured and refunded payments, flags mismatches and writes a `payment_reconciliation_mismatch_alert` audit entry when issues exist.
+- [ ] **Redacted smoke harness:** `npm --prefix backend run smoke:razorpay` (also import-safe `runRazorpaySandboxE2E`) refuses non-`rzp_test_` keys, redacts secrets and key previews, and verifies gateway order/payment plus checkout/webhook signatures.
+- [ ] **Verification:** Phase 131 contract plus full frontend/backend regression, security audit, brand-safety scan and read-only Render checks pass.
 
 ---
 

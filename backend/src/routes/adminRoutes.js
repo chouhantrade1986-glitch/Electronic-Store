@@ -86,6 +86,12 @@ const {
   isRazorpayEnabled,
   mapRazorpayRefundEntity
 } = require("../lib/razorpayGateway");
+const { deriveDisputeHold, normalizeDisputeStatus } = require("../lib/paymentWebhookState");
+const {
+  buildDailyReconciliationReport,
+  buildReconciliationCsv,
+  isValidReportDate
+} = require("../lib/paymentReconciliation");
 const {
   ensurePhoneVerificationAutomationSettings,
   normalizePhoneVerificationAutomationSettings
@@ -2317,6 +2323,258 @@ router.patch("/orders/:id/status", requireAdminTwoFactorSession, piiEncryption, 
   } catch (error) {
     return res.status(error.status || 500).json({
       message: error.message || "Unable to update order status."
+    });
+  }
+});
+
+/* --------------------------------------------------------------------------
+   Phase 131: Razorpay dispute queue, refund-failure acknowledgements,
+   record-only settlements and lean daily reconciliation exports
+   -------------------------------------------------------------------------- */
+router.get("/payments/disputes", requireAdminTwoFactorSession, (req, res) => {
+  const db = readDb();
+  const payments = Array.isArray(db.payments) ? db.payments : [];
+  const cases = [];
+  payments.forEach((payment) => {
+    if (!payment || typeof payment !== "object") {
+      return;
+    }
+    const dispute = payment.dispute && typeof payment.dispute === "object" ? payment.dispute : null;
+    const disputeStatus = String(payment.disputeStatus || (dispute && dispute.status) || "").trim().toLowerCase();
+    if (dispute || disputeStatus || payment.disputeHold) {
+      cases.push({
+        kind: "dispute",
+        paymentId: payment.id,
+        orderId: payment.orderId || "",
+        gatewayPaymentId: payment.metadata && payment.metadata.gatewayPaymentId ? payment.metadata.gatewayPaymentId : "",
+        disputeId: dispute && dispute.id ? dispute.id : "",
+        status: disputeStatus || "open",
+        hold: Boolean(payment.disputeHold),
+        amount: Number((dispute && dispute.amount) || payment.amount || 0),
+        currency: String((dispute && dispute.currency) || payment.currency || "INR").toUpperCase(),
+        reasonCode: dispute && dispute.reasonCode ? dispute.reasonCode : "",
+        reasonDescription: dispute && dispute.reasonDescription ? dispute.reasonDescription : "",
+        openedAt: dispute && dispute.createdAt ? dispute.createdAt : payment.createdAt || "",
+        updatedAt: dispute && dispute.updatedAt ? dispute.updatedAt : payment.updatedAt || "",
+        resolvedAt: dispute && dispute.resolvedAt ? dispute.resolvedAt : "",
+        resolvedBy: dispute && dispute.resolvedBy ? dispute.resolvedBy : ""
+      });
+    }
+    if (payment.refundReviewRequired || payment.refundFailure) {
+      const failure = payment.refundFailure && typeof payment.refundFailure === "object" ? payment.refundFailure : {};
+      cases.push({
+        kind: "refund_failure",
+        paymentId: payment.id,
+        orderId: payment.orderId || "",
+        gatewayPaymentId: payment.metadata && payment.metadata.gatewayPaymentId ? payment.metadata.gatewayPaymentId : "",
+        refundId: failure.refundId || "",
+        status: payment.refundReviewRequired ? "review_required" : String(failure.status || "failed"),
+        hold: Boolean(payment.refundReviewRequired),
+        amount: Number(failure.amount || 0),
+        currency: String(payment.currency || "INR").toUpperCase(),
+        code: failure.code || "",
+        message: failure.message || "",
+        receivedAt: failure.receivedAt || "",
+        acknowledgedAt: failure.acknowledgedAt || "",
+        acknowledgedBy: failure.acknowledgedBy || ""
+      });
+    }
+  });
+  return res.json({ ok: true, count: cases.length, cases });
+});
+
+router.patch("/payments/disputes/:paymentId/resolve", requireAdminTwoFactorSession, async (req, res) => {
+  try {
+    const result = await withWriteLock(async () => {
+      const db = readDb();
+      ensureAdminAuditTrailCollection(db);
+      const payments = Array.isArray(db.payments) ? db.payments : [];
+      const payment = payments.find((item) => item && item.id === req.params.paymentId);
+      if (!payment) {
+        return { status: 404, body: { ok: false, message: "Payment not found." } };
+      }
+      const order = (Array.isArray(db.orders) ? db.orders : []).find((item) => item && item.id === payment.orderId) || null;
+      const status = normalizeDisputeStatus(req.body && req.body.status, "won");
+      const hold = deriveDisputeHold(status);
+      const at = new Date().toISOString();
+      const existingDispute = payment.dispute && typeof payment.dispute === "object" ? payment.dispute : {};
+      const resolution = String(req.body && req.body.resolution ? req.body.resolution : "").trim();
+      const note = String(req.body && req.body.note ? req.body.note : "").trim();
+      payment.dispute = {
+        ...existingDispute,
+        status,
+        notes: note || existingDispute.notes || "",
+        resolution,
+        resolvedAt: at,
+        resolvedBy: req.user && req.user.id ? req.user.id : "",
+        updatedAt: at
+      };
+      payment.disputeStatus = status;
+      payment.disputeHold = hold;
+      payment.updatedAt = at;
+      if (order) {
+        order.disputeStatus = status;
+        order.disputeHold = hold;
+        order.disputeCaseId = payment.dispute.id || order.disputeCaseId || "";
+        order.updatedAt = at;
+      }
+      recordAdminAudit(db, req, {
+        category: "payment",
+        actionKey: "payment_dispute_resolved",
+        actionLabel: "Payment dispute resolved",
+        entityType: "payment",
+        entityId: payment.id,
+        orderId: payment.orderId || "",
+        paymentId: payment.id,
+        caseId: payment.dispute.id || "",
+        summary: `Dispute for payment ${payment.id} resolved as ${status}.`,
+        details: {
+          disputeId: payment.dispute.id || "",
+          status,
+          hold,
+          resolution,
+          note
+        }
+      });
+      persistAdminMutation(db, ["payments", "orders", "adminAuditTrail"]);
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          payment,
+          order,
+          dispute: payment.dispute
+        }
+      };
+    });
+    return res.status(result.status).json(result.body);
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      message: error.message || "Unable to resolve payment dispute."
+    });
+  }
+});
+
+router.post("/payments/refund-failures/:paymentId/acknowledge", requireAdminTwoFactorSession, async (req, res) => {
+  try {
+    const result = await withWriteLock(async () => {
+      const db = readDb();
+      ensureAdminAuditTrailCollection(db);
+      const payments = Array.isArray(db.payments) ? db.payments : [];
+      const payment = payments.find((item) => item && item.id === req.params.paymentId);
+      if (!payment) {
+        return { status: 404, body: { ok: false, message: "Payment not found." } };
+      }
+      if (!payment.refundFailure && !payment.refundReviewRequired) {
+        return { status: 409, body: { ok: false, message: "No refund failure is awaiting review for this payment." } };
+      }
+      const order = (Array.isArray(db.orders) ? db.orders : []).find((item) => item && item.id === payment.orderId) || null;
+      const at = new Date().toISOString();
+      const existingFailure = payment.refundFailure && typeof payment.refundFailure === "object" ? payment.refundFailure : {};
+      const resolution = String(req.body && req.body.resolution ? req.body.resolution : "").trim();
+      const note = String(req.body && req.body.note ? req.body.note : "").trim();
+      payment.refundFailure = {
+        ...existingFailure,
+        acknowledgedAt: at,
+        acknowledgedBy: req.user && req.user.id ? req.user.id : "",
+        resolution,
+        note
+      };
+      payment.refundReviewRequired = false;
+      payment.updatedAt = at;
+      if (order) {
+        order.refundReviewRequired = false;
+        order.updatedAt = at;
+      }
+      recordAdminAudit(db, req, {
+        category: "refund",
+        actionKey: "refund_failure_acknowledged",
+        actionLabel: "Refund failure acknowledged",
+        entityType: "payment",
+        entityId: payment.id,
+        orderId: payment.orderId || "",
+        paymentId: payment.id,
+        caseId: existingFailure.refundId || "",
+        summary: `Refund failure for payment ${payment.id} acknowledged.`,
+        details: {
+          refundId: existingFailure.refundId || "",
+          code: existingFailure.code || "",
+          resolution,
+          note
+        }
+      });
+      persistAdminMutation(db, ["payments", "orders", "adminAuditTrail"]);
+      return {
+        status: 200,
+        body: { ok: true, payment, order, refundFailure: payment.refundFailure }
+      };
+    });
+    return res.status(result.status).json(result.body);
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      message: error.message || "Unable to acknowledge refund failure."
+    });
+  }
+});
+
+router.get("/payments/settlements", requireAdminTwoFactorSession, (req, res) => {
+  const db = readDb();
+  const events = Array.isArray(db.paymentWebhookEvents) ? db.paymentWebhookEvents : [];
+  const settlements = events
+    .filter((entry) => entry && entry.event === "settlement.processed" && entry.settlementSummary)
+    .map((entry) => ({
+      eventId: entry.id,
+      eventStatus: entry.status,
+      processedAt: entry.processedAt || entry.updatedAt || "",
+      ...entry.settlementSummary
+    }));
+  return res.json({ ok: true, count: settlements.length, settlements });
+});
+
+router.get("/payments/reconciliation", requireAdminTwoFactorSession, async (req, res) => {
+  try {
+    const requestedDate = req.query && req.query.date ? String(req.query.date).trim() : "";
+    if (requestedDate && !isValidReportDate(requestedDate)) {
+      return res.status(400).json({ ok: false, code: "INVALID_REPORT_DATE", message: "date must be a valid YYYY-MM-DD value." });
+    }
+    const format = String(req.query && req.query.format ? req.query.format : "json").trim().toLowerCase() || "json";
+    if (format !== "json" && format !== "csv") {
+      return res.status(400).json({ ok: false, code: "INVALID_REPORT_FORMAT", message: "format must be json or csv." });
+    }
+    const result = await withWriteLock(async () => {
+      const db = readDb();
+      ensureAdminAuditTrailCollection(db);
+      const report = buildDailyReconciliationReport(db, { date: requestedDate || undefined });
+      if (report.alerts.length > 0) {
+        recordAdminAudit(db, req, {
+          category: "payment",
+          actionKey: "payment_reconciliation_mismatch_alert",
+          actionLabel: "Payment reconciliation mismatch alert",
+          entityType: "report",
+          entityId: `reconciliation-${report.date}`,
+          status: "warning",
+          summary: `Daily payment reconciliation for ${report.date} found ${report.summary.mismatchCount} mismatched order(s).`,
+          details: {
+            reportDate: report.date,
+            mismatchCount: report.summary.mismatchCount,
+            alertCount: report.summary.alertCount,
+            mismatchCodes: report.summary.mismatchCodes
+          }
+        });
+        persistAdminMutation(db, ["adminAuditTrail"]);
+      }
+      return { report };
+    });
+    if (format === "csv") {
+      const csv = buildReconciliationCsv(result.report);
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="electromart-payment-reconciliation-${result.report.date}.csv"`);
+      return res.status(200).send(csv);
+    }
+    return res.status(200).json({ ok: true, report: result.report });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      message: error.message || "Unable to build payment reconciliation report."
     });
   }
 });

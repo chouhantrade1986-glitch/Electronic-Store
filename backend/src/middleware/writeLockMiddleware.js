@@ -217,6 +217,16 @@ const LOCK_BYPASS_RULES = [
   {
     method: "POST",
     pattern: /^\/api\/admin\/b2b\/growth\/credit-terms\/[^/]+\/(?:approve|reject)\/?$/i
+  },
+  {
+    // Phase 131: payment dispute resolution and refund-failure acknowledgement
+    // take the write lock inside their handlers after admin 2FA checks.
+    method: "PATCH",
+    pattern: /^\/api\/admin\/payments\/disputes\/[^/]+\/resolve\/?$/i
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/payments\/refund-failures\/[^/]+\/acknowledge\/?$/i
   }
 ];
 

@@ -106,7 +106,7 @@ function parseUrl(value) {
 }
 
 function addCheck(checks, id, label, status, detail) {
-  checks.push({ id, label, status, detail });
+  checks.push({ id, label, status, detail, message: detail });
 }
 
 function checkPresence(env, checks, key, label) {
@@ -211,10 +211,10 @@ function checkPaymentConfig(env, checks) {
   const keyId = String(env.RAZORPAY_KEY_ID || "").trim();
   if (!keyId) {
     addCheck(checks, "RAZORPAY_KEY_ID", "Razorpay key id", "fail", "RAZORPAY_KEY_ID is not set.");
-  } else if (!/^rzp_(?:live|test)_[A-Za-z0-9]+$/i.test(keyId)) {
-    addCheck(checks, "RAZORPAY_KEY_ID", "Razorpay key id", "warn", "RAZORPAY_KEY_ID does not look like a Razorpay key id (rzp_live_... / rzp_test_...).");
-  } else if (!/^rzp_live_/i.test(keyId)) {
+  } else if (/^rzp_test_/i.test(keyId)) {
     addCheck(checks, "RAZORPAY_KEY_ID", "Razorpay key id", "fail", "RAZORPAY_KEY_ID is an rzp_test_ key; production payments require a live key.");
+  } else if (!/^rzp_live_[A-Za-z0-9]+$/i.test(keyId)) {
+    addCheck(checks, "RAZORPAY_KEY_ID", "Razorpay key id", "warn", "RAZORPAY_KEY_ID does not look like a Razorpay live key id (rzp_live_...).");
   } else {
     addCheck(checks, "RAZORPAY_KEY_ID", "Razorpay key id", "pass", "Live Razorpay key id configured.");
   }

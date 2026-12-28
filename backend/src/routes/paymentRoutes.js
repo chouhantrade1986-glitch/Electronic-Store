@@ -37,10 +37,19 @@ const {
   verifyRazorpayWebhookSignature
 } = require("../lib/razorpayGateway");
 const { logError, logInfo } = require("../lib/logger");
+const { appendAdminAuditEntry, ensureAdminAuditTrailCollection } = require("../lib/adminAuditTrail");
 const {
+  buildSettlementSummary,
+  deriveDisputeHold,
+  isDisputeWebhookEvent,
+  isRefundFailedWebhookEvent,
+  isSettlementProcessedWebhookEvent,
   isTerminalWebhookStatus,
-  prunePaymentWebhookEvents
+  normalizeDisputeStatus,
+  prunePaymentWebhookEvents,
+  resolveDisputeWebhookDefinition
 } = require("../lib/paymentWebhookState");
+const { computeDailyCanaryVolume, evaluatePaymentCanary } = require("../lib/paymentCanary");
 const {
   beginPaymentIntent,
   completePaymentIntent,
@@ -176,6 +185,11 @@ function toIsoDate(value, fallback = "") {
   return fallback ? String(fallback) : "";
 }
 
+function asNumberValue(value, fallback = 0) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 function hashWebhookPayload(rawBody) {
   return crypto
     .createHash("sha256")
@@ -183,7 +197,7 @@ function hashWebhookPayload(rawBody) {
     .digest("hex");
 }
 
-function resolveWebhookEventId(eventId, eventName, paymentEntity = {}, refundEntity = {}, payloadHash = "") {
+function resolveWebhookEventId(eventId, eventName, paymentEntity = {}, refundEntity = {}, payloadHash = "", extra = {}) {
   const normalizedEventId = String(eventId || "").trim();
   if (normalizedEventId) {
     return normalizedEventId;
@@ -194,6 +208,8 @@ function resolveWebhookEventId(eventId, eventName, paymentEntity = {}, refundEnt
     gatewayOrderId: String(paymentEntity && paymentEntity.order_id ? paymentEntity.order_id : "").trim(),
     refundId: String(refundEntity && refundEntity.id ? refundEntity.id : "").trim(),
     refundPaymentId: String(refundEntity && refundEntity.payment_id ? refundEntity.payment_id : "").trim(),
+    disputeId: String(extra && extra.disputeId ? extra.disputeId : "").trim(),
+    settlementId: String(extra && extra.settlementId ? extra.settlementId : "").trim(),
     payloadHash: String(payloadHash || "").trim()
   });
   const digest = crypto.createHash("sha256").update(fallbackSeed).digest("hex").slice(0, 24);
@@ -424,13 +440,23 @@ router.post("/webhooks/razorpay", piiEncryption, paymentWebhookLimiter, async (r
   const refundEntity = req.body && req.body.payload && req.body.payload.refund && req.body.payload.refund.entity
     ? req.body.payload.refund.entity
     : null;
+  const disputeEntity = req.body && req.body.payload && req.body.payload.dispute && req.body.payload.dispute.entity
+    ? req.body.payload.dispute.entity
+    : null;
+  const settlementEntity = req.body && req.body.payload && req.body.payload.settlement && req.body.payload.settlement.entity
+    ? req.body.payload.settlement.entity
+    : null;
   const payloadHash = hashWebhookPayload(req.rawBody || "");
   const eventId = resolveWebhookEventId(
     req.headers["x-razorpay-event-id"],
     eventName,
     paymentEntity || {},
     refundEntity || {},
-    payloadHash
+    payloadHash,
+    {
+      disputeId: disputeEntity && disputeEntity.id ? disputeEntity.id : "",
+      settlementId: settlementEntity && settlementEntity.id ? settlementEntity.id : ""
+    }
   );
   const requestId = String(req.headers["x-request-id"] || req.headers["x-razorpay-request-id"] || "").trim();
   const sourceIp = resolveClientIp(req);
@@ -450,7 +476,15 @@ router.post("/webhooks/razorpay", piiEncryption, paymentWebhookLimiter, async (r
         requestId,
         ip: sourceIp,
         payloadHash,
-        gatewayPaymentId: String(paymentEntity && paymentEntity.id ? paymentEntity.id : refundEntity && refundEntity.payment_id ? refundEntity.payment_id : "").trim(),
+        gatewayPaymentId: String(
+          paymentEntity && paymentEntity.id
+            ? paymentEntity.id
+            : refundEntity && refundEntity.payment_id
+              ? refundEntity.payment_id
+              : disputeEntity && disputeEntity.payment_id
+                ? disputeEntity.payment_id
+                : ""
+        ).trim(),
         gatewayOrderId: String(paymentEntity && paymentEntity.order_id ? paymentEntity.order_id : "").trim(),
         gatewayRefundId: String(refundEntity && refundEntity.id ? refundEntity.id : "").trim(),
         gatewayCreatedAt: req.body && req.body.created_at ? req.body.created_at : ""
@@ -562,6 +596,284 @@ router.post("/webhooks/razorpay", piiEncryption, paymentWebhookLimiter, async (r
           };
         }
 
+        if (isDisputeWebhookEvent(eventName)) {
+          const disputeDefinition = resolveDisputeWebhookDefinition(eventName);
+          const disputeSource = disputeEntity && typeof disputeEntity === "object" ? disputeEntity : {};
+          const gatewayPaymentId = String(disputeSource.payment_id || "").trim();
+          if (!gatewayPaymentId) {
+            markWebhookEvent(webhookEvent, {
+              status: "skipped",
+              outcome: "dispute-payment-id-missing",
+              reason: "dispute-payment-id-missing",
+              retryable: false,
+              processedAt: new Date().toISOString()
+            });
+            persistPaymentRouteMutation(db, ["paymentWebhookEvents"]);
+            return {
+              done: true,
+              statusCode: 202,
+              body: { ok: true, skipped: true, reason: "dispute-payment-id-missing", event: eventName, eventId }
+            };
+          }
+          const payment = (Array.isArray(db.payments) ? db.payments : []).find((item) =>
+            String(item && item.metadata && item.metadata.gatewayPaymentId ? item.metadata.gatewayPaymentId : "") === gatewayPaymentId
+          );
+          if (!payment) {
+            markWebhookEvent(webhookEvent, {
+              status: "skipped",
+              outcome: "dispute-payment-not-mapped",
+              reason: "dispute-payment-not-mapped",
+              retryable: false,
+              processedAt: new Date().toISOString()
+            });
+            persistPaymentRouteMutation(db, ["paymentWebhookEvents"]);
+            return {
+              done: true,
+              statusCode: 202,
+              body: { ok: true, skipped: true, reason: "dispute-payment-not-mapped", event: eventName, eventId }
+            };
+          }
+          const order = db.orders.find((item) => item.id === payment.orderId);
+          if (!order) {
+            markWebhookEvent(webhookEvent, {
+              status: "skipped",
+              outcome: "dispute-order-not-found",
+              reason: "dispute-order-not-found",
+              retryable: false,
+              paymentId: payment.id,
+              processedAt: new Date().toISOString()
+            });
+            persistPaymentRouteMutation(db, ["paymentWebhookEvents"]);
+            return {
+              done: true,
+              statusCode: 202,
+              body: { ok: true, skipped: true, reason: "dispute-order-not-found", event: eventName, eventId }
+            };
+          }
+          const now = new Date().toISOString();
+          const existingDispute = payment.dispute && typeof payment.dispute === "object" ? payment.dispute : {};
+          const status = normalizeDisputeStatus(disputeSource.status, payment.disputeStatus || existingDispute.status || "open");
+          const hold = deriveDisputeHold(status);
+          const rawAmount = Number(disputeSource.amount);
+          const disputeAmount = Number.isFinite(rawAmount)
+            ? Number((rawAmount / 100).toFixed(2))
+            : asNumberValue(existingDispute.amount, asNumberValue(payment.amount, 0));
+          const disputeId = String(disputeSource.id || existingDispute.id || "").trim();
+          const disputeRecord = {
+            ...existingDispute,
+            id: disputeId,
+            status,
+            reasonCode: String(disputeSource.reason_code || existingDispute.reasonCode || "").trim(),
+            reasonDescription: String(disputeSource.reason_description || existingDispute.reasonDescription || "").trim(),
+            amount: disputeAmount,
+            currency: String(disputeSource.currency || existingDispute.currency || "INR").trim().toUpperCase() || "INR",
+            notes: String(disputeSource.notes || existingDispute.notes || "").trim(),
+            createdAt: existingDispute.createdAt || toIsoDate(disputeSource.created_at, now),
+            updatedAt: now
+          };
+          if (disputeSource.closed_at) {
+            disputeRecord.closedAt = toIsoDate(disputeSource.closed_at, now);
+          }
+          if (disputeSource.resolved_at) {
+            disputeRecord.resolvedAt = toIsoDate(disputeSource.resolved_at, now);
+          }
+          payment.dispute = disputeRecord;
+          payment.disputeStatus = status;
+          payment.disputeHold = hold;
+          payment.updatedAt = now;
+          order.disputeStatus = status;
+          order.disputeHold = hold;
+          order.disputeCaseId = disputeId;
+          order.updatedAt = now;
+          ensureAdminAuditTrailCollection(db);
+          appendAdminAuditEntry(db, {
+            category: "payment",
+            actionKey: disputeDefinition.actionKey,
+            actionLabel: disputeDefinition.actionLabel,
+            actorId: "razorpay-webhook",
+            actorEmail: "razorpay-webhook@electromart.in",
+            actorName: "Razorpay Webhook",
+            requestId,
+            ip: sourceIp,
+            entityType: "payment",
+            entityId: payment.id,
+            orderId: order.id,
+            paymentId: payment.id,
+            caseId: disputeId,
+            status: "success",
+            summary: `Razorpay dispute ${disputeId || gatewayPaymentId} ${status} for payment ${payment.id}.`,
+            details: {
+              disputeId,
+              status,
+              hold,
+              reasonCode: disputeRecord.reasonCode,
+              amount: disputeRecord.amount,
+              currency: disputeRecord.currency
+            }
+          });
+          markWebhookEvent(webhookEvent, {
+            status: "processed",
+            outcome: disputeDefinition.outcome,
+            reason: "",
+            failureType: "",
+            retryable: false,
+            paymentId: payment.id,
+            orderId: order.id,
+            processedAt: now
+          });
+          persistPaymentRouteMutation(db, ["payments", "orders", "paymentWebhookEvents", "adminAuditTrail"]);
+          return {
+            done: true,
+            statusCode: 200,
+            body: {
+              ok: true,
+              outcome: disputeDefinition.outcome,
+              event: eventName,
+              eventId,
+              paymentId: payment.id,
+              orderId: order.id,
+              disputeId,
+              status,
+              hold
+            }
+          };
+        }
+
+        if (isRefundFailedWebhookEvent(eventName)) {
+          const refundSource = refundEntity && typeof refundEntity === "object" ? refundEntity : {};
+          const gatewayPaymentId = String(refundSource.payment_id || "").trim();
+          const payment = (Array.isArray(db.payments) ? db.payments : []).find((item) =>
+            String(item && item.metadata && item.metadata.gatewayPaymentId ? item.metadata.gatewayPaymentId : "") === gatewayPaymentId
+          );
+          if (!gatewayPaymentId || !payment) {
+            markWebhookEvent(webhookEvent, {
+              status: "skipped",
+              outcome: "refund-payment-not-mapped",
+              reason: "refund-payment-not-mapped",
+              retryable: false,
+              processedAt: new Date().toISOString()
+            });
+            persistPaymentRouteMutation(db, ["paymentWebhookEvents"]);
+            return {
+              done: true,
+              statusCode: 202,
+              body: { ok: true, skipped: true, reason: "refund-payment-not-mapped", event: eventName, eventId }
+            };
+          }
+          const order = db.orders.find((item) => item.id === payment.orderId);
+          if (!order) {
+            markWebhookEvent(webhookEvent, {
+              status: "skipped",
+              outcome: "refund-order-not-found",
+              reason: "refund-order-not-found",
+              retryable: false,
+              paymentId: payment.id,
+              processedAt: new Date().toISOString()
+            });
+            persistPaymentRouteMutation(db, ["paymentWebhookEvents"]);
+            return {
+              done: true,
+              statusCode: 202,
+              body: { ok: true, skipped: true, reason: "refund-order-not-found", event: eventName, eventId }
+            };
+          }
+          const now = new Date().toISOString();
+          const rawRefundAmount = Number(refundSource.amount);
+          const refundFailure = {
+            refundId: String(refundSource.id || "").trim(),
+            code: String(refundSource.error_code || refundSource.code || "refund_failed").trim(),
+            message: String(
+              refundSource.error_description
+              || refundSource.description
+              || refundSource.reason
+              || "Refund failed at the payment gateway."
+            ).trim(),
+            amount: Number.isFinite(rawRefundAmount) ? Number((rawRefundAmount / 100).toFixed(2)) : 0,
+            status: String(refundSource.status || "failed").trim().toLowerCase() || "failed",
+            receivedAt: now
+          };
+          payment.refundReviewRequired = true;
+          payment.refundFailure = refundFailure;
+          payment.updatedAt = now;
+          order.refundReviewRequired = true;
+          order.updatedAt = now;
+          ensureAdminAuditTrailCollection(db);
+          appendAdminAuditEntry(db, {
+            category: "refund",
+            actionKey: "refund_failed_received",
+            actionLabel: "Refund failed webhook received",
+            actorId: "razorpay-webhook",
+            actorEmail: "razorpay-webhook@electromart.in",
+            actorName: "Razorpay Webhook",
+            requestId,
+            ip: sourceIp,
+            entityType: "payment",
+            entityId: payment.id,
+            orderId: order.id,
+            paymentId: payment.id,
+            caseId: refundFailure.refundId,
+            status: "success",
+            summary: `Refund ${refundFailure.refundId || "unknown"} failed for payment ${payment.id}: ${refundFailure.message}`,
+            details: {
+              refundId: refundFailure.refundId,
+              code: refundFailure.code,
+              message: refundFailure.message,
+              amount: refundFailure.amount
+            }
+          });
+          markWebhookEvent(webhookEvent, {
+            status: "processed",
+            outcome: "refund-failed",
+            reason: "",
+            failureType: "",
+            retryable: false,
+            paymentId: payment.id,
+            orderId: order.id,
+            processedAt: now
+          });
+          persistPaymentRouteMutation(db, ["payments", "orders", "paymentWebhookEvents", "adminAuditTrail"]);
+          return {
+            done: true,
+            statusCode: 200,
+            body: {
+              ok: true,
+              outcome: "refund-failed",
+              event: eventName,
+              eventId,
+              paymentId: payment.id,
+              orderId: order.id,
+              refundId: refundFailure.refundId
+            }
+          };
+        }
+
+        if (isSettlementProcessedWebhookEvent(eventName)) {
+          const now = new Date().toISOString();
+          const settlementSummary = buildSettlementSummary(settlementEntity || {});
+          markWebhookEvent(webhookEvent, {
+            status: "processed",
+            outcome: "settlement-recorded",
+            reason: "",
+            failureType: "",
+            retryable: false,
+            settlementSummary,
+            processedAt: now
+          });
+          persistPaymentRouteMutation(db, ["paymentWebhookEvents"]);
+          return {
+            done: true,
+            statusCode: 200,
+            body: {
+              ok: true,
+              outcome: "settlement-recorded",
+              recorded: true,
+              event: eventName,
+              eventId,
+              settlementId: settlementSummary.settlementId
+            }
+          };
+        }
+
         if (eventName === "refund.created" || eventName === "refund.processed") {
           const gatewayPaymentId = String(refundEntity && refundEntity.payment_id ? refundEntity.payment_id : "").trim();
           if (!gatewayPaymentId) {
@@ -614,7 +926,7 @@ router.post("/webhooks/razorpay", piiEncryption, paymentWebhookLimiter, async (r
             };
           }
 
-          const capturedLike = ["captured", "refund_pending", "refunded"].includes(String(payment.status || ""));
+          const capturedLike = ["captured", "partially_refunded", "refund_pending", "refunded"].includes(String(payment.status || ""));
           if (!capturedLike) {
             // Out-of-order refund before capture: persist a retryable typed
             // failure so the provider's retry can succeed after capture.
@@ -650,7 +962,9 @@ router.post("/webhooks/razorpay", piiEncryption, paymentWebhookLimiter, async (r
           });
           markWebhookEvent(webhookEvent, {
             status: "processed",
-            outcome: refundResult.refunded === true ? "refund-completed" : "refund-pending",
+            outcome: refundResult.refunded === true
+              ? "refund-completed"
+              : (refundResult.partiallyRefunded === true ? "refund-partial" : "refund-pending"),
             reason: "",
             failureType: "",
             retryable: false,
@@ -928,6 +1242,34 @@ router.post("/intent", requireAuth, piiEncryption, paymentIntentLimiter, async (
       }
 
       const useRazorpay = isRazorpayEnabled() && isOnlinePaymentMethod(method);
+      if (useRazorpay) {
+        const gateUser = db.users.find((item) => item.id === order.userId) || req.user || {};
+        const dueAmount = Number(
+          order.paymentBreakdown && order.paymentBreakdown.amountDue !== undefined
+            ? order.paymentBreakdown.amountDue
+            : order.total || 0
+        ) || 0;
+        const canary = evaluatePaymentCanary({
+          order,
+          user: gateUser,
+          amount: dueAmount,
+          dailyVolumeInr: computeDailyCanaryVolume(db),
+          env: process.env
+        });
+        if (!canary.allowed) {
+          return {
+            ready: true,
+            statusCode: canary.statusCode || 503,
+            body: {
+              ok: false,
+              code: canary.code,
+              message: canary.message,
+              blocked: true,
+              order: withNormalizedOrderStatusHistory(order)
+            }
+          };
+        }
+      }
       const result = createPaymentIntent(db, order, req.user, {
         method,
         provider: useRazorpay ? "razorpay" : undefined
@@ -1324,7 +1666,20 @@ router.post("/:paymentId/refund", requireAuth, piiEncryption, requireAdminMfaIfA
       if (req.user.role !== "admin" && String(order.status || "").toLowerCase() !== "cancelled") {
         throw createHttpError(409, "Only cancelled customer orders can be refunded directly.");
       }
-      const needsGateway = payment.provider === "razorpay" && payment.status === "captured";
+      const capturedAmount = Number(payment.amountCaptured || payment.amount || 0);
+      const alreadyRefunded = Number(payment.amountRefunded || 0);
+      const remainingRefundable = Math.max(0, Number((capturedAmount - alreadyRefunded).toFixed(2)));
+      const requestedBodyAmount = req.body && req.body.amount !== undefined && req.body.amount !== null && String(req.body.amount).trim() !== ""
+        ? Number(req.body.amount)
+        : null;
+      if (requestedBodyAmount !== null && (!Number.isFinite(requestedBodyAmount) || requestedBodyAmount <= 0)) {
+        throw createHttpError(400, "Refund amount must be a positive INR value.");
+      }
+      const refundableStatus = payment.status === "captured" || payment.status === "partially_refunded";
+      const amount = refundableStatus && remainingRefundable > 0
+        ? Number(Math.min(requestedBodyAmount !== null ? requestedBodyAmount : remainingRefundable, remainingRefundable).toFixed(2))
+        : 0;
+      const needsGateway = payment.provider === "razorpay" && refundableStatus && amount > 0;
       if (needsGateway && !isRazorpayEnabled()) {
         throw createHttpError(503, "Razorpay refund is not configured on this backend.");
       }
@@ -1332,7 +1687,6 @@ router.post("/:paymentId/refund", requireAuth, piiEncryption, requireAdminMfaIfA
       if (needsGateway && !gatewayPaymentId) {
         throw createHttpError(409, "Gateway payment reference missing for refund.");
       }
-      const amount = Number(payment.amountCaptured || payment.amount || 0);
       beginPaymentIntent(db, {
         key: idempotencyKey,
         operation: "refund",

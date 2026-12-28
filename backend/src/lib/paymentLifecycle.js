@@ -8,10 +8,13 @@ const {
   revokeGiftCardsForOrder
 } = require("./giftCards");
 
+const { deriveDisputeHold, normalizeDisputeStatus } = require("./paymentWebhookState");
+
 const ONLINE_PAYMENT_METHODS = new Set(["upi", "card", "netbanking"]);
 const ACTIVE_PAYMENT_STATUSES = new Set(["pending", "requires_confirmation", "authorized"]);
-const FINAL_PAYMENT_STATUSES = new Set(["captured", "failed", "cancelled", "refunded"]);
-const REFUNDABLE_PAYMENT_STATUSES = new Set(["captured"]);
+const FINAL_PAYMENT_STATUSES = new Set(["captured", "failed", "cancelled", "refunded", "partially_refunded"]);
+const REFUNDABLE_PAYMENT_STATUSES = new Set(["captured", "partially_refunded"]);
+const PARTIAL_REFUND_STATUSES = new Set(["partially_refunded"]);
 
 function toIsoDate(value) {
   const date = new Date(value || new Date().toISOString());
@@ -59,6 +62,7 @@ function normalizePaymentStatus(value, method = "cod") {
     "failed",
     "cancelled",
     "refund_pending",
+    "partially_refunded",
     "refunded"
   ].includes(raw)) {
     return raw;
@@ -111,6 +115,9 @@ function defaultEventMessage(status) {
   }
   if (status === "refund_pending") {
     return "Refund initiated.";
+  }
+  if (status === "partially_refunded") {
+    return "Partial refund completed.";
   }
   if (status === "refunded") {
     return "Refund completed.";
@@ -750,6 +757,7 @@ function refundPayment(db, payment, order, options = {}) {
       paymentId: normalizedPayment.id,
       clearFailure: true
     });
+    order.refundStatus = "refunded";
     return {
       ok: true,
       payment: normalizedPayment,
@@ -760,12 +768,27 @@ function refundPayment(db, payment, order, options = {}) {
     };
   }
 
-  if (normalizedPayment.status === "refund_pending") {
+  const refundStatus = gatewayResult && gatewayResult.status
+    ? String(gatewayResult.status).trim().toLowerCase()
+    : "refunded";
+  if (refundStatus === "failed" || refundStatus === "cancelled" || refundStatus === "rejected") {
+    return {
+      ok: false,
+      status: 409,
+      payment: normalizedPayment,
+      order,
+      message: "Refund could not be completed by the payment gateway."
+    };
+  }
+  const pendingRefund = refundStatus === "refund_pending" || refundStatus === "pending" || refundStatus === "created" || refundStatus === "processed_pending";
+
+  if (normalizedPayment.status === "refund_pending" && (pendingRefund || !gatewayResult)) {
     updateOrderPaymentState(order, "refund_pending", {
       at,
       paymentId: normalizedPayment.id,
       clearFailure: true
     });
+    order.refundStatus = "refund_pending";
     return {
       ok: true,
       payment: normalizedPayment,
@@ -776,7 +799,7 @@ function refundPayment(db, payment, order, options = {}) {
     };
   }
 
-  if (!REFUNDABLE_PAYMENT_STATUSES.has(normalizedPayment.status)) {
+  if (!REFUNDABLE_PAYMENT_STATUSES.has(normalizedPayment.status) && normalizedPayment.status !== "refund_pending") {
     return {
       ok: false,
       status: 409,
@@ -797,40 +820,138 @@ function refundPayment(db, payment, order, options = {}) {
     };
   }
 
-  const refundStatus = gatewayResult && gatewayResult.status
-    ? String(gatewayResult.status).trim().toLowerCase()
-    : "refunded";
-  if (refundStatus === "failed" || refundStatus === "cancelled" || refundStatus === "rejected") {
+  const refunds = Array.isArray(normalizedPayment.refunds)
+    ? normalizedPayment.refunds.map((entry) => ({ ...entry }))
+    : [];
+  const completedRefundTotal = asMoney(
+    refunds
+      .filter((entry) => entry && ["processed", "refunded", "completed"].includes(String(entry.status || "").toLowerCase()))
+      .reduce((sum, entry) => sum + asMoney(entry.amount), 0)
+  );
+  const accumulatedRefunded = Math.max(asMoney(normalizedPayment.amountRefunded), completedRefundTotal);
+  const rawRequested = gatewayResult && gatewayResult.amountRefunded !== undefined && gatewayResult.amountRefunded !== null
+    ? asMoney(gatewayResult.amountRefunded)
+    : (options.amount !== undefined && options.amount !== null ? asMoney(options.amount) : 0);
+  const remainingRefundable = Math.max(0, asMoney(capturedAmount - accumulatedRefunded));
+  const gatewayRefundId = String(
+    (gatewayResult && gatewayResult.gatewayRefundId)
+    || (normalizedPayment.metadata && normalizedPayment.metadata.gatewayRefundId)
+    || ""
+  ).trim();
+  const requestedRefund = rawRequested > 0 ? rawRequested : remainingRefundable;
+  const refundAmount = Math.min(Math.max(requestedRefund, 0), remainingRefundable);
+
+  if (gatewayRefundId) {
+    const existingRefund = refunds.find((entry) => entry && String(entry.refundId || "") === gatewayRefundId);
+    if (existingRefund && ["processed", "refunded", "completed"].includes(String(existingRefund.status || "").toLowerCase())) {
+      return {
+        ok: true,
+        payment: normalizedPayment,
+        order,
+        alreadyProcessed: true,
+        refunded: normalizedPayment.status === "refunded",
+        message: normalizedPayment.status === "refunded" ? "Payment is already refunded." : "Refund is already processed."
+      };
+    }
+  }
+
+  if (pendingRefund) {
+    const pendingEntry = {
+      refundId: gatewayRefundId,
+      amount: refundAmount > 0 ? refundAmount : requestedRefund,
+      status: "pending",
+      createdAt: at,
+      updatedAt: at
+    };
+    const existingIndex = gatewayRefundId
+      ? refunds.findIndex((entry) => entry && String(entry.refundId || "") === gatewayRefundId)
+      : -1;
+    if (existingIndex >= 0) {
+      refunds[existingIndex] = { ...refunds[existingIndex], ...pendingEntry };
+    } else {
+      refunds.push(pendingEntry);
+    }
+    normalizedPayment.refunds = refunds;
+    normalizedPayment.status = "refund_pending";
+    normalizedPayment.amountRefunded = accumulatedRefunded;
+    appendPaymentEvent(
+      normalizedPayment,
+      "refund_pending",
+      "Refund initiated with the payment gateway.",
+      at
+    );
+    updateOrderPaymentState(order, "refund_pending", {
+      at,
+      paymentId: normalizedPayment.id,
+      clearFailure: true
+    });
+    order.refundStatus = "refund_pending";
     return {
-      ok: false,
-      status: 409,
+      ok: true,
       payment: normalizedPayment,
       order,
-      message: "Refund could not be completed by the payment gateway."
+      refunded: false,
+      alreadyProcessed: false,
+      message: "Refund initiated successfully."
     };
   }
-  const pendingRefund = refundStatus === "refund_pending" || refundStatus === "pending" || refundStatus === "created" || refundStatus === "processed_pending";
-  const requestedRefund = gatewayResult && gatewayResult.amountRefunded !== undefined
-    ? asMoney(gatewayResult.amountRefunded)
-    : capturedAmount;
-  const refundedAmount = Math.min(Math.max(requestedRefund > 0 ? requestedRefund : capturedAmount, 0), capturedAmount);
 
-  normalizedPayment.status = pendingRefund ? "refund_pending" : "refunded";
+  if (refundAmount <= 0) {
+    return {
+      ok: true,
+      payment: normalizedPayment,
+      order,
+      alreadyProcessed: true,
+      refunded: normalizedPayment.status === "refunded",
+      message: normalizedPayment.status === "refunded" ? "Payment is already refunded." : "No refundable amount remains."
+    };
+  }
+
+  const totalRefunded = asMoney(Math.min(capturedAmount, accumulatedRefunded + refundAmount));
+  const fullyRefunded = totalRefunded >= capturedAmount - 0.005;
+  const nextStatus = fullyRefunded ? "refunded" : "partially_refunded";
+  const refundEntry = {
+    refundId: gatewayRefundId,
+    amount: refundAmount,
+    status: "processed",
+    createdAt: at,
+    updatedAt: at,
+    processedAt: at
+  };
+  const existingIndex = gatewayRefundId
+    ? refunds.findIndex((entry) => entry && String(entry.refundId || "") === gatewayRefundId)
+    : -1;
+  if (existingIndex >= 0) {
+    refunds[existingIndex] = { ...refunds[existingIndex], ...refundEntry };
+  } else {
+    refunds.push(refundEntry);
+  }
+  normalizedPayment.refunds = refunds;
+  normalizedPayment.status = nextStatus;
   normalizedPayment.refundedAt = at;
-  normalizedPayment.amountRefunded = refundedAmount;
+  normalizedPayment.amountRefunded = totalRefunded;
+  if (fullyRefunded) {
+    normalizedPayment.metadata = normalizedPayment.metadata && typeof normalizedPayment.metadata === "object"
+      ? normalizedPayment.metadata
+      : {};
+    if (gatewayRefundId) {
+      normalizedPayment.metadata.gatewayRefundId = gatewayRefundId;
+    }
+  }
   appendPaymentEvent(
     normalizedPayment,
-    pendingRefund ? "refund_pending" : "refunded",
-    pendingRefund ? "Refund initiated with the payment gateway." : "Refund completed to the original payment method.",
+    nextStatus,
+    fullyRefunded ? "Refund completed to the original payment method." : "Partial refund completed to the original payment method.",
     at
   );
 
-  updateOrderPaymentState(order, pendingRefund ? "refund_pending" : "refunded", {
+  updateOrderPaymentState(order, nextStatus, {
     at,
     paymentId: normalizedPayment.id,
     clearFailure: true
   });
-  if (!pendingRefund) {
+  order.refundStatus = fullyRefunded ? "refunded" : "partial_refund";
+  if (fullyRefunded) {
     refundOrderPaymentSources(db, order.id, at);
     revokeGiftCardsForOrder(db, order.id, at);
   }
@@ -839,9 +960,10 @@ function refundPayment(db, payment, order, options = {}) {
     ok: true,
     payment: normalizedPayment,
     order,
-    refunded: !pendingRefund,
+    refunded: fullyRefunded,
+    partiallyRefunded: !fullyRefunded,
     alreadyProcessed: false,
-    message: pendingRefund ? "Refund initiated successfully." : "Refund processed successfully."
+    message: fullyRefunded ? "Refund processed successfully." : "Partial refund processed successfully."
   };
 }
 

@@ -341,6 +341,36 @@ function ensureInventoryReservation(order) {
   return order.inventoryReservation;
 }
 
+function syncLegacyInventoryReservations(db, order, status, options = {}) {
+  if (!db || !Array.isArray(db.inventoryReservations) || !order) {
+    return;
+  }
+  const orderId = String(order.id || "").trim();
+  const at = options.at || new Date().toISOString();
+  db.inventoryReservations.forEach((entry) => {
+    if (!entry || typeof entry !== "object") {
+      return;
+    }
+    if (String(entry.orderId || "") !== orderId) {
+      return;
+    }
+    if (status === "released") {
+      if (String(entry.status || "").toLowerCase() === "released") {
+        return;
+      }
+      entry.status = "released";
+      entry.releasedAt = at;
+      entry.releasedReason = String(options.reason || "cancelled");
+      entry.updatedAt = at;
+      return;
+    }
+    if (!entry.status) {
+      entry.status = "reserved";
+      entry.updatedAt = at;
+    }
+  });
+}
+
 function reserveInventoryForOrder(db, order, options = {}) {
   const reservation = ensureInventoryReservation(order);
   if (reservation.deductedAt && !reservation.releasedAt) {
@@ -401,6 +431,7 @@ function reserveInventoryForOrder(db, order, options = {}) {
     releasedAt: null,
     releasedReason: ""
   });
+  syncLegacyInventoryReservations(db, order, "reserved", options);
 
   return {
     ok: true,
@@ -412,6 +443,7 @@ function reserveInventoryForOrder(db, order, options = {}) {
 function releaseInventoryForOrder(db, order, options = {}) {
   const reservation = ensureInventoryReservation(order);
   if (!reservation.deductedAt || reservation.releasedAt) {
+    syncLegacyInventoryReservations(db, order, "released", options);
     return {
       ok: true,
       alreadyReleased: true,
@@ -435,6 +467,7 @@ function releaseInventoryForOrder(db, order, options = {}) {
     releasedAt: options.at || new Date().toISOString(),
     releasedReason: String(options.reason || "cancelled")
   });
+  syncLegacyInventoryReservations(db, order, "released", options);
 
   return {
     ok: true,

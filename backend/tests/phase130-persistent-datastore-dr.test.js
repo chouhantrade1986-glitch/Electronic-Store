@@ -759,12 +759,12 @@ test("phase130: roadmap, manifest and operational docs record Phase 130 persiste
   const guide = readRoot("DEPLOYMENT_GUIDE.md");
   assert.ok(guide.includes("Phase 130"));
   assert.ok(guide.includes("render.production.yaml"));
-  assert.ok(guide.includes("77 backend test files"));
+  assert.ok(guide.includes("78 backend test files"));
   const goLive = readRoot("GO_LIVE_CHECKLIST.md");
   assert.ok(goLive.includes("Phase 130"));
   assert.ok(goLive.includes("render.production.yaml"));
   assert.ok(goLive.includes("26"));
   const status = readRoot("PROJECT_STATUS.md");
   assert.ok(status.includes("Phase 130"));
-  assert.ok(status.includes("77 backend test files"));
+  assert.ok(status.includes("78 backend test files"));
 });

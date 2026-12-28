@@ -5,7 +5,7 @@
 
 This guide covers deploying ElectroMart to production on Render, Railway, DigitalOcean App Platform, or any VPS using Docker.
 
-> **Current verified baseline (Phase 130):** 141 frontend suites, 77 backend test files (516 backend unit tests), `npm --prefix backend ci`, `npm --prefix backend start`, and `/api/health/ready` (the Render readiness probe). The historical Phase 62 baseline of 101 frontend suites and 175 backend unit tests is kept below only as release history. Protected `backend/src/data/db.json` and `db.json.bak` are currently tracked in git history; follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation.
+> **Current verified baseline (Phase 131):** 141 frontend suites, 78 backend test files (528 backend unit tests), `npm --prefix backend ci`, `npm --prefix backend start`, and `/api/health/ready` (the Render readiness probe). The historical Phase 62 baseline of 101 frontend suites and 175 backend unit tests is kept below only as release history. Protected `backend/src/data/db.json` and `db.json.bak` are currently tracked in git history; follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation.
 
 ## Phase 130: Render Blueprint Split, Persistent SQLite & Offsite Backup/Restore
 
@@ -31,6 +31,14 @@ This guide covers deploying ElectroMart to production on Render, Railway, Digita
 5. Enable encrypted offsite backups to an S3/R2/GCS-compatible bucket (`BACKUP_OFFSITE_PROVIDER`, `BACKUP_OFFSITE_BUCKET`, `BACKUP_OFFSITE_ENDPOINT`, `BACKUP_OFFSITE_ACCESS_KEY_ID`, `BACKUP_OFFSITE_SECRET_ACCESS_KEY`, `BACKUP_OFFSITE_RETENTION_DAYS=30`). Each run uploads encrypted artifacts with `x-amz-server-side-encryption: AES256`, verifies remote `HEAD` size/checksum metadata, writes a remote manifest, and prunes objects outside retention. Schedule `backup:db`, remote restore drill (`job:restore:drill -- --from-offsite`) and alert policy checks (`job:alerts:check -- --backup-manifest=...`) as recurring jobs.
 6. Backup freshness is guarded by `ALERT_BACKUP_MAX_AGE_HOURS=26`; a latest backup older than 26 hours raises the `backup-stale` alert with a backup runbook link.
 7. Run `npm --prefix backend run preflight:prod`, `npm run test:regression` and the read-only live security audit before and after deployment.
+
+## Phase 131: Razorpay Sandbox E2E, Disputes & Lean Daily Reconciliation
+
+- **Sandbox vs production keys:** staging accepts `rzp_test_` keys for the sandbox E2E harness (`npm --prefix backend run smoke:razorpay`); production runtime validation and `npm --prefix backend run preflight:prod` hard-fail any `rzp_test_` key and require `rzp_live_` keys.
+- **Canary rollout & rollback:** start with `PAYMENT_CANARY_ALLOWLIST` and `PAYMENT_CANARY_PERCENT`, cap exposure with `PAYMENT_CANARY_MAX_ORDER_INR` and `PAYMENT_CANARY_DAILY_CAP_INR`, then promote to 100%. Emergency rollback: enable the kill switch with `PAYMENT_CANARY_KILL_SWITCH=true` (or set `PAYMENT_CANARY_ENABLED=false`) to block new payment intents with `503 PAYMENT_KILL_SWITCH_ACTIVE`/`PAYMENT_CANARY_DISABLED`, or roll back to the previous stable release.
+- **Webhook operations:** `payment.dispute.created/updated/closed` and `refund.failed` place the payment and order on dispute/refund review with audit entries; admin-2FA APIs `PATCH /api/admin/payments/disputes/:paymentId/resolve` and `POST /api/admin/payments/refund-failures/:paymentId/acknowledge` resolve or acknowledge them. `settlement.processed` is record-only (no Settlement API automation); reconcile settlements manually.
+- **Daily reconciliation:** admin-2FA `GET /api/admin/payments/reconciliation?date=YYYY-MM-DD&format=json` or `format=csv` exports the order-vs-captured-vs-refunded report and writes mismatch alerts to `adminAuditTrail`.
+- **Verification:** `node --test backend/tests/phase131-razorpay-reconciliation.test.js` plus the full release gates and read-only Render checks.
 
 यह गाइड ElectroMart को प्रोडक्शन में Render, Railway, DigitalOcean App Platform, या किसी भी VPS पर डिप्लॉय करने के लिए है।
 
