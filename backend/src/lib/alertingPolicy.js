@@ -36,6 +36,7 @@ function resolveAlertPolicyConfig(env = process.env) {
     errorRatePercent5m: toPositiveNumber(env.ALERT_ERROR_RATE_PERCENT_5M, 5, 0),
     avgLatencyMs5m: toPositiveNumber(env.ALERT_AVG_LATENCY_MS_5M, 1200, 1),
     maxLatencyMs5m: toPositiveNumber(env.ALERT_MAX_LATENCY_MS_5M, 5000, 1),
+    backupMaxAgeHours: toPositiveNumber(env.ALERT_BACKUP_MAX_AGE_HOURS, 26, 1),
     runbookBaseUrl: trimTrailingSlash(env.ALERT_RUNBOOK_BASE_URL || defaultRunbookBaseUrl) || defaultRunbookBaseUrl,
     escalationTargets: toCsvList(env.ALERT_ESCALATION_TARGETS || "email:ops-oncall@electromart.in,slack:#incident-ops")
   };
@@ -181,6 +182,7 @@ function buildAlert({
 function evaluateAlertRules({
   healthSnapshot = {},
   metricsSnapshot = {},
+  backupManifest = null,
   config = resolveAlertPolicyConfig(),
   now = new Date().toISOString()
 } = {}) {
@@ -280,6 +282,62 @@ function evaluateAlertRules({
     }));
   }
 
+  if (backupManifest && typeof backupManifest === "object") {
+    const entries = Array.isArray(backupManifest.entries) ? backupManifest.entries : [];
+    const timestamps = entries
+      .map((entry) => new Date(entry && entry.createdAt ? entry.createdAt : 0).getTime())
+      .filter((value) => Number.isFinite(value) && value > 0);
+    const evaluatedMs = new Date(now).getTime();
+    const nowMs = Number.isFinite(evaluatedMs) ? evaluatedMs : Date.now();
+    const maxAgeHours = Number(config.backupMaxAgeHours);
+    if (timestamps.length > 0) {
+      const newestMs = Math.max(...timestamps);
+      const ageHours = (nowMs - newestMs) / (60 * 60 * 1000);
+      if (Number.isFinite(maxAgeHours) && ageHours > maxAgeHours) {
+        alerts.push(buildAlert({
+          id: "backup-stale",
+          severity: "high",
+          service,
+          summary: `Latest datastore backup is older than ${maxAgeHours} hours.`,
+          threshold: {
+            metric: "backup.latestAgeHours",
+            operator: ">",
+            value: maxAgeHours,
+            actual: Number(ageHours.toFixed(2))
+          },
+          runbookUrl: resolveRunbookUrl(config, "backup-stale"),
+          escalationTargets: config.escalationTargets,
+          metadata: {
+            latestBackupId: String(entries.find((entry) => new Date(entry && entry.createdAt ? entry.createdAt : 0).getTime() === newestMs)?.id || ""),
+            latestBackupCreatedAt: new Date(newestMs).toISOString(),
+            backupMaxAgeHours: maxAgeHours
+          },
+          detectedAt: now
+        }));
+      }
+    } else if (Number.isFinite(maxAgeHours)) {
+      alerts.push(buildAlert({
+        id: "backup-stale",
+        severity: "high",
+        service,
+        summary: `No datastore backup was found within the last ${maxAgeHours} hours.`,
+        threshold: {
+          metric: "backup.latestAgeHours",
+          operator: ">",
+          value: maxAgeHours,
+          actual: null
+        },
+        runbookUrl: resolveRunbookUrl(config, "backup-stale"),
+        escalationTargets: config.escalationTargets,
+        metadata: {
+          backupMaxAgeHours: maxAgeHours,
+          entries: 0
+        },
+        detectedAt: now
+      }));
+    }
+  }
+
   return {
     evaluatedAt: String(now || new Date().toISOString()),
     service,
@@ -289,7 +347,8 @@ function evaluateAlertRules({
       minRequestVolume5m: config.minRequestVolume5m,
       errorRatePercent5m: config.errorRatePercent5m,
       avgLatencyMs5m: config.avgLatencyMs5m,
-      maxLatencyMs5m: config.maxLatencyMs5m
+      maxLatencyMs5m: config.maxLatencyMs5m,
+      backupMaxAgeHours: config.backupMaxAgeHours
     },
     alerts
   };

@@ -115,6 +115,7 @@
     "phase126": "backend/tests/phase126-datastore-durability.test.js",
     "phase127": "backend/tests/phase127-security-privacy.test.js",
     "phase128": "backend/tests/phase128-i18n-seo-inr.test.js",
-    "phase129": "backend/tests/phase129-ci-deploy-truth.test.js"
+    "phase129": "backend/tests/phase129-ci-deploy-truth.test.js",
+    "phase130": "backend/tests/phase130-persistent-datastore-dr.test.js"
   }
 }

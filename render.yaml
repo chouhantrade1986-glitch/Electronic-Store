@@ -1,5 +1,5 @@
 # ==========================================================================
-# ElectroMart v1.0.0 — Render Free Tier blueprint (Phase 78)
+# ElectroMart v1.0.0 — Render Free/Demo blueprint (Phases 78, 129, 130)
 # --------------------------------------------------------------------------
 # Zero-cost single web service:
 #   • plan: free            (no paid instance, no persistent disk)
@@ -26,6 +26,11 @@
 # unchanged (Render injects PORT, no paid disk). SQLite WAL/checkpoint and
 # bounded telemetry persistence are opportunistic on the ephemeral filesystem;
 # see GO_LIVE_CHECKLIST.md Section 17 for durability and keep-alive guidance.
+# Phase 130 blueprint split: this file remains the zero-cost demo/staging
+# blueprint (APP_RUNTIME_ENV=staging, DB_PROVIDER=json, compat, simulated
+# payments, no disk). Paid persistent SQLite live production lives in
+# render.production.yaml (`/var/data` disk, strict SQLite, autoDeploy: false,
+# STRICT_LIVE_DELIVERY=true, Razorpay live keys entered in the dashboard).
 # ==========================================================================
 services:
   - type: web
@@ -41,7 +46,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: APP_RUNTIME_ENV
-        value: production
+        value: staging
       - key: NODE_VERSION
         value: "24"
       - key: PUBLIC_STORE_BASE_URL

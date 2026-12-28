@@ -9,6 +9,11 @@ const {
 } = require("./backupCrypto");
 const { decryptPiiFields } = require("../middleware/piiEncryption");
 const { getManagedTableDefinitions } = require("./sqliteStore");
+const {
+  downloadRemoteManifest,
+  downloadRemoteObject,
+  resolveOffsiteBackupConfig
+} = require("./offsiteBackup");
 
 function asBoolean(value, fallback) {
   if (value === undefined || value === null || value === "") {
@@ -215,6 +220,38 @@ function materializeRestoredArtifact(item, sourcePath, restoredPath) {
     };
   }
   writeBufferAtomic(restoredPath, raw);
+  return {
+    decrypted: false,
+    encryptionMode: encryptionMode || "none"
+  };
+}
+
+function materializeRestoredArtifactFromBuffer(item, rawBuffer, restoredPath) {
+  const encryptionMode = String(
+    item && item.encryption && item.encryption.mode ? item.encryption.mode : ""
+  ).trim().toLowerCase();
+  const buffer = Buffer.isBuffer(rawBuffer) ? rawBuffer : Buffer.from(rawBuffer || "");
+
+  if (encryptionMode === "file" || isEncryptedBackupBuffer(buffer)) {
+    const decrypted = decryptBackupBuffer(buffer);
+    writeBufferAtomic(restoredPath, decrypted);
+    return {
+      decrypted: true,
+      encryptionMode: "file"
+    };
+  }
+
+  if (encryptionMode === "pii-fields") {
+    const parsed = JSON.parse(buffer.toString("utf8").replace(/^\uFEFF/, ""));
+    const decrypted = decryptPiiFields(parsed);
+    writeBufferAtomic(restoredPath, `${JSON.stringify(decrypted, null, 2)}\n`);
+    return {
+      decrypted: true,
+      encryptionMode: "pii-fields"
+    };
+  }
+
+  writeBufferAtomic(restoredPath, buffer);
   return {
     decrypted: false,
     encryptionMode: encryptionMode || "none"
@@ -588,7 +625,7 @@ function appendDrillHistory(filePath, entry, maxEntries) {
   });
 }
 
-function runRestoreDrill(options = {}) {
+function runLocalRestoreDrill(options = {}) {
   const env = options.env || process.env;
   const config = resolveRestoreDrillConfig(env, options.configOverrides || {});
   const startedAt = options.now ? new Date(options.now) : new Date();
@@ -733,10 +770,253 @@ function runRestoreDrill(options = {}) {
   };
 }
 
+async function runRemoteRestoreDrill(options = {}) {
+  const env = options.env || process.env;
+  const config = resolveRestoreDrillConfig(env, options.configOverrides || {});
+  const offsiteConfig = resolveOffsiteBackupConfig(env, options.offsiteConfig || {});
+  if (!offsiteConfig.enabled) {
+    throw new Error("Offsite backup storage is not configured for remote restore drill.");
+  }
+  const startedAt = options.now ? new Date(options.now) : new Date();
+  const startedAtIso = startedAt.toISOString();
+  const drillId = `${formatBackupId(startedAt)}-remote-restore-${safeDrillIdSegment(options.backupId || "latest") || "latest"}`;
+  const drillRoot = path.join(config.drillsDir, drillId);
+  const evidencePath = path.join(drillRoot, "restore-drill-evidence.json");
+  const fetchImpl = options.offsiteFetch || global.fetch;
+  const verifyChecksums = config.verifyChecksums !== false;
+
+  let selectedBackup = null;
+  let remoteManifestKey = options.remoteManifestKey || "";
+  let verification = null;
+  let restoredArtifacts = [];
+  let restoreParity = null;
+  let smoke = null;
+  let failureMessage = "";
+  let ok = false;
+
+  const stageTimers = {
+    verifyMs: 0,
+    restoreMs: 0,
+    smokeMs: 0,
+    totalMs: 0
+  };
+  const totalStartedMs = Date.now();
+
+  try {
+    const manifestResult = await downloadRemoteManifest({
+      config: offsiteConfig,
+      backupId: options.backupId || "",
+      manifestKey: options.remoteManifestKey || "",
+      fetchImpl
+    });
+    remoteManifestKey = manifestResult.manifestKey;
+    selectedBackup = selectBackupEntry(manifestResult.manifest, options.backupId || "");
+
+    const verifyStartedMs = Date.now();
+    const files = Array.isArray(selectedBackup.files) ? selectedBackup.files : [];
+    if (files.length === 0) {
+      verification = { passed: false, checks: [], source: "offsite" };
+      throw new Error("Remote backup manifest entry has no files.");
+    }
+    const downloaded = [];
+    const checks = [];
+    for (const item of files) {
+      const offsiteKey = String(item && item.offsiteKey ? item.offsiteKey : "").trim();
+      if (!offsiteKey) {
+        checks.push({
+          file: "",
+          kind: String(item && item.kind ? item.kind : ""),
+          passed: false,
+          reason: "Remote backup artifact is missing offsiteKey."
+        });
+        continue;
+      }
+      let buffer;
+      try {
+        buffer = await downloadRemoteObject({ config: offsiteConfig, key: offsiteKey, fetchImpl });
+      } catch (error) {
+        checks.push({
+          file: offsiteKey,
+          kind: String(item && item.kind ? item.kind : ""),
+          passed: false,
+          reason: "Remote backup artifact download failed."
+        });
+        continue;
+      }
+      const checksumAlgorithm = String(item && item.checksumAlgorithm ? item.checksumAlgorithm : "sha256").trim().toLowerCase() || "sha256";
+      const expectedChecksum = String(item && item.checksum ? item.checksum : "").trim().toLowerCase();
+      const actualChecksum = crypto.createHash(checksumAlgorithm).update(buffer).digest("hex");
+      const matched = !verifyChecksums || actualChecksum.toLowerCase() === expectedChecksum;
+      checks.push({
+        file: offsiteKey,
+        kind: String(item && item.kind ? item.kind : ""),
+        passed: matched,
+        checksumAlgorithm,
+        expectedChecksum,
+        actualChecksum,
+        reason: matched ? "Remote checksum verified." : "Checksum mismatch."
+      });
+      downloaded.push({ item, buffer, offsiteKey });
+    }
+    verification = {
+      passed: checks.length === files.length && checks.every((check) => check.passed === true),
+      checks,
+      source: "offsite"
+    };
+    stageTimers.verifyMs = Math.max(0, Date.now() - verifyStartedMs);
+    if (!verification.passed) {
+      throw new Error("Remote backup artifact verification failed: checksum mismatch.");
+    }
+
+    const restoreStartedMs = Date.now();
+    ensureDir(drillRoot);
+    const artifactsDir = path.join(drillRoot, "artifacts");
+    ensureDir(artifactsDir);
+    restoredArtifacts = downloaded.map(({ item, buffer, offsiteKey }) => {
+      const fileName = String(path.basename(offsiteKey || `${item.kind || "artifact"}.bin`)).trim() || "artifact.bin";
+      const restoredPath = path.join(artifactsDir, fileName);
+      const materialized = materializeRestoredArtifactFromBuffer(item, buffer, restoredPath);
+      return {
+        kind: String(item && item.kind ? item.kind : ""),
+        sourcePath: offsiteKey,
+        offsiteKey,
+        restoredPath: path.resolve(restoredPath),
+        checksum: String(item && item.checksum ? item.checksum : ""),
+        checksumAlgorithm: String(item && item.checksumAlgorithm ? item.checksumAlgorithm : "sha256"),
+        sizeBytes: Number(buffer.length),
+        encryption: item && item.encryption ? item.encryption : { mode: "none", keyCompatible: false },
+        decrypted: materialized.decrypted
+      };
+    });
+    stageTimers.restoreMs = Math.max(0, Date.now() - restoreStartedMs);
+
+    restoreParity = computeRestoreParity(selectedBackup, restoredArtifacts);
+    if (!restoreParity.ok) {
+      throw new Error("Post-restore collection parity checks failed.");
+    }
+
+    const smokeStartedMs = Date.now();
+    if (config.smokeCheckEnabled) {
+      smoke = runPostRestoreSmokeCheck(selectedBackup, restoredArtifacts, restoreParity);
+      if (!smoke.passed) {
+        throw new Error("Post-restore smoke checks failed.");
+      }
+    } else {
+      smoke = {
+        passed: true,
+        checks: [{
+          name: "post-restore-smoke-skipped",
+          passed: true,
+          details: {
+            reason: "Smoke checks disabled by configuration."
+          }
+        }],
+        parity: restoreParity
+      };
+    }
+    stageTimers.smokeMs = Math.max(0, Date.now() - smokeStartedMs);
+    ok = true;
+  } catch (error) {
+    failureMessage = error && error.message ? error.message : String(error);
+    if (!smoke) {
+      smoke = {
+        passed: false,
+        checks: []
+      };
+    }
+  }
+
+  stageTimers.totalMs = Math.max(0, Date.now() - totalStartedMs);
+  const finishedAtIso = new Date().toISOString();
+
+  const evidence = {
+    id: drillId,
+    ok,
+    status: ok ? "passed" : "failed",
+    source: "offsite",
+    offsite: {
+      provider: offsiteConfig.provider,
+      bucket: offsiteConfig.bucket,
+      prefix: offsiteConfig.prefix,
+      manifestKey: remoteManifestKey
+    },
+    startedAt: startedAtIso,
+    finishedAt: finishedAtIso,
+    timings: stageTimers,
+    backupManifestPath: remoteManifestKey,
+    backup: selectedBackup
+      ? {
+        id: String(selectedBackup.id || ""),
+        createdAt: String(selectedBackup.createdAt || ""),
+        provider: String(selectedBackup.provider || ""),
+        backupRoot: String(selectedBackup.backupRoot || ""),
+        fileCount: Number(selectedBackup.fileCount || 0),
+        totalSizeBytes: Number(selectedBackup.totalSizeBytes || 0),
+        parity: selectedBackup.parity || null
+      }
+      : null,
+    verification: verification || {
+      passed: false,
+      checks: [],
+      source: "offsite"
+    },
+    restore: {
+      drillRoot: path.resolve(drillRoot),
+      restoredFiles: restoredArtifacts,
+      parity: restoreParity || {
+        ok: false,
+        provider: "",
+        integrity: "failed",
+        collectionsMatch: false,
+        expected: {},
+        actual: {},
+        mismatches: []
+      }
+    },
+    smoke: smoke || {
+      passed: false,
+      checks: []
+    },
+    error: failureMessage
+  };
+
+  writeJson(evidencePath, evidence);
+  appendDrillHistory(config.historyPath, {
+    id: evidence.id,
+    status: evidence.status,
+    ok: evidence.ok,
+    source: evidence.source,
+    startedAt: evidence.startedAt,
+    finishedAt: evidence.finishedAt,
+    drillRoot: evidence.restore.drillRoot,
+    evidencePath: path.resolve(evidencePath),
+    backupId: evidence.backup && evidence.backup.id ? evidence.backup.id : "",
+    provider: evidence.backup && evidence.backup.provider ? evidence.backup.provider : "",
+    totalMs: stageTimers.totalMs
+  }, config.historyMaxEntries);
+
+  return {
+    ...evidence,
+    evidencePath: path.resolve(evidencePath),
+    historyPath: path.resolve(config.historyPath)
+  };
+}
+
+function runRestoreDrill(options = {}) {
+  const env = options.env || process.env;
+  const source = String(options.restoreSource || options.source || env.RESTORE_DRILL_SOURCE || "").trim().toLowerCase();
+  if (options.restoreFromOffsite === true || source === "offsite" || source === "remote") {
+    return runRemoteRestoreDrill(options);
+  }
+  return runLocalRestoreDrill(options);
+}
+
 module.exports = {
   readBackupManifest,
   resolveRestoreDrillConfig,
+  runLocalRestoreDrill,
   runPostRestoreSmokeCheck,
+  runRemoteRestoreDrill,
   runRestoreDrill,
   selectBackupEntry,
   verifyBackupEntryFiles

@@ -208,8 +208,11 @@ function validatePaymentConfig(errors, env, runtimeProfile) {
     return;
   }
 
+  const isTestHarness = normalizeToken(env.NODE_ENV) === "test";
   if (!isConfigured(env.RAZORPAY_KEY_ID)) {
     errors.push("RAZORPAY_KEY_ID is required when PAYMENT_PROVIDER=razorpay.");
+  } else if (runtimeProfile === "production" && !isTestHarness && /^rzp_test_/i.test(String(env.RAZORPAY_KEY_ID).trim())) {
+    errors.push("RAZORPAY_KEY_ID must be a live key (rzp_live_...), not an rzp_test_... key, in production runtime.");
   }
   validateSecretValue(errors, "RAZORPAY_KEY_SECRET", env.RAZORPAY_KEY_SECRET);
   validateSecretValue(errors, "RAZORPAY_WEBHOOK_SECRET", env.RAZORPAY_WEBHOOK_SECRET);
@@ -316,6 +319,38 @@ function parseFolderMap(rawValue) {
     return parsed;
   } catch (error) {
     return null;
+  }
+}
+
+function validateStrictLiveDeliveryConfig(errors, env) {
+  if (!isTruthy(env.STRICT_LIVE_DELIVERY)) {
+    return;
+  }
+  const phoneVerificationMode = normalizeToken(env.PHONE_VERIFICATION_MODE || "simulated");
+  const orderSmsMode = normalizeToken(env.ORDER_NOTIFICATION_SMS_MODE || "simulated");
+  const orderWhatsappMode = normalizeToken(env.ORDER_NOTIFICATION_WHATSAPP_MODE || "simulated");
+  const backInStockEmailMode = normalizeToken(env.BACK_IN_STOCK_EMAIL_MODE || "simulated");
+  const orderEmailMode = normalizeToken(env.ORDER_NOTIFICATION_EMAIL_MODE || env.BACK_IN_STOCK_EMAIL_MODE || "simulated");
+
+  const nonLiveModes = [];
+  if (phoneVerificationMode !== "twilio") {
+    nonLiveModes.push(`PHONE_VERIFICATION_MODE=${phoneVerificationMode}`);
+  }
+  if (orderSmsMode !== "twilio") {
+    nonLiveModes.push(`ORDER_NOTIFICATION_SMS_MODE=${orderSmsMode}`);
+  }
+  if (orderWhatsappMode !== "twilio") {
+    nonLiveModes.push(`ORDER_NOTIFICATION_WHATSAPP_MODE=${orderWhatsappMode}`);
+  }
+  if (!["sendgrid", "smtp"].includes(backInStockEmailMode)) {
+    nonLiveModes.push(`BACK_IN_STOCK_EMAIL_MODE=${backInStockEmailMode}`);
+  }
+  if (!["sendgrid", "smtp"].includes(orderEmailMode)) {
+    nonLiveModes.push(`ORDER_NOTIFICATION_EMAIL_MODE=${orderEmailMode}`);
+  }
+
+  if (nonLiveModes.length > 0) {
+    errors.push(`STRICT_LIVE_DELIVERY=true requires live OTP and notification providers; simulated or disabled modes are not allowed (${nonLiveModes.join(", ")}).`);
   }
 }
 
@@ -427,6 +462,7 @@ function validateRuntimeEnvPolicy(env = process.env) {
     validatePaymentConfig(errors, env, runtimeProfile);
     validateEmailDeliveryConfig(errors, env);
     validateMessagingConfig(errors, env);
+    validateStrictLiveDeliveryConfig(errors, env);
     validateDriveConfig(errors, env);
   }
 

@@ -65,29 +65,35 @@ function parseBackupArgs(argv = []) {
 
 function main(argv = process.argv.slice(2), logger = console) {
   const args = parseBackupArgs(argv);
-  const summary = createVerifiedBackup({
+  const summaryOrPromise = createVerifiedBackup({
     dryRun: args.dryRun,
     provider: args.provider || undefined,
     configOverrides: args.configOverrides
   });
-  logger.log(JSON.stringify(summary, null, 2));
-  return summary;
+  if (summaryOrPromise && typeof summaryOrPromise.then === "function") {
+    return summaryOrPromise.then((summary) => {
+      logger.log(JSON.stringify(summary, null, 2));
+      return summary;
+    });
+  }
+  logger.log(JSON.stringify(summaryOrPromise, null, 2));
+  return summaryOrPromise;
 }
 
 if (require.main === module) {
-  try {
-    main();
-  } catch (error) {
-    const payload = {
-      ok: false,
-      code: String(error && error.code ? error.code : "BACKUP_FAILED"),
-      error: String(error && error.message ? error.message : "Datastore backup failed."),
-      verification: error && error.verification ? error.verification : undefined
-    };
-    // eslint-disable-next-line no-console
-    console.error(JSON.stringify(payload, null, 2));
-    process.exit(1);
-  }
+  Promise.resolve()
+    .then(() => main())
+    .catch((error) => {
+      const payload = {
+        ok: false,
+        code: String(error && error.code ? error.code : "BACKUP_FAILED"),
+        error: String(error && error.message ? error.message : "Datastore backup failed."),
+        verification: error && error.verification ? error.verification : undefined
+      };
+      // eslint-disable-next-line no-console
+      console.error(JSON.stringify(payload, null, 2));
+      process.exit(1);
+    });
 }
 
 module.exports = {

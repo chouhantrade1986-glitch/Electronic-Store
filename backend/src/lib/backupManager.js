@@ -27,6 +27,10 @@ const {
   decryptBackupBuffer,
   isEncryptedBackupBuffer
 } = require("./backupCrypto");
+const {
+  resolveOffsiteBackupConfig,
+  uploadBackupToOffsite
+} = require("./offsiteBackup");
 
 const SQLITE_HEADER = "SQLite format 3\u0000";
 
@@ -155,6 +159,7 @@ function verifyBackupRun(entry = {}) {
  * applied by `runDatastoreBackup` before this returns.
  */
 function createVerifiedBackup(options = {}) {
+  const env = options.env || process.env;
   const summary = runDatastoreBackup(options);
   if (summary.dryRun) {
     return {
@@ -173,10 +178,40 @@ function createVerifiedBackup(options = {}) {
     throw error;
   }
 
-  return {
+  const offsiteConfig = resolveOffsiteBackupConfig(env, options.offsiteConfig || {});
+  if (!offsiteConfig.enabled) {
+    return {
+      ...summary,
+      verification
+    };
+  }
+
+  return uploadBackupToOffsite({
+    summary,
+    config: offsiteConfig,
+    env,
+    now: options.now,
+    fetchImpl: options.offsiteFetch
+  }).then((uploaded) => ({
     ...summary,
-    verification
-  };
+    files: uploaded.files || summary.files,
+    offsite: uploaded.offsite,
+    verification: {
+      ...verification,
+      offsite: {
+        ok: true,
+        provider: uploaded.offsite.provider,
+        bucket: uploaded.offsite.bucket,
+        manifestKey: uploaded.offsite.manifestKey,
+        uploadedFiles: uploaded.offsite.files.length
+      }
+    }
+  })).catch((error) => {
+    if (error && !error.code) {
+      error.code = "BACKUP_VERIFICATION_FAILED";
+    }
+    throw error;
+  });
 }
 
 module.exports = {

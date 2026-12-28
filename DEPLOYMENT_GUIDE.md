@@ -5,7 +5,32 @@
 
 This guide covers deploying ElectroMart to production on Render, Railway, DigitalOcean App Platform, or any VPS using Docker.
 
-> **Current verified baseline (Phase 129):** 141 frontend suites, 76 backend test files (510 backend unit tests), `npm --prefix backend ci`, `npm --prefix backend start`, and `/api/health/ready` (the Render readiness probe). The historical Phase 62 baseline of 101 frontend suites and 175 backend unit tests is kept below only as release history. Protected `backend/src/data/db.json` and `db.json.bak` are currently tracked in git history; follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation.
+> **Current verified baseline (Phase 130):** 141 frontend suites, 77 backend test files (516 backend unit tests), `npm --prefix backend ci`, `npm --prefix backend start`, and `/api/health/ready` (the Render readiness probe). The historical Phase 62 baseline of 101 frontend suites and 175 backend unit tests is kept below only as release history. Protected `backend/src/data/db.json` and `db.json.bak` are currently tracked in git history; follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation.
+
+## Phase 130: Render Blueprint Split, Persistent SQLite & Offsite Backup/Restore
+
+### Blueprint split
+
+- **Free/demo (`render.yaml`)**: `plan: free`, no persistent disk, `APP_RUNTIME_ENV=staging`, `NODE_ENV=production`, `PAYMENT_PROVIDER=simulated`, `DB_PROVIDER=json`, `SQLITE_NORMALIZATION_MODE=compat`, `autoDeploy: true`. Safe only for demo/staging traffic; the ephemeral filesystem loses runtime writes on restart.
+- **Paid production (`render.production.yaml`)**: `plan: starter`, `autoDeploy: false`, persistent disk mounted at `/var/data`, `APP_RUNTIME_ENV=production`, `DB_PROVIDER=sqlite`, `SQLITE_NORMALIZATION_MODE=strict`, `SQLITE_DB_PATH=/var/data/electromart.sqlite`, `BACKUP_ROOT_DIR=/var/data/backups`, `STRICT_LIVE_DELIVERY=true`, `PAYMENT_PROVIDER=razorpay` with live keys entered in the Render dashboard (`sync: false`). Never place test keys in the production blueprint; preflight hard-fails `rzp_test_` keys in production and requires live OTP/notification providers when `STRICT_LIVE_DELIVERY=true`.
+- **Build / Start / readiness** stay on `npm --prefix backend ci`, `npm --prefix backend start` and `/api/health/ready`.
+
+### Production deployment steps (paid persistent SQLite)
+
+1. In Render, create a **New -> Blueprint** from the repository root and select `render.production.yaml`.
+2. Confirm the web service is paid, `autoDeploy: false`, and the `/var/data` disk is attached.
+3. Enter all `sync: false` secrets: live Razorpay keys/webhook secret, `JWT_SECRET`, `PII_ENCRYPTION_KEY`, `OTP_HASH_PEPPER`, Twilio and SendGrid credentials, `ADMIN_BOOTSTRAP_SECRET`, and the S3/R2/GCS-compatible offsite backup credentials.
+4. Convert the JSON datastore to strict SQLite with a safe dry-run and cutover:
+
+   ```bash
+   npm --prefix backend run job:migrate:sqlite -- --strict-normalization
+   npm --prefix backend run job:migrate:sqlite -- --apply --strict-normalization
+   ```
+
+   The dry-run validates a real-shape snapshot in an isolated temporary SQLite database (integrity + parity; target file is not created). Apply writes a pre-cutover JSON backup and verifies parity, integrity and durability. Strict mode registers money-critical `paymentIdempotencyIntents` and `paymentOutbox` as managed tables; only the explicit non-financial `app_state` allowlist (`phoneVerification`) may fall back, and unknown keys fail closed with `SQLITE_NORMALIZATION_INCOMPLETE`.
+5. Enable encrypted offsite backups to an S3/R2/GCS-compatible bucket (`BACKUP_OFFSITE_PROVIDER`, `BACKUP_OFFSITE_BUCKET`, `BACKUP_OFFSITE_ENDPOINT`, `BACKUP_OFFSITE_ACCESS_KEY_ID`, `BACKUP_OFFSITE_SECRET_ACCESS_KEY`, `BACKUP_OFFSITE_RETENTION_DAYS=30`). Each run uploads encrypted artifacts with `x-amz-server-side-encryption: AES256`, verifies remote `HEAD` size/checksum metadata, writes a remote manifest, and prunes objects outside retention. Schedule `backup:db`, remote restore drill (`job:restore:drill -- --from-offsite`) and alert policy checks (`job:alerts:check -- --backup-manifest=...`) as recurring jobs.
+6. Backup freshness is guarded by `ALERT_BACKUP_MAX_AGE_HOURS=26`; a latest backup older than 26 hours raises the `backup-stale` alert with a backup runbook link.
+7. Run `npm --prefix backend run preflight:prod`, `npm run test:regression` and the read-only live security audit before and after deployment.
 
 यह गाइड ElectroMart को प्रोडक्शन में Render, Railway, DigitalOcean App Platform, या किसी भी VPS पर डिप्लॉय करने के लिए है।
 
@@ -281,7 +306,7 @@ node scratch/test-brand-safety-and-legal-compliance.js
 - [ ] Brand safety test passes: 100% pure ElectroMart, zero third-party marketplace references
 - [ ] Health check endpoint returns `200 OK`
 - [ ] Node.js runtime is 22.13+ (or 24 LTS) so `node:sqlite` loads; Dockerfile uses `node:24-alpine`
-- [ ] Current baseline (Phase 129): 141 frontend suites and 76 backend test files (510 backend unit tests) pass via `npm run test:regression`; historical Phase 62 baseline: All 101 frontend suites and 175 backend unit tests pass
+- [ ] Current baseline (Phase 130): 141 frontend suites and 77 backend test files (516 backend unit tests) pass via `npm run test:regression`; historical Phase 62 baseline: All 101 frontend suites and 175 backend unit tests pass
 - [ ] Phase 62 accessibility assets are live: skip-to-content link, `#007185` / `#e77600` focus rings, `aria-modal` drawers
 - [ ] Urdu (`ur`) switches `html[dir="rtl"]`, and the department drawer/cart flyout mirror correctly
 - [ ] Release candidate `v1.0.0-rc1`: the Phase 65 contract test and the Phase 65 end-to-end commerce audit are green

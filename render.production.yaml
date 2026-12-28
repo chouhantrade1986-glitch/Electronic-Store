@@ -1,0 +1,111 @@
+# ==========================================================================
+# ElectroMart v1.0.0 - Render Paid Production blueprint (Phase 130)
+# --------------------------------------------------------------------------
+# Persistent SQLite production topology:
+#   - paid web instance + /var/data persistent disk (mounted SQLite + backups)
+#   - DB_PROVIDER=sqlite with SQLITE_NORMALIZATION_MODE=strict
+#   - autoDeploy: false so production deploys require an explicit release gate
+#   - STRICT_LIVE_DELIVERY=true enforces live OTP/notification providers and
+#     preflight hard-fails non-live Razorpay test keys
+#   - encrypted offsite backups (S3/R2/GCS-compatible) with 26h stale alert
+#
+# All secrets stay in the Render dashboard (`sync: false`) and are never
+# committed. The free/demo blueprint lives in render.yaml.
+# ==========================================================================
+services:
+  - type: web
+    name: electromart-production
+    runtime: node
+    plan: starter
+    region: singapore
+    buildCommand: npm --prefix backend ci
+    startCommand: npm --prefix backend start
+    healthCheckPath: /api/health/ready
+    autoDeploy: false
+    disk:
+      name: electromart-data
+      mountPath: /var/data
+      sizeGB: 10
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_RUNTIME_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: PUBLIC_STORE_BASE_URL
+        value: https://electromart.in
+      - key: PUBLIC_API_BASE_URL
+        value: https://electromart.in/api
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://electromart.in,https://www.electromart.in
+      - key: DB_PROVIDER
+        value: sqlite
+      - key: SQLITE_NORMALIZATION_MODE
+        value: strict
+      - key: SQLITE_DB_PATH
+        value: /var/data/electromart.sqlite
+      - key: BACKUP_ROOT_DIR
+        value: /var/data/backups
+      - key: STRICT_LIVE_DELIVERY
+        value: "true"
+      - key: PAYMENT_PROVIDER
+        value: razorpay
+      - key: PHONE_VERIFICATION_MODE
+        value: twilio
+      - key: ORDER_NOTIFICATION_SMS_MODE
+        value: twilio
+      - key: ORDER_NOTIFICATION_WHATSAPP_MODE
+        value: twilio
+      - key: BACK_IN_STOCK_EMAIL_MODE
+        value: sendgrid
+      - key: ORDER_NOTIFICATION_EMAIL_MODE
+        value: sendgrid
+      - key: BACKUP_OFFSITE_PROVIDER
+        value: r2
+      - key: BACKUP_OFFSITE_BUCKET
+        value: electromart-production-backups
+      - key: BACKUP_OFFSITE_REGION
+        value: auto
+      - key: BACKUP_OFFSITE_ENDPOINT
+        value: https://account-id.r2.cloudflarestorage.com
+      - key: BACKUP_OFFSITE_PREFIX
+        value: prod/electromart
+      - key: BACKUP_OFFSITE_RETENTION_DAYS
+        value: "30"
+      - key: ALERT_BACKUP_MAX_AGE_HOURS
+        value: "26"
+      - key: ALLOW_SEEDED_DEMO_USERS
+        value: "false"
+      - key: ALLOW_PASSWORD_AUTH_FALLBACK
+        value: "false"
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: PII_ENCRYPTION_KEY
+        sync: false
+      - key: OTP_HASH_PEPPER
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_SMS_FROM
+        sync: false
+      - key: TWILIO_WHATSAPP_FROM
+        sync: false
+      - key: SENDGRID_API_KEY
+        sync: false
+      - key: SENDGRID_FROM_EMAIL
+        sync: false
+      - key: ADMIN_BOOTSTRAP_SECRET
+        sync: false
+      - key: BACKUP_OFFSITE_ACCESS_KEY_ID
+        sync: false
+      - key: BACKUP_OFFSITE_SECRET_ACCESS_KEY
+        sync: false

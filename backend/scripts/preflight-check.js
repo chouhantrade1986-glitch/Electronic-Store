@@ -214,7 +214,7 @@ function checkPaymentConfig(env, checks) {
   } else if (!/^rzp_(?:live|test)_[A-Za-z0-9]+$/i.test(keyId)) {
     addCheck(checks, "RAZORPAY_KEY_ID", "Razorpay key id", "warn", "RAZORPAY_KEY_ID does not look like a Razorpay key id (rzp_live_... / rzp_test_...).");
   } else if (!/^rzp_live_/i.test(keyId)) {
-    addCheck(checks, "RAZORPAY_KEY_ID", "Razorpay key id", "warn", "RAZORPAY_KEY_ID is a test key; production payments will not settle.");
+    addCheck(checks, "RAZORPAY_KEY_ID", "Razorpay key id", "fail", "RAZORPAY_KEY_ID is an rzp_test_ key; production payments require a live key.");
   } else {
     addCheck(checks, "RAZORPAY_KEY_ID", "Razorpay key id", "pass", "Live Razorpay key id configured.");
   }
@@ -257,6 +257,22 @@ function checkMessagingConfig(env, checks) {
     }
   } else if (phoneMode === "simulated" || smsMode === "simulated" || whatsappMode === "simulated") {
     addCheck(checks, "OTP_DELIVERY", "OTP / order messaging", "warn", "At least one OTP or order-notification channel is simulated; real customers will not receive codes or updates.");
+  }
+
+  if (normalizeToken(env.STRICT_LIVE_DELIVERY) === "true") {
+    const emailBack = normalizeToken(env.BACK_IN_STOCK_EMAIL_MODE || "simulated") || "simulated";
+    const emailOrder = normalizeToken(env.ORDER_NOTIFICATION_EMAIL_MODE || env.BACK_IN_STOCK_EMAIL_MODE || "simulated") || "simulated";
+    const problems = [];
+    if (phoneMode !== "twilio") problems.push(`PHONE_VERIFICATION_MODE=${phoneMode}`);
+    if (smsMode !== "twilio") problems.push(`ORDER_NOTIFICATION_SMS_MODE=${smsMode}`);
+    if (whatsappMode !== "twilio") problems.push(`ORDER_NOTIFICATION_WHATSAPP_MODE=${whatsappMode}`);
+    if (!["sendgrid", "smtp"].includes(emailBack)) problems.push(`BACK_IN_STOCK_EMAIL_MODE=${emailBack}`);
+    if (!["sendgrid", "smtp"].includes(emailOrder)) problems.push(`ORDER_NOTIFICATION_EMAIL_MODE=${emailOrder}`);
+    if (problems.length > 0) {
+      addCheck(checks, "STRICT_LIVE_DELIVERY", "Strict live delivery providers", "fail", `STRICT_LIVE_DELIVERY=true requires live OTP and notification providers; simulated/disabled modes found: ${problems.join(", ")}.`);
+    } else {
+      addCheck(checks, "STRICT_LIVE_DELIVERY", "Strict live delivery providers", "pass", "Live OTP and notification providers are configured.");
+    }
   }
 }
 

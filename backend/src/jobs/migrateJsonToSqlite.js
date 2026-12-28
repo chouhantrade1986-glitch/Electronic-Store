@@ -1,4 +1,5 @@
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const {
   dbPath,
@@ -20,6 +21,8 @@ const MIGRATION_COLLECTION_KEYS = Object.freeze([
   "users",
   "orders",
   "payments",
+  "paymentIdempotencyIntents",
+  "paymentOutbox",
   "afterSalesCases",
   "corporateInvoices",
   "corporateRegistries",
@@ -56,7 +59,7 @@ function readJsonSnapshot(filePath) {
     throw createMigrationError("SQLITE_MIGRATION_SOURCE_UNREADABLE", "Source JSON database could not be read.");
   }
   try {
-    return JSON.parse(raw);
+    return JSON.parse(raw.replace(/^\uFEFF/, ""));
   } catch (error) {
     throw createMigrationError("SQLITE_MIGRATION_SOURCE_INVALID_JSON", "Source JSON database is not valid JSON.");
   }
@@ -69,6 +72,8 @@ function buildSummary(snapshot) {
     users: Array.isArray(safe.users) ? safe.users.length : 0,
     orders: Array.isArray(safe.orders) ? safe.orders.length : 0,
     payments: Array.isArray(safe.payments) ? safe.payments.length : 0,
+    paymentIdempotencyIntents: Array.isArray(safe.paymentIdempotencyIntents) ? safe.paymentIdempotencyIntents.length : 0,
+    paymentOutbox: Array.isArray(safe.paymentOutbox) ? safe.paymentOutbox.length : 0,
     afterSalesCases: Array.isArray(safe.afterSalesCases) ? safe.afterSalesCases.length : 0,
     corporateInvoices: Array.isArray(safe.corporateInvoices) ? safe.corporateInvoices.length : 0,
     corporateRegistries: Array.isArray(safe.corporateRegistries) ? safe.corporateRegistries.length : 0,
@@ -101,6 +106,108 @@ function verifyMigratedCollections(sourceSnapshot, migratedSnapshot) {
     ok: mismatches.length === 0,
     mismatches
   };
+}
+
+function applySnapshotToSqlite(params = {}) {
+  const snapshot = params.snapshot;
+  const sqlitePath = validateSqliteTargetPath(params.sqlitePath);
+  const strictNormalization = params.strictNormalization === true;
+  const env = params.env && typeof params.env === "object" ? params.env : process.env;
+  const previousSqlitePath = process.env.SQLITE_DB_PATH;
+  const previousNormalizationMode = process.env.SQLITE_NORMALIZATION_MODE;
+  const targetChanged = String(previousSqlitePath || "") !== sqlitePath;
+  try {
+    closeSqliteDb();
+    if (targetChanged) {
+      process.env.SQLITE_DB_PATH = sqlitePath;
+    }
+    if (strictNormalization) {
+      process.env.SQLITE_NORMALIZATION_MODE = "strict";
+    }
+    importJsonSnapshotToSqlite(snapshot, {
+      normalizationMode: strictNormalization ? "strict" : undefined,
+      env: {
+        ...env,
+        SQLITE_DB_PATH: sqlitePath,
+        ...(strictNormalization ? { SQLITE_NORMALIZATION_MODE: "strict" } : {})
+      }
+    });
+    const checkpoint = checkpointSqliteDb(null, { mode: "TRUNCATE" });
+    const integrity = checkSqliteIntegrity();
+    const migratedSnapshot = readSqliteSnapshot();
+    const verification = verifyMigratedCollections(snapshot, migratedSnapshot);
+    if (!integrity.ok || !verification.ok) {
+      throw createMigrationError(
+        "SQLITE_MIGRATION_VERIFY_FAILED",
+        "Migrated SQLite snapshot failed integrity or collection verification.",
+        { integrity, verification }
+      );
+    }
+    closeSqliteDb();
+    const health = getSqliteDurabilityHealth({
+      path: sqlitePath,
+      env: { ...env, SQLITE_DB_PATH: sqlitePath }
+    });
+    return {
+      checkpoint,
+      integrity,
+      health,
+      verification
+    };
+  } finally {
+    closeSqliteDb();
+    if (previousSqlitePath === undefined) {
+      delete process.env.SQLITE_DB_PATH;
+    } else {
+      process.env.SQLITE_DB_PATH = previousSqlitePath;
+    }
+    if (previousNormalizationMode === undefined) {
+      delete process.env.SQLITE_NORMALIZATION_MODE;
+    } else {
+      process.env.SQLITE_NORMALIZATION_MODE = previousNormalizationMode;
+    }
+  }
+}
+
+function simulateMigration(snapshot, options = {}) {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "electromart-sqlite-migration-dry-"));
+  const simulationPath = path.join(tempDir, "simulation.sqlite");
+  try {
+    const result = applySnapshotToSqlite({
+      snapshot,
+      sqlitePath: simulationPath,
+      strictNormalization: options.strictNormalization === true,
+      env: options.env || {}
+    });
+    return {
+      ok: result.integrity.ok === true && result.verification.ok === true,
+      integrity: result.integrity,
+      verification: result.verification,
+      checkpoint: result.checkpoint
+    };
+  } finally {
+    closeSqliteDb();
+    try {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    } catch (cleanupError) {
+      /* ignore temp cleanup errors */
+    }
+  }
+}
+
+function createCutoverSourceBackup(sourcePath, sqlitePath) {
+  const raw = fs.readFileSync(sourcePath, "utf8");
+  const directory = path.dirname(sqlitePath);
+  fs.mkdirSync(directory, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[-:.]/g, "");
+  let backupPath = path.join(directory, `${path.basename(sourcePath)}.pre-sqlite-migration-${stamp}.json`);
+  let counter = 1;
+  while (fs.existsSync(backupPath)) {
+    counter += 1;
+    backupPath = path.join(directory, `${path.basename(sourcePath)}.pre-sqlite-migration-${stamp}-${counter}.json`);
+  }
+  fs.writeFileSync(backupPath, raw, "utf8");
+  return backupPath;
 }
 
 function runMigration(options = {}) {
@@ -140,7 +247,7 @@ function runMigration(options = {}) {
     throw createMigrationError(
       "SQLITE_NORMALIZATION_INCOMPLETE",
       `Snapshot is not fully normalized for SQLite migration. ${JSON.stringify({
-        unmanagedTopLevelKeys: normalizationCoverage.unmanagedTopLevelKeys,
+        unmanagedTopLevelKeys: normalizationCoverage.blockingUnmanagedTopLevelKeys || normalizationCoverage.unmanagedTopLevelKeys,
         unmanagedNestedKeysByParent: normalizationCoverage.unmanagedNestedKeysByParent
       })}`
     );
@@ -157,75 +264,43 @@ function runMigration(options = {}) {
   };
 
   if (!args.apply) {
+    report.simulation = simulateMigration(snapshot, {
+      strictNormalization: args.strictNormalization,
+      env
+    });
     return report;
   }
 
-  const previousSqlitePath = process.env.SQLITE_DB_PATH;
-  const previousNormalizationMode = process.env.SQLITE_NORMALIZATION_MODE;
-  const targetChanged = String(previousSqlitePath || "") !== sqlitePath;
-  try {
-    closeSqliteDb();
-    if (targetChanged) {
-      process.env.SQLITE_DB_PATH = sqlitePath;
+  const sourceBackupPath = createCutoverSourceBackup(sourcePath, sqlitePath);
+  const durability = applySnapshotToSqlite({
+    snapshot,
+    sqlitePath,
+    strictNormalization: args.strictNormalization,
+    env
+  });
+
+  return {
+    ...report,
+    applyRequired: false,
+    migrated: true,
+    verification: durability.verification,
+    durability: {
+      checkpoint: durability.checkpoint,
+      integrity: durability.integrity,
+      health: durability.health
+    },
+    cutover: {
+      sourceBackupPath,
+      sourcePath,
+      targetPath: sqlitePath,
+      cutoverAt: new Date().toISOString()
     }
-    if (args.strictNormalization) {
-      process.env.SQLITE_NORMALIZATION_MODE = "strict";
-    }
-    importJsonSnapshotToSqlite(snapshot, {
-      normalizationMode: args.strictNormalization ? "strict" : undefined,
-      env
-    });
-    const checkpoint = checkpointSqliteDb(null, { mode: "TRUNCATE" });
-    const integrity = checkSqliteIntegrity();
-    const migratedSnapshot = readSqliteSnapshot();
-    const verification = verifyMigratedCollections(snapshot, migratedSnapshot);
-    if (!integrity.ok || !verification.ok) {
-      throw createMigrationError(
-        "SQLITE_MIGRATION_VERIFY_FAILED",
-        "Migrated SQLite snapshot failed integrity or collection verification.",
-        { integrity, verification }
-      );
-    }
-    const reportResult = {
-      ...report,
-      applyRequired: false,
-      migrated: true,
-      verification,
-      durability: {
-        checkpoint,
-        integrity,
-        health: null
-      }
-    };
-    closeSqliteDb();
-    reportResult.durability.health = getSqliteDurabilityHealth({
-      path: sqlitePath,
-      env: { ...env, SQLITE_DB_PATH: sqlitePath }
-    });
-    return reportResult;
-  } finally {
-    closeSqliteDb();
-    if (previousSqlitePath === undefined) {
-      delete process.env.SQLITE_DB_PATH;
-    } else {
-      process.env.SQLITE_DB_PATH = previousSqlitePath;
-    }
-    if (previousNormalizationMode === undefined) {
-      delete process.env.SQLITE_NORMALIZATION_MODE;
-    } else {
-      process.env.SQLITE_NORMALIZATION_MODE = previousNormalizationMode;
-    }
-  }
+  };
 }
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const report = runMigration(args);
-  if (!report.migrated) {
-    // eslint-disable-next-line no-console
-    console.log(JSON.stringify(report, null, 2));
-    return;
-  }
   // eslint-disable-next-line no-console
   console.log(JSON.stringify(report, null, 2));
 }

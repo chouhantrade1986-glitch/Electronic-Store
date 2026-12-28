@@ -1,5 +1,5 @@
 require("dotenv").config();
-const { runDatastoreBackup } = require("../lib/dataBackup");
+const { createVerifiedBackup } = require("../lib/backupManager");
 
 function parseArgs(argv = []) {
   const options = {
@@ -38,9 +38,9 @@ function parseArgs(argv = []) {
   return options;
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const summary = runDatastoreBackup({
+  const summary = await createVerifiedBackup({
     dryRun: args.dryRun,
     configOverrides: args.configOverrides
   });
@@ -48,10 +48,15 @@ function main() {
   console.log(JSON.stringify(summary, null, 2));
 }
 
-try {
-  main();
-} catch (error) {
-  // eslint-disable-next-line no-console
-  console.error(error && error.message ? error.message : "Datastore backup job failed.");
-  process.exit(1);
+if (require.main === module) {
+  main().catch((error) => {
+    // eslint-disable-next-line no-console
+    console.error(error && error.message ? error.message : "Datastore backup job failed.");
+    process.exit(1);
+  });
 }
+
+module.exports = {
+  main,
+  parseArgs
+};

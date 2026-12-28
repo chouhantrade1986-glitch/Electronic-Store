@@ -17,6 +17,11 @@ const BLOCKED_SQLITE_BASENAMES = new Set([
   "openconfig.json"
 ]);
 
+// Explicit non-financial app_state fallback allowlist for strict mode. Any
+// money-critical or unknown top-level key must be a managed SQLite table;
+// unregistered keys fail closed with SQLITE_NORMALIZATION_INCOMPLETE.
+const STRICT_APP_STATE_FALLBACK_ALLOWLIST = Object.freeze(["phoneVerification"]);
+
 const MANAGED_TABLES = {
   productQuestions: {
     table: "product_questions", key: "productQuestions", kind: "collection",
@@ -118,6 +123,42 @@ const MANAGED_TABLES = {
         String(item && item.provider ? item.provider : "").toLowerCase(),
         String(item && item.status ? item.status : "").toLowerCase(),
         String(item && item.createdAt ? item.createdAt : ""),
+        String(item && item.updatedAt ? item.updatedAt : "")
+      ];
+    }
+  },
+  paymentIdempotencyIntents: {
+    table: "payment_idempotency_intents",
+    key: "paymentIdempotencyIntents",
+    kind: "collection",
+    columns: ["key", "operation", "order_id", "payment_id", "status", "provider", "amount", "currency", "updated_at"],
+    values(item) {
+      return [
+        String(item && item.key ? item.key : ""),
+        String(item && item.operation ? item.operation : ""),
+        String(item && item.orderId ? item.orderId : ""),
+        String(item && item.paymentId ? item.paymentId : ""),
+        String(item && item.status ? item.status : "").toLowerCase(),
+        String(item && item.provider ? item.provider : "").toLowerCase(),
+        Number(item && item.amount !== undefined && item.amount !== null ? item.amount : 0),
+        String(item && item.currency ? item.currency : "").toUpperCase(),
+        String(item && item.updatedAt ? item.updatedAt : "")
+      ];
+    }
+  },
+  paymentOutbox: {
+    table: "payment_outbox",
+    key: "paymentOutbox",
+    kind: "collection",
+    columns: ["dedupe_key", "order_id", "user_id", "event_key", "status", "attempts", "updated_at"],
+    values(item) {
+      return [
+        String(item && item.dedupeKey ? item.dedupeKey : ""),
+        String(item && item.orderId ? item.orderId : ""),
+        String(item && item.userId ? item.userId : ""),
+        String(item && item.eventKey ? item.eventKey : ""),
+        String(item && item.status ? item.status : "").toLowerCase(),
+        Number(item && item.attempts !== undefined && item.attempts !== null ? item.attempts : 0),
         String(item && item.updatedAt ? item.updatedAt : "")
       ];
     }
@@ -550,6 +591,9 @@ function summarizeNormalizationCoverage(snapshot) {
   const unmanagedTopLevelKeys = snapshotKeys
     .filter((key) => !topLevelSet.has(String(key)))
     .sort();
+  const allowlistSet = new Set(STRICT_APP_STATE_FALLBACK_ALLOWLIST);
+  const allowlistedTopLevelKeys = unmanagedTopLevelKeys.filter((key) => allowlistSet.has(String(key)));
+  const blockingUnmanagedTopLevelKeys = unmanagedTopLevelKeys.filter((key) => !allowlistSet.has(String(key)));
 
   const unmanagedNestedKeysByParent = Object.entries(schema.nestedKeysByParent)
     .reduce((accumulator, [parent, managedNestedKeys]) => {
@@ -571,22 +615,28 @@ function summarizeNormalizationCoverage(snapshot) {
     managedTopLevelKeys: schema.topLevelKeys,
     managedNestedKeysByParent: schema.nestedKeysByParent,
     unmanagedTopLevelKeys,
+    allowlistedTopLevelKeys,
+    blockingUnmanagedTopLevelKeys,
     unmanagedNestedKeysByParent,
     fullyNormalized:
-      unmanagedTopLevelKeys.length === 0
+      blockingUnmanagedTopLevelKeys.length === 0
       && Object.keys(unmanagedNestedKeysByParent).length === 0
   };
 }
 
 function buildNormalizationError(summary, normalizationMode) {
+  const blockingKeys = Array.isArray(summary.blockingUnmanagedTopLevelKeys)
+    ? summary.blockingUnmanagedTopLevelKeys
+    : summary.unmanagedTopLevelKeys;
   const error = new Error(`SQLite normalization is incomplete for mode ${normalizationMode}. ${JSON.stringify({
-    unmanagedTopLevelKeys: summary.unmanagedTopLevelKeys,
+    unmanagedTopLevelKeys: blockingKeys,
     unmanagedNestedKeysByParent: summary.unmanagedNestedKeysByParent
   })}`);
   error.code = "SQLITE_NORMALIZATION_INCOMPLETE";
   error.details = {
     normalizationMode,
-    unmanagedTopLevelKeys: [...summary.unmanagedTopLevelKeys],
+    unmanagedTopLevelKeys: [...blockingKeys],
+    allowlistedTopLevelKeys: Array.isArray(summary.allowlistedTopLevelKeys) ? [...summary.allowlistedTopLevelKeys] : [],
     unmanagedNestedKeysByParent: {
       ...summary.unmanagedNestedKeysByParent
     }
@@ -807,6 +857,39 @@ function ensureSchema(db) {
       json TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_payments_order_id ON payments(order_id);
+
+    CREATE TABLE IF NOT EXISTS payment_idempotency_intents (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      key TEXT,
+      operation TEXT,
+      order_id TEXT,
+      payment_id TEXT,
+      status TEXT,
+      provider TEXT,
+      amount REAL,
+      currency TEXT,
+      updated_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_payment_idempotency_intents_key ON payment_idempotency_intents(key);
+    CREATE INDEX IF NOT EXISTS idx_payment_idempotency_intents_order_id ON payment_idempotency_intents(order_id);
+
+    CREATE TABLE IF NOT EXISTS payment_outbox (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      dedupe_key TEXT,
+      order_id TEXT,
+      user_id TEXT,
+      event_key TEXT,
+      status TEXT,
+      attempts INTEGER,
+      updated_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_payment_outbox_dedupe_key ON payment_outbox(dedupe_key);
+    CREATE INDEX IF NOT EXISTS idx_payment_outbox_order_id ON payment_outbox(order_id);
+    CREATE INDEX IF NOT EXISTS idx_payment_outbox_status ON payment_outbox(status);
 
     CREATE TABLE IF NOT EXISTS after_sales_cases (
       id TEXT PRIMARY KEY,
@@ -1594,6 +1677,7 @@ module.exports = {
   importJsonSnapshotToSqlite,
   isSqliteProviderEnabled,
   readSqliteSnapshot,
+  STRICT_APP_STATE_FALLBACK_ALLOWLIST,
   summarizeNormalizationCoverage,
   VALID_SQLITE_NORMALIZATION_MODES,
   validateSqliteTargetPath,
