@@ -20,6 +20,7 @@ Disallow: /orders.html
 Disallow: /tracking.html
 Disallow: /thank-you.html
 Disallow: /invoice.html
+Disallow: /header.html
 Disallow: /wishlist.html
 Disallow: /registry.html
 Disallow: /language-settings.html

@@ -51316,3 +51316,142 @@ const PHASE124_B2B_GROWTH_I18N = {
   }
 })();
 /* PHASE124_B2B_GROWTH_I18N_END */
+
+/* Phase 128: Localization completion - translated placeholders (all 11 languages) */
+const PHASE128_PLACEHOLDER_I18N = {
+  en: {
+    smarthome_search_placeholder: "Search lights, cameras, speakers...",
+    launchpad_startup_name_placeholder: "Enter your startup name",
+    launchpad_founder_email_placeholder: "Enter your email address",
+    launchpad_category_select_placeholder: "Select category",
+    launchpad_dpiit_placeholder: "DPIIT registration number (optional)",
+    launchpad_description_placeholder: "Tell us about your innovative product and vision",
+    launchpad_funding_goal_placeholder: "Enter your funding goal in INR",
+    launchpad_current_funding_placeholder: "Enter current funding amount",
+    gc_claim_code_placeholder: "Enter gift card code (e.g. EM-GC-XXXXXX-XXXXXX-XXXXXX-XXXXXX)"
+  },
+  hi: {
+    smarthome_search_placeholder: "लाइट, कैमरा, स्पीकर खोजें...",
+    launchpad_startup_name_placeholder: "अपने स्टार्टअप का नाम दर्ज करें",
+    launchpad_founder_email_placeholder: "अपना ईमेल पता दर्ज करें",
+    launchpad_category_select_placeholder: "श्रेणी चुनें",
+    launchpad_dpiit_placeholder: "DPIIT पंजीकरण संख्या (वैकल्पिक)",
+    launchpad_description_placeholder: "अपने नवाचार उत्पाद और दृष्टि के बारे में बताएं",
+    launchpad_funding_goal_placeholder: "INR में अपना फंडिंग लक्ष्य दर्ज करें",
+    launchpad_current_funding_placeholder: "वर्तमान फंडिंग राशि दर्ज करें",
+    gc_claim_code_placeholder: "गिफ्ट कार्ड कोड दर्ज करें (जैसे EM-GC-XXXXXX-XXXXXX-XXXXXX-XXXXXX)"
+  },
+  ta: {
+    smarthome_search_placeholder: "விளக்குகள், கேமராக்கள், ஸ்பீக்கர்களைத் தேடுங்கள்...",
+    launchpad_startup_name_placeholder: "உங்கள் ஸ்டார்ட்அப் பெயரை உள்ளிடவும்",
+    launchpad_founder_email_placeholder: "உங்கள் மின்னஞ்சல் முகவரியை உள்ளிடவும்",
+    launchpad_category_select_placeholder: "வகையைத் தேர்ந்தெடுக்கவும்",
+    launchpad_dpiit_placeholder: "DPIIT பதிவு எண் (விருப்பம்)",
+    launchpad_description_placeholder: "உங்கள் புதுமையான தயாரிப்பு மற்றும் நோக்கத்தை எங்களிடம் சொல்லுங்கள்",
+    launchpad_funding_goal_placeholder: "INR-இல் உங்கள் நிதி இலக்கை உள்ளிடவும்",
+    launchpad_current_funding_placeholder: "தற்போதைய நிதி தொகையை உள்ளிடவும்",
+    gc_claim_code_placeholder: "கிப்ட் கார்டு குறியீட்டை உள்ளிடவும் (எ.கா. EM-GC-XXXXXX-XXXXXX-XXXXXX-XXXXXX)"
+  },
+  te: {
+    smarthome_search_placeholder: "లైట్లు, కెమెరాలు, స్పీకర్లను వెతకండి...",
+    launchpad_startup_name_placeholder: "మీ స్టార్టప్ పేరును నమోదు చేయండి",
+    launchpad_founder_email_placeholder: "మీ ఇమెయిల్ చిరునామాను నమోదు చేయండి",
+    launchpad_category_select_placeholder: "వర్గాన్ని ఎంచుకోండి",
+    launchpad_dpiit_placeholder: "DPIIT నమోదు సంఖ్య (ఐచ్ఛికం)",
+    launchpad_description_placeholder: "మీ వినూత్న ఉత్పత్తి మరియు దృష్టి గురించి చెప్పండి",
+    launchpad_funding_goal_placeholder: "INRలో మీ నిధుల లక్ష్యాన్ని నమోదు చేయండి",
+    launchpad_current_funding_placeholder: "ప్రస్తుత నిధుల మొత్తాన్ని నమోదు చేయండి",
+    gc_claim_code_placeholder: "గిఫ్ట్ కార్డ్ కోడ్‌ను నమోదు చేయండి (ఉదా. EM-GC-XXXXXX-XXXXXX-XXXXXX-XXXXXX)"
+  },
+  kn: {
+    smarthome_search_placeholder: "ಲೈಟ್‌ಗಳು, ಕ್ಯಾಮೆರಾಗಳು, ಸ್ಪೀಕರ್‌ಗಳನ್ನು ಹುಡುಕಿ...",
+    launchpad_startup_name_placeholder: "ನಿಮ್ಮ ಸ್ಟಾರ್ಟ್‌ಅಪ್ ಹೆಸರನ್ನು ನಮೂದಿಸಿ",
+    launchpad_founder_email_placeholder: "ನಿಮ್ಮ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ",
+    launchpad_category_select_placeholder: "ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    launchpad_dpiit_placeholder: "DPIIT ನೋಂದಣಿ ಸಂಖ್ಯೆ (ಐಚ್ಛಿಕ)",
+    launchpad_description_placeholder: "ನಿಮ್ಮ ನವೀನ ಉತ್ಪನ್ನ ಮತ್ತು ದೃಷ್ಟಿಯ ಬಗ್ಗೆ ತಿಳಿಸಿ",
+    launchpad_funding_goal_placeholder: "INR ನಲ್ಲಿ ನಿಮ್ಮ ಹಣಕಾಸು ಗುರಿಯನ್ನು ನಮೂದಿಸಿ",
+    launchpad_current_funding_placeholder: "ಪ್ರಸ್ತುತ ಹಣಕಾಸು ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ",
+    gc_claim_code_placeholder: "ಗಿಫ್ಟ್ ಕಾರ್ಡ್ ಕೋಡ್ ನಮೂದಿಸಿ (ಉದಾ. EM-GC-XXXXXX-XXXXXX-XXXXXX-XXXXXX)"
+  },
+  ml: {
+    smarthome_search_placeholder: "ലൈറ്റുകൾ, ക്യാമറകൾ, സ്പീക്കറുകൾ തിരയുക...",
+    launchpad_startup_name_placeholder: "നിങ്ങളുടെ സ്റ്റാർട്ടപ്പിന്റെ പേര് നൽകുക",
+    launchpad_founder_email_placeholder: "നിങ്ങളുടെ ഇമെയിൽ വിലാസം നൽകുക",
+    launchpad_category_select_placeholder: "വിഭാഗം തിരഞ്ഞെടുക്കുക",
+    launchpad_dpiit_placeholder: "DPIIT രജിസ്ട്രേഷൻ നമ്പർ (ഓപ്ഷണൽ)",
+    launchpad_description_placeholder: "നിങ്ങളുടെ നൂതന ഉൽപ്പന്നത്തെയും കാഴ്ചപ്പാടിനെയും കുറിച്ച് പറയുക",
+    launchpad_funding_goal_placeholder: "INR-ൽ നിങ്ങളുടെ ഫണ്ടിംഗ് ലക്ഷ്യം നൽകുക",
+    launchpad_current_funding_placeholder: "നിലവിലെ ഫണ്ടിംഗ് തുക നൽകുക",
+    gc_claim_code_placeholder: "ഗിഫ്റ്റ് കാർഡ് കോഡ് നൽകുക (ഉദാ. EM-GC-XXXXXX-XXXXXX-XXXXXX-XXXXXX)"
+  },
+  bn: {
+    smarthome_search_placeholder: "লাইট, ক্যামেরা, স্পিকার খুঁজুন...",
+    launchpad_startup_name_placeholder: "আপনার স্টার্টআপের নাম লিখুন",
+    launchpad_founder_email_placeholder: "আপনার ইমেল ঠিকানা লিখুন",
+    launchpad_category_select_placeholder: "বিভাগ নির্বাচন করুন",
+    launchpad_dpiit_placeholder: "DPIIT নিবন্ধন নম্বর (ঐচ্ছিক)",
+    launchpad_description_placeholder: "আপনার উদ্ভাবনী পণ্য ও দৃষ্টিভঙ্গি সম্পর্কে জানান",
+    launchpad_funding_goal_placeholder: "INR-এ আপনার ফান্ডিং লক্ষ্য লিখুন",
+    launchpad_current_funding_placeholder: "বর্তমান ফান্ডিং পরিমাণ লিখুন",
+    gc_claim_code_placeholder: "গিফট কার্ড কোড লিখুন (যেমন EM-GC-XXXXXX-XXXXXX-XXXXXX-XXXXXX)"
+  },
+  mr: {
+    smarthome_search_placeholder: "लाइट्स, कॅमेरे, स्पीकर्स शोधा...",
+    launchpad_startup_name_placeholder: "तुमच्या स्टार्टअपचे नाव प्रविष्ट करा",
+    launchpad_founder_email_placeholder: "तुमचा ईमेल पत्ता प्रविष्ट करा",
+    launchpad_category_select_placeholder: "श्रेणी निवडा",
+    launchpad_dpiit_placeholder: "DPIIT नोंदणी क्रमांक (ऐच्छिक)",
+    launchpad_description_placeholder: "तुमच्या नाविन्यपूर्ण उत्पादनाबद्दल आणि दृष्टिकोनाबद्दल सांगा",
+    launchpad_funding_goal_placeholder: "INR मध्ये तुमचे फंडिंग ध्येय प्रविष्ट करा",
+    launchpad_current_funding_placeholder: "सध्याची फंडिंग रक्कम प्रविष्ट करा",
+    gc_claim_code_placeholder: "गिफ्ट कार्ड कोड प्रविष्ट करा (उदा. EM-GC-XXXXXX-XXXXXX-XXXXXX-XXXXXX)"
+  },
+  ur: {
+    smarthome_search_placeholder: "لائٹس، کیمرے، اسپیکر تلاش کریں...",
+    launchpad_startup_name_placeholder: "اپنے اسٹارٹ اپ کا نام درج کریں",
+    launchpad_founder_email_placeholder: "اپنا ای میل پتہ درج کریں",
+    launchpad_category_select_placeholder: "زمرہ منتخب کریں",
+    launchpad_dpiit_placeholder: "DPIIT رجسٹریشن نمبر (اختیاری)",
+    launchpad_description_placeholder: "اپنی اختراعی مصنوعات اور وژن کے بارے میں بتائیں",
+    launchpad_funding_goal_placeholder: "INR میں اپنا فنڈنگ ہدف درج کریں",
+    launchpad_current_funding_placeholder: "موجودہ فنڈنگ رقم درج کریں",
+    gc_claim_code_placeholder: "گفٹ کارڈ کوڈ درج کریں (مثلاً EM-GC-XXXXXX-XXXXXX-XXXXXX-XXXXXX)"
+  },
+  pa: {
+    smarthome_search_placeholder: "ਲਾਈਟਾਂ, ਕੈਮਰੇ, ਸਪੀਕਰ ਖੋਜੋ...",
+    launchpad_startup_name_placeholder: "ਆਪਣੇ ਸਟਾਰਟਅਪ ਦਾ ਨਾਮ ਦਰਜ ਕਰੋ",
+    launchpad_founder_email_placeholder: "ਆਪਣਾ ਈਮੇਲ ਪਤਾ ਦਰਜ ਕਰੋ",
+    launchpad_category_select_placeholder: "ਸ਼੍ਰੇਣੀ ਚੁਣੋ",
+    launchpad_dpiit_placeholder: "DPIIT ਰਜਿਸਟ੍ਰੇਸ਼ਨ ਨੰਬਰ (ਵਿਕਲਪਿਕ)",
+    launchpad_description_placeholder: "ਆਪਣੇ ਨਵੀਨਤਾਕਾਰੀ ਉਤਪਾਦ ਅਤੇ ਦ੍ਰਿਸ਼ਟੀਕੋਣ ਬਾਰੇ ਦੱਸੋ",
+    launchpad_funding_goal_placeholder: "INR ਵਿੱਚ ਆਪਣਾ ਫੰਡਿੰਗ ਟੀਚਾ ਦਰਜ ਕਰੋ",
+    launchpad_current_funding_placeholder: "ਮੌਜੂਦਾ ਫੰਡਿੰਗ ਰਕਮ ਦਰਜ ਕਰੋ",
+    gc_claim_code_placeholder: "ਗਿਫਟ ਕਾਰਡ ਕੋਡ ਦਰਜ ਕਰੋ (ਜਿਵੇਂ EM-GC-XXXXXX-XXXXXX-XXXXXX-XXXXXX)"
+  },
+  gu: {
+    smarthome_search_placeholder: "લાઇટ્સ, કેમેરા, સ્પીકર શોધો...",
+    launchpad_startup_name_placeholder: "તમારા સ્ટાર્ટઅપનું નામ દાખલ કરો",
+    launchpad_founder_email_placeholder: "તમારું ઈમેલ સરનામું દાખલ કરો",
+    launchpad_category_select_placeholder: "શ્રેણી પસંદ કરો",
+    launchpad_dpiit_placeholder: "DPIIT નોંધણી નંબર (વૈકલ્પિક)",
+    launchpad_description_placeholder: "તમારા નવીન ઉત્પાદન અને દ્રષ્ટિ વિશે જણાવો",
+    launchpad_funding_goal_placeholder: "INR માં તમારું ફંડિંગ લક્ષ્ય દાખલ કરો",
+    launchpad_current_funding_placeholder: "વર્તમાન ફંડિંગ રકમ દાખલ કરો",
+    gc_claim_code_placeholder: "ગિફ્ટ કાર્ડ કોડ દાખલ કરો (જેમ કે EM-GC-XXXXXX-XXXXXX-XXXXXX-XXXXXX)"
+  }
+};
+
+(function attachPhase128PlaceholderI18n() {
+  if (typeof window !== "undefined") {
+    [window.EM_TRANSLATIONS, window.TRANSLATIONS].forEach((dictionarySet) => {
+      if (!dictionarySet) return;
+      Object.keys(PHASE128_PLACEHOLDER_I18N).forEach((lang) => {
+        dictionarySet[lang] = dictionarySet[lang] || {};
+        Object.assign(dictionarySet[lang], PHASE128_PLACEHOLDER_I18N[lang]);
+      });
+    });
+    window.PHASE128_PLACEHOLDER_I18N = PHASE128_PLACEHOLDER_I18N;
+  }
+})();
+/* PHASE128_PLACEHOLDER_I18N_END */

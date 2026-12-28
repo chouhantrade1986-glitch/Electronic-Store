@@ -62,6 +62,18 @@
     return supported.indexOf(lang) === -1 ? "en" : lang;
   }
 
+  function refreshManifestLink() {
+    try {
+      if (typeof document === "undefined" || typeof document.querySelector !== "function") return;
+      var link = document.querySelector('link[rel="manifest"]');
+      if (!link || typeof link.setAttribute !== "function") return;
+      var lang = currentLang();
+      link.setAttribute("href", "manifest.webmanifest?lang=" + encodeURIComponent(lang));
+    } catch (error) {
+      /* Keep the static manifest fallback when DOM access is unavailable. */
+    }
+  }
+
   function copy(key, fallback) {
     var dicts = window.EM_TRANSLATIONS || {};
     var lang = currentLang();
@@ -325,12 +337,15 @@
     window.addEventListener("appinstalled", handleAppInstalled);
     window.addEventListener("languageChanged", refreshBannerCopy);
     window.addEventListener("languageChanged", refreshUpdateBannerCopy);
+    window.addEventListener("languageChanged", refreshManifestLink);
     window.addEventListener("storage", function (event) {
       if (event && (event.key === "electromart_lang_v1" || event.key === "electromart_lang")) {
         refreshBannerCopy();
         refreshUpdateBannerCopy();
+        refreshManifestLink();
       }
     });
+    refreshManifestLink();
     if (document.readyState === "complete") {
       registerServiceWorker();
     } else {

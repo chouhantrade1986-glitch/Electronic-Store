@@ -121,6 +121,48 @@ const CORE_PAGES = [
   { path: "/ewaste.html", changefreq: "monthly", priority: "0.4" }
 ];
 
+/* Pages that carry `<meta name="robots" content="noindex, nofollow">` (or are
+   non-page fragments) and must never be treated as indexable storefront URLs.
+   Public commerce/help pages stay indexable; dynamic non-indexable product
+   rows are handled separately by `isIndexableProduct`. */
+const NON_INDEXABLE_PAGE_PATHS = Object.freeze(new Set([
+  "/header.html",
+  "/header",
+  "/seller",
+  "/cart.html",
+  "/checkout.html",
+  "/account.html",
+  "/orders.html",
+  "/wishlist.html",
+  "/registry.html",
+  "/invoice.html",
+  "/product.html",
+  "/compare.html",
+  "/review.html",
+  "/thank-you.html",
+  "/tracking.html",
+  "/language-settings.html",
+  "/auth.html",
+  "/login.html",
+  "/register.html",
+  "/forgot-password.html"
+]));
+
+const NON_INDEXABLE_PAGE_PREFIXES = Object.freeze([
+  "/admin",
+  "/qa-",
+  "/seller/",
+  "/api/",
+  "/backend/",
+  "/seo/",
+  "/scripts/",
+  "/scratch/",
+  "/legacy-archive/",
+  "/release-evidence/",
+  "/tools/",
+  "/imports/"
+]);
+
 /* Explicit Allow rules that must win over broader Disallow prefixes
    (robots.txt uses longest-match precedence). `/seller-onboarding.html` is the
    public seller KYC portal even though the legacy `/seller` app is private. */
@@ -145,6 +187,7 @@ const ROBOTS_DISALLOW = [
   "/tracking.html",
   "/thank-you.html",
   "/invoice.html",
+  "/header.html",
   "/wishlist.html",
   "/registry.html",
   "/language-settings.html",
@@ -170,6 +213,51 @@ function normalizeSiteBaseUrl(value) {
 function normalizeLanguage(value) {
   const raw = String(value || "").trim().toLowerCase().split(/[-_]/)[0];
   return SUPPORTED_LANGUAGES.includes(raw) ? raw : "en";
+}
+
+function normalizePagePath(value) {
+  let raw = String(value == null ? "/" : value).trim();
+  if (!raw) raw = "/";
+  raw = raw.split("#")[0].split("?")[0];
+  try {
+    raw = decodeURIComponent(raw);
+  } catch (error) {
+    return "";
+  }
+  const unified = raw.replace(/\\/g, "/");
+  const lower = unified.toLowerCase();
+  return lower.startsWith("/") ? lower : `/${lower}`;
+}
+
+/**
+ * Indexability policy for storefront HTML documents. Cart, checkout, account,
+ * orders and other private/transactional surfaces are intentionally noindex;
+ * public catalogue, category and help pages remain indexable.
+ */
+function isIndexablePage(pathname) {
+  const normalized = normalizePagePath(pathname);
+  if (!normalized) return false;
+  if (normalized === "/" || normalized === "/index.html") return true;
+  if (NON_INDEXABLE_PAGE_PATHS.has(normalized)) return false;
+  if (NON_INDEXABLE_PAGE_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Produce a language-aware web app manifest without mutating the committed
+ * static manifest. Urdu (`ur`) switches the manifest direction to RTL.
+ */
+function buildLocalizedManifest(manifest, options = {}) {
+  const base = manifest && typeof manifest === "object" ? manifest : {};
+  const rawLanguage = options && typeof options === "object" ? options.language : options;
+  const language = normalizeLanguage(rawLanguage);
+  return {
+    ...base,
+    lang: `${language}-IN`,
+    dir: language === "ur" ? "rtl" : "ltr"
+  };
 }
 
 function toIsoDate(value, fallback = DEFAULT_LASTMOD) {
@@ -629,6 +717,7 @@ module.exports = {
   buildBreadcrumbJsonLd,
   buildCanonicalUrl,
   buildLlmsTxt,
+  buildLocalizedManifest,
   buildProductJsonLd,
   buildProductSeoPayload,
   buildProductUrl,
@@ -638,6 +727,7 @@ module.exports = {
   buildSitemapXml,
   escapeXml,
   formatINR,
+  isIndexablePage,
   isIndexableProduct,
   normalizeLanguage,
   normalizePrice,

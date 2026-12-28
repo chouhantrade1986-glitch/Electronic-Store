@@ -57,7 +57,9 @@ const PRIVATE_STATIC_FILES = Object.freeze([
   "/package-lock.json",
   "/opencode.json",
   "/openconfig.json",
-  "/procfile"
+  "/procfile",
+  "/header.html",
+  "/header"
 ]);
 
 function normalizeStaticRequestPath(requestPath) {

@@ -2,6 +2,8 @@
    ElectroMart - Phase 109 server-backed Bank EMI Calculator routes
    Read-only POSTs: nothing is persisted and no client-supplied money value is
    trusted without validation in emiEngine.
+   Phase 128: all amount validation messages use Indian Rupees (₹ / INR) with
+   Indian digit grouping instead of the legacy currency prefix.
    ========================================================================== */
 "use strict";
 
@@ -12,6 +14,7 @@ const {
   MIN_PRINCIPAL,
   SUPPORTED_TENURES,
   checkEmiEligibility,
+  formatInrAmount,
   getBankByCode,
   getBankOffers,
   normalizeEmiRequest,
@@ -35,7 +38,7 @@ router.get("/offers", (req, res) => {
   const principal = Number(req.query.principal);
   const tenureMonths = Math.floor(Number(req.query.tenureMonths || req.query.tenure));
   if (!Number.isFinite(principal) || principal < MIN_PRINCIPAL || principal > MAX_PRINCIPAL) {
-    return res.status(400).json({ ok: false, code: "INVALID_EMI_INPUT", message: `Purchase amount must be between Rs ${MIN_PRINCIPAL} and Rs ${MAX_PRINCIPAL}.` });
+    return res.status(400).json({ ok: false, code: "INVALID_EMI_INPUT", message: `Purchase amount must be between ${formatInrAmount(MIN_PRINCIPAL)} and ${formatInrAmount(MAX_PRINCIPAL)}.` });
   }
   if (!SUPPORTED_TENURES.includes(tenureMonths)) {
     return res.status(400).json({ ok: false, code: "INVALID_EMI_INPUT", message: `Tenure must be one of ${SUPPORTED_TENURES.join(", ")} months.` });

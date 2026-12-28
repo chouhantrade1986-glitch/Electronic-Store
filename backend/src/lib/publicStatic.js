@@ -64,7 +64,9 @@ const PUBLIC_STATIC_DENY_FILES = Object.freeze([
   "/render.yaml",
   "/.dockerignore",
   "/.gitignore",
-  "/.env"
+  "/.env",
+  "/header.html",
+  "/header"
 ]);
 
 // Only real storefront asset types. `.json` is deliberately absent so

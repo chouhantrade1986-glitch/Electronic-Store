@@ -5,7 +5,7 @@
 
 This guide covers deploying ElectroMart to production on Render, Railway, DigitalOcean App Platform, or any VPS using Docker.
 
-> **Current verified baseline (Phase 129):** 141 frontend suites, 75 backend test files (504 backend unit tests), `npm --prefix backend ci`, `npm --prefix backend start`, and `/api/health/ready` (the Render readiness probe). The historical Phase 62 baseline of 101 frontend suites and 175 backend unit tests is kept below only as release history. Protected `backend/src/data/db.json` and `db.json.bak` are currently tracked in git history; follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation.
+> **Current verified baseline (Phase 129):** 141 frontend suites, 76 backend test files (510 backend unit tests), `npm --prefix backend ci`, `npm --prefix backend start`, and `/api/health/ready` (the Render readiness probe). The historical Phase 62 baseline of 101 frontend suites and 175 backend unit tests is kept below only as release history. Protected `backend/src/data/db.json` and `db.json.bak` are currently tracked in git history; follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation.
 
 यह गाइड ElectroMart को प्रोडक्शन में Render, Railway, DigitalOcean App Platform, या किसी भी VPS पर डिप्लॉय करने के लिए है।
 
@@ -281,7 +281,7 @@ node scratch/test-brand-safety-and-legal-compliance.js
 - [ ] Brand safety test passes: 100% pure ElectroMart, zero third-party marketplace references
 - [ ] Health check endpoint returns `200 OK`
 - [ ] Node.js runtime is 22.13+ (or 24 LTS) so `node:sqlite` loads; Dockerfile uses `node:24-alpine`
-- [ ] Current baseline (Phase 129): 141 frontend suites and 75 backend test files (504 backend unit tests) pass via `npm run test:regression`; historical Phase 62 baseline: All 101 frontend suites and 175 backend unit tests pass
+- [ ] Current baseline (Phase 129): 141 frontend suites and 76 backend test files (510 backend unit tests) pass via `npm run test:regression`; historical Phase 62 baseline: All 101 frontend suites and 175 backend unit tests pass
 - [ ] Phase 62 accessibility assets are live: skip-to-content link, `#007185` / `#e77600` focus rings, `aria-modal` drawers
 - [ ] Urdu (`ur`) switches `html[dir="rtl"]`, and the department drawer/cart flyout mirror correctly
 - [ ] Release candidate `v1.0.0-rc1`: the Phase 65 contract test and the Phase 65 end-to-end commerce audit are green

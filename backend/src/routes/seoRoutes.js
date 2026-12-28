@@ -6,6 +6,8 @@
      GET /sitemap.xml              -> every core page + every indexable product
      GET /robots.txt               -> public store crawlable, admin/account blocked
      GET /llms.txt                 -> curated LLM/storefront guide (11 languages)
+     GET /manifest.webmanifest     -> PWA manifest localized with RTL-aware
+                                      lang/dir for the requested ?lang=
      GET /seo/product/:id(.json)   -> canonical, OG/Twitter, Product/Breadcrumb
                                       JSON-LD and INR share payload for a product
 
@@ -15,6 +17,8 @@
    ========================================================================== */
 "use strict";
 
+const fs = require("node:fs");
+const path = require("node:path");
 const express = require("express");
 const { readDb } = require("../lib/db");
 const {
@@ -23,6 +27,7 @@ const {
 } = require("../lib/sqliteProducts");
 const {
   buildLlmsTxt,
+  buildLocalizedManifest,
   buildProductSeoPayload,
   buildRobotsTxt,
   buildSitemapXml,
@@ -35,6 +40,7 @@ const router = express.Router();
 
 const SEO_CACHE_CONTROL = "public, max-age=3600, stale-while-revalidate=86400";
 const PRODUCT_SEO_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600";
+const MANIFEST_PATH = path.join(__dirname, "..", "..", "..", "manifest.webmanifest");
 
 function loadCatalogue() {
   if (isSqliteProductQueriesEnabled()) {
@@ -94,6 +100,22 @@ router.get("/llms.txt", (req, res) => {
     .type("text/plain")
     .set("Cache-Control", SEO_CACHE_CONTROL)
     .send(body);
+});
+
+router.get("/manifest.webmanifest", (req, res) => {
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
+  } catch (error) {
+    return res.status(404).json({ message: "Manifest not found" });
+  }
+  const language = typeof req.query.lang === "string" ? req.query.lang : "";
+  const localized = buildLocalizedManifest(manifest, { language });
+  return res
+    .status(200)
+    .type("application/manifest+json")
+    .set("Cache-Control", "no-cache")
+    .send(JSON.stringify(localized));
 });
 
 router.get("/seo/product/:id", (req, res) => {

@@ -46,6 +46,22 @@ function roundCurrency(value) {
   return Number((Number(value || 0) + Number.EPSILON).toFixed(2));
 }
 
+function formatInrAmount(value) {
+  const amount = Math.round(Number(value) || 0);
+  const sign = amount < 0 ? "-" : "";
+  const digits = String(Math.abs(amount));
+  const lastThree = digits.slice(-3);
+  const rest = digits.slice(0, -3);
+  const grouped = rest
+    ? `${rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${lastThree}`
+    : lastThree;
+  return `${sign}\u20B9${grouped}`;
+}
+
+function purchaseAmountRangeMessage() {
+  return `Purchase amount must be between ${formatInrAmount(MIN_PRINCIPAL)} and ${formatInrAmount(MAX_PRINCIPAL)}.`;
+}
+
 function roundWholeRupees(value) {
   return Math.floor(Number(value || 0) + 0.5);
 }
@@ -335,7 +351,7 @@ function checkEmiEligibility(input = {}) {
     : (!panOk ? "Enter a valid PAN in the format ABCDE1234F."
       : !phoneOk ? "Enter a valid 10-digit Indian mobile number."
         : !emailOk ? "Enter a valid email address."
-          : !amountOk ? `Purchase amount must be between Rs ${MIN_PRINCIPAL} and Rs ${MAX_PRINCIPAL}.`
+          : !amountOk ? purchaseAmountRangeMessage()
             : "This amount exceeds the indicative limit for the PAN provided.");
   return {
     ok: true,
@@ -407,7 +423,7 @@ function normalizeEmiRequest(input = {}, options = {}) {
   const tenureMonths = Math.floor(Number(body.tenureMonths !== undefined ? body.tenureMonths : body.tenure));
   const bankCode = String(body.bankCode || "").trim().toUpperCase();
   if (!Number.isFinite(principal) || principal < MIN_PRINCIPAL || principal > MAX_PRINCIPAL) {
-    errors.push(`Purchase amount must be between Rs ${MIN_PRINCIPAL} and Rs ${MAX_PRINCIPAL}.`);
+    errors.push(purchaseAmountRangeMessage());
   }
   if (!Number.isFinite(annualRate) || annualRate < 0 || annualRate > MAX_RATE_PERCENT) {
     errors.push(`Annual interest rate must be between 0 and ${MAX_RATE_PERCENT}%.`);
@@ -462,6 +478,7 @@ module.exports = {
   calculateEmi,
   checkEmiEligibility,
   creditLimitForPan,
+  formatInrAmount,
   getBankByCode,
   getBankOffers,
   hashString,
