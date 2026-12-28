@@ -1,6 +1,7 @@
 ﻿require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
+const crypto = require("crypto");
 const { buildCorsOptions } = require("./lib/corsPolicy");
 const { drainWriteLocks, ensureSeedData, getDbProvider } = require("./lib/db");
 const { closeSqliteDb } = require("./lib/sqliteStore");
@@ -33,6 +34,10 @@ const {
   startSellerDigestScheduler,
   stopSellerDigestScheduler
 } = require("./lib/sellerOpsDigestScheduler");
+const {
+  startPrivacyRetentionScheduler,
+  stopPrivacyRetentionScheduler
+} = require("./lib/privacyRetentionScheduler");
 const {
   attachRequestContext,
   errorHandler,
@@ -95,6 +100,7 @@ const adminCartRecoveryRoutes = require("./routes/adminCartRecoveryRoutes");
 const referralRoutes = require("./routes/referralRoutes");
 const adminReferralRoutes = require("./routes/adminReferralRoutes");
 const adminSellerFinanceRoutes = require("./routes/adminSellerFinanceRoutes");
+const privacyRoutes = require("./routes/privacyRoutes");
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || "0.0.0.0";
@@ -165,9 +171,30 @@ function createApp(options = {}) {
       .send(frontendConfigScript);
   });
 
-  app.get("/api/metrics", requireAuth, requireAdmin, (req, res) => {
-    return res.json(getMetricsSnapshot());
-  });
+  // Phase 133A: `/api/metrics` stays admin-only for user sessions, while an
+  // optional scoped internal service token lets the alert-probe job read the
+  // snapshot without an admin JWT. No token configured => auth chain unchanged.
+  app.get(
+    "/api/metrics",
+    (req, res, next) => {
+      const configuredToken = String(env && env.ALERT_INTERNAL_SERVICE_TOKEN ? env.ALERT_INTERNAL_SERVICE_TOKEN : "").trim();
+      const providedToken = String(req.headers["x-em-internal-token"] || "").trim();
+      if (configuredToken && providedToken) {
+        const expected = Buffer.from(configuredToken, "utf8");
+        const actual = Buffer.from(providedToken, "utf8");
+        if (expected.length === actual.length && crypto.timingSafeEqual(expected, actual)) {
+          return next();
+        }
+      }
+      return requireAuth(req, res, (authError) => {
+        if (authError) {
+          return next(authError);
+        }
+        return requireAdmin(req, res, next);
+      });
+    },
+    (req, res) => res.json(getMetricsSnapshot())
+  );
 
   // Phase 75: crawl contract (sitemap + robots) is generated from the live
   // catalogue and must answer before the API routers and the 404 fallback.
@@ -191,6 +218,7 @@ function createApp(options = {}) {
   app.use("/api/after-sales", afterSalesRoutes);
   app.use("/api/support", supportRoutes);
   app.use("/api/alerts", alertRoutes);
+  app.use("/api/privacy", privacyRoutes);
   // Phase 112: anonymous Web Vitals RUM beacon (in-memory only, no-store).
   app.use("/api/perf", perfRoutes);
   app.use("/api/coupons", couponRoutes);
@@ -277,6 +305,7 @@ function stopAllSchedulers() {
   stopPhoneVerificationAutomationScheduler();
   stopCartRecoveryScheduler();
   stopSellerDigestScheduler();
+  stopPrivacyRetentionScheduler();
 }
 
 /**
@@ -426,6 +455,7 @@ function startServer(options = {}) {
     startPhoneVerificationAutomationScheduler();
     startCartRecoveryScheduler();
     startSellerDigestScheduler();
+    startPrivacyRetentionScheduler();
   });
   installGracefulShutdownHandlers(server, options.shutdown || {});
   return server;

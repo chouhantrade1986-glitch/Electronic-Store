@@ -29,6 +29,8 @@ const OTP_HASH_PEPPER = String(process.env.OTP_HASH_PEPPER || "electromart-otp-p
 
 const OTP_CHANNELS = ["email", "sms", "whatsapp"];
 const OTP_PURPOSES = ["login", "register", "reset-password", "order", "cancel", "return", "pickup", "admin"];
+// Phase 133A: DPDP/GDPR deletion step-up purpose (appended so the Phase 73 admin source contract stays pinned).
+OTP_PURPOSES.push("privacy-delete");
 
 function normalizeOtpChannel(value) {
   const channel = String(value || "email").trim().toLowerCase();
@@ -214,7 +216,8 @@ const CONTEXT_PURPOSE_LABELS = {
   cancel: "cancel your order",
   return: "verify your return or replacement",
   pickup: "release your showroom pickup",
-  admin: "complete Seller Central two-factor verification"
+  admin: "complete Seller Central two-factor verification",
+  "privacy-delete": "confirm your data deletion request"
 };
 
 async function deliverOtp(challenge, context = {}) {

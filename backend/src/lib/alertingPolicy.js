@@ -1,3 +1,11 @@
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const { randomUUID } = require("crypto");
+
+const SENSITIVE_KEY_PATTERN = /(password|passwd|secret|token|authorization|api[-_]?key|private[-_]?key|otp|codehash|passwordhash|salt|cvv|cardnumber|signature|cookie|sessionid)/i;
+
 function toNumber(value, fallback) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) {
@@ -37,6 +45,12 @@ function resolveAlertPolicyConfig(env = process.env) {
     avgLatencyMs5m: toPositiveNumber(env.ALERT_AVG_LATENCY_MS_5M, 1200, 1),
     maxLatencyMs5m: toPositiveNumber(env.ALERT_MAX_LATENCY_MS_5M, 5000, 1),
     backupMaxAgeHours: toPositiveNumber(env.ALERT_BACKUP_MAX_AGE_HOURS, 26, 1),
+    paymentFailureThreshold: toPositiveNumber(env.ALERT_PAYMENT_FAILURE_THRESHOLD, 0, 0),
+    webhookFailureThreshold: toPositiveNumber(env.ALERT_WEBHOOK_FAILURE_THRESHOLD, 0, 0),
+    reconciliationMismatchThreshold: toPositiveNumber(env.ALERT_RECONCILIATION_MISMATCH_THRESHOLD, 0, 0),
+    disputesOpenThreshold: toPositiveNumber(env.ALERT_DISPUTES_OPEN_THRESHOLD, 0, 0),
+    diskUsagePercentThreshold: toPositiveNumber(env.ALERT_DISK_USAGE_PERCENT_THRESHOLD, 85, 1),
+    restoreDrillMaxAgeHours: toPositiveNumber(env.ALERT_RESTORE_DRILL_MAX_AGE_HOURS, 168, 1),
     runbookBaseUrl: trimTrailingSlash(env.ALERT_RUNBOOK_BASE_URL || defaultRunbookBaseUrl) || defaultRunbookBaseUrl,
     escalationTargets: toCsvList(env.ALERT_ESCALATION_TARGETS || "email:ops-oncall@electromart.in,slack:#incident-ops")
   };
@@ -64,6 +78,7 @@ function resolveAlertWebhookTargets(env = process.env) {
   const values = [
     env && env.ALERT_WEBHOOK_URL,
     env && env.ALERT_DISCORD_WEBHOOK_URL,
+    env && env.ALERT_SLACK_WEBHOOK_URL,
     env && env.ALERT_WEBHOOK_URLS,
     env && env.ALERT_NOTIFICATION_WEBHOOK_URL
   ];
@@ -179,10 +194,418 @@ function buildAlert({
   };
 }
 
+function classifyWebhookChannel(url) {
+  try {
+    const parsed = new URL(String(url || ""));
+    const host = parsed.hostname.toLowerCase();
+    if (host === "hooks.slack.com" || host.endsWith(".slack.com")) {
+      return "slack";
+    }
+    if (host === "discord.com" || host.endsWith(".discord.com") || host === "discordapp.com" || host.endsWith(".discordapp.com")) {
+      return "discord";
+    }
+  } catch (_error) {
+    // fall through to generic webhook classification
+  }
+  return "webhook";
+}
+
+function redactUrlForDisplay(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl || ""));
+    return `${parsed.origin}/[REDACTED]`;
+  } catch (_error) {
+    return "[REDACTED_WEBHOOK_URL]";
+  }
+}
+
+function redactStringValue(value) {
+  let text = String(value === undefined || value === null ? "" : value);
+  text = text.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [REDACTED]");
+  text = text.replace(/((?:token|password|passwd|secret|api[_-]?key|signature|key)\s*[=:]\s*)([^\s&,;"']+)/gi, "$1[REDACTED]");
+  text = text.replace(/([?&](?:token|key|secret|signature|password|api_key|apikey)=)([^&\s#]+)/gi, "$1[REDACTED]");
+  text = text.replace(/\b(?:sk|pk|rzp|whsec)_(?:live|test)_[A-Za-z0-9]+\b/gi, "[REDACTED]");
+  return text;
+}
+
+function redactValue(value, key = "") {
+  if (key && SENSITIVE_KEY_PATTERN.test(String(key))) {
+    return "[REDACTED]";
+  }
+  if (typeof value === "string") {
+    return redactStringValue(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => redactValue(item, ""));
+  }
+  if (value && typeof value === "object") {
+    if (value instanceof Date) {
+      return value.toISOString();
+    }
+    const output = {};
+    Object.entries(value).forEach(([entryKey, entryValue]) => {
+      output[entryKey] = redactValue(entryValue, entryKey);
+    });
+    return output;
+  }
+  return value;
+}
+
+function redactAlertPayload(payload) {
+  return redactValue(payload && typeof payload === "object" ? payload : { message: String(payload || "") }, "");
+}
+
+function isValidRecipientEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
+}
+
+function resolveAlertDeliveryConfig(env = process.env) {
+  const sourceEnv = env && typeof env === "object" ? env : {};
+  const webhookTargets = resolveAlertWebhookTargets(sourceEnv).map((url) => ({
+    url,
+    channel: classifyWebhookChannel(url)
+  }));
+  const recipients = [
+    ...toCsvList(sourceEnv.ALERT_EMAIL_RECIPIENTS || sourceEnv.ALERT_EMAIL_TO || ""),
+    ...toCsvList(sourceEnv.ALERT_ESCALATION_TARGETS || "")
+      .filter((target) => target.toLowerCase().startsWith("email:"))
+      .map((target) => target.slice("email:".length).trim())
+  ].filter((address) => isValidRecipientEmail(address));
+  const emailRecipients = [...new Set(recipients)];
+  const smtpHost = String(sourceEnv.SMTP_HOST || "").trim();
+  const smtpFrom = String(sourceEnv.SMTP_FROM_EMAIL || sourceEnv.SMTP_FROM || sourceEnv.ALERT_EMAIL_FROM || "").trim();
+  const smtpPort = toNumber(sourceEnv.SMTP_PORT, 587);
+  const smtpSecureRaw = String(sourceEnv.SMTP_SECURE || "").trim().toLowerCase();
+  return {
+    webhookTargets,
+    emailRecipients,
+    smtp: {
+      configured: Boolean(smtpHost && smtpFrom),
+      host: smtpHost,
+      port: smtpPort,
+      secure: ["1", "true", "yes", "on"].includes(smtpSecureRaw),
+      user: String(sourceEnv.SMTP_USER || "").trim(),
+      pass: String(sourceEnv.SMTP_PASS || ""),
+      from: smtpFrom
+    },
+    deadLetterFile: String(sourceEnv.ALERT_DEAD_LETTER_FILE || "").trim(),
+    maxAttempts: Math.max(1, Math.min(10, Math.floor(toPositiveNumber(sourceEnv.ALERT_DELIVERY_MAX_ATTEMPTS, 3, 1)))),
+    retryBaseMs: toPositiveNumber(sourceEnv.ALERT_DELIVERY_RETRY_BASE_MS, 250, 0),
+    timeoutMs: toPositiveNumber(sourceEnv.ALERT_DELIVERY_TIMEOUT_MS, 8000, 500)
+  };
+}
+
+function formatAlertText(payload) {
+  const safe = redactAlertPayload(payload);
+  const lines = [
+    `[ElectroMart Alert] ${safe.id || "alert-unknown"} (${safe.severity || "high"})`,
+    String(safe.summary || safe.message || "Alert triggered"),
+    safe.detectedAt ? `Detected: ${safe.detectedAt}` : "",
+    safe.runbookUrl ? `Runbook: ${safe.runbookUrl}` : ""
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+function buildWebhookBody(channel, payload) {
+  const safe = redactAlertPayload(payload);
+  const summary = String(safe.summary || safe.message || "ElectroMart alert").slice(0, 1800);
+  if (channel === "slack") {
+    return {
+      text: `[ElectroMart Alert] ${safe.id || "alert-unknown"} (${safe.severity || "high"}): ${summary}`,
+      attachments: [
+        {
+          color: safe.severity === "critical" ? "#b91c1c" : "#d97706",
+          fields: [
+            { title: "Alert", value: String(safe.id || "") },
+            { title: "Service", value: String(safe.service || "electromart-backend") },
+            { title: "Runbook", value: String(safe.runbookUrl || "") }
+          ]
+        }
+      ]
+    };
+  }
+  if (channel === "discord") {
+    return {
+      content: `[ElectroMart Alert] ${safe.id || "alert-unknown"} (${safe.severity || "high"}): ${summary}`.slice(0, 1900),
+      embeds: [
+        {
+          title: String(safe.id || "alert"),
+          description: summary,
+          url: safe.runbookUrl ? String(safe.runbookUrl) : undefined
+        }
+      ]
+    };
+  }
+  return safe;
+}
+
+function escapeHtmlText(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+async function sendAlertWebhook(target, payload, options = {}) {
+  const fetchImpl = options.fetchImpl || global.fetch;
+  if (typeof fetchImpl !== "function") {
+    throw new Error("Fetch implementation unavailable for alert webhook delivery.");
+  }
+  const body = buildWebhookBody(target.channel, payload);
+  const requestInit = {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "User-Agent": "ElectroMart-Alerting/1.0"
+    },
+    body: JSON.stringify(body)
+  };
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function" && options.timeoutMs > 0) {
+    requestInit.signal = AbortSignal.timeout(options.timeoutMs);
+  }
+  const response = await fetchImpl(target.url, requestInit);
+  if (!response || response.ok !== true) {
+    const status = response && Number(response.status) ? Number(response.status) : 0;
+    throw new Error(`Alert webhook responded with status ${status || "unknown"}.`);
+  }
+  return { status: Number(response.status || 200) };
+}
+
+function createSmtpTransport(smtpConfig) {
+  if (!smtpConfig || !smtpConfig.configured) {
+    return null;
+  }
+  // Lazy require so simulated/local modes never initialize SMTP.
+  const nodemailer = require("nodemailer");
+  const transportOptions = {
+    host: smtpConfig.host,
+    port: smtpConfig.port,
+    secure: Boolean(smtpConfig.secure)
+  };
+  if (smtpConfig.user && smtpConfig.pass) {
+    transportOptions.auth = { user: smtpConfig.user, pass: smtpConfig.pass };
+  }
+  return nodemailer.createTransport(transportOptions);
+}
+
+async function sendAlertEmail(address, payload, options = {}) {
+  const safe = redactAlertPayload(payload);
+  const transport = options.smtpTransport || createSmtpTransport(options.smtp);
+  if (!transport || typeof transport.sendMail !== "function") {
+    throw new Error("SMTP alert delivery is not configured.");
+  }
+  const subject = `[ElectroMart Alert][${safe.severity || "high"}] ${safe.id || "alert-unknown"}`;
+  const text = `${formatAlertText(safe)}\n\n${JSON.stringify(safe, null, 2)}`;
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.5">`
+    + `<h2 style="margin:0 0 8px">ElectroMart Alert: ${escapeHtmlText(safe.id || "alert")}</h2>`
+    + `<p style="margin:0 0 8px">${escapeHtmlText(safe.summary || safe.message || "")}</p>`
+    + `<p style="margin:0 0 8px">Severity: ${escapeHtmlText(safe.severity || "high")}</p>`
+    + `<p style="margin:0"><a href="${escapeHtmlText(safe.runbookUrl || "")}">Open incident runbook</a></p>`
+    + `</div>`;
+  const result = await transport.sendMail({
+    from: (options.smtp && options.smtp.from) || "ElectroMart Alerts <alerts@electromart.in>",
+    to: address,
+    subject,
+    text,
+    html
+  });
+  return { messageId: result && result.messageId ? String(result.messageId) : "" };
+}
+
+function readAlertDeadLetters(options = {}) {
+  const targetPath = typeof options === "string"
+    ? options
+    : String((options && options.deadLetterFile) || process.env.ALERT_DEAD_LETTER_FILE || "").trim();
+  if (!targetPath) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(targetPath, "utf8"));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_error) {
+    return [];
+  }
+}
+
+function appendAlertDeadLetter(options, record) {
+  const targetPath = String(options && options.deadLetterFile ? options.deadLetterFile : "").trim();
+  if (!targetPath) {
+    return;
+  }
+  try {
+    const existing = readAlertDeadLetters({ deadLetterFile: targetPath });
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.writeFileSync(targetPath, `${JSON.stringify([...existing, record], null, 2)}\n`, "utf8");
+  } catch (_error) {
+    // Best effort: dead-letter write failures must never throw from alerting.
+  }
+}
+
+async function deliverAlertPayload(payload, options = {}) {
+  const env = options.env && typeof options.env === "object" ? options.env : process.env;
+  const config = resolveAlertDeliveryConfig(env);
+  const suppliedTargets = Array.isArray(options.webhookTargets) ? options.webhookTargets : null;
+  const webhookTargets = suppliedTargets
+    ? suppliedTargets
+      .map((target) => {
+        if (typeof target === "string") {
+          return { url: target, channel: classifyWebhookChannel(target) };
+        }
+        if (target && typeof target === "object" && target.url) {
+          return {
+            url: String(target.url),
+            channel: String(target.channel || classifyWebhookChannel(target.url)).toLowerCase()
+          };
+        }
+        return null;
+      })
+      .filter(Boolean)
+    : config.webhookTargets;
+  const emailRecipients = Array.isArray(options.emailRecipients)
+    ? options.emailRecipients.map((item) => String(item || "").trim()).filter(Boolean)
+    : config.emailRecipients;
+  const smtp = options.smtp && typeof options.smtp === "object" ? options.smtp : config.smtp;
+  const smtpTransport = options.smtpTransport || null;
+  const maxAttempts = Math.max(1, Math.min(10, Math.floor(toPositiveNumber(options.maxAttempts, config.maxAttempts, 1))));
+  const retryBaseMs = toPositiveNumber(options.retryBaseMs, config.retryBaseMs, 0);
+  const timeoutMs = toPositiveNumber(options.timeoutMs, config.timeoutMs, 500);
+  const deadLetterFile = String(options.deadLetterFile || config.deadLetterFile || "").trim();
+  const sleep = typeof options.sleep === "function"
+    ? options.sleep
+    : (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const nowIso = String(options.now || new Date().toISOString());
+  const safePayload = redactAlertPayload(payload);
+
+  const targets = [
+    ...webhookTargets.map((target) => ({ kind: "webhook", channel: target.channel, url: target.url })),
+    ...emailRecipients.map((address) => ({ kind: "email", channel: "email", address }))
+  ];
+
+  if (targets.length === 0) {
+    return {
+      ok: false,
+      deliveredCount: 0,
+      failedCount: 0,
+      totalTargets: 0,
+      results: [],
+      deadLetters: [],
+      message: "No alert delivery targets are configured."
+    };
+  }
+
+  const results = [];
+  const deadLetters = [];
+  for (const target of targets) {
+    let delivered = false;
+    let lastError = "";
+    let attempts = 0;
+    let responseStatus = null;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      attempts = attempt;
+      try {
+        if (target.kind === "webhook") {
+          const response = await sendAlertWebhook(target, safePayload, {
+            fetchImpl: options.fetchImpl,
+            timeoutMs
+          });
+          responseStatus = response.status;
+        } else {
+          await sendAlertEmail(target.address, safePayload, {
+            smtp,
+            smtpTransport
+          });
+        }
+        delivered = true;
+        lastError = "";
+        break;
+      } catch (error) {
+        lastError = error && error.message ? error.message : String(error);
+        if (attempt < maxAttempts) {
+          await sleep(retryBaseMs * Math.pow(2, attempt - 1));
+        }
+      }
+    }
+    if (delivered) {
+      results.push({
+        channel: target.channel,
+        target: target.kind === "webhook" ? redactUrlForDisplay(target.url) : target.address,
+        ok: true,
+        attempts,
+        status: responseStatus
+      });
+    } else {
+      const deadLetter = {
+        id: randomUUID(),
+        alertId: safePayload.id || "alert-unknown",
+        channel: target.channel,
+        target: target.kind === "webhook" ? redactUrlForDisplay(target.url) : target.address,
+        attempts,
+        error: lastError || "Delivery failed",
+        failedAt: nowIso,
+        payload: safePayload
+      };
+      deadLetters.push(deadLetter);
+      appendAlertDeadLetter({ deadLetterFile }, deadLetter);
+      results.push({
+        channel: target.channel,
+        target: deadLetter.target,
+        ok: false,
+        attempts,
+        error: deadLetter.error
+      });
+    }
+  }
+
+  const deliveredCount = results.filter((item) => item.ok).length;
+  const failedCount = results.length - deliveredCount;
+  return {
+    ok: failedCount === 0 && deliveredCount > 0,
+    deliveredCount,
+    failedCount,
+    totalTargets: targets.length,
+    results,
+    deadLetters
+  };
+}
+
+async function runAlertDeliveryDrill(options = {}) {
+  const env = options.env && typeof options.env === "object" ? options.env : process.env;
+  const config = resolveAlertPolicyConfig(env);
+  const nowIso = String(options.now || new Date().toISOString());
+  const payload = {
+    id: "alert-delivery-drill",
+    severity: "info",
+    service: "electromart-backend",
+    summary: "Phase 133A alert delivery drill: verify routing, retries, redaction and escalation.",
+    detectedAt: nowIso,
+    runbookUrl: resolveRunbookUrl(config, "alert-delivery-drill"),
+    threshold: {
+      metric: "alerting.deliveryDrill",
+      operator: "equals",
+      value: true,
+      actual: true
+    },
+    escalationTargets: config.escalationTargets,
+    metadata: {
+      drill: true
+    }
+  };
+  const result = await deliverAlertPayload(payload, options);
+  return {
+    ...result,
+    drill: true,
+    drillAt: nowIso,
+    payload: redactAlertPayload(payload)
+  };
+}
+
 function evaluateAlertRules({
   healthSnapshot = {},
   metricsSnapshot = {},
   backupManifest = null,
+  operationsSnapshot = null,
   config = resolveAlertPolicyConfig(),
   now = new Date().toISOString()
 } = {}) {
@@ -338,6 +761,213 @@ function evaluateAlertRules({
     }
   }
 
+  if (operationsSnapshot && typeof operationsSnapshot === "object") {
+    const ops = operationsSnapshot;
+    const pushOperationsAlert = (definition) => {
+      alerts.push(buildAlert({
+        severity: definition.severity || "high",
+        service,
+        summary: definition.summary,
+        threshold: definition.threshold,
+        runbookUrl: resolveRunbookUrl(config, definition.anchor || definition.id),
+        escalationTargets: config.escalationTargets,
+        metadata: definition.metadata || {},
+        detectedAt: now,
+        id: definition.id
+      }));
+    };
+
+    const paymentFailures = Number(ops.paymentFailures !== undefined ? ops.paymentFailures : (ops.paymentFailureCount || 0));
+    const paymentFailureThreshold = Number(config.paymentFailureThreshold || 0);
+    if (Number.isFinite(paymentFailures) && paymentFailures > paymentFailureThreshold) {
+      pushOperationsAlert({
+        id: "payment-failure-detected",
+        severity: "critical",
+        summary: "Payment failures were detected in the latest operations snapshot.",
+        threshold: {
+          metric: "operations.paymentFailures",
+          operator: ">",
+          value: paymentFailureThreshold,
+          actual: paymentFailures
+        },
+        metadata: { paymentFailures }
+      });
+    }
+
+    const webhookFailures = Number(ops.webhookFailures !== undefined ? ops.webhookFailures : (ops.webhookFailureCount || 0));
+    const webhookFailureThreshold = Number(config.webhookFailureThreshold || 0);
+    if (Number.isFinite(webhookFailures) && webhookFailures > webhookFailureThreshold) {
+      pushOperationsAlert({
+        id: "payment-webhook-failure-detected",
+        severity: "high",
+        summary: "Payment webhook processing failures exceeded the configured threshold.",
+        threshold: {
+          metric: "operations.webhookFailures",
+          operator: ">",
+          value: webhookFailureThreshold,
+          actual: webhookFailures
+        },
+        metadata: { webhookFailures }
+      });
+    }
+
+    const reconciliationMismatches = Number(
+      ops.reconciliationMismatches !== undefined ? ops.reconciliationMismatches : (ops.reconciliationMismatchCount || 0)
+    );
+    const reconciliationThreshold = Number(config.reconciliationMismatchThreshold || 0);
+    if (Number.isFinite(reconciliationMismatches) && reconciliationMismatches > reconciliationThreshold) {
+      pushOperationsAlert({
+        id: "payment-reconciliation-mismatch",
+        severity: "critical",
+        summary: "Order versus captured-payment reconciliation reported mismatches.",
+        threshold: {
+          metric: "operations.reconciliationMismatches",
+          operator: ">",
+          value: reconciliationThreshold,
+          actual: reconciliationMismatches
+        },
+        metadata: { reconciliationMismatches }
+      });
+    }
+
+    const disputesOpen = Number(ops.disputesOpen !== undefined ? ops.disputesOpen : (ops.openDisputes || 0));
+    const disputesThreshold = Number(config.disputesOpenThreshold || 0);
+    if (Number.isFinite(disputesOpen) && disputesOpen > disputesThreshold) {
+      pushOperationsAlert({
+        id: "payment-dispute-open",
+        severity: "high",
+        summary: "One or more payment disputes are open and require Seller Central review.",
+        threshold: {
+          metric: "operations.disputesOpen",
+          operator: ">",
+          value: disputesThreshold,
+          actual: disputesOpen
+        },
+        metadata: { disputesOpen }
+      });
+    }
+
+    const restoreDrill = ops.restoreDrill;
+    const restoreStatus = restoreDrill && typeof restoreDrill === "object"
+      ? String(restoreDrill.status || (restoreDrill.ok === true ? "passed" : "failed")).toLowerCase()
+      : String(restoreDrill || "").toLowerCase();
+    const restoreFailed = restoreDrill === false
+      || ["failed", "failure", "error"].includes(restoreStatus)
+      || (restoreDrill && typeof restoreDrill === "object" && restoreDrill.ok === false);
+    if (restoreFailed) {
+      pushOperationsAlert({
+        id: "restore-drill-failed",
+        severity: "critical",
+        summary: "The scheduled datastore restore drill did not complete successfully.",
+        threshold: {
+          metric: "operations.restoreDrill.ok",
+          operator: "equals",
+          value: true,
+          actual: false
+        },
+        metadata: {
+          status: restoreStatus || "failed",
+          lastRunAt: restoreDrill && restoreDrill.lastRunAt ? String(restoreDrill.lastRunAt) : null
+        }
+      });
+    }
+
+    const sqlite = ops.sqlite && typeof ops.sqlite === "object" ? ops.sqlite : null;
+    if (sqlite) {
+      const integrityStatus = String(sqlite.integrity || sqlite.integrityCheck || "").toLowerCase();
+      const integrityFailed = sqlite.integrityOk === false
+        || sqlite.integrityCheckOk === false
+        || sqlite.healthy === false
+        || sqlite.ok === false
+        || ["failed", "corrupt", "error"].includes(integrityStatus);
+      if (integrityFailed) {
+        pushOperationsAlert({
+          id: "sqlite-integrity-failed",
+          severity: "critical",
+          summary: "SQLite integrity check reported a problem with the persistent datastore.",
+          threshold: {
+            metric: "operations.sqlite.integrityOk",
+            operator: "equals",
+            value: true,
+            actual: false
+          },
+          metadata: {
+            integrity: integrityStatus || "failed"
+          }
+        });
+      }
+      const walStatus = String(sqlite.wal || sqlite.walCheckpoint || sqlite.journalMode || "").toLowerCase();
+      const walFailed = sqlite.walOk === false
+        || sqlite.walCheckpointOk === false
+        || sqlite.walHealthy === false
+        || ["failed", "error"].includes(walStatus);
+      if (walFailed) {
+        pushOperationsAlert({
+          id: "sqlite-wal-failed",
+          severity: "high",
+          summary: "SQLite WAL checkpoint or WAL health reported a failure.",
+          threshold: {
+            metric: "operations.sqlite.walOk",
+            operator: "equals",
+            value: true,
+            actual: false
+          },
+          metadata: {
+            wal: walStatus || "failed"
+          }
+        });
+      }
+    }
+
+    const disk = ops.disk && typeof ops.disk === "object" ? ops.disk : {};
+    const diskUsageRaw = disk.usagePercent !== undefined
+      ? disk.usagePercent
+      : (ops.diskUsagePercent !== undefined ? ops.diskUsagePercent : NaN);
+    const diskUsagePercent = Number(diskUsageRaw);
+    const diskThreshold = Number(config.diskUsagePercentThreshold || 85);
+    if (Number.isFinite(diskUsagePercent) && diskUsagePercent >= diskThreshold) {
+      pushOperationsAlert({
+        id: "disk-usage-high",
+        severity: "high",
+        summary: `Disk usage crossed the ${diskThreshold}% threshold.`,
+        threshold: {
+          metric: "operations.disk.usagePercent",
+          operator: ">=",
+          value: diskThreshold,
+          actual: Number(diskUsagePercent.toFixed(2))
+        },
+        metadata: {
+          usagePercent: Number(diskUsagePercent.toFixed(2)),
+          path: disk.path ? String(disk.path) : undefined
+        }
+      });
+    }
+
+    const readiness = ops.readiness;
+    const readinessStatus = readiness && typeof readiness === "object"
+      ? String(readiness.status || (readiness.ok === true ? "ready" : "not_ready")).toLowerCase()
+      : String(readiness || "").toLowerCase();
+    const readinessFailed = readiness === false
+      || ["not_ready", "failed", "unhealthy", "degraded"].includes(readinessStatus)
+      || (readiness && typeof readiness === "object" && (readiness.ok === false || readiness.ready === false));
+    if (readinessFailed) {
+      pushOperationsAlert({
+        id: "backend-readiness-failed",
+        severity: "critical",
+        summary: "/api/health/ready reported that the backend is not ready to serve traffic.",
+        threshold: {
+          metric: "operations.readiness.ok",
+          operator: "equals",
+          value: true,
+          actual: false
+        },
+        metadata: {
+          status: readinessStatus || "not_ready"
+        }
+      });
+    }
+  }
+
   return {
     evaluatedAt: String(now || new Date().toISOString()),
     service,
@@ -348,7 +978,13 @@ function evaluateAlertRules({
       errorRatePercent5m: config.errorRatePercent5m,
       avgLatencyMs5m: config.avgLatencyMs5m,
       maxLatencyMs5m: config.maxLatencyMs5m,
-      backupMaxAgeHours: config.backupMaxAgeHours
+      backupMaxAgeHours: config.backupMaxAgeHours,
+      paymentFailureThreshold: config.paymentFailureThreshold,
+      webhookFailureThreshold: config.webhookFailureThreshold,
+      reconciliationMismatchThreshold: config.reconciliationMismatchThreshold,
+      disputesOpenThreshold: config.disputesOpenThreshold,
+      diskUsagePercentThreshold: config.diskUsagePercentThreshold,
+      restoreDrillMaxAgeHours: config.restoreDrillMaxAgeHours
     },
     alerts
   };
@@ -356,9 +992,14 @@ function evaluateAlertRules({
 
 module.exports = {
   buildIncidentAlertPayload,
+  deliverAlertPayload,
   evaluateAlertRules,
+  readAlertDeadLetters,
+  redactAlertPayload,
   registerIncidentHooks,
+  resolveAlertDeliveryConfig,
   resolveAlertWebhookTargets,
   resolveAlertPolicyConfig,
-  resolveRunbookUrl
+  resolveRunbookUrl,
+  runAlertDeliveryDrill
 };

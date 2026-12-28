@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="android-compat.css?v=20260410a" />
   <link rel="stylesheet" href="styles.css?v=20260315c" />
   <link rel="stylesheet" href="shared-search.css?v=20261218a" />
-  <link rel="stylesheet" href="amazon-theme.css?v=20260411a" />
+  <link rel="stylesheet" href="em-theme.css?v=20261229a" />
   <style>
     .privacy-main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; color: #17212b; }
     .privacy-hero { padding: 24px 0 20px; border-bottom: 1px solid #d5d9d9; }
@@ -39,6 +39,9 @@
     .privacy-actions button.secondary { background: #fff; }
     .privacy-status { min-height: 24px; margin-top: 12px; color: #007600; font-weight: 700; }
     .privacy-note { padding: 14px; border-left: 4px solid #e77600; background: #fff8e7; }
+    .privacy-card input[type="text"], .privacy-card input[type="email"], .privacy-card textarea, .privacy-card select { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 8px 10px; border: 1px solid #c7d1d8; border-radius: 6px; font: inherit; }
+    .privacy-card textarea { min-height: 80px; resize: vertical; }
+    .privacy-field { display: block; margin-top: 10px; }
     @media (max-width: 700px) { .privacy-grid { grid-template-columns: 1fr; } }
   </style>
   <link rel="manifest" href="manifest.webmanifest" />
@@ -74,6 +77,52 @@
           <button type="button" class="secondary" id="deleteDataBtn">Request data deletion</button>
         </div>
         <p class="privacy-status" id="dataRightsStatus" aria-live="polite"></p>
+      </article>
+
+      <article class="privacy-card" id="serverPrivacyCard">
+        <h2 data-i18n="p133_privacy_ledger_title">Account data rights & consent ledger</h2>
+        <p data-i18n="p133_privacy_ledger_body">Signed-in customers can save consent to the server ledger, export account data, request an OTP-verified deletion, and track privacy grievances. Statutory GST and order records are retained in anonymized form for 8 years.</p>
+        <p>Consent version: <strong id="consentVersionLabel">dpdp-gdpr-2026.1</strong></p>
+        <div class="privacy-actions">
+          <button type="button" id="serverConsentBtn" data-i18n="p133_save_server_consent">Save server consent</button>
+          <button type="button" class="secondary" id="exportServerDataBtn" data-i18n="p133_export_server_data">Export account data</button>
+          <button type="button" class="secondary" id="requestDeleteOtpBtn" data-i18n="p133_request_delete_otp">Send deletion OTP</button>
+        </div>
+        <label class="privacy-field"><span data-i18n="p133_delete_otp_placeholder">Enter deletion OTP</span>
+          <input type="text" id="deleteOtpInput" inputmode="numeric" autocomplete="one-time-code" maxlength="6" data-i18n-placeholder="p133_delete_otp_placeholder" placeholder="Enter deletion OTP" />
+        </label>
+        <label class="privacy-field"><input type="checkbox" id="confirmDeleteCheck" /> <span data-i18n="p133_delete_confirm">I understand my profile will be anonymized and statutory order records will be kept for 8 years.</span></label>
+        <div class="privacy-actions">
+          <button type="button" class="secondary" id="confirmDeleteBtn" data-i18n="p133_confirm_delete">Confirm account deletion</button>
+        </div>
+        <p class="privacy-status" id="privacyServerStatus" aria-live="polite"></p>
+        <p class="privacy-status" id="privacyLedgerStatus" aria-live="polite"></p>
+      </article>
+
+      <article class="privacy-card" id="serverGrievanceCard">
+        <h2 data-i18n="p133_grievance_title">Submit a privacy grievance</h2>
+        <p data-i18n="p133_grievance_body">ElectroMart acknowledges privacy grievances within 48 hours and targets resolution within 15 days. Track ticket status from your signed-in account.</p>
+        <form id="grievanceForm" novalidate>
+          <label class="privacy-field"><span data-i18n="p133_grievance_category">Category</span>
+            <select id="grievanceCategory">
+              <option value="data_access">Data access / export</option>
+              <option value="data_deletion">Data deletion / erasure</option>
+              <option value="consent">Consent withdrawal</option>
+              <option value="marketing">Marketing or analytics concern</option>
+              <option value="other">Other privacy concern</option>
+            </select>
+          </label>
+          <label class="privacy-field"><span data-i18n="p133_grievance_subject">Subject</span>
+            <input type="text" id="grievanceSubject" maxlength="160" data-i18n-placeholder="p133_grievance_subject" placeholder="Subject" />
+          </label>
+          <label class="privacy-field"><span data-i18n="p133_grievance_description">Describe your request</span>
+            <textarea id="grievanceDescription" maxlength="2000" data-i18n-placeholder="p133_grievance_description" placeholder="Describe your request"></textarea>
+          </label>
+          <div class="privacy-actions">
+            <button type="submit" id="submitGrievanceBtn" data-i18n="p133_submit_grievance">Submit grievance</button>
+          </div>
+        </form>
+        <p class="privacy-status" id="grievanceStatus" aria-live="polite"></p>
       </article>
 
       <article class="privacy-card">
@@ -139,6 +188,183 @@
         write(requestKey, requests.slice(-10));
         dataRightsStatus.textContent = "Deletion request recorded locally. Support verification is required for account-level deletion.";
       });
+    })();
+  </script>
+  <script>
+    (() => {
+      "use strict";
+      const AUTH_STORAGE_KEY = "electromart_auth_v1";
+      const API_BASE_URL = (() => {
+        const { protocol, hostname, port } = window.location;
+        if (protocol === "file:" || hostname === "localhost" || hostname === "127.0.0.1") {
+          return "http://localhost:4000/api";
+        }
+        const origin = `${protocol}//${hostname}${port ? `:${port}` : ""}`;
+        return `${origin}/api`;
+      })();
+      const readSession = () => {
+        try {
+          const raw = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || "null");
+          const token = String(raw && (raw.token || raw.accessToken) || "").trim();
+          if (!token || token.startsWith("em_token_")) return null;
+          return raw;
+        } catch {
+          return null;
+        }
+      };
+      const t = (key, fallback) => {
+        const lang = (localStorage.getItem("electromart_lang_v1") || localStorage.getItem("electromart_lang") || "en").toLowerCase();
+        const dictionaries = window.EM_TRANSLATIONS || {};
+        const dict = dictionaries[lang] || dictionaries.en || {};
+        return (dict && dict[key]) || fallback;
+      };
+      const serverStatus = document.getElementById("privacyServerStatus");
+      const ledgerStatus = document.getElementById("privacyLedgerStatus");
+      const grievanceStatus = document.getElementById("grievanceStatus");
+      const consentVersionLabel = document.getElementById("consentVersionLabel");
+      const deleteOtpInput = document.getElementById("deleteOtpInput");
+      let pendingDeleteChallengeId = "";
+
+      const setStatus = (node, message, isError) => {
+        if (!node) return;
+        node.textContent = message || "";
+        node.style.color = isError ? "#b12704" : "#007600";
+      };
+
+      const apiRequest = async (path, options = {}) => {
+        const session = readSession();
+        if (!session) {
+          const message = t("p133_login_required", "Please sign in to use account privacy controls.");
+          throw new Error(message);
+        }
+        const response = await fetch(`${API_BASE_URL}${path}`, {
+          method: options.method || "GET",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.token || session.accessToken}`
+          },
+          body: options.body ? JSON.stringify(options.body) : undefined
+        });
+        let payload = {};
+        try {
+          payload = await response.json();
+        } catch {
+          payload = {};
+        }
+        if (!response.ok) {
+          throw new Error(payload.message || `Request failed (${response.status})`);
+        }
+        return payload;
+      };
+
+      const refreshServerState = async () => {
+        if (!readSession()) return;
+        try {
+          const consent = await apiRequest("/privacy/consent");
+          if (consentVersionLabel && consent.consentVersion) {
+            consentVersionLabel.textContent = consent.consentVersion;
+          }
+          const analyticsBox = document.getElementById("analyticsConsent");
+          if (analyticsBox && consent.consent && typeof consent.consent.analytics === "boolean") {
+            analyticsBox.checked = consent.consent.analytics;
+          }
+          setStatus(ledgerStatus, `Consent ledger entries: ${Array.isArray(consent.history) ? consent.history.length : 0}`);
+        } catch (error) {
+          setStatus(ledgerStatus, error.message, true);
+        }
+      };
+
+      document.getElementById("serverConsentBtn").addEventListener("click", async () => {
+        try {
+          const analytics = Boolean(document.getElementById("analyticsConsent").checked);
+          const result = await apiRequest("/privacy/consent", {
+            method: "POST",
+            body: { essential: true, analytics, marketing: false, source: "privacy_page" }
+          });
+          if (consentVersionLabel && result.consentVersion) {
+            consentVersionLabel.textContent = result.consentVersion;
+          }
+          setStatus(serverStatus, t("p133_status_consent_saved", "Consent saved to the ElectroMart server ledger."));
+          setStatus(ledgerStatus, `Consent ledger entries: ${result.consent ? "updated" : "saved"}`);
+        } catch (error) {
+          setStatus(serverStatus, error.message, true);
+        }
+      });
+
+      document.getElementById("exportServerDataBtn").addEventListener("click", async () => {
+        try {
+          const result = await apiRequest("/privacy/export");
+          const blob = new Blob([JSON.stringify(result.data || {}, null, 2)], { type: "application/json" });
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(blob);
+          link.download = "electromart-data-export.json";
+          link.click();
+          URL.revokeObjectURL(link.href);
+          setStatus(serverStatus, t("p133_status_export_ready", "Your account data export is ready."));
+        } catch (error) {
+          setStatus(serverStatus, error.message, true);
+        }
+      });
+
+      document.getElementById("requestDeleteOtpBtn").addEventListener("click", async () => {
+        try {
+          const result = await apiRequest("/privacy/delete/otp", { method: "POST", body: {} });
+          pendingDeleteChallengeId = result.challengeId || "";
+          const masked = result.destinationMasked ? ` (${result.destinationMasked})` : "";
+          let message = t("p133_status_delete_otp_sent", "A deletion OTP was sent to your verified contact.");
+          if (result.otpPreview) message += ` Demo OTP: ${result.otpPreview}`;
+          setStatus(serverStatus, message + masked);
+        } catch (error) {
+          setStatus(serverStatus, error.message, true);
+        }
+      });
+
+      document.getElementById("confirmDeleteBtn").addEventListener("click", async () => {
+        try {
+          if (!document.getElementById("confirmDeleteCheck").checked) {
+            throw new Error(t("p133_delete_confirm", "Please confirm that you understand deletion anonymizes your profile and statutory records are retained."));
+          }
+          const otp = String(deleteOtpInput && deleteOtpInput.value || "").trim();
+          if (!pendingDeleteChallengeId) {
+            throw new Error("Request a deletion OTP first.");
+          }
+          const result = await apiRequest("/privacy/delete", {
+            method: "POST",
+            body: { challengeId: pendingDeleteChallengeId, otp, confirm: true }
+          });
+          setStatus(serverStatus, t("p133_status_delete_complete", "Your account was anonymized and statutory records were retained for 8 years."));
+          if (deleteOtpInput) deleteOtpInput.value = "";
+          pendingDeleteChallengeId = "";
+          try {
+            localStorage.removeItem(AUTH_STORAGE_KEY);
+          } catch {
+            /* ignore */
+          }
+        } catch (error) {
+          setStatus(serverStatus, error.message, true);
+        }
+      });
+
+      document.getElementById("grievanceForm").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        try {
+          const result = await apiRequest("/privacy/grievance", {
+            method: "POST",
+            body: {
+              category: document.getElementById("grievanceCategory").value,
+              subject: document.getElementById("grievanceSubject").value,
+              description: document.getElementById("grievanceDescription").value
+            }
+          });
+          setStatus(grievanceStatus, `${t("p133_status_grievance_submitted", "Grievance submitted.")} ${result.grievance && result.grievance.ticketId ? result.grievance.ticketId : ""}`.trim());
+          document.getElementById("grievanceForm").reset();
+        } catch (error) {
+          setStatus(grievanceStatus, error.message, true);
+        }
+      });
+
+      refreshServerState();
     })();
   </script>
   <script src="footer.js"></script>

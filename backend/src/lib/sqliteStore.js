@@ -545,6 +545,52 @@ const MANAGED_TABLES = {
         String(item && item.finishedAt ? item.finishedAt : "")
       ];
     }
+  },
+  privacyConsents: {
+    table: "privacy_consents",
+    key: "privacyConsents",
+    kind: "collection",
+    columns: ["user_id", "version", "action", "source", "created_at"],
+    values(item) {
+      return [
+        String(item && item.userId ? item.userId : ""),
+        String(item && item.version ? item.version : ""),
+        String(item && item.action ? item.action : ""),
+        String(item && item.source ? item.source : ""),
+        String(item && item.createdAt ? item.createdAt : "")
+      ];
+    }
+  },
+  privacyGrievances: {
+    table: "privacy_grievances",
+    key: "privacyGrievances",
+    kind: "collection",
+    columns: ["user_id", "ticket_id", "category", "status", "created_at", "updated_at"],
+    values(item) {
+      return [
+        String(item && item.userId ? item.userId : ""),
+        String(item && item.ticketId ? item.ticketId : ""),
+        String(item && item.category ? item.category : "").toLowerCase(),
+        String(item && item.status ? item.status : "").toLowerCase(),
+        String(item && item.createdAt ? item.createdAt : ""),
+        String(item && item.updatedAt ? item.updatedAt : "")
+      ];
+    }
+  },
+  privacyAuditLog: {
+    table: "privacy_audit_log",
+    key: "privacyAuditLog",
+    kind: "collection",
+    columns: ["user_id", "action", "entity_type", "entity_id", "created_at"],
+    values(item) {
+      return [
+        String(item && item.userId ? item.userId : ""),
+        String(item && item.action ? item.action : ""),
+        String(item && item.entityType ? item.entityType : ""),
+        String(item && item.entityId ? item.entityId : ""),
+        String(item && item.createdAt ? item.createdAt : "")
+      ];
+    }
   }
 };
 
@@ -1222,6 +1268,46 @@ function ensureSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_phone_verification_automation_run_history_started_at
       ON phone_verification_automation_run_history(started_at);
+
+    CREATE TABLE IF NOT EXISTS privacy_consents (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      user_id TEXT,
+      version TEXT,
+      action TEXT,
+      source TEXT,
+      created_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_privacy_consents_user_id ON privacy_consents(user_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS privacy_grievances (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      user_id TEXT,
+      ticket_id TEXT,
+      category TEXT,
+      status TEXT,
+      created_at TEXT,
+      updated_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_privacy_grievances_user_id ON privacy_grievances(user_id);
+    CREATE INDEX IF NOT EXISTS idx_privacy_grievances_ticket_id ON privacy_grievances(ticket_id);
+    CREATE INDEX IF NOT EXISTS idx_privacy_grievances_status ON privacy_grievances(status);
+
+    CREATE TABLE IF NOT EXISTS privacy_audit_log (
+      id TEXT PRIMARY KEY,
+      ordinal INTEGER NOT NULL DEFAULT 0,
+      user_id TEXT,
+      action TEXT,
+      entity_type TEXT,
+      entity_id TEXT,
+      created_at TEXT,
+      json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_privacy_audit_log_user_id ON privacy_audit_log(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_privacy_audit_log_action ON privacy_audit_log(action, created_at);
 
     CREATE TABLE IF NOT EXISTS app_state (
       state_key TEXT PRIMARY KEY,

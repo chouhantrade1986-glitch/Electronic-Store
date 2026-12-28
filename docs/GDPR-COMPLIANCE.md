@@ -1,8 +1,10 @@
-# GDPR Compliance Baseline (Phase 1A)
+# GDPR & DPDP Compliance Baseline (Phase 1A + Phase 133A)
 
-Last updated: 2026-04-06
+Last updated: 2026-12-29
 Owner: Engineering and Operations
-Status: Baseline documented, implementation gaps identified
+Status: Phase 133A implementation completed; legal sign-off remains required
+
+> **Phase 133A update:** Dedicated authenticated privacy APIs are now implemented: `GET /api/privacy/export` (IDOR-safe, redacted), OTP-step-up `POST /api/privacy/delete` (anonymize PII, retain 8-year statutory GST/order records), versioned consent ledger `GET/POST /api/privacy/consent`, grievance SLA routes `GET/POST /api/privacy/grievance` (48 hours acknowledgement, 15 days resolution), admin grievance queue, and a dry-run-safe scheduled retention purge job. The **DPDP Act 2023** and **GDPR** control mapping, breach workflow and **Processor DPA Checklist** are documented in `docs/DPDP-GDPR-COMPLIANCE.md`.
 
 ## Purpose
 
@@ -88,14 +90,16 @@ Not implemented as dedicated APIs:
 6. Record action in admin audit trail with actor and timestamp.
 7. Return completion confirmation and retained-data rationale to requester.
 
-### Required follow-up implementation tasks
+### Required follow-up implementation tasks (Phase 133A status)
 
-- Add dedicated user export endpoint with authenticated access control.
-- Add dedicated self-delete endpoint with legal-safe anonymization workflow.
-- Add retention job for stale back-in-stock and notification records.
-- Add formal legal sign-off for retention targets above.
+- [x] Add dedicated user export endpoint with authenticated access control — `GET /api/privacy/export` is authenticated, self-service and returns `403 FORBIDDEN_RESOURCE_ACCESS` for foreign `userId` claims. Secrets are redacted and exports are written to `privacyAuditLog`.
+- [x] Add dedicated self-delete endpoint with legal-safe anonymization workflow — `POST /api/privacy/delete/otp` + `POST /api/privacy/delete` require OTP step-up, anonymize profile/order PII, revoke sessions and preserve anonymized statutory GST/order records for 8 years.
+- [x] Add retention job for stale back-in-stock and notification records — `backend/src/lib/privacyRetention.js` plus scheduler and CLI purge expired OTPs, terminal webhook events, stale back-in-stock records and telemetry; dry-run is the default.
+- [x] Add server-side consent versioning/audit ledger — `GET/POST /api/privacy/consent` with version `dpdp-gdpr-2026.1`.
+- [x] Add grievance workflow with 48 hours acknowledgement and 15 days resolution SLA — `GET/POST /api/privacy/grievance` and admin SLA queue.
+- [ ] Add formal legal sign-off for retention targets above (operational follow-up owned by legal).
 
-## Processor and DPA Checklist
+## Processor DPA Checklist (Phase 133A)
 
 | Processor | Purpose | Data Shared | Config Evidence | DPA Status |
 | --- | --- | --- | --- | --- |
@@ -112,3 +116,4 @@ See `docs/GDPR-DATA-FLOW.md` for the architecture-level flow diagram and boundar
 ## Change Log
 
 - 2026-04-06: Initial Phase 1A GDPR baseline created with data inventory, retention schedule, rights workflow, and processor checklist.
+- 2026-12-29: Phase 133A adds DPDP Act 2023 / GDPR implementation controls, authenticated `/api/privacy/export`, OTP-step-up `/api/privacy/delete`, consent ledger, grievance SLA tracking, retention purge job and processor DPA checklist (`docs/DPDP-GDPR-COMPLIANCE.md`).

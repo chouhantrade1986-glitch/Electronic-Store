@@ -374,6 +374,17 @@ function ensureSeedData() {
     db.exchangeQuotes = [];
   }
 
+  // Phase 133A: DPDP/GDPR privacy consent ledger, grievance queue and audit log.
+  if (!Array.isArray(db.privacyConsents)) {
+    db.privacyConsents = [];
+  }
+  if (!Array.isArray(db.privacyGrievances)) {
+    db.privacyGrievances = [];
+  }
+  if (!Array.isArray(db.privacyAuditLog)) {
+    db.privacyAuditLog = [];
+  }
+
   // Phase 85: append-only loyalty points ledger (never rewritten in place).
   if (!Array.isArray(db.loyaltyLedger)) {
     db.loyaltyLedger = [];

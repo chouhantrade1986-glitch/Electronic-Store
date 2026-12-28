@@ -33,6 +33,8 @@
     "job:restore:drill": "node src/jobs/runDatastoreRestoreDrill.js",
     "job:load-test": "node src/jobs/runLoadTest.js",
     "job:alerts:check": "node src/jobs/runAlertPolicyCheck.js",
+    "job:alerts:drill": "node src/jobs/runAlertPolicyCheck.js --drill",
+    "job:privacy-retention": "node src/jobs/runPrivacyRetentionPurge.js",
     "job:release:verify": "node src/jobs/runReleaseVerification.js",
     "job:sanitize:wix-media": "node src/jobs/sanitizeWixMediaUrls.js",
     "job:sanitize:wix-media:dry": "node src/jobs/sanitizeWixMediaUrls.js --dry-run",
