@@ -1,11 +1,12 @@
-# ElectroMart Production Dockerfile — Railway / DigitalOcean / VPS
+# ElectroMart Production Dockerfile - Railway / DigitalOcean / VPS
 # Node 22.13+ (or 24 LTS) is required for the stable node:sqlite module.
+# Phase 129: copy manifest + lockfile first, install with npm ci, then source.
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4000
-COPY backend/package.json ./
-RUN npm --prefix backend install --omit=dev --no-audit --no-fund
+COPY backend/package*.json ./backend/
+RUN npm --prefix backend ci --omit=dev --no-audit --no-fund
 COPY backend/ ./backend/
 EXPOSE 4000
 RUN addgroup --system --gid 1001 electromart && \

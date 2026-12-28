@@ -1,6 +1,14 @@
 name: Release Guardrails
 
 on:
+  pull_request:
+    branches:
+      - main
+      - master
+  push:
+    branches:
+      - main
+      - master
   schedule:
     - cron: "30 4 * * 1"
   workflow_dispatch:
@@ -103,6 +111,22 @@ jobs:
         shell: pwsh
         working-directory: backend
         run: npm run test:unit
+
+      - name: Run SQLite storage contract suites
+        shell: pwsh
+        run: npm --prefix backend run test:contracts:sqlite
+
+      - name: Run mocked Razorpay contract suites
+        shell: pwsh
+        run: npm --prefix backend run test:contracts:razorpay
+
+      - name: Run defensive security audit
+        shell: pwsh
+        run: npm --prefix backend run security:audit
+
+      - name: Run brand-safety and legal compliance gate
+        shell: pwsh
+        run: npm run test:brand-safety
 
       - name: Run release preflight
         shell: pwsh

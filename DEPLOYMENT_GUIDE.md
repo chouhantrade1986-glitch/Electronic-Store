@@ -5,6 +5,8 @@
 
 This guide covers deploying ElectroMart to production on Render, Railway, DigitalOcean App Platform, or any VPS using Docker.
 
+> **Current verified baseline (Phase 129):** 141 frontend suites, 75 backend test files (504 backend unit tests), `npm --prefix backend ci`, `npm --prefix backend start`, and `/api/health/ready` (the Render readiness probe). The historical Phase 62 baseline of 101 frontend suites and 175 backend unit tests is kept below only as release history. Protected `backend/src/data/db.json` and `db.json.bak` are currently tracked in git history; follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation.
+
 यह गाइड ElectroMart को प्रोडक्शन में Render, Railway, DigitalOcean App Platform, या किसी भी VPS पर डिप्लॉय करने के लिए है।
 
 ---
@@ -74,9 +76,9 @@ openssl rand -hex 32
 1. Connect your GitHub repository to Render.
 2. Create a new **Web Service**.
 3. Use the `render.yaml` blueprint at the repository root (or manually configure):
-   - **Build Command**: `npm --prefix backend install`
-   - **Start Command**: `node backend/src/server.js`
-   - **Health Check Path**: `/api/health`
+   - **Build Command**: `npm --prefix backend ci`
+   - **Start Command**: `npm --prefix backend start`
+   - **Health Check Path**: `/api/health/ready`
    - **Runtime**: Node.js
 4. Add the following environment variables (do not commit them to Git):
    - `NODE_ENV=production`
@@ -93,9 +95,9 @@ openssl rand -hex 32
 1. अपना GitHub रिपॉजिटरी Render से कनेक्ट करें।
 2. एक नया **Web Service** बनाएं।
 3. रिपॉजिटरी रूट में `render.yaml` ब्लूप्रिंट का उपयोग करें (या मैन्युअली कॉन्फ़िगर करें):
-   - **बिल्ड कमांड**: `npm --prefix backend install`
-   - **स्टार्ट कमांड**: `node backend/src/server.js`
-   - **हेल्थ चेक पाथ**: `/api/health`
+   - **बिल्ड कमांड**: `npm --prefix backend ci`
+   - **स्टार्ट कमांड**: `npm --prefix backend start`
+   - **हेल्थ चेक पाथ**: `/api/health/ready`
    - **रनटाइम**: Node.js
 4. निम्नलिखित एनवायरनमेंट वेरिएबल्स जोड़ें (इन्हें Git में कमिट न करें):
    - `NODE_ENV=production`
@@ -272,14 +274,14 @@ node scratch/test-brand-safety-and-legal-compliance.js
 ## 10. Security Checklist / सुरक्षा चेकलिस्ट
 
 - [ ] `backend/.env` is not committed to Git
-- [ ] `backend/src/data/db.json` and `.bak` are not committed (local encrypted snapshots only)
+- [ ] `backend/src/data/db.json` and `.bak` are tracked in git history (protected; never modify them directly) - follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled `git rm --cached`/history remediation
 - [ ] `PII_ENCRYPTION_KEY` is set in platform environment variables, not in code
 - [ ] `JWT_SECRET` is set in platform environment variables, not in code
 - [ ] `stash@{0}` is preserved (not dropped)
 - [ ] Brand safety test passes: 100% pure ElectroMart, zero third-party marketplace references
 - [ ] Health check endpoint returns `200 OK`
 - [ ] Node.js runtime is 22.13+ (or 24 LTS) so `node:sqlite` loads; Dockerfile uses `node:24-alpine`
-- [ ] All 101 frontend suites and 175 backend unit tests pass
+- [ ] Current baseline (Phase 129): 141 frontend suites and 75 backend test files (504 backend unit tests) pass via `npm run test:regression`; historical Phase 62 baseline: All 101 frontend suites and 175 backend unit tests pass
 - [ ] Phase 62 accessibility assets are live: skip-to-content link, `#007185` / `#e77600` focus rings, `aria-modal` drawers
 - [ ] Urdu (`ur`) switches `html[dir="rtl"]`, and the department drawer/cart flyout mirror correctly
 - [ ] Release candidate `v1.0.0-rc1`: the Phase 65 contract test and the Phase 65 end-to-end commerce audit are green

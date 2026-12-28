@@ -55,6 +55,7 @@ function nextTempPath(targetPath) {
 }
 
 let writeLockTail = Promise.resolve();
+let activeWriteLockCount = 0;
 
 const sampleProducts = [
   {
@@ -261,14 +262,55 @@ async function acquireWriteLock() {
   writeLockTail = previousLock.then(() => currentLock, () => currentLock);
   await previousLock;
 
+  activeWriteLockCount += 1;
   let released = false;
   return () => {
     if (released) {
       return;
     }
     released = true;
+    activeWriteLockCount = Math.max(0, activeWriteLockCount - 1);
     releaseLock();
   };
+}
+
+function createWriteLockDrainTimeout(timeoutMs) {
+  const error = new Error(`Write lock drain timed out after ${timeoutMs}ms.`);
+  error.code = "WRITE_LOCK_DRAIN_TIMEOUT";
+  return error;
+}
+
+async function drainWriteLocks({ timeoutMs = 10000 } = {}) {
+  const numericTimeout = Number(timeoutMs);
+  const limitMs = Number.isFinite(numericTimeout) && numericTimeout > 0 ? numericTimeout : 10000;
+  const deadline = Date.now() + limitMs;
+
+  while (true) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      throw createWriteLockDrainTimeout(limitMs);
+    }
+    const tailSnapshot = writeLockTail;
+    let timeoutHandle = null;
+    try {
+      await Promise.race([
+        tailSnapshot,
+        new Promise((_, reject) => {
+          timeoutHandle = setTimeout(() => reject(createWriteLockDrainTimeout(limitMs)), remainingMs);
+          if (typeof timeoutHandle.unref === "function") {
+            timeoutHandle.unref();
+          }
+        })
+      ]);
+    } finally {
+      if (timeoutHandle) {
+        clearTimeout(timeoutHandle);
+      }
+    }
+    if (writeLockTail === tailSnapshot && activeWriteLockCount === 0) {
+      return { drained: true, pending: 0 };
+    }
+  }
 }
 
 async function withWriteLock(task) {
@@ -444,6 +486,7 @@ module.exports = {
   acquireWriteLock,
   dbPath,
   dbBackupPath,
+  drainWriteLocks,
   getDbProvider,
   getSqliteDbPath,
   isSqliteProviderEnabled,

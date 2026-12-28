@@ -11,6 +11,8 @@
     "dev": "nodemon src/server.js",
     "test": "npm run test:unit",
     "test:unit": "node --test",
+    "test:contracts:sqlite": "node --test tests/phase126-datastore-durability.test.js tests/sqlite-busy-timeout.test.js tests/sqlite-normalization-coverage.test.js tests/sqlite-orders-payments.test.js tests/sqlite-products.test.js tests/sqlite-store.test.js",
+    "test:contracts:razorpay": "node --test tests/phase125-payment-integrity.test.js tests/razorpay-config.test.js",
     "test:smoke": "node ../qa-full-smoke.js --reports-dir=../qa-reports",
     "job:create-admin": "node src/jobs/createRealAdminUser.js",
     "job:validate-env": "node src/jobs/validateRuntimeEnv.js",

@@ -16,6 +16,12 @@
 # Express static allowlist (never a directory listing / "Index of /"); dotfiles
 # such as `/.env` and `/.git/config` resolve to a 404 JSON fallback.
 #
+# Phase 129 free-tier payment safety gate: the free plan has an ephemeral
+# filesystem, so this blueprint defaults PAYMENT_PROVIDER to simulated and never
+# enables live-payment orders by default. Before live payments (razorpay) are
+# enabled, attach a persistent datastore (paid disk or external DB), gate
+# autoDeploy behind that persistent-datastore review, and re-run preflight:prod.
+#
 # Phase 123 scale & cold-start resilience: keep the free web service contract
 # unchanged (Render injects PORT, no paid disk). SQLite WAL/checkpoint and
 # bounded telemetry persistence are opportunistic on the ephemeral filesystem;
@@ -52,10 +58,11 @@ services:
         value: "false"
       - key: ALLOW_PASSWORD_AUTH_FALLBACK
         value: "false"
-      # Real payments: Razorpay has no monthly fee (only per-transaction fees).
-      # For an offline demo, set PAYMENT_PROVIDER=simulated in the dashboard.
+      # Phase 129: free tier is ephemeral, so keep simulated payments as the
+      # safe default. Switch to razorpay only after the persistent-datastore
+      # and live-payment gate in GO_LIVE_CHECKLIST.md Section 17.9 is satisfied.
       - key: PAYMENT_PROVIDER
-        value: razorpay
+        value: simulated
       - key: RAZORPAY_KEY_ID
         sync: false
       - key: RAZORPAY_KEY_SECRET

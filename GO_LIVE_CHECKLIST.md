@@ -458,7 +458,7 @@ curl -s https://api.electromart.in/api/metrics
   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"        # OTP_HASH_PEPPER
   ```
 - [ ] Render Dashboard → **New → Blueprint** → connect `Electronic-Store` → apply the root `render.yaml`.
-- [ ] Enter the three secrets plus `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` when prompted (`sync: false`). For a pure offline demo you may set `PAYMENT_PROVIDER=simulated` instead.
+- [ ] Enter the three secrets plus `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` when prompted (`sync: false`). Phase 129 safe default: the free blueprint keeps `PAYMENT_PROVIDER=simulated`; do **not** switch to live `razorpay` on the ephemeral free plan. Complete the persistent-datastore/live-payment gate in Section 17.9 first.
 - [ ] Do **not** set `PORT`; Render injects it and `server.js` binds `process.env.PORT || 3000` on `0.0.0.0`.
 - [ ] Wait for the build (`npm --prefix backend ci`) and the readiness probe `/api/health/ready` to turn green.
 - [ ] Open `https://electromart-k4oy.onrender.com/` — the storefront must render from the same service; then check `/api/health`, `/api/products`, `/sitemap.xml`, `/robots.txt`.
@@ -509,6 +509,16 @@ curl -s https://api.electromart.in/api/metrics
 - [ ] **Campaign/coupon attribution:** 2FA-gated `GET /api/admin/b2b/growth/attribution(.json|/summary)` derives ROI from revenue-eligible orders only (cancelled, refunded, returned, failed and RTO excluded), splits stacked coupon codes with the remainder assigned to the last code, returns INR totals (`grossRevenueInr`, `discountInr`, `netRevenueInr`, `revenuePerDiscountRupee`) and writes an audit entry.
 - [ ] **Localized festive bundles:** `GET /api/corporate/growth/festive-bundles(.json)` serves three Diwali bundle definitions with localized names/taglines in all 11 Indian languages, matching `translations.js` `phase124` keys and pure ElectroMart branding.
 - [ ] **Verification:** `node --test backend/tests/phase124-b2b-festive-growth.test.js`, full frontend/backend regression, security audit, brand-safety scan and read-only Render post-deploy summary all pass.
+
+### 17.9 CI, deployment truth & safe shutdown (Phase 129)
+
+- [ ] **Free-tier live-payment gate:** `render.yaml` defaults `PAYMENT_PROVIDER=simulated` and `autoDeploy: true` is safe only for simulated demo traffic. Before taking live-payment orders, attach a persistent datastore (paid persistent disk or external managed database), review/disable `autoDeploy` on the ephemeral plan, set live Razorpay secrets, and pass `npm --prefix backend run preflight:prod`.
+- [ ] **Container build order:** `Dockerfile` copies `backend/package*.json` to `./backend/`, runs `npm --prefix backend ci --omit=dev`, then copies `backend/`; never use `npm install` in the image.
+- [ ] **graceful shutdown:** `server.js` handles `SIGTERM` and `SIGINT` once by stopping all four schedulers, closing HTTP connections, draining in-flight write locks, checkpointing/closing SQLite WAL, and exiting non-zero if cleanup fails.
+- [ ] **PR/push CI gates:** `.github/workflows/release-guardrails.yml` runs `npm run verify:hygiene`, `npm run test:frontend`, backend `npm run test:unit`, `npm run test:contracts:sqlite`, `npm run test:contracts:razorpay`, `npm --prefix backend run security:audit`, and `npm run test:brand-safety` on `pull_request` and `push`.
+- [ ] **Current verified baseline:** 141 frontend suites and 75 backend test files (504 backend unit tests); `npm run test:regression` is the centralized 4-gate command. Historical section numbers above are preserved as phase history only.
+- [ ] **Protected-file truth:** `backend/src/data/db.json` and `db.json.bak` are tracked in git history; never modify them, and follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation. `backend/.env`, `opencode.json` and `openconfig.json` stay untouched.
+- [ ] **Read-only deployed check:** `npm --prefix backend run security:audit:live -- --url https://electromart-k4oy.onrender.com` plus `npm run release:summary:postdeploy` confirm the deployed health without writing data.
 
 ---
 

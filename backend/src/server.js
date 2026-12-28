@@ -2,7 +2,8 @@
 const express = require("express");
 const cors = require("cors");
 const { buildCorsOptions } = require("./lib/corsPolicy");
-const { ensureSeedData, getDbProvider } = require("./lib/db");
+const { drainWriteLocks, ensureSeedData, getDbProvider } = require("./lib/db");
+const { closeSqliteDb } = require("./lib/sqliteStore");
 const { assertRuntimeEnvPolicyConfigured } = require("./lib/envPolicy");
 const { buildFrontendConfigScript } = require("./lib/frontendConfig");
 const { logInfo } = require("./lib/logger");
@@ -16,10 +17,22 @@ const {
   buildRuntimeHealthSnapshot
 } = require("./lib/runtimeHealth");
 const { registerIncidentHooks } = require("./lib/alertingPolicy");
-const { startOrderReservationExpiryScheduler } = require("./lib/orderReservationExpiryScheduler");
-const { startPhoneVerificationAutomationScheduler } = require("./lib/phoneVerificationAutomationScheduler");
-const { startCartRecoveryScheduler } = require("./lib/cartRecoveryScheduler");
-const { startSellerDigestScheduler } = require("./lib/sellerOpsDigestScheduler");
+const {
+  startOrderReservationExpiryScheduler,
+  stopOrderReservationExpiryScheduler
+} = require("./lib/orderReservationExpiryScheduler");
+const {
+  startPhoneVerificationAutomationScheduler,
+  stopPhoneVerificationAutomationScheduler
+} = require("./lib/phoneVerificationAutomationScheduler");
+const {
+  startCartRecoveryScheduler,
+  stopCartRecoveryScheduler
+} = require("./lib/cartRecoveryScheduler");
+const {
+  startSellerDigestScheduler,
+  stopSellerDigestScheduler
+} = require("./lib/sellerOpsDigestScheduler");
 const {
   attachRequestContext,
   errorHandler,
@@ -259,11 +272,142 @@ function restoreTelemetryStoresOnColdStart() {
   return result;
 }
 
+function stopAllSchedulers() {
+  stopOrderReservationExpiryScheduler();
+  stopPhoneVerificationAutomationScheduler();
+  stopCartRecoveryScheduler();
+  stopSellerDigestScheduler();
+}
+
+/**
+ * Phase 129: drain in-flight work on SIGTERM/SIGINT before the process exits.
+ * Stops background schedulers, stops accepting HTTP connections, waits for
+ * active write locks, then checkpoints and closes SQLite. Repeated signals
+ * share the same shutdown promise so cleanup runs exactly once.
+ */
+function createGracefulShutdown(options = {}) {
+  const server = options.server || null;
+  const stopSchedulers = typeof options.stopSchedulers === "function"
+    ? options.stopSchedulers
+    : stopAllSchedulers;
+  const drainLocks = typeof options.drainLocks === "function"
+    ? options.drainLocks
+    : drainWriteLocks;
+  const closeStorage = typeof options.closeStorage === "function"
+    ? options.closeStorage
+    : closeSqliteDb;
+  const logger = typeof options.logger === "function" ? options.logger : logInfo;
+  const configuredTimeout = Number(options.shutdownTimeoutMs || process.env.SHUTDOWN_TIMEOUT_MS || 10000);
+  const shutdownTimeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout > 0
+    ? configuredTimeout
+    : 10000;
+  let shutdownPromise = null;
+
+  return function shutdown(signal = "SIGTERM") {
+    if (shutdownPromise) {
+      return shutdownPromise;
+    }
+    shutdownPromise = (async () => {
+      logger("backend_shutdown_started", { signal, timeoutMs: shutdownTimeoutMs }, { requestId: "shutdown" });
+
+      try {
+        stopSchedulers();
+      } catch (error) {
+        logger("backend_shutdown_scheduler_error", {
+          signal,
+          errorCode: (error && error.code) || "SCHEDULER_STOP_FAILED"
+        }, { requestId: "shutdown" });
+      }
+
+      await new Promise((resolve) => {
+        if (!server || typeof server.close !== "function" || server.listening === false) {
+          resolve();
+          return;
+        }
+        let settled = false;
+        let forceTimer = null;
+        const finish = () => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          if (forceTimer) {
+            clearTimeout(forceTimer);
+            forceTimer = null;
+          }
+          resolve();
+        };
+        try {
+          server.close(finish);
+          if (typeof server.closeIdleConnections === "function") {
+            server.closeIdleConnections();
+          }
+        } catch (error) {
+          finish();
+        }
+        forceTimer = setTimeout(() => {
+          if (typeof server.closeAllConnections === "function") {
+            try {
+              server.closeAllConnections();
+            } catch (error) {
+              // Best-effort force close on shutdown timeout.
+            }
+          }
+          finish();
+        }, shutdownTimeoutMs);
+        if (typeof forceTimer.unref === "function") {
+          forceTimer.unref();
+        }
+      });
+
+      let lockDrained = true;
+      try {
+        await drainLocks({ timeoutMs: shutdownTimeoutMs });
+      } catch (error) {
+        lockDrained = false;
+        logger("backend_shutdown_lock_drain_failed", {
+          signal,
+          errorCode: (error && error.code) || "WRITE_LOCK_DRAIN_FAILED"
+        }, { requestId: "shutdown" });
+      }
+
+      let storageClosed = true;
+      try {
+        closeStorage();
+      } catch (error) {
+        storageClosed = false;
+        logger("backend_shutdown_storage_close_failed", {
+          signal,
+          errorCode: (error && error.code) || "STORAGE_CLOSE_FAILED"
+        }, { requestId: "shutdown" });
+      }
+
+      logger("backend_shutdown_complete", { signal, lockDrained, storageClosed }, { requestId: "shutdown" });
+      return { signal, lockDrained, storageClosed };
+    })();
+    return shutdownPromise;
+  };
+}
+
+function installGracefulShutdownHandlers(server, options = {}) {
+  const shutdown = createGracefulShutdown({ ...options, server });
+  const handleSignal = (signal) => {
+    shutdown(signal)
+      .then((result) => {
+        process.exit(result.lockDrained && result.storageClosed ? 0 : 1);
+      })
+      .catch(() => process.exit(1));
+  };
+  process.once("SIGTERM", () => handleSignal("SIGTERM"));
+  process.once("SIGINT", () => handleSignal("SIGINT"));
+  return shutdown;
+}
+
 function startServer(options = {}) {
   restoreTelemetryStoresOnColdStart();
   const app = createApp(options);
   ensureSeedData();
-  return app.listen(PORT, HOST, () => {
+  const server = app.listen(PORT, HOST, () => {
     logInfo("backend_server_started", {
       port: Number(PORT),
       host: HOST,
@@ -283,6 +427,8 @@ function startServer(options = {}) {
     startCartRecoveryScheduler();
     startSellerDigestScheduler();
   });
+  installGracefulShutdownHandlers(server, options.shutdown || {});
+  return server;
 }
 
 if (require.main === module) {
@@ -291,7 +437,9 @@ if (require.main === module) {
 
 module.exports = {
   createApp,
+  createGracefulShutdown,
   restoreTelemetryStoresOnColdStart,
   shouldCaptureRawBody,
-  startServer
+  startServer,
+  stopAllSchedulers
 };

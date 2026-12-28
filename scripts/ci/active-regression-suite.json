@@ -113,6 +113,7 @@
     "phase124": "backend/tests/phase124-b2b-festive-growth.test.js",
     "phase125": "backend/tests/phase125-payment-integrity.test.js",
     "phase126": "backend/tests/phase126-datastore-durability.test.js",
-    "phase127": "backend/tests/phase127-security-privacy.test.js"
+    "phase127": "backend/tests/phase127-security-privacy.test.js",
+    "phase129": "backend/tests/phase129-ci-deploy-truth.test.js"
   }
 }
