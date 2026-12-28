@@ -72,12 +72,19 @@ function normalizeCorporateOrderDetails(value) {
   const gstin = String(value.gstin || "").trim().toUpperCase();
   const billingAddress = String(value.billingAddress || "").trim();
   const requestBulkInvoice = value.requestBulkInvoice === true;
+  const rawCreditTerms = value.creditTerms;
+  const creditTermsRequested = value.creditTermsRequested === true
+    || rawCreditTerms === true
+    || Boolean(rawCreditTerms && typeof rawCreditTerms === "object" && !Array.isArray(rawCreditTerms) && rawCreditTerms.requested === true);
 
   if (companyName.length > 160 || poNumber.length > 80 || billingAddress.length > 500) {
     return { ok: false, status: 400, message: "Corporate order details exceed the allowed length." };
   }
   if ([companyName, poNumber, billingAddress].some((field) => /[\u0000-\u001f\u007f]/.test(field))) {
     return { ok: false, status: 400, message: "Corporate order details contain invalid characters." };
+  }
+  if (poNumber && !/^[A-Za-z0-9][A-Za-z0-9._/\- ]*$/.test(poNumber)) {
+    return { ok: false, status: 400, message: "Purchase Order number contains invalid characters." };
   }
   if (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) {
     return { ok: false, status: 400, message: "Enter a valid GSTIN format." };
@@ -89,7 +96,32 @@ function normalizeCorporateOrderDetails(value) {
       message: "Company name, PO number, GSTIN, and billing address are required for a bulk invoice request."
     };
   }
-  if (!companyName && !poNumber && !gstin && !billingAddress && !requestBulkInvoice) {
+  let creditTerms = null;
+  if (creditTermsRequested) {
+    if (!companyName || !gstin || !billingAddress) {
+      return {
+        ok: false,
+        status: 400,
+        message: "Company name, GSTIN, and billing address are required for corporate credit terms."
+      };
+    }
+    const rawDays = value.creditTermsDays !== undefined
+      ? value.creditTermsDays
+      : (rawCreditTerms && typeof rawCreditTerms === "object" ? rawCreditTerms.termDays : undefined);
+    let termDays = 30;
+    if (rawDays !== undefined && rawDays !== null && rawDays !== "") {
+      termDays = Number(rawDays);
+      if (!Number.isInteger(termDays) || ![15, 30, 45, 60].includes(termDays)) {
+        return { ok: false, status: 400, message: "Corporate credit terms must be 15, 30, 45 or 60 days." };
+      }
+    }
+    creditTerms = {
+      requested: true,
+      termDays,
+      status: "pending_approval"
+    };
+  }
+  if (!companyName && !poNumber && !gstin && !billingAddress && !requestBulkInvoice && !creditTermsRequested) {
     return { ok: true, details: null };
   }
 
@@ -101,7 +133,8 @@ function normalizeCorporateOrderDetails(value) {
       gstin,
       gstinVerificationStatus: gstin ? "pending_external_verification" : "not_provided",
       billingAddress,
-      requestBulkInvoice
+      requestBulkInvoice,
+      ...(creditTerms ? { creditTerms } : {})
     }
   };
 }

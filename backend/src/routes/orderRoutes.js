@@ -8,6 +8,7 @@ const {
 } = require("../lib/resourceOwnership");
 const { appendOrderStatusEvent, withNormalizedOrderStatusHistory } = require("../lib/orderStatus");
 const { normalizeTracking } = require("../lib/shipmentTracking");
+const { buildPaymentResumeState } = require("../lib/checkoutResume");
 const { dispatchOrderStatusNotification, listOrderNotificationsForUser } = require("../lib/orderNotifications");
 const {
   beginPaymentIntent,
@@ -368,7 +369,8 @@ function withOrderAfterSales(db, order) {
     ...normalizeTracking(publicOrder),
     afterSalesCases,
     openAfterSalesCaseId: openCase ? openCase.id : "",
-    canRequestAfterSales: canCustomerRequestAfterSalesForOrder(order) && !openCase
+    canRequestAfterSales: canCustomerRequestAfterSalesForOrder(order) && !openCase,
+    paymentResume: buildPaymentResumeState(publicOrder, Array.isArray(db.payments) ? db.payments : [])
   };
 }
 
@@ -951,6 +953,7 @@ router.post("/", requireAuth, piiEncryption, async (req, res) => {
       gstin: corporateOrder.details.gstin,
       billingAddress: corporateOrder.details.billingAddress,
       gstinVerificationStatus: corporateOrder.details.gstinVerificationStatus,
+      ...(corporateOrder.details.creditTerms ? { creditTerms: corporateOrder.details.creditTerms } : {}),
       status: "requested",
       requestedAt: createdAt
     });

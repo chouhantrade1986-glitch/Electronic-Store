@@ -119,6 +119,7 @@
     "phase130": "backend/tests/phase130-persistent-datastore-dr.test.js",
     "phase131": "backend/tests/phase131-razorpay-reconciliation.test.js",
     "phase132": "backend/tests/phase132-gst-invoice-reconciliation.test.js",
-    "phase133": "backend/tests/phase133-observability-privacy.test.js"
+    "phase133": "backend/tests/phase133-observability-privacy.test.js",
+    "phase133b": "backend/tests/phase133b-checkout-b2b-ux.test.js"
   }
 }

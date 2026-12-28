@@ -9,6 +9,7 @@ const DELIVERY_SLOT_STORAGE_KEY = "electromart_delivery_slot_v1";
 const DELIVERY_SPEED_STORAGE_KEY = "electromart_delivery_speed_v1";
 const CHECKOUT_IDEMPOTENCY_STORAGE_KEY = "electromart_checkout_idempotency_v1";
 const CHECKOUT_CART_FINGERPRINT_STORAGE_KEY = "electromart_checkout_cart_fingerprint_v1";
+const PENDING_GATEWAY_ORDER_STORAGE_KEY = "electromart_pending_gateway_order_v1";
 const EXCHANGE_IMEI_SESSION_PREFIX = "electromart_exchange_imei_v1:";
 const PAYMENT_GATEWAY_METHODS = Object.freeze(["upi", "card", "netbanking", "emi", "cod", "wallet"]);
 
@@ -386,6 +387,92 @@ async function requestOrderOtp() {
     if (orderOtpSendBtn) {
       orderOtpSendBtn.disabled = false;
     }
+  }
+}
+
+function collectCorporateDetails() {
+  const readValue = (id, fallback = "") => {
+    const element = document.getElementById(id);
+    return element && typeof element.value === "string" ? element.value.trim() || fallback : fallback;
+  };
+  const readChecked = (id) => {
+    const element = document.getElementById(id);
+    return Boolean(element && element.checked);
+  };
+  const companyName = readValue("b2bCompanyName");
+  const gstin = readValue("b2bGstin").toUpperCase();
+  const poNumber = readValue("b2bPoNumber");
+  const billingAddress = readValue("b2bBillingAddress");
+  const requestBulkInvoice = readChecked("b2bRequestBulkInvoice");
+  const creditTermsRequested = readChecked("b2bCreditTermsRequest");
+  const termDays = Number(readValue("b2bCreditTermDays", "30")) || 30;
+  if (!companyName && !gstin && !poNumber && !billingAddress && !requestBulkInvoice && !creditTermsRequested) {
+    return null;
+  }
+  return {
+    companyName,
+    gstin,
+    poNumber,
+    billingAddress,
+    requestBulkInvoice,
+    creditTermsRequested,
+    creditTermsDays: termDays,
+    ...(creditTermsRequested ? {
+      creditTerms: {
+        requested: true,
+        termDays,
+        status: "pending_approval"
+      }
+    } : {})
+  };
+}
+
+function validateCorporateDetails(details) {
+  const errorElement = document.getElementById("b2bGstinError");
+  const setError = (message) => {
+    if (errorElement) {
+      errorElement.textContent = message || "";
+    }
+  };
+  if (!details) {
+    setError("");
+    return true;
+  }
+  const gstinPattern = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+  if (details.gstin && !gstinPattern.test(details.gstin)) {
+    setError(checkoutT("p133b_gstin_invalid", "Enter a valid 15-character GSTIN, for example 27AAACA1234A1Z5."));
+    return false;
+  }
+  if (details.requestBulkInvoice && (!details.companyName || !details.poNumber || !details.gstin || !details.billingAddress)) {
+    setError("Company name, PO number, GSTIN, and billing address are required for a bulk invoice request.");
+    return false;
+  }
+  if (details.creditTermsRequested) {
+    if (!details.companyName || !details.gstin || !details.billingAddress) {
+      setError("Company name, GSTIN, and billing address are required for corporate credit terms.");
+      return false;
+    }
+    if (![15, 30, 45, 60].includes(Number(details.creditTermsDays))) {
+      setError("Corporate credit terms must be 15, 30, 45 or 60 days.");
+      return false;
+    }
+  }
+  setError("");
+  return true;
+}
+
+function updateCorporateCreditIndicator() {
+  const requestToggle = document.getElementById("b2bCreditTermsRequest");
+  const daysSelect = document.getElementById("b2bCreditTermDays");
+  const indicator = document.getElementById("b2bCreditIndicator");
+  const requested = Boolean(requestToggle && requestToggle.checked);
+  if (daysSelect) {
+    daysSelect.disabled = !requested;
+  }
+  if (indicator) {
+    indicator.textContent = requested
+      ? `${checkoutT("p133b_credit_terms_pending", "Pending approval")} (${daysSelect ? daysSelect.value : "30"} days)`
+      : checkoutT("p133b_credit_terms_not_requested", "Not requested");
   }
 }
 
@@ -2190,7 +2277,9 @@ function getExchangeBreakdown(rows) {
 
 function getPricingBreakdown(rows) {
   const itemCount = rows.reduce((sum, row) => sum + row.quantity, 0);
-  const subtotal = rows.reduce((sum, row) => sum + row.quantity * row.price + (row.protectionPlan ? row.quantity * row.protectionPlan.price : 0), 0);
+  const productSubtotal = rows.reduce((sum, row) => sum + row.quantity * row.price, 0);
+  const protectionPlanTotal = rows.reduce((sum, row) => sum + (row.protectionPlan ? row.quantity * row.protectionPlan.price : 0), 0);
+  const subtotal = productSubtotal + protectionPlanTotal;
   const primeActive = isPrimeActive();
   const policy = getStorePolicy();
   const freeShippingThreshold = Number.isFinite(Number(policy.freeShippingThreshold))
@@ -2238,6 +2327,11 @@ function getPricingBreakdown(rows) {
 
   const roundedTax = Math.round(totalGst * 100) / 100;
   const roundedSubtotal = Math.round(subtotal * 100) / 100;
+  const roundedProductValue = Math.round(productSubtotal * 100) / 100;
+  const roundedProtectionPlan = Math.round(protectionPlanTotal * 100) / 100;
+  const cgst = Math.round((roundedTax / 2) * 100) / 100;
+  const sgst = Math.round((roundedTax - cgst) * 100) / 100;
+  const igst = 0;
   const roundedDiscount = Math.round(coupon.amount * 100) / 100;
   const loyaltyPoints = getEffectiveLoyaltyPoints(roundedSubtotal);
   const loyaltyDiscount = Math.round((loyaltyPoints * LOYALTY_INR_PER_POINT) * 100) / 100;
@@ -2259,8 +2353,13 @@ function getPricingBreakdown(rows) {
   return {
     itemCount,
     subtotal: roundedSubtotal,
+    productValue: roundedProductValue,
+    protectionPlanTotal: roundedProtectionPlan,
     shipping,
     tax: roundedTax,
+    cgst: cgst,
+    sgst: sgst,
+    igst: igst,
     total,
     coupon,
     exchangeDiscount: totalExchangeDiscount,
@@ -2350,6 +2449,29 @@ function renderSummary(rows) {
   if (checkoutSubtotalLabel) {
     checkoutSubtotalLabel.textContent = t.subtotal_excl_tax || "Subtotal (Excl. Tax)";
   }
+  const checkoutProductValue = document.getElementById("checkoutProductValue");
+  if (checkoutProductValue) {
+    checkoutProductValue.textContent = money(breakdown.productValue || 0);
+  }
+  const checkoutProtectionPlanRow = document.getElementById("checkoutProtectionPlanRow");
+  const checkoutProtectionPlanValue = document.getElementById("checkoutProtectionPlanValue");
+  if (checkoutProtectionPlanRow && checkoutProtectionPlanValue) {
+    const showProtection = Number(breakdown.protectionPlanTotal || 0) > 0;
+    checkoutProtectionPlanRow.hidden = !showProtection;
+    checkoutProtectionPlanValue.textContent = money(breakdown.protectionPlanTotal || 0);
+  }
+  const checkoutCgstRow = document.getElementById("checkoutCgstRow");
+  const checkoutSgstRow = document.getElementById("checkoutSgstRow");
+  const checkoutIgstRow = document.getElementById("checkoutIgstRow");
+  const checkoutCgstValue = document.getElementById("checkoutCgstValue");
+  const checkoutSgstValue = document.getElementById("checkoutSgstValue");
+  const checkoutIgstValue = document.getElementById("checkoutIgstValue");
+  if (checkoutCgstValue) checkoutCgstValue.textContent = money(breakdown.cgst || 0);
+  if (checkoutSgstValue) checkoutSgstValue.textContent = money(breakdown.sgst || 0);
+  if (checkoutIgstValue) checkoutIgstValue.textContent = money(breakdown.igst || 0);
+  if (checkoutCgstRow) checkoutCgstRow.hidden = false;
+  if (checkoutSgstRow) checkoutSgstRow.hidden = false;
+  if (checkoutIgstRow) checkoutIgstRow.hidden = !(Number(breakdown.igst || 0) > 0);
 
   if (couponInput) {
     couponInput.value = coupon.code || "";
@@ -2459,7 +2581,21 @@ function getSelectedPaymentMethod() {
   return selected ? selected.value : "upi";
 }
 
+function updatePaymentMethodNotices(method) {
+  const methodNotice = document.getElementById("paymentMethodNotice");
+  const otpNotice = document.getElementById("otpDeliveryNotice");
+  if (methodNotice) {
+    methodNotice.textContent = method === "cod"
+      ? checkoutT("p133b_cod_notice", "Cash on Delivery: pay at your doorstep after delivery.")
+      : checkoutT("p133b_online_notice", "Online payment: your order is confirmed only after payment succeeds.");
+  }
+  if (otpNotice) {
+    otpNotice.textContent = checkoutT("p133b_otp_delivery_notice", "A 6-digit OTP may be sent on WhatsApp, SMS or email before delivery.");
+  }
+}
+
 function showPaymentDetails(method) {
+  updatePaymentMethodNotices(method);
   upiDetails.hidden = method !== "upi";
   cardDetails.hidden = method !== "card";
   netbankingDetails.hidden = method !== "netbanking";
@@ -2735,6 +2871,130 @@ async function openRazorpayCheckout(payment) {
       reject(error);
     }
   });
+}
+
+function hidePaymentRetryPanel() {
+  const panel = document.getElementById("paymentRetryPanel");
+  if (panel) {
+    panel.hidden = true;
+  }
+}
+
+function showPaymentRetryPanel(options = {}) {
+  const panel = document.getElementById("paymentRetryPanel");
+  if (!panel) {
+    return;
+  }
+  const titleEl = document.getElementById("paymentRetryTitle");
+  const messageEl = document.getElementById("paymentRetryMessage");
+  const retryBtn = document.getElementById("paymentRetryBtn");
+  const resumeBtn = document.getElementById("paymentResumeBtn");
+  if (titleEl) {
+    titleEl.textContent = options.title || checkoutT("p133b_payment_retry_title", "Online payment failed");
+  }
+  if (messageEl) {
+    messageEl.textContent = options.message || checkoutT("p133b_payment_retry_message", "Your order is saved. Retry securely without creating a duplicate order.");
+  }
+  if (retryBtn) {
+    retryBtn.textContent = checkoutT("p133b_payment_retry_button", "Retry online payment");
+  }
+  if (resumeBtn) {
+    resumeBtn.textContent = checkoutT("p133b_payment_resume_button", "Resume pending payment");
+  }
+  panel.hidden = false;
+}
+
+function buildPaymentResumeState(context = pendingGatewayOrderContext) {
+  const source = context && typeof context === "object" ? context : null;
+  if (!source || !source.orderId) {
+    return {
+      orderId: "",
+      state: "idle",
+      canRetry: false,
+      canResume: false,
+      nextAction: "none",
+      notices: { payment: "none", otp: "none" }
+    };
+  }
+  return {
+    orderId: String(source.orderId),
+    state: String(source.state || "failed_retryable"),
+    canRetry: true,
+    canResume: true,
+    nextAction: "retry_payment",
+    notices: {
+      payment: String(source.notice || "online_payment_failed"),
+      otp: "otp_may_be_required"
+    }
+  };
+}
+
+function persistPendingGatewayOrderContext(context = pendingGatewayOrderContext) {
+  const source = context && typeof context === "object" ? context : null;
+  if (!source || !source.orderId) {
+    return null;
+  }
+  const record = {
+    orderId: String(source.orderId),
+    fingerprint: String(source.fingerprint || ""),
+    idempotencyKey: String(source.idempotencyKey || checkoutIdempotencyKey || ""),
+    paymentMethod: String(source.paymentMethod || getSelectedPaymentMethod() || ""),
+    updatedAt: new Date().toISOString()
+  };
+  try {
+    localStorage.setItem(PENDING_GATEWAY_ORDER_STORAGE_KEY, JSON.stringify(record));
+  } catch (error) {}
+  return record;
+}
+
+function restorePendingGatewayOrderContext() {
+  let stored = null;
+  try {
+    const raw = localStorage.getItem(PENDING_GATEWAY_ORDER_STORAGE_KEY);
+    stored = raw ? JSON.parse(raw) : null;
+  } catch (error) {
+    stored = null;
+  }
+  if (!stored || typeof stored !== "object" || !stored.orderId) {
+    return null;
+  }
+  const currentFingerprint = typeof getCurrentCartFingerprint === "function" ? getCurrentCartFingerprint() : "";
+  if (stored.fingerprint && currentFingerprint && String(stored.fingerprint) !== String(currentFingerprint)) {
+    clearPendingGatewayOrderContext();
+    return null;
+  }
+  pendingGatewayOrderContext = {
+    orderId: String(stored.orderId),
+    fingerprint: String(stored.fingerprint || currentFingerprint || ""),
+    idempotencyKey: String(stored.idempotencyKey || ""),
+    paymentMethod: String(stored.paymentMethod || getSelectedPaymentMethod() || "")
+  };
+  if (stored.idempotencyKey) {
+    checkoutIdempotencyKey = String(stored.idempotencyKey);
+    try {
+      localStorage.setItem(CHECKOUT_IDEMPOTENCY_STORAGE_KEY, checkoutIdempotencyKey);
+    } catch (error) {}
+  }
+  return pendingGatewayOrderContext;
+}
+
+function clearPendingGatewayOrderContext() {
+  pendingGatewayOrderContext = null;
+  try {
+    localStorage.removeItem(PENDING_GATEWAY_ORDER_STORAGE_KEY);
+  } catch (error) {}
+  hidePaymentRetryPanel();
+}
+
+async function retryPendingOnlinePayment() {
+  if (!pendingGatewayOrderContext || !pendingGatewayOrderContext.orderId) {
+    const restored = restorePendingGatewayOrderContext();
+    if (!restored) {
+      return;
+    }
+  }
+  hidePaymentRetryPanel();
+  await handlePlaceOrder();
 }
 
 async function createOrReuseOnlineOrder(session, orderPayload) {
@@ -3017,6 +3277,19 @@ async function handlePlaceOrder() {
     return;
   }
 
+  const corporateDetails = collectCorporateDetails();
+  if (!validateCorporateDetails(corporateDetails)) {
+    showCheckoutToast({
+      title: checkoutT("p133b_business_invoice_title", "Business invoice / GST details"),
+      message: "Please correct the business GST details before placing the order.",
+      tone: "warning"
+    });
+    if (typeof openAccordionStep === "function") {
+      openAccordionStep(3);
+    }
+    return;
+  }
+
   if (!apiAvailable) {
     if (!isOfflineDemoEnabled()) {
       showCheckoutToast({
@@ -3089,7 +3362,8 @@ async function handlePlaceOrder() {
     ...(orderOtpChallengeId ? {
       orderOtpChallengeId,
       orderOtpCode: String(orderOtpCodeInput && orderOtpCodeInput.value || "").trim()
-    } : {})
+    } : {}),
+    ...(corporateDetails ? { corporateDetails } : {})
   };
 
   setPlacingState(true);
@@ -3176,12 +3450,31 @@ async function handlePlaceOrder() {
             details: checkoutOutcome.response
           }, session.token);
         } else if (checkoutOutcome.failed) {
-          pendingGatewayOrderContext = null;
-          await postAuthed(`/payments/${payment.id}/confirm`, {
-            details: checkoutOutcome.response
-          }, session.token);
+          try {
+            await postAuthed(`/payments/${payment.id}/confirm`, {
+              details: checkoutOutcome.response
+            }, session.token);
+          } catch (confirmError) {}
+          persistPendingGatewayOrderContext(pendingGatewayOrderContext || {
+            orderId: order && order.id,
+            fingerprint: getCurrentCartFingerprint(),
+            idempotencyKey: activeIdempotencyKey,
+            paymentMethod
+          });
+          showPaymentRetryPanel({
+            message: checkoutT("p133b_payment_retry_message", "Your order is saved. Retry securely without creating a duplicate order.")
+          });
           return;
         } else {
+          persistPendingGatewayOrderContext(pendingGatewayOrderContext || {
+            orderId: order && order.id,
+            fingerprint: getCurrentCartFingerprint(),
+            idempotencyKey: activeIdempotencyKey,
+            paymentMethod
+          });
+          showPaymentRetryPanel({
+            message: checkoutT("p133b_payment_window_closed", "Payment window closed. Your order is pending payment and can be resumed.")
+          });
           showCheckoutToast({
             title: "Payment window closed",
             message: "This order is still pending payment confirmation. If Razorpay confirms the payment later, your order will update automatically.",
@@ -3197,7 +3490,7 @@ async function handlePlaceOrder() {
       }
     }
 
-    pendingGatewayOrderContext = null;
+    clearPendingGatewayOrderContext();
     if (Number(pricing.loyaltyPoints || 0) > 0) {
       loyaltyBalance = Math.max(0, loyaltyBalance - Number(pricing.loyaltyPoints));
     }
@@ -3256,8 +3549,14 @@ async function handlePlaceOrder() {
       ? " Update your payment details and try again."
       : "";
     if (error.status === 402) {
-      pendingGatewayOrderContext = null;
-      clearCheckoutCartFingerprint();
+      if (pendingGatewayOrderContext && pendingGatewayOrderContext.orderId) {
+        persistPendingGatewayOrderContext(pendingGatewayOrderContext);
+        showPaymentRetryPanel({
+          message: `${baseMessage} ${checkoutT("p133b_payment_retry_message", "Your order is saved. Retry securely without creating a duplicate order.")}`
+        });
+      } else {
+        clearCheckoutCartFingerprint();
+      }
     }
     showCheckoutToast({
       title: "Order failed",
@@ -3392,9 +3691,9 @@ function updateAddressSummary() {
 
 function updatePaymentSummary() {
   const paymentSummaryText = document.getElementById("paymentSummaryText");
-  if (!paymentSummaryText) return;
-
   const method = getSelectedPaymentMethod();
+  updatePaymentMethodNotices(method);
+  if (!paymentSummaryText) return;
   if (method === "wallet") {
     const bal = getWalletBalance();
     paymentSummaryText.textContent = `ElectroMart Pay Balance (Available: ₹${bal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
@@ -3706,6 +4005,9 @@ async function initCheckout() {
 
   const removedUnavailableItems = await fetchProducts();
   refreshCheckoutState();
+  if (restorePendingGatewayOrderContext()) {
+    showPaymentRetryPanel();
+  }
   if (apiAvailable) {
     try {
       await applyServerAutoCouponIfEligible();
@@ -3945,6 +4247,25 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
 }
 
 placeOrderBtn.addEventListener("click", handlePlaceOrder);
+
+// Phase 133B: B2B credit indicator and online payment retry/resume wiring
+const b2bCreditTermsRequestElement = document.getElementById("b2bCreditTermsRequest");
+const b2bCreditTermDaysElement = document.getElementById("b2bCreditTermDays");
+if (b2bCreditTermsRequestElement) {
+  b2bCreditTermsRequestElement.addEventListener("change", updateCorporateCreditIndicator);
+}
+if (b2bCreditTermDaysElement) {
+  b2bCreditTermDaysElement.addEventListener("change", updateCorporateCreditIndicator);
+}
+updateCorporateCreditIndicator();
+const paymentRetryBtn = document.getElementById("paymentRetryBtn");
+if (paymentRetryBtn) {
+  paymentRetryBtn.addEventListener("click", retryPendingOnlinePayment);
+}
+const paymentResumeBtn = document.getElementById("paymentResumeBtn");
+if (paymentResumeBtn) {
+  paymentResumeBtn.addEventListener("click", retryPendingOnlinePayment);
+}
 
 // Phase 71: fulfillment, pickup and step-up OTP wiring
 fulfillmentEls.forEach((element) => {

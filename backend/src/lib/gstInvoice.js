@@ -534,14 +534,52 @@ function buildCanonicalGstInvoice(order, snapshot, options = {}) {
 /* --------------------------------------------------------------------------
    Invoice builder (legacy deterministic fallback + Phase 132 canonical path)
    -------------------------------------------------------------------------- */
+function attachCorporateInvoiceFields(invoice, order) {
+  const o = order && typeof order === "object" ? order : {};
+  const details = o.corporateDetails && typeof o.corporateDetails === "object" && !Array.isArray(o.corporateDetails)
+    ? o.corporateDetails
+    : null;
+  if (!details) {
+    return invoice;
+  }
+  const creditTerms = details.creditTerms && typeof details.creditTerms === "object"
+    ? {
+      requested: details.creditTerms.requested === true,
+      termDays: Number(details.creditTerms.termDays || 30),
+      status: String(details.creditTerms.status || "pending_approval")
+    }
+    : null;
+  const buyer = invoice.buyer && typeof invoice.buyer === "object" ? { ...invoice.buyer } : {};
+  if (details.companyName) {
+    buyer.companyName = String(details.companyName).trim();
+    buyer.name = buyer.companyName;
+  }
+  if (details.gstin && (!buyer.gstin || buyer.gstin === "URP")) {
+    buyer.gstin = String(details.gstin).trim().toUpperCase();
+  }
+  if (details.billingAddress) {
+    buyer.billingAddress = String(details.billingAddress).trim();
+  }
+  invoice.buyer = buyer;
+  invoice.purchaseOrderNumber = String(details.poNumber || "").trim();
+  invoice.creditTerms = creditTerms;
+  invoice.bulkInvoiceRequested = details.requestBulkInvoice === true;
+  if (creditTerms && creditTerms.requested) {
+    invoice.paymentTerms = `Corporate Credit: ${creditTerms.termDays} days (${creditTerms.status.replace(/_/g, " ")})`;
+  } else if (details.requestBulkInvoice === true) {
+    invoice.paymentTerms = "Bulk invoice requested; payment due on receipt";
+  }
+  return invoice;
+}
+
 function buildGstInvoice(order = {}, options = {}) {
   const o = order && typeof order === "object" ? order : {};
   const opts = options && typeof options === "object" ? options : {};
   const snapshot = o.pricingSnapshot && typeof o.pricingSnapshot === "object" ? o.pricingSnapshot : null;
-  if (snapshot) {
-    return buildCanonicalGstInvoice(o, snapshot, opts);
-  }
-  return buildLegacyGstInvoice(o, opts);
+  const invoice = snapshot
+    ? buildCanonicalGstInvoice(o, snapshot, opts)
+    : buildLegacyGstInvoice(o, opts);
+  return attachCorporateInvoiceFields(invoice, o);
 }
 
 function buildLegacyGstInvoice(order = {}, options = {}) {

@@ -625,3 +625,55 @@ th:first-child {
 }
 
 
+
+/* Phase 133B: invoice corporate fields, RTL and keyboard focus */
+.invoice-page :focus-visible,
+.invoice-shell :focus-visible,
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid #0b4f9c;
+  outline-offset: 2px;
+}
+
+html[dir="rtl"] .invoice-page,
+html[dir="rtl"] .invoice-shell {
+  direction: rtl;
+  text-align: right;
+}
+
+html[dir="rtl"] .parties-grid,
+html[dir="rtl"] .summary-grid,
+html[dir="rtl"] .totals-box {
+  direction: rtl;
+}
+
+#buyerCompanyName {
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+#purchaseOrderRow,
+#creditTermsRow {
+  font-size: 13px;
+}
+
+#paymentTermsLine {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+@media (max-width: 640px) {
+  #buyerCompanyName,
+  #purchaseOrderRow,
+  #creditTermsRow,
+  #paymentTermsLine {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

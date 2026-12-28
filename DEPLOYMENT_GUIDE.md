@@ -5,7 +5,15 @@
 
 This guide covers deploying ElectroMart to production on Render, Railway, DigitalOcean App Platform, or any VPS using Docker.
 
-> **Current verified baseline (Phase 133A):** 141 frontend suites, 80 backend test files (547 backend unit tests), `npm --prefix backend ci`, `npm --prefix backend start`, and `/api/health/ready` (the Render readiness probe). The previous Phase 132 baseline of 79 backend test files (539 backend unit tests), Phase 131 baseline of 78 backend test files (528 backend unit tests) and the historical Phase 62 baseline of 101 frontend suites and 175 backend unit tests are kept below only as release history. Protected `backend/src/data/db.json` and `db.json.bak` are currently tracked in git history; follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation.
+> **Current verified baseline (Phase 133B):** 142 frontend suites, 81 backend test files (553 backend unit tests), `npm --prefix backend ci`, `npm --prefix backend start`, and `/api/health/ready` (the Render readiness probe). The previous Phase 133A baseline of 80 backend test files (547 backend unit tests), Phase 132 baseline of 79 backend test files (539 backend unit tests), Phase 131 baseline of 78 backend test files (528 backend unit tests) and the historical Phase 62 baseline of 101 frontend suites and 175 backend unit tests are kept below only as release history. Protected `backend/src/data/db.json` and `db.json.bak` are currently tracked in git history; follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation.
+
+## Phase 133B: Checkout/B2B UX & Accessibility Polish
+
+- **Unified INR breakdown:** `cart.js`, `checkout.js` and `invoice.js` expose the frozen pricing snapshot rows (product value, protection plan, coupon/loyalty/ElectroMart Coins/exchange discounts, shipping, CGST/SGST/IGST and grand total) with 11-language `p133b_*` labels in `translations.js`.
+- **B2B checkout:** `checkout.html`/`checkout.js` validate GSTIN (`^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$`), capture company name, PO number, billing address, bulk-invoice request and corporate credit terms (15/30/45/60 days, pending approval), and persist `corporateDetails` on the order and corporate invoice.
+- **Payment retry/resume:** failed or closed online payments keep the pending order context in `electromart_pending_gateway_order_v1`, expose `paymentRetryPanel` (`role="status" aria-live="assertive"`) and retry with the same order id and idempotency key; successful placement clears the pending context. Backend `paymentResume` state is derived in `backend/src/lib/checkoutResume.js`.
+- **Accessibility & mobile:** checkout, cart and invoice CSS include mobile breakpoints, `[dir="rtl"]` rules, `:focus-visible` outlines, 44px touch targets and `prefers-reduced-motion` handling; invoice message is a polite live region.
+- **Verification:** `node --test backend/tests/phase133b-checkout-b2b-ux.test.js`, `node scratch/test-phase133b-checkout-b2b-ux.js`, full frontend/backend regression, security audit, brand-safety scan and read-only Render checks pass.
 
 ## Phase 133A: Ops Alerting & DPDP Privacy Hardening
 

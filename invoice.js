@@ -44,6 +44,11 @@ const billAddress = document.getElementById("billAddress");
 const billEmail = document.getElementById("billEmail");
 const billMobile = document.getElementById("billMobile");
 const buyerGstin = document.getElementById("buyerGstin");
+const buyerCompanyName = document.getElementById("buyerCompanyName");
+const purchaseOrderRow = document.getElementById("purchaseOrderRow");
+const purchaseOrderValue = document.getElementById("purchaseOrderValue");
+const creditTermsRow = document.getElementById("creditTermsRow");
+const creditTermsValue = document.getElementById("creditTermsValue");
 const shipAddress = document.getElementById("shipAddress");
 const placeOfSupply = document.getElementById("placeOfSupply");
 const deliverySlotValue = document.getElementById("deliverySlotValue");
@@ -407,6 +412,10 @@ function normalizeOrder(order) {
     couponCode,
     coinsRedeemed: toFiniteNumber(source.coinsRedeemed || 0, 0),
     coinsDiscount: toFiniteNumber(source.coinsDiscount || 0, 0),
+    corporateDetails: source.corporateDetails && typeof source.corporateDetails === "object" ? source.corporateDetails : null,
+    purchaseOrderNumber: String(source.purchaseOrderNumber || "").trim(),
+    creditTerms: source.creditTerms && typeof source.creditTerms === "object" ? source.creditTerms : null,
+    paymentTerms: String(source.paymentTerms || "").trim(),
     total
   };
 }
@@ -760,12 +769,33 @@ function renderCanonicalInvoice(invoice, order) {
   if (protectionPlanValue) protectionPlanValue.title = canonicalInvoiceLabel("p132_protection_plan", "Protection Plan");
 }
 
+function resolveInvoiceCorporateDetails(order, canonicalInvoice) {
+  const canonical = canonicalInvoice && typeof canonicalInvoice === "object" ? canonicalInvoice : {};
+  const buyer = canonical.buyer && typeof canonical.buyer === "object" ? canonical.buyer : {};
+  const orderSource = order && typeof order === "object" ? order : {};
+  const orderDetails = orderSource.corporateDetails && typeof orderSource.corporateDetails === "object"
+    ? orderSource.corporateDetails
+    : {};
+  const creditTerms = (canonical.creditTerms && typeof canonical.creditTerms === "object" ? canonical.creditTerms : null)
+    || (orderSource.creditTerms && typeof orderSource.creditTerms === "object" ? orderSource.creditTerms : null)
+    || (orderDetails.creditTerms && typeof orderDetails.creditTerms === "object" ? orderDetails.creditTerms : null);
+  return {
+    companyName: String(buyer.companyName || orderDetails.companyName || "").trim(),
+    gstin: String((buyer.gstin && buyer.gstin !== "URP" ? buyer.gstin : "") || orderDetails.gstin || "").trim(),
+    billingAddress: String(buyer.billingAddress || orderDetails.billingAddress || "").trim(),
+    purchaseOrderNumber: String(canonical.purchaseOrderNumber || orderSource.purchaseOrderNumber || orderDetails.poNumber || "").trim(),
+    creditTerms,
+    paymentTerms: String(canonical.paymentTerms || orderSource.paymentTerms || "").trim()
+  };
+}
+
 function render(order, canonicalInvoice = null) {
   if (!order || typeof order !== "object") {
     return;
   }
   const profile = readProfile() || {};
   const session = readSession() || {};
+  const corporateDetails = resolveInvoiceCorporateDetails(order, canonicalInvoice);
   const buyerAddress = String(profile.address || order.shippingAddress || "N/A");
   const buyerState = extractState(order.shippingAddress || profile.address || "");
   const sameState = String(buyerState).toLowerCase() === String(SELLER_INFO.state).toLowerCase();
@@ -775,7 +805,7 @@ function render(order, canonicalInvoice = null) {
   const effectiveRate = taxableValue > 0 ? (gstAmount / taxableValue) * 100 : 0;
   const invoiceDateValue = new Date(order.createdAt);
   const due = addDays(order.createdAt, DEFAULT_PAYMENT_DUE_DAYS);
-  const buyerGstinValue = String(profile.gstin || session.gstin || "URP").trim() || "URP";
+  const buyerGstinValue = String(corporateDetails.gstin || profile.gstin || session.gstin || "URP").trim() || "URP";
   const paymentStatus = String(order.paymentStatus || "").toLowerCase();
   const settled = ["paid", "authorized", "captured", "refund_pending", "refunded"].includes(paymentStatus);
   const paymentOpen = paymentStatus === "pending" || paymentStatus === "failed";
@@ -794,11 +824,35 @@ function render(order, canonicalInvoice = null) {
   sellerState.textContent = SELLER_INFO.state;
   signSellerName.textContent = SELLER_INFO.legalName;
 
-  billName.textContent = profile.fullName || session.name || "Customer";
-  billAddress.textContent = buyerAddress;
+  if (buyerCompanyName) {
+    buyerCompanyName.textContent = corporateDetails.companyName || "-";
+  }
+  billName.textContent = corporateDetails.companyName || profile.fullName || session.name || "Customer";
+  billAddress.textContent = corporateDetails.billingAddress || buyerAddress;
   billEmail.textContent = profile.email || session.email || "N/A";
   billMobile.textContent = profile.phone || session.mobile || "N/A";
   buyerGstin.textContent = buyerGstinValue;
+  if (purchaseOrderRow && purchaseOrderValue) {
+    const hasPurchaseOrder = Boolean(corporateDetails.purchaseOrderNumber);
+    purchaseOrderRow.hidden = !hasPurchaseOrder;
+    purchaseOrderValue.textContent = hasPurchaseOrder ? corporateDetails.purchaseOrderNumber : "-";
+    purchaseOrderRow.title = canonicalInvoiceLabel("p133b_purchase_order", "Purchase Order (PO)");
+  }
+  if (creditTermsRow && creditTermsValue) {
+    const terms = corporateDetails.creditTerms;
+    const hasCreditTerms = Boolean(terms && typeof terms === "object");
+    creditTermsRow.hidden = !hasCreditTerms;
+    if (hasCreditTerms) {
+      const termDays = Number(terms.termDays || 30);
+      const statusLabel = terms.requested
+        ? canonicalInvoiceLabel("p133b_credit_terms_pending", "Pending approval")
+        : canonicalInvoiceLabel("p133b_credit_terms_not_requested", "Not requested");
+      creditTermsValue.textContent = `${termDays} days · ${statusLabel}`;
+    } else {
+      creditTermsValue.textContent = "-";
+    }
+    creditTermsRow.title = canonicalInvoiceLabel("p133b_credit_terms_label", "Credit terms");
+  }
   shipAddress.textContent = order.shippingAddress || buyerAddress;
   placeOfSupply.textContent = buyerState;
   if (deliverySlotValue) {
@@ -955,9 +1009,14 @@ function render(order, canonicalInvoice = null) {
   } else if (paymentStatus === "cancelled") {
     paymentTermsLine.textContent = "Payment request closed because the order was cancelled before collection.";
   } else if (settled) {
-    paymentTermsLine.textContent = "Payment settled successfully for this order.";
+    paymentTermsLine.textContent = corporateDetails.paymentTerms || "Payment settled successfully for this order.";
+  } else if (corporateDetails.paymentTerms) {
+    paymentTermsLine.textContent = corporateDetails.paymentTerms;
   } else {
     paymentTermsLine.textContent = `Payment due by ${due.toLocaleDateString("en-IN")} (Net ${DEFAULT_PAYMENT_DUE_DAYS} days).`;
+  }
+  if (paymentTermsLine) {
+    paymentTermsLine.title = canonicalInvoiceLabel("p133b_payment_terms", "Payment terms");
   }
 
   if (canonicalInvoice && typeof canonicalInvoice === "object") {

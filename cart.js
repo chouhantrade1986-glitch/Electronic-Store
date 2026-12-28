@@ -965,7 +965,9 @@ function isPrimeActive() {
 function getPricingBreakdown(rows) {
   const selectedRows = rows.filter((row) => row.selected !== false);
   const itemCount = selectedRows.reduce((sum, row) => sum + row.quantity, 0);
-  const subtotal = selectedRows.reduce((sum, row) => sum + row.price * row.quantity + (row.protectionPlan ? row.protectionPlan.price * row.quantity : 0), 0);
+  const productSubtotal = selectedRows.reduce((sum, row) => sum + row.price * row.quantity, 0);
+  const protectionPlanTotal = selectedRows.reduce((sum, row) => sum + (row.protectionPlan ? row.protectionPlan.price * row.quantity : 0), 0);
+  const subtotal = productSubtotal + protectionPlanTotal;
   const primeActive = isPrimeActive();
   const shipping = itemCount > 0 ? (primeActive || subtotal >= 499 ? 0 : 19) : 0;
   const couponState = loadCouponState();
@@ -1015,7 +1017,12 @@ function getPricingBreakdown(rows) {
 
   const roundedTax = Math.round(totalGst * 100) / 100;
   const roundedSubtotal = Math.round(subtotal * 100) / 100;
+  const roundedProductValue = Math.round(productSubtotal * 100) / 100;
+  const roundedProtectionPlan = Math.round(protectionPlanTotal * 100) / 100;
   const roundedDiscount = Math.round(coupon.amount * 100) / 100;
+  const cgst = Math.round((roundedTax / 2) * 100) / 100;
+  const sgst = Math.round((roundedTax - cgst) * 100) / 100;
+  const igst = 0;
   const total = Math.max(0, Math.round((roundedSubtotal + shipping + roundedTax - roundedDiscount - totalExchangeDiscount) * 100) / 100);
 
   const rates = Object.keys(gstBreakdownByRate);
@@ -1030,8 +1037,13 @@ function getPricingBreakdown(rows) {
   return {
     itemCount,
     subtotal: roundedSubtotal,
+    productValue: roundedProductValue,
+    protectionPlanTotal: roundedProtectionPlan,
     shipping,
     tax: roundedTax,
+    cgst: cgst,
+    sgst: sgst,
+    igst: igst,
     total,
     coupon,
     exchangeDiscount: totalExchangeDiscount,
@@ -1296,6 +1308,28 @@ function renderCart() {
   taxEl.textContent = money(tax);
   totalEl.textContent = money(subtotal);
   orderTotalEl.textContent = money(total);
+
+  const cartProductValueEl = document.getElementById("cartProductValue");
+  if (cartProductValueEl) cartProductValueEl.textContent = money(breakdown.productValue || 0);
+  const cartProtectionPlanRow = document.getElementById("cartProtectionPlanRow");
+  const cartProtectionPlanValue = document.getElementById("cartProtectionPlanValue");
+  if (cartProtectionPlanRow && cartProtectionPlanValue) {
+    const showProtection = Number(breakdown.protectionPlanTotal || 0) > 0;
+    cartProtectionPlanRow.hidden = !showProtection;
+    cartProtectionPlanValue.textContent = money(breakdown.protectionPlanTotal || 0);
+  }
+  const cartCgstRow = document.getElementById("cartCgstRow");
+  const cartSgstRow = document.getElementById("cartSgstRow");
+  const cartIgstRow = document.getElementById("cartIgstRow");
+  const cartCgstValue = document.getElementById("cartCgstValue");
+  const cartSgstValue = document.getElementById("cartSgstValue");
+  const cartIgstValue = document.getElementById("cartIgstValue");
+  if (cartCgstValue) cartCgstValue.textContent = money(breakdown.cgst || 0);
+  if (cartSgstValue) cartSgstValue.textContent = money(breakdown.sgst || 0);
+  if (cartIgstValue) cartIgstValue.textContent = money(breakdown.igst || 0);
+  if (cartCgstRow) cartCgstRow.hidden = false;
+  if (cartSgstRow) cartSgstRow.hidden = false;
+  if (cartIgstRow) cartIgstRow.hidden = !(Number(breakdown.igst || 0) > 0);
   checkoutBtn.textContent = `${proceedLabel} (${itemCount} ${itemsLabel})`;
   lastCheckoutButtonText = checkoutBtn.textContent;
   checkoutBtn.disabled = itemCount === 0;

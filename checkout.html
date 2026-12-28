@@ -62,6 +62,15 @@
       <h1>Checkout</h1>
       <p id="apiStatus" class="api-status">Connecting to secure order server...</p>
 
+      <div id="paymentRetryPanel" class="payment-retry-panel" role="status" aria-live="assertive" hidden>
+        <strong id="paymentRetryTitle" data-i18n="p133b_payment_retry_title">Online payment failed</strong>
+        <p id="paymentRetryMessage" data-i18n="p133b_payment_retry_message">Your order is saved. Retry securely without creating a duplicate order.</p>
+        <div class="payment-retry-actions">
+          <button type="button" id="paymentRetryBtn" class="amz-btn-primary" data-i18n="p133b_payment_retry_button">Retry online payment</button>
+          <button type="button" id="paymentResumeBtn" class="amz-btn-secondary" data-i18n="p133b_payment_resume_button">Resume pending payment</button>
+        </div>
+      </div>
+
       <!-- Step 1: Delivery Address Accordion Card -->
       <section class="flow-card amz-step active" id="step1Card">
         <div class="amz-step-header">
@@ -188,6 +197,9 @@
               </div>
             </label>
           </div>
+
+          <p id="paymentMethodNotice" class="payment-note payment-method-notice" role="status" aria-live="polite" data-i18n="p133b_online_notice">Online payment: your order is confirmed only after payment succeeds.</p>
+          <p id="otpDeliveryNotice" class="payment-note otp-delivery-notice" data-i18n="p133b_otp_delivery_notice">A 6-digit OTP may be sent on WhatsApp, SMS or email before delivery.</p>
 
           <div id="walletDetails" class="payment-detail" hidden>
             <div class="wallet-checkout-note">
@@ -396,6 +408,39 @@
           </div>
         </div>
       </section>
+
+      <!-- Phase 133B: B2B business invoice & GST details -->
+      <section class="flow-card b2b-checkout-section" id="b2bBusinessSection" aria-labelledby="b2bBusinessTitle">
+        <h2 id="b2bBusinessTitle" data-i18n="p133b_business_invoice_title">Business invoice / GST details</h2>
+        <p id="b2bBusinessNote" class="payment-note" data-i18n="p133b_business_invoice_note">Add GSTIN, Purchase Order and credit terms for a business invoice. GSTIN is verified before dispatch.</p>
+        <div class="form-grid b2b-form-grid">
+          <label for="b2bCompanyName" data-i18n="p133b_company_name">Registered company name</label>
+          <input id="b2bCompanyName" name="b2bCompanyName" type="text" autocomplete="organization" maxlength="160" placeholder="Acme Traders Pvt Ltd" />
+          <label for="b2bGstin" data-i18n="p133b_gstin">GSTIN (15 characters)</label>
+          <input id="b2bGstin" name="b2bGstin" type="text" autocomplete="off" autocapitalize="characters" maxlength="15" placeholder="27AAACA1234A1Z5" aria-describedby="b2bGstinError b2bBusinessNote" />
+          <span id="b2bGstinError" class="b2b-field-error" role="alert" aria-live="polite"></span>
+          <label for="b2bPoNumber" data-i18n="p133b_po_number">Purchase Order (PO) number</label>
+          <input id="b2bPoNumber" name="b2bPoNumber" type="text" autocomplete="off" maxlength="80" placeholder="PO-2026-001" />
+          <label for="b2bBillingAddress" data-i18n="p133b_billing_address">Billing address</label>
+          <textarea id="b2bBillingAddress" name="b2bBillingAddress" rows="2" maxlength="500" placeholder="Registered billing address"></textarea>
+          <label class="b2b-checkbox-label" for="b2bRequestBulkInvoice">
+            <input id="b2bRequestBulkInvoice" name="b2bRequestBulkInvoice" type="checkbox" />
+            <span data-i18n="p133b_bulk_invoice_request">Request a bulk GST invoice</span>
+          </label>
+          <label class="b2b-checkbox-label" for="b2bCreditTermsRequest">
+            <input id="b2bCreditTermsRequest" name="b2bCreditTermsRequest" type="checkbox" />
+            <span data-i18n="p133b_credit_terms_request">Request corporate credit terms</span>
+          </label>
+          <label for="b2bCreditTermDays" data-i18n="p133b_credit_terms_days">Credit term (days)</label>
+          <select id="b2bCreditTermDays" name="b2bCreditTermDays" disabled>
+            <option value="15">15</option>
+            <option value="30" selected>30</option>
+            <option value="45">45</option>
+            <option value="60">60</option>
+          </select>
+          <p id="b2bCreditIndicator" class="b2b-credit-indicator" role="status" aria-live="polite" data-i18n="p133b_credit_terms_not_requested">Not requested</p>
+        </div>
+      </section>
     </section>
 
     <!-- Right Sticky Order Summary Box -->
@@ -477,15 +522,21 @@
           </div>
         </div>
 
-        <p id="discountRow" hidden><span>Discount:</span> <strong id="discountValue">&#8377;0</strong></p>
-        <p id="checkoutExchangeDiscountRow" class="checkout-exchange-discount-row" hidden><span data-i18n="exchange_discount">Exchange Discount:</span> <strong id="checkoutExchangeDiscountValue" style="color: #007600;">-₹0</strong></p>
-        <p id="loyaltyDiscountRow" class="em-loyalty-discount-row" hidden><span data-i18n="p85_loyalty_discount_label">Loyalty Points Discount:</span> <strong id="loyaltyDiscountValue" style="color: #b45309;">-&#8377;0</strong></p>
-        <p id="coinsDiscountRow" class="em-coins-discount-row" hidden><span data-i18n="p99_coins_discount_label">ElectroMart Coins Discount:</span> <strong id="coinsDiscountValue" style="color: #b45309;">-&#8377;0</strong></p>
+        <p class="em-inr-breakdown-title"><span data-i18n="p133b_inr_breakdown_title">INR price breakdown</span><span class="p133b-visually-hidden" data-i18n="p133b_grand_total">Grand total (INR ₹)</span></p>
+        <p><span data-i18n="p133b_product_value">Product value</span> <strong id="checkoutProductValue">₹0</strong></p>
+        <p id="checkoutProtectionPlanRow" class="em-protection-plan-row" hidden><span data-i18n="p133b_protection_plan">Protection plan</span> <strong id="checkoutProtectionPlanValue">₹0</strong></p>
+        <p id="discountRow" hidden><span data-i18n="p133b_coupon_discount">Coupon discount</span> <strong id="discountValue">&#8377;0</strong></p>
+        <p id="checkoutExchangeDiscountRow" class="checkout-exchange-discount-row" hidden><span data-i18n="p133b_exchange_discount">Exchange discount</span> <strong id="checkoutExchangeDiscountValue" style="color: #007600;">-₹0</strong></p>
+        <p id="loyaltyDiscountRow" class="em-loyalty-discount-row" hidden><span data-i18n="p85_loyalty_discount_label">Loyalty Points Discount:</span><span class="p133b-visually-hidden" data-i18n="p133b_loyalty_discount">Loyalty points discount</span> <strong id="loyaltyDiscountValue" style="color: #b45309;">-&#8377;0</strong></p>
+        <p id="coinsDiscountRow" class="em-coins-discount-row" hidden><span data-i18n="p99_coins_discount_label">ElectroMart Coins Discount:</span><span class="p133b-visually-hidden" data-i18n="p133b_coins_discount">ElectroMart Coins discount</span> <strong id="coinsDiscountValue" style="color: #b45309;">-&#8377;0</strong></p>
         <p><span data-i18n="items">Items:</span> <strong id="summaryItems">0</strong></p>
         <p><span id="checkoutSubtotalLabel" data-i18n="cart_subtotal">Subtotal (Excl. Tax):</span> <strong id="subtotalValue">₹0</strong></p>
-        <p><span data-i18n="shipping">Shipping:</span> <strong id="shippingValue">₹0</strong></p>
+        <p><span data-i18n="p133b_shipping">Shipping</span> <strong id="shippingValue">₹0</strong></p>
         <p id="freeShippingTagRow" class="free-shipping-tag-row" hidden><span class="amz-free-delivery-badge" data-i18n="free_delivery_applied">✓ FREE Delivery Applied</span></p>
         <p><span id="checkoutTaxLabel" data-i18n="tax">Estimated GST (18%):</span> <strong id="taxValue">₹0</strong></p>
+        <p id="checkoutCgstRow" class="em-tax-split-row"><span data-i18n="p133b_cgst">CGST</span> <strong id="checkoutCgstValue">₹0</strong></p>
+        <p id="checkoutSgstRow" class="em-tax-split-row"><span data-i18n="p133b_sgst">SGST</span> <strong id="checkoutSgstValue">₹0</strong></p>
+        <p id="checkoutIgstRow" class="em-tax-split-row" hidden><span data-i18n="p133b_igst">IGST</span> <strong id="checkoutIgstValue">₹0</strong></p>
         <div id="gstSplitBreakdown" class="gst-split-breakdown" hidden></div>
         <p class="grand-total"><span data-i18n="order_total">Order total:</span> <strong id="totalValue">₹0</strong></p>
         <p id="gatewaySummaryNote" class="gateway-summary-note" hidden>Razorpay secure checkout will open on the next step.</p>
@@ -497,7 +548,7 @@
     </aside>
   </main>
 
-  <!-- Amazon India Distraction-Free Checkout Minimal Footer -->
+  <!-- ElectroMart Distraction-Free Checkout Minimal Footer -->
   <footer class="amz-checkout-footer">
     <div class="amz-checkout-footer-divider"></div>
     <div class="amz-checkout-footer-links">
