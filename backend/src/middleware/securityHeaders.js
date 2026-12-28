@@ -15,7 +15,7 @@
      • Unknown origins are rejected with 403 CORS_ORIGIN_DENIED
    ========================================================================== */
 const { resolveRuntimeProfile } = require("../lib/runtimeMode");
-const { collectInlineScriptHashes } = require("../lib/cspHashes");
+const { collectInlineScriptHashes, collectInlineStyleHashes } = require("../lib/cspHashes");
 
 const PRODUCTION_PROFILES = new Set(["staging", "production"]);
 
@@ -130,11 +130,12 @@ function isOriginAllowed(origin, allowlist) {
  * and `object-src 'none'` block framing and plugin execution; `base-uri 'self'`
  * stops `<base>` hijacking of relative URLs.
  *
- * `style-src` keeps `'unsafe-inline'` because the storefront uses many static
- * `style="…"` attributes, and `script-src-attr` keeps `'unsafe-inline'` for the
- * remaining inline `onclick="…"` handlers; neither can execute an injected
- * script block. Razorpay Checkout, Unsplash/Wix imagery and Google Fonts are
- * the only third-party origins allowed.
+ * Phase 127: `style-src` now hashes shipped `<style>` blocks and no longer
+ * grants `'unsafe-inline'` to element styles. Inline `style="…"` attributes and
+ * legacy `onclick="…"` handlers remain covered by the narrower `*-src-attr`
+ * directives, which cannot execute injected script blocks. Razorpay Checkout,
+ * Unsplash/Wix imagery and Google Fonts are the only third-party origins
+ * allowed.
  */
 function buildContentSecurityPolicy(env = process.env, options = {}) {
   const restricted = PRODUCTION_PROFILES.has(resolveRuntimeProfile(env));
@@ -143,9 +144,14 @@ function buildContentSecurityPolicy(env = process.env, options = {}) {
     : options.includeInlineScriptHashes === false
       ? []
       : collectInlineScriptHashes(options.staticRoot);
+  const inlineStyleHashes = Array.isArray(options.inlineStyleHashes)
+    ? options.inlineStyleHashes
+    : options.includeInlineStyleHashes === false
+      ? []
+      : collectInlineStyleHashes(options.staticRoot);
 
   const scriptSources = ["'self'", ...CSP_SCRIPT_ORIGINS, ...inlineScriptHashes];
-  const styleSources = ["'self'", "'unsafe-inline'", ...CSP_STYLE_ORIGINS];
+  const styleSources = ["'self'", ...CSP_STYLE_ORIGINS, ...inlineStyleHashes];
   const connectSources = new Set(["'self'", ...CSP_CONNECT_ORIGINS]);
   const apiOrigin = toOrigin(env.PUBLIC_API_BASE_URL);
   if (apiOrigin) connectSources.add(apiOrigin);

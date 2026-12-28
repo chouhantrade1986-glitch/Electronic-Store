@@ -34,12 +34,21 @@ const EXECUTABLE_SCRIPT_TYPES = new Set([
 ]);
 
 const cache = new Map();
+const styleCache = new Map();
 
 function normalizeScriptSource(source) {
   return String(source || "").replace(/\r\n?/g, "\n");
 }
 
 function computeScriptHash(source) {
+  const digest = crypto
+    .createHash("sha256")
+    .update(normalizeScriptSource(source), "utf8")
+    .digest("base64");
+  return `'sha256-${digest}'`;
+}
+
+function computeStyleHash(source) {
   const digest = crypto
     .createHash("sha256")
     .update(normalizeScriptSource(source), "utf8")
@@ -60,6 +69,20 @@ function extractInlineScripts(html) {
       if (EXECUTABLE_SCRIPT_TYPES.has(type) && body.trim()) {
         blocks.push(body);
       }
+    }
+    match = pattern.exec(String(html || ""));
+  }
+  return blocks;
+}
+
+function extractInlineStyles(html) {
+  const blocks = [];
+  const pattern = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
+  let match = pattern.exec(String(html || ""));
+  while (match) {
+    const body = String(match[1] || "");
+    if (body.trim()) {
+      blocks.push(body);
     }
     match = pattern.exec(String(html || ""));
   }
@@ -102,8 +125,40 @@ function collectInlineScriptHashes(rootDir = DEFAULT_STATIC_ROOT) {
   return result;
 }
 
+function collectInlineStyleHashes(rootDir = DEFAULT_STATIC_ROOT) {
+  const resolvedRoot = path.resolve(String(rootDir || DEFAULT_STATIC_ROOT));
+  if (styleCache.has(resolvedRoot)) {
+    return styleCache.get(resolvedRoot);
+  }
+
+  const hashes = new Set();
+  let entries = [];
+  try {
+    entries = fs.readdirSync(resolvedRoot, { withFileTypes: true });
+  } catch (error) {
+    entries = [];
+  }
+
+  entries
+    .filter((entry) => entry.isFile() && /\.html?$/i.test(entry.name))
+    .sort((left, right) => left.name.localeCompare(right.name))
+    .forEach((entry) => {
+      try {
+        const html = fs.readFileSync(path.join(resolvedRoot, entry.name), "utf8");
+        extractInlineStyles(html).forEach((block) => hashes.add(computeStyleHash(block)));
+      } catch (error) {
+        // An unreadable page must never take the backend down.
+      }
+    });
+
+  const result = Object.freeze([...hashes].sort());
+  styleCache.set(resolvedRoot, result);
+  return result;
+}
+
 function resetInlineScriptHashCache() {
   cache.clear();
+  styleCache.clear();
 }
 
 /**
@@ -114,12 +169,20 @@ function buildHashTokensFromSources(sources = []) {
   return [...new Set((Array.isArray(sources) ? sources : []).map(computeScriptHash))].sort();
 }
 
+function buildStyleHashTokensFromSources(sources = []) {
+  return [...new Set((Array.isArray(sources) ? sources : []).map(computeStyleHash))].sort();
+}
+
 module.exports = {
   DEFAULT_STATIC_ROOT,
   buildHashTokensFromSources,
+  buildStyleHashTokensFromSources,
   collectInlineScriptHashes,
+  collectInlineStyleHashes,
   computeScriptHash,
+  computeStyleHash,
   extractInlineScripts,
+  extractInlineStyles,
   normalizeScriptSource,
   resetInlineScriptHashCache
 };

@@ -1,3 +1,5 @@
+const { resolveRuntimeProfile } = require("./runtimeMode");
+
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 const GST_STATE_CODES = {
@@ -54,6 +56,26 @@ function resolveGstinConfig() {
     timeoutMs,
     simulatedStatus
   };
+}
+
+function isStrictGstinRuntime(env = process.env) {
+  const profile = resolveRuntimeProfile(env);
+  return profile === "staging" || profile === "production";
+}
+
+function resolveEffectiveGstinProvider(env = process.env, overrides = {}) {
+  const configured = overrides && overrides.provider
+    ? overrides.provider
+    : (env && env.GSTIN_PROVIDER ? env.GSTIN_PROVIDER : "simulated");
+  return String(configured || "simulated").trim().toLowerCase() || "simulated";
+}
+
+function isGstinVerificationAvailable(env = process.env, overrides = {}) {
+  const provider = resolveEffectiveGstinProvider(env, overrides);
+  if (isStrictGstinRuntime(env) && provider === "simulated") {
+    return false;
+  }
+  return true;
 }
 
 function isValidGstinFormat(value) {
@@ -287,6 +309,16 @@ async function verifyGstin(value, overrides = {}) {
     ...overrides
   };
 
+  if (isStrictGstinRuntime(process.env) && config.provider === "simulated") {
+    return {
+      ok: false,
+      status: "verification_unavailable",
+      gstin,
+      provider: "simulated",
+      message: "Simulated GSTIN verification is not available in staging or production."
+    };
+  }
+
   switch (config.provider) {
     case "cleartax":
       return verifyWithClearTax(gstin, config);
@@ -303,6 +335,8 @@ module.exports = {
   GST_STATE_CODES,
   getPanFromGstin,
   getStateFromGstin,
+  isGstinVerificationAvailable,
+  isStrictGstinRuntime,
   isValidGstinFormat,
   resolveGstinConfig,
   verifyGstin

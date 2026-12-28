@@ -239,7 +239,9 @@ router.post("/gstin/verify", optionalAuth, async (req, res, next) => {
     const result = await verifyGstin(gstin);
     const httpStatus = result.status === "invalid_format"
       ? 400
-      : (result.status === "verification_failed" ? 502 : 200);
+      : (result.status === "verification_failed"
+        ? 502
+        : (result.status === "verification_unavailable" ? 503 : 200));
     return res.status(httpStatus).json(result);
   } catch (error) {
     return next(error);

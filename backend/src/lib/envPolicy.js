@@ -13,6 +13,7 @@ const VALID_RUNTIME_PROFILES = new Set([
 
 const VALID_DB_PROVIDERS = new Set(["json", "sqlite"]);
 const VALID_PAYMENT_PROVIDERS = new Set(["simulated", "razorpay"]);
+const VALID_GSTIN_PROVIDERS = new Set(["simulated", "cleartax", "sandbox"]);
 const VALID_SQLITE_NORMALIZATION_MODES = new Set(["compat", "strict"]);
 const VALID_EMAIL_MODES = new Set(["simulated", "smtp", "sendgrid"]);
 const VALID_MESSAGE_MODES = new Set(["simulated", "twilio", "disabled"]);
@@ -214,6 +215,20 @@ function validatePaymentConfig(errors, env, runtimeProfile) {
   validateSecretValue(errors, "RAZORPAY_WEBHOOK_SECRET", env.RAZORPAY_WEBHOOK_SECRET);
 }
 
+function validateGstinConfig(errors, env, runtimeProfile) {
+  const rawProvider = String(env.GSTIN_PROVIDER || "").trim().toLowerCase();
+  if (!rawProvider) {
+    return;
+  }
+  if (!VALID_GSTIN_PROVIDERS.has(rawProvider)) {
+    errors.push("GSTIN_PROVIDER must be one of: simulated, cleartax, sandbox.");
+    return;
+  }
+  if (isStrictRuntime(runtimeProfile) && rawProvider === "simulated") {
+    errors.push("GSTIN_PROVIDER=simulated is not allowed in staging and production runtimes.");
+  }
+}
+
 function validateEmailDeliveryConfig(errors, env) {
   const backInStockMode = normalizeToken(env.BACK_IN_STOCK_EMAIL_MODE || "simulated");
   const orderEmailMode = normalizeToken(env.ORDER_NOTIFICATION_EMAIL_MODE || env.BACK_IN_STOCK_EMAIL_MODE || "simulated");
@@ -380,6 +395,7 @@ function validateRuntimeEnvPolicy(env = process.env) {
 
   validateEmailValue(errors, "STORE_SUPPORT_EMAIL", env.STORE_SUPPORT_EMAIL, { required: false });
   validateDatastoreConfig(errors, env, runtimeProfile);
+  validateGstinConfig(errors, env, runtimeProfile);
 
   const strictRuntime = isStrictRuntime(runtimeProfile);
   validatePiiEncryptionConfig(errors, env, strictRuntime);

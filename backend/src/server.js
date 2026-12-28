@@ -10,7 +10,11 @@ const { getMetricsSnapshot, restoreMetricsState } = require("./lib/monitoring");
 const { restoreVitalsState } = require("./lib/webVitalsStore");
 const { restoreErrorBoundaryState } = require("./lib/errorBoundaryStore");
 const { restoreNotificationQueueState } = require("./lib/notificationQueueState");
-const { buildReadinessSnapshot, buildRuntimeHealthSnapshot } = require("./lib/runtimeHealth");
+const {
+  buildPublicHealthSnapshot,
+  buildReadinessSnapshot,
+  buildRuntimeHealthSnapshot
+} = require("./lib/runtimeHealth");
 const { registerIncidentHooks } = require("./lib/alertingPolicy");
 const { startOrderReservationExpiryScheduler } = require("./lib/orderReservationExpiryScheduler");
 const { startPhoneVerificationAutomationScheduler } = require("./lib/phoneVerificationAutomationScheduler");
@@ -31,6 +35,8 @@ const { compressionMiddleware } = require("./middleware/compression");
 const { cacheHeadersMiddleware } = require("./middleware/cacheHeaders");
 const piiEncryption = require("./middleware/piiEncryption");
 const { createRateLimiter } = require("./middleware/rateLimiter");
+const { resolveTrustProxyHops } = require("./middleware/rateLimitMiddleware");
+const { requireAuth, requireAdmin } = require("./middleware/authMiddleware");
 const { collectInlineScriptHashes } = require("./lib/cspHashes");
 const { createPublicStaticMiddleware } = require("./lib/publicStatic");
 
@@ -81,6 +87,15 @@ const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || "0.0.0.0";
 
 /**
+ * Phase 127: raw-body capture is required only for HMAC-verified provider
+ * webhooks. Every other JSON request stays in the parsed-body path.
+ */
+function shouldCaptureRawBody(pathValue) {
+  const requestPath = String(pathValue || "").split(/[?#]/, 1)[0].trim().toLowerCase();
+  return requestPath === "/api/payments/webhooks/razorpay";
+}
+
+/**
  * Phase 77: build the full Express application without binding a port. The
  * production entrypoint and the isolated launch smoke suite share exactly the
  * same middleware order, so the test cannot drift from what ships.
@@ -91,7 +106,7 @@ function createApp(options = {}) {
   const frontendConfigScript = buildFrontendConfigScript(env);
 
   const app = express();
-  app.set("trust proxy", 1);
+  app.set("trust proxy", resolveTrustProxyHops(env));
   // Phase 80: pre-compute inline-script hashes once so every response carries
   // the exact strict CSP without doing file I/O per request.
   collectInlineScriptHashes();
@@ -105,19 +120,22 @@ function createApp(options = {}) {
   app.use(attachRequestContext);
   app.use(requestLogger);
   app.use(express.json({
-    limit: "128mb",
+    limit: "2mb",
     verify: (req, res, buffer) => {
-      req.rawBody = buffer && buffer.length ? buffer.toString("utf8") : "";
+      if (shouldCaptureRawBody(req.originalUrl || req.url)) {
+        req.rawBody = buffer && buffer.length ? buffer.toString("utf8") : "";
+      }
     }
   }));
-  app.use(express.urlencoded({ extended: true, limit: "128mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "2mb" }));
   app.use(sanitizeRequestBody);
   app.use(piiEncryption);
   app.use(serializeDbMutations);
 
-  // Phase 76: liveness/diagnostics probe (uptime, memory, build, cache, deps).
+  // Phase 76/127: liveness probe exposes only the public-safe projection of
+  // the internal diagnostics snapshot.
   app.get("/api/health", (req, res) => {
-    const snapshot = buildRuntimeHealthSnapshot();
+    const snapshot = buildPublicHealthSnapshot(buildRuntimeHealthSnapshot());
     return res.status(snapshot.ok ? 200 : 503).json(snapshot);
   });
 
@@ -134,7 +152,7 @@ function createApp(options = {}) {
       .send(frontendConfigScript);
   });
 
-  app.get("/api/metrics", (req, res) => {
+  app.get("/api/metrics", requireAuth, requireAdmin, (req, res) => {
     return res.json(getMetricsSnapshot());
   });
 
@@ -146,6 +164,8 @@ function createApp(options = {}) {
   // then checkout, then the broad /api guard; health probes are registered
   // above and stay unlimited for load balancers.
   app.use("/api/auth", createRateLimiter({ profile: "auth" }));
+  app.use("/api/seller", createRateLimiter({ profile: "onboarding" }));
+  app.use("/api/perf", createRateLimiter({ profile: "telemetry" }));
   app.use("/api/orders", createRateLimiter({ profile: "checkout" }));
   app.use("/api/payments", createRateLimiter({ profile: "checkout" }));
   app.use("/api", createRateLimiter({ profile: "general" }));
@@ -272,5 +292,6 @@ if (require.main === module) {
 module.exports = {
   createApp,
   restoreTelemetryStoresOnColdStart,
+  shouldCaptureRawBody,
   startServer
 };

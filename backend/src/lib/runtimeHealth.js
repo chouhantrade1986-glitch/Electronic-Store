@@ -272,6 +272,70 @@ function buildRuntimeHealthSnapshot(options = {}) {
 }
 
 /**
+ * Phase 127: public-safe health projection. Paths, provider internals, error
+ * strings, secret metadata and scheduler timestamps stay on the server and are
+ * never returned to anonymous callers of `/api/health`.
+ */
+function buildPublicHealthSnapshot(snapshot = {}) {
+  const source = snapshot && typeof snapshot === "object" ? snapshot : {};
+  const buildSource = source.build && typeof source.build === "object" ? source.build : {};
+  const memorySource = source.memory && typeof source.memory === "object" ? source.memory : {};
+  const cacheSource = source.catalogCache && typeof source.catalogCache === "object" ? source.catalogCache : {};
+  const dependenciesSource = source.dependencies && typeof source.dependencies === "object"
+    ? source.dependencies
+    : {};
+  const datastore = dependenciesSource.datastore && typeof dependenciesSource.datastore === "object"
+    ? dependenciesSource.datastore
+    : {};
+  const auth = dependenciesSource.auth && typeof dependenciesSource.auth === "object"
+    ? dependenciesSource.auth
+    : {};
+  const schedulers = dependenciesSource.schedulers && typeof dependenciesSource.schedulers === "object"
+    ? dependenciesSource.schedulers
+    : {};
+  const projectScheduler = (value) => ({
+    healthy: Boolean(value && typeof value === "object" && value.healthy === true)
+  });
+  const datastoreHealthy = datastore.healthy === true;
+  const authHealthy = auth.healthy === true;
+  const publicOk = datastoreHealthy && authHealthy;
+
+  return {
+    ok: publicOk,
+    status: publicOk ? "ok" : "degraded",
+    service: String(source.service || "electromart-backend"),
+    timestamp: String(source.timestamp || new Date().toISOString()),
+    uptimeSeconds: Math.max(0, Math.round(Number(source.uptimeSeconds) || 0)),
+    build: {
+      serviceVersion: String(buildSource.serviceVersion || "unknown"),
+      releaseTag: String(buildSource.releaseTag || "unknown"),
+      commitSha: String(buildSource.commitSha || "unknown")
+    },
+    memory: {
+      rssBytes: Math.max(0, Number(memorySource.rssBytes) || 0),
+      heapUsedBytes: Math.max(0, Number(memorySource.heapUsedBytes) || 0)
+    },
+    catalogCache: {
+      entries: Math.max(0, Number(cacheSource.entries) || 0),
+      hitRate: Number.isFinite(Number(cacheSource.hitRate)) ? Number(cacheSource.hitRate) : 0,
+      defaultTtlMs: Math.max(0, Number(cacheSource.defaultTtlMs) || 0)
+    },
+    dependencies: {
+      datastore: {
+        healthy: datastore.healthy === true
+      },
+      auth: {
+        healthy: auth.healthy === true
+      },
+      schedulers: {
+        orderReservation: projectScheduler(schedulers.orderReservation),
+        phoneVerification: projectScheduler(schedulers.phoneVerification)
+      }
+    }
+  };
+}
+
+/**
  * Phase 76 readiness probe: unlike `/api/health` (a broad diagnostics snapshot)
  * this answers the single question a load balancer asks — "can this instance
  * serve reads from its datastore right now?" — using a non-mutating read.
@@ -366,6 +430,7 @@ function buildReadinessSnapshot(options = {}) {
 module.exports = {
   buildBuildMetadata,
   buildMemorySnapshot,
+  buildPublicHealthSnapshot,
   buildReadinessSnapshot,
   buildRuntimeHealthSnapshot,
   resolveTwilioChannelHealth

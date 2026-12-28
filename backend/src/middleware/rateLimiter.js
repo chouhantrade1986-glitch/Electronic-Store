@@ -28,12 +28,24 @@ const { resolveClientIp } = require("./rateLimitMiddleware");
 const RATE_LIMIT_PROFILES = Object.freeze({
   auth: Object.freeze({ windowMs: 15 * 60 * 1000, max: 10, label: "auth" }),
   checkout: Object.freeze({ windowMs: 10 * 60 * 1000, max: 20, label: "checkout" }),
+  onboarding: Object.freeze({ windowMs: 15 * 60 * 1000, max: 5, label: "onboarding" }),
+  telemetry: Object.freeze({ windowMs: 60 * 1000, max: 30, label: "telemetry" }),
   general: Object.freeze({ windowMs: 60 * 1000, max: 120, label: "general" })
 });
 
 const RATE_LIMIT_CODE = "RATE_LIMIT_EXCEEDED";
 const RATE_LIMIT_MESSAGE = "Too many requests. Please try again later.";
-const MAX_TRACKED_KEYS = 25_000;
+const MIN_TRACKED_KEYS = 100;
+const DEFAULT_TRACKED_KEYS = 10_000;
+const MAX_TRACKED_KEYS = 50_000;
+
+function clampTrackedKeys(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return DEFAULT_TRACKED_KEYS;
+  }
+  return Math.min(MAX_TRACKED_KEYS, Math.max(MIN_TRACKED_KEYS, Math.floor(parsed)));
+}
 
 /**
  * In-process sliding-window store. Bounded so a spoofed IP flood cannot grow
@@ -42,7 +54,7 @@ const MAX_TRACKED_KEYS = 25_000;
 class SlidingWindowStore {
   constructor(options = {}) {
     this.buckets = new Map();
-    this.maxKeys = Math.max(100, Number(options.maxKeys || MAX_TRACKED_KEYS));
+    this.maxKeys = clampTrackedKeys(options.maxKeys);
   }
 
   hit(key, options = {}) {

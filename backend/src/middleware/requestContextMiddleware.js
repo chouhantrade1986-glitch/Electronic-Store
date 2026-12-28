@@ -2,6 +2,7 @@ const { randomUUID } = require("crypto");
 const { logError, logInfo, logWarn, sanitizeLogValue } = require("../lib/logger");
 const { recordHttpRequest } = require("../lib/monitoring");
 const { recordServerError } = require("../lib/errorBoundaryStore");
+const { resolveClientIp } = require("./rateLimitMiddleware");
 
 function normalizeRequestId(value) {
   const raw = String(value || "").trim();
@@ -29,7 +30,7 @@ function buildRequestLogPayload(req, res, durationMs) {
     statusCode,
     status: statusCode,
     durationMs: Number.isFinite(Number(durationMs)) ? Math.max(0, Math.round(Number(durationMs))) : 0,
-    ip: String(req.ip || req.headers["x-forwarded-for"] || "").split(",")[0].trim(),
+    ip: resolveClientIp(req),
     userId: String(req.user && req.user.id ? req.user.id : ""),
     userRole: String(req.user && req.user.role ? req.user.role : "")
   });
@@ -81,9 +82,25 @@ function errorHandler(error, req, res, next) {
       action: payload.method
     });
   } catch (recordError) {}
+
+  const requestId = String(req && req.requestId ? req.requestId : "");
+  const status = Number(error && (error.status || error.statusCode)) || 0;
+  const type = String(error && error.type ? error.type : "");
+  if (type === "entity.too.large" || status === 413) {
+    return res.status(413).json({
+      message: "Request payload too large",
+      requestId
+    });
+  }
+  if (type === "entity.parse.failed" || (status === 400 && error instanceof SyntaxError)) {
+    return res.status(400).json({
+      message: "Invalid JSON payload",
+      requestId
+    });
+  }
   return res.status(500).json({
     message: "Internal server error",
-    requestId: String(req && req.requestId ? req.requestId : "")
+    requestId
   });
 }
 

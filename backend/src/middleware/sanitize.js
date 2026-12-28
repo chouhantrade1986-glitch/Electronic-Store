@@ -34,7 +34,7 @@ const CONTROL_CHAR_PATTERN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
  * Field names that must never be rewritten — a password or OTP is compared
  * byte-for-byte by bcrypt / SHA-256 and any stripping would break sign-in.
  */
-const PRESERVED_FIELD_PATTERN = /^(password|confirm_?password|current_?password|new_?password|password_?hash|old_?password|otp|otp_?code|otp_?challenge_?id|challenge_?id|code_?hash|token|access_?token|refresh_?token|id_?token|auth_?token|authorization|jwt|secret|client_?secret|api_?key|apikey|private_?key|signature|razorpay_?signature|razorpay_?payment_?id|idempotency_?key|cvv|card_?number|nonce|state)$/i;
+const PRESERVED_FIELD_PATTERN = /^(password|confirm_?password|current_?password|new_?password|password_?hash|old_?password|otp|otp_?code|otp_?challenge_?id|challenge_?id|code_?hash|token|access_?token|refresh_?token|id_?token|auth_?token|authorization|jwt|secret|client_?secret|api_?key|apikey|private_?key|signature|razorpay_?signature|razorpay_?payment_?id|idempotency_?key|cvv|card_?number|nonce)$/i;
 
 function isPreservedField(key) {
   return PRESERVED_FIELD_PATTERN.test(String(key || "").trim());
@@ -71,7 +71,9 @@ function sanitizeObject(value, depth = 0) {
   if (value === null || value === undefined) return value;
   if (typeof value === "string") return sanitizeText(value);
   if (typeof value === "number" || typeof value === "boolean") return value;
-  if (depth >= MAX_SANITIZE_DEPTH) return value;
+  // Fail closed beyond the supported nesting depth: returning the raw subtree
+  // here would let a deeply nested payload bypass HTML stripping entirely.
+  if (depth >= MAX_SANITIZE_DEPTH) return null;
 
   if (Array.isArray(value)) {
     return value.map((item) => sanitizeObject(item, depth + 1));

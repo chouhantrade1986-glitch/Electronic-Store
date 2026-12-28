@@ -25,7 +25,7 @@ function createMockResponse() {
   };
 }
 
-test("resolveClientIp prefers x-forwarded-for", () => {
+test("resolveClientIp uses the bounded right-most x-forwarded-for hop", () => {
   const ip = resolveClientIp({
     headers: {
       "x-forwarded-for": "203.0.113.4, 10.0.0.1"
@@ -33,7 +33,7 @@ test("resolveClientIp prefers x-forwarded-for", () => {
     ip: "::1"
   });
 
-  assert.equal(ip, "203.0.113.4");
+  assert.equal(ip, "10.0.0.1");
 });
 
 test("createMemoryRateLimiter blocks requests after configured max", () => {

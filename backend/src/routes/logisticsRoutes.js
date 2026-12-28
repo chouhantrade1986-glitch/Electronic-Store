@@ -20,6 +20,9 @@ const express = require("express");
 const { readDb, writeDb, withWriteLock } = require("../lib/db");
 const { requireAuth, requireAdmin, requireAdminTwoFactorSession } = require("../middleware/authMiddleware");
 const { appendAdminAuditEntry, ensureAdminAuditTrailCollection } = require("../lib/adminAuditTrail");
+const { createRateLimiter } = require("../middleware/rateLimiter");
+const { resolveClientIp } = require("../middleware/rateLimitMiddleware");
+const { isGstinVerificationAvailable } = require("../lib/gstinVerification");
 const {
   DEFAULT_LOGISTICS_CONFIG,
   LOGISTICS_ZONES,
@@ -32,11 +35,26 @@ const {
   calculateShippingQuote,
   validateSellerApplication,
   createSellerApplication,
+  verifySellerCapabilityToken,
   advanceSellerLifecycle,
   buildSellerView
 } = require("../lib/logisticsMatrix");
 
 const router = express.Router();
+
+const DUPLICATE_SELLER_MESSAGE = "Unable to submit seller application with the provided details. Please verify your information or contact support.";
+const onboardingRateLimiter = createRateLimiter({
+  profile: "onboarding",
+  namespace: "seller-onboarding-route"
+});
+
+function readSellerCapabilityToken(req) {
+  return String(
+    (req && req.headers && req.headers["x-seller-capability-token"])
+    || (req && req.query && req.query.token)
+    || ""
+  ).trim();
+}
 
 function createHttpError(status, message, code) {
   const error = new Error(message);
@@ -52,7 +70,7 @@ function recordAdminAudit(db, req, entry = {}) {
     actorEmail: req && req.user && req.user.email ? req.user.email : "",
     actorName: req && req.user && req.user.name ? req.user.name : "",
     requestId: req && req.requestId ? req.requestId : "",
-    ip: String(req && req.ip ? req.ip : "").split(",")[0].trim(),
+    ip: resolveClientIp(req),
     ...entry
   });
 }
@@ -97,8 +115,15 @@ router.post("/logistics/quote", (req, res) => {
   return res.json(quote);
 });
 
-router.post("/seller/onboarding", async (req, res) => {
+router.post("/seller/onboarding", onboardingRateLimiter, async (req, res) => {
   try {
+    if (!isGstinVerificationAvailable()) {
+      return res.status(503).json({
+        ok: false,
+        code: "GSTIN_PROVIDER_UNAVAILABLE",
+        message: "Seller GSTIN verification is not available right now. Please try again later."
+      });
+    }
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const validation = validateSellerApplication(body);
     if (!validation.ok) {
@@ -109,44 +134,47 @@ router.post("/seller/onboarding", async (req, res) => {
       });
     }
 
-    const result = await withWriteLock(async () => {
+    const created = await withWriteLock(async () => {
       const db = ensureCollections(readDb());
       const duplicate = db.sellerApplications.find(
         (item) => item && (String(item.gstin || "").toUpperCase() === validation.value.gstin
           || String(item.pan || "").toUpperCase() === validation.value.pan)
       );
       if (duplicate) {
-        throw createHttpError(409, "A seller application already exists for this GSTIN or PAN.", "DUPLICATE_SELLER");
+        throw createHttpError(409, DUPLICATE_SELLER_MESSAGE, "SELLER_APPLICATION_CONFLICT");
       }
-      const created = createSellerApplication(validation.value, {
+      const result = createSellerApplication(validation.value, {
         commissionTier: body.commissionTier
       });
-      if (!created.ok) {
+      if (!result.ok) {
         throw createHttpError(400, "Invalid seller application.");
       }
-      db.sellerApplications.unshift(created.application);
+      db.sellerApplications.unshift(result.application);
       writeDb(db);
-      return created.application;
+      return result;
     });
 
     return res.status(201).json({
       ok: true,
-      application: buildSellerView(result),
+      application: buildSellerView(created.application),
+      capabilityToken: created.capabilityToken,
       nextStep: "pending_kyc"
     });
   } catch (error) {
     return res.status(error.status || 500).json({
+      ok: false,
       ...(error.code ? { code: error.code } : {}),
       message: error.message || "Unable to submit seller application."
     });
   }
 });
 
-router.get("/seller/onboarding/:id", (req, res) => {
+router.get("/seller/onboarding/:id", onboardingRateLimiter, (req, res) => {
   const id = String(req.params.id || "").trim();
+  const capabilityToken = readSellerCapabilityToken(req);
   const db = ensureCollections(readDb());
   const application = db.sellerApplications.find((item) => item && String(item.id) === id);
-  if (!application) {
+  if (!application || !verifySellerCapabilityToken(application, capabilityToken)) {
     return res.status(404).json({ ok: false, message: "Seller application not found." });
   }
   return res.json({ ok: true, application: buildSellerView(application) });
@@ -156,7 +184,7 @@ router.get("/seller/onboarding/:id", (req, res) => {
    Admin endpoints
    -------------------------------------------------------------------------- */
 
-router.get("/admin/logistics/config", requireAuth, requireAdmin, (req, res) => {
+router.get("/admin/logistics/config", requireAuth, requireAdmin, requireAdminTwoFactorSession, (req, res) => {
   const db = ensureCollections(readDb());
   const config = normalizeLogisticsConfig(db.logisticsConfig, DEFAULT_LOGISTICS_CONFIG);
   return res.json({
@@ -210,7 +238,7 @@ router.put("/admin/logistics/config", requireAuth, requireAdmin, requireAdminTwo
   }
 });
 
-router.post("/admin/logistics/simulate", requireAuth, requireAdmin, (req, res) => {
+router.post("/admin/logistics/simulate", requireAuth, requireAdmin, requireAdminTwoFactorSession, (req, res) => {
   const body = req.body && typeof req.body === "object" ? req.body : {};
   const db = ensureCollections(readDb());
   const config = normalizeLogisticsConfig(db.logisticsConfig, DEFAULT_LOGISTICS_CONFIG);
@@ -221,7 +249,7 @@ router.post("/admin/logistics/simulate", requireAuth, requireAdmin, (req, res) =
   return res.json(quote);
 });
 
-router.get("/admin/logistics/sellers", requireAuth, requireAdmin, (req, res) => {
+router.get("/admin/logistics/sellers", requireAuth, requireAdmin, requireAdminTwoFactorSession, (req, res) => {
   const db = ensureCollections(readDb());
   const statusFilter = String(req.query.status || "all").trim().toLowerCase();
   const sellers = db.sellerApplications

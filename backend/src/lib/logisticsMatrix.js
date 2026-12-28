@@ -19,6 +19,8 @@
    ========================================================================== */
 "use strict";
 
+const crypto = require("crypto");
+
 const ZONE_IDS = ["local", "metro", "rest", "special"];
 
 const LOGISTICS_ZONES = [
@@ -555,16 +557,34 @@ function findCommissionTier(value) {
   return COMMISSION_TIERS.find((tier) => tier.id === tierId) || COMMISSION_TIERS[0];
 }
 
+function hashCapabilityToken(token) {
+  return crypto.createHash("sha256").update(String(token || ""), "utf8").digest("hex");
+}
+
+function verifySellerCapabilityToken(application, token) {
+  if (!application || typeof application !== "object") return false;
+  const expectedHash = String(application.capabilityTokenHash || "").trim().toLowerCase();
+  const provided = String(token || "").trim();
+  if (!/^[0-9a-f]{64}$/.test(expectedHash) || !/^[0-9a-f]{64}$/i.test(provided)) {
+    return false;
+  }
+  const expected = Buffer.from(expectedHash, "hex");
+  const actual = Buffer.from(hashCapabilityToken(provided), "hex");
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+
 function createSellerApplication(payload, options = {}) {
   const validation = validateSellerApplication(payload);
   if (!validation.ok) {
     return { ok: false, errors: validation.errors };
   }
   const now = new Date().toISOString();
-  const id = options.id || `EM-SELLER-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const id = options.id || `EM-SELLER-${crypto.randomUUID()}`;
+  const capabilityToken = options.capabilityToken || crypto.randomBytes(32).toString("hex");
   const application = {
     id,
     ...validation.value,
+    capabilityTokenHash: hashCapabilityToken(capabilityToken),
     status: "pending_kyc",
     lifecycle: ["pending_kyc"],
     commissionTier: normalizeCommissionTier(options.commissionTier, "standard"),
@@ -572,7 +592,7 @@ function createSellerApplication(payload, options = {}) {
     createdAt: now,
     updatedAt: now
   };
-  return { ok: true, application };
+  return { ok: true, application, capabilityToken };
 }
 
 function validateLifecycleTransition(fromStatus, toStatus) {
@@ -635,6 +655,34 @@ function advanceSellerLifecycle(application, options = {}) {
   return { ok: true, application: next };
 }
 
+function maskEmail(value) {
+  const email = String(value || "").trim();
+  if (!email) return "";
+  const atIndex = email.indexOf("@");
+  if (atIndex <= 0) return "*".repeat(Math.min(6, Math.max(1, email.length)));
+  const local = email.slice(0, atIndex);
+  const domain = email.slice(atIndex + 1);
+  const visible = local.slice(0, Math.min(2, Math.max(1, local.length)));
+  return `${visible}${"*".repeat(Math.max(3, local.length - visible.length))}@${domain}`;
+}
+
+function maskPhone(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length <= 4) return "*".repeat(digits.length);
+  return `${"*".repeat(digits.length - 4)}${digits.slice(-4)}`;
+}
+
+function maskIdentifier(value, visibleStart = 2, visibleEnd = 2) {
+  const normalized = String(value || "").trim();
+  if (!normalized) return "";
+  if (normalized.length <= visibleStart + visibleEnd) {
+    return "*".repeat(normalized.length);
+  }
+  const suffix = visibleEnd > 0 ? normalized.slice(-visibleEnd) : "";
+  return `${normalized.slice(0, visibleStart)}${"*".repeat(normalized.length - visibleStart - visibleEnd)}${suffix}`;
+}
+
 function buildSellerView(application) {
   if (!application || typeof application !== "object") {
     return null;
@@ -646,13 +694,13 @@ function buildSellerView(application) {
     id: application.id,
     legalName: application.legalName,
     brandName: application.brandName,
-    email: application.email,
-    phone: application.phone,
+    emailMasked: maskEmail(application.email),
+    phoneMasked: maskPhone(application.phone),
     category: application.category,
-    gstin: application.gstin,
-    pan: application.pan,
-    ifsc: application.ifsc,
-    bankAccountName: application.bankAccountName,
+    gstinMasked: maskIdentifier(application.gstin, 2, 3),
+    panMasked: maskIdentifier(application.pan, 2, 1),
+    ifscMasked: maskIdentifier(application.ifsc, 4, 0),
+    bankAccountNameMasked: maskIdentifier(application.bankAccountName, 2, 2),
     bankAccountMasked: maskedAccount,
     pincode: application.pincode,
     state: application.state,
@@ -694,6 +742,11 @@ module.exports = {
   normalizeCommissionTier,
   findCommissionTier,
   createSellerApplication,
+  hashCapabilityToken,
+  verifySellerCapabilityToken,
+  maskEmail,
+  maskPhone,
+  maskIdentifier,
   validateLifecycleTransition,
   advanceSellerLifecycle,
   buildSellerView
