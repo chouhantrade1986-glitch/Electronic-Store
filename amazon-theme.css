@@ -4366,6 +4366,33 @@ body:has(.cart-main) {
   transition: transform 0.2s ease !important;
 }
 
+/* Keep stale cached header.js hover wrappers from stacking a second image. */
+.product-card-media .product-image-container {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: auto !important;
+  overflow: hidden !important;
+  border-radius: 0 !important;
+}
+.product-card-media .product-image-container img.primary-img {
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 190px !important;
+  max-width: 100% !important;
+  object-fit: contain !important;
+  opacity: 1 !important;
+}
+.product-card-media .product-image-container .hover-img {
+  display: none !important;
+}
+.product-card:hover .product-image-container .primary-img {
+  opacity: 1 !important;
+}
+
 .product-card:hover .product-card-media img {
   transform: scale(1.03) !important;
 }

@@ -124,7 +124,48 @@ runCounts([], normalizeCollections, { querySelectorAll: () => Object.values(coun
 assert.equal(countsDom.all.textContent, "(0)", "Empty filtered results must reset the all count");
 assert.equal(countsDom.mobile.textContent, "", "Empty filtered results must clear category counts");
 assert.ok(/updateDeptTreeCounts\(items\);[\s\S]*?renderProducts\(items\);/.test(productsJs), "successful fetch must update sidebar counts from filtered items before rendering");
+assert.ok(!/updateDeptTreeCounts\(sourceItems\)/.test(productsJs), "sidebar counts must never use the unfiltered source list");
+const filteredMobile = [
+  { id: "m1", category: "mobile", collections: ["mobile"] },
+  { id: "m2", category: "tablets", collections: ["tablets"] },
+  { id: "m3", category: "mobile", collections: ["mobile"] }
+];
+runCounts(filteredMobile, normalizeCollections, { querySelectorAll: () => Object.values(countsDom) });
+assert.equal(countsDom.all.textContent, `(${filteredMobile.length})`, "All Categories count must equal the filtered result total");
+assert.equal(countsDom.mobile.textContent, "(2)", "department count must reconcile with matching filtered items");
 console.log("  ✓ Sidebar counts are computed from the filtered result set and clear on zero results.");
+
+// 4b. Product cards must render one clean image frame, including cached header.js safety.
+const headerJs = read("header.js");
+assert.ok(!/initProductHoverEffect|product-image-container|hover-img/.test(headerJs), "header.js must not inject duplicate hover images into product cards");
+const productCardFn = productsJs.match(/function productCard\(product\) \{[\s\S]*?\n\}/);
+assert.ok(productCardFn, "products.js must expose productCard template");
+assert.equal((productCardFn[0].match(/<img\b/g) || []).length, 1, "productCard must render exactly one product image");
+[amazonCss, productsCss].forEach((css, index) => {
+  const label = index === 0 ? "amazon-theme.css" : "products.css";
+  assert.ok(/\.product-card-media \.product-image-container \.hover-img\s*\{[^}]*display:\s*none\s*!important/i.test(css), `${label} must hide legacy duplicate hover images`);
+  assert.ok(/\.product-card-media \.product-image-container\s*\{[^}]*aspect-ratio:\s*auto\s*!important/i.test(css), `${label} must neutralize the legacy 1:1 hover wrapper`);
+});
+console.log("  ✓ Product cards show one clean image frame and legacy duplicate hover images are neutralized.");
+
+// 4c. Filters sidebar must sit in the catalog grid without its own inner scrollbar.
+const filtersRule = productsCss.match(/\.filters-panel\s*\{[^}]*background:\s*var\(--amazon-white\)[^}]*\}/);
+assert.ok(filtersRule, "products.css must define the Amazon filter panel rule");
+assert.ok(/position:\s*static/i.test(filtersRule[0]), "filter sidebar must sit in the grid flow instead of detaching on sticky scroll");
+assert.ok(/overflow:\s*visible/i.test(filtersRule[0]), "filter sidebar must not create its own scrollbar");
+assert.ok(/max-height:\s*none/i.test(filtersRule[0]), "filter sidebar must not be clipped to its own viewport box");
+assert.ok(!/overflow-y:\s*auto/i.test(filtersRule[0]), "filter sidebar must not set overflow-y:auto");
+assert.ok(!/max-height:\s*calc\(100vh/i.test(filtersRule[0]), "filter sidebar must not use viewport max-height clipping");
+console.log("  ✓ Filters sidebar sits cleanly in the catalog grid without an inner scrollbar.");
+
+// 4d. Listing assets must carry fresh cache-busting versions so old CSS/JS is not reused.
+["amazon-theme.css?v=20261229a", "products.css?v=20261229a", "products.js?v=20261229a", "header.js?v=20261229a"].forEach((asset) => {
+  assert.ok(productsHtml.includes(asset), `products.html must cache-bust ${asset}`);
+});
+["amazon-theme.css?v=20261218a", "products.css?v=20260607b", "products.js?v=20261218b"].forEach((stale) => {
+  assert.ok(!productsHtml.includes(stale), `products.html must not reference stale ${stale}`);
+});
+console.log("  ✓ Listing CSS/JS URLs are cache-busted for the refreshed assets.");
 
 // 5. Header and card skeleton reservations protect CLS.
 assert.ok(/\.skeleton-img\s*\{[\s\S]*?height:\s*200px/i.test(productsCss), "skeleton image must reserve the real 200px media height");
