@@ -84,6 +84,9 @@ let currentQuickViewProductId = "";
 let lastRenderedProducts = [];
 let fullResultSet = [];
 let visibleResultCount = 0;
+let isProductsLoading = false;
+let hasCompletedInitialLoad = false;
+let activeProductsFetchId = 0;
 const PRODUCTS_INITIAL_RENDER_LIMIT = 48;
 const PRODUCTS_LOAD_MORE_STEP = 24;
 const CORE_CATEGORY_SLUGS = ["computer", "laptop", "printer", "mobile", "audio", "accessory"];
@@ -409,9 +412,9 @@ function getBrandFilters() {
 }
 
 function updateDeptTreeCounts(productsList = mergeProductsById(fallbackProducts, loadCatalogProductsList())) {
-  if (!Array.isArray(productsList) || !productsList.length) return;
-  const counts = { all: productsList.length };
-  productsList.forEach((item) => {
+  const list = Array.isArray(productsList) ? productsList : [];
+  const counts = { all: list.length };
+  list.forEach((item) => {
     const collections = normalizeCollectionValues(item.collections, item.category);
     collections.forEach((cat) => {
       const c = String(cat).toLowerCase().trim();
@@ -421,7 +424,7 @@ function updateDeptTreeCounts(productsList = mergeProductsById(fallbackProducts,
   document.querySelectorAll("[data-category-count]").forEach((span) => {
     const cat = span.getAttribute("data-category-count");
     if (cat === "all") {
-      span.textContent = `(${productsList.length})`;
+      span.textContent = `(${list.length})`;
     } else {
       const cnt = counts[cat] || 0;
       span.textContent = cnt ? `(${cnt})` : "";
@@ -1503,6 +1506,151 @@ function categoryMatchesSelection(selectedCategory, productCollections) {
   return false;
 }
 
+const LISTING_SEARCH_SYNONYM_GROUPS = [
+  ["mobile", "mobiles", "phone", "phones", "smartphone", "smartphones", "cellphone", "cellphones", "tablet", "tablets"],
+  ["laptop", "laptops", "notebook", "notebooks"],
+  ["computer", "computers", "desktop", "desktops", "pc", "pcs"],
+  ["audio", "headphone", "headphones", "earphone", "earphones", "earbud", "earbuds", "speaker", "speakers"],
+  ["printer", "printers"],
+  ["accessory", "accessories"],
+  ["tv", "television", "televisions"]
+];
+
+const LISTING_MOBILE_INTENT_TOKENS = ["mobile", "mobiles", "phone", "phones", "smartphone", "smartphones", "cellphone", "cellphones", "tablet", "tablets"];
+
+const LISTING_ACCESSORY_PATTERN = /(battery|batteries|charger|charging|cable|cord|adapter|adaptor|case|cases|cover|covers|guard|tempered|skin|stylus|holder|stand|mount|powerbank|hub|dock|sleeve|bag|mouse|keyboard|accessor(?:y|ies))/i;
+
+function tokenizeListingSearchText(value) {
+  return String(value || "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function expandListingSearchTokens(query) {
+  const baseTokens = tokenizeListingSearchText(query);
+  const expanded = new Set(baseTokens);
+  baseTokens.forEach((token) => {
+    const group = LISTING_SEARCH_SYNONYM_GROUPS.find((items) => items.includes(token));
+    if (group) {
+      group.forEach((item) => expanded.add(item));
+    }
+  });
+  return expanded;
+}
+
+function hasMobileListingIntent(expandedTokens) {
+  return LISTING_MOBILE_INTENT_TOKENS.some((token) => expandedTokens.has(token));
+}
+
+function getListingSearchFields(item) {
+  const keywords = Array.isArray(item.keywords) ? item.keywords.join(" ") : String(item.keywords || "");
+  const collections = normalizeCollectionValues(item.collections, item.category);
+  return {
+    name: String(item.name || "").toLowerCase(),
+    brand: String(item.brand || "").toLowerCase(),
+    sku: String(item.sku || "").toLowerCase(),
+    keywords: keywords.toLowerCase(),
+    category: String(item.category || "").toLowerCase(),
+    collections: collections.join(" ").toLowerCase(),
+    collectionTokens: collections.map((entry) => String(entry || "").toLowerCase())
+  };
+}
+
+function productMatchesSearchQuery(item, query) {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) {
+    return true;
+  }
+  const fields = getListingSearchFields(item);
+  const fullText = `${fields.name} ${fields.brand} ${fields.sku} ${fields.keywords} ${fields.category} ${fields.collections}`;
+  if (fullText.includes(q)) {
+    return true;
+  }
+  const expanded = expandListingSearchTokens(q);
+  if (expanded.size > 1) {
+    const textTokens = new Set(tokenizeListingSearchText(fullText));
+    for (const token of expanded) {
+      if (textTokens.has(token)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function scoreProductRelevance(item, query, expandedTokens, mobileIntent) {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) {
+    return 0;
+  }
+  const fields = getListingSearchFields(item);
+  const nameTokens = tokenizeListingSearchText(fields.name);
+  const allTokens = new Set([
+    ...nameTokens,
+    ...tokenizeListingSearchText(fields.keywords),
+    ...tokenizeListingSearchText(fields.category),
+    ...tokenizeListingSearchText(fields.collections)
+  ]);
+  let score = 0;
+
+  if (fields.name === q) score += 220;
+  else if (fields.name.startsWith(q)) score += 140;
+  else if (fields.name.includes(q)) score += 90;
+  if (fields.brand === q) score += 80;
+  else if (fields.brand.includes(q)) score += 45;
+  if (fields.sku.includes(q)) score += 35;
+  if (fields.keywords.includes(q)) score += 55;
+  if (fields.category.includes(q)) score += 60;
+  if (fields.collections.includes(q)) score += 60;
+
+  tokenizeListingSearchText(q).forEach((token) => {
+    if (
+      fields.name.includes(token) ||
+      fields.brand.includes(token) ||
+      fields.sku.includes(token) ||
+      fields.keywords.includes(token) ||
+      fields.category.includes(token) ||
+      fields.collections.includes(token)
+    ) {
+      score += 20;
+    }
+  });
+
+  expandedTokens.forEach((token) => {
+    if (token === q) {
+      return;
+    }
+    if (nameTokens.includes(token)) {
+      score += 70;
+    } else if (allTokens.has(token)) {
+      score += 45;
+    } else if (
+      fields.name.includes(token) ||
+      fields.keywords.includes(token) ||
+      fields.category.includes(token) ||
+      fields.collections.includes(token)
+    ) {
+      score += 20;
+    }
+  });
+
+  if (mobileIntent) {
+    const mobileCategory = ["mobile", "mobiles", "tablet", "tablets", "smartphone", "smartphones", "phones"]
+      .some((token) => fields.collectionTokens.includes(token) || fields.category === token);
+    const mobileName = /\b(phone|phones|smartphone|smartphones|tablet|tablets)\b/i.test(fields.name);
+    if (mobileCategory || mobileName) {
+      score += 90;
+    }
+    const accessoryText = `${fields.name} ${fields.category} ${fields.collections} ${fields.keywords}`;
+    if (LISTING_ACCESSORY_PATTERN.test(accessoryText)) {
+      score -= 120;
+    }
+  }
+
+  return score;
+}
+
 function mapCatalogProduct(item) {
   if (!item || !item.id) {
     return null;
@@ -2513,6 +2661,9 @@ function renderProducts(list) {
   if (!Array.isArray(list)) {
     if (list && typeof list === "object" && Array.isArray(list.products)) {
       list = list.products;
+    } else if (!hasCompletedInitialLoad && (isProductsLoading || !fullResultSet.length)) {
+      setLoadingState();
+      return;
     } else {
       list = Array.isArray(fullResultSet) ? fullResultSet : [];
     }
@@ -2530,6 +2681,12 @@ function renderProducts(list) {
   setProductsGridBusy(false);
 
   if (!list.length) {
+    if (isProductsLoading || !hasCompletedInitialLoad) {
+      if (!productsGrid.querySelector(".skeleton-card")) {
+        setLoadingState();
+      }
+      return;
+    }
     productsGrid.innerHTML = renderZeroResultsState();
     renderPagination(0, 1, itemsPerPage);
     if (resultsFooter) {
@@ -2538,6 +2695,7 @@ function renderProducts(list) {
     syncQuickViewDrawerTargets();
     return;
   }
+  hasCompletedInitialLoad = true;
 
   const itemsPerPageSelect = document.getElementById("itemsPerPage");
   if (itemsPerPageSelect) {
@@ -2603,6 +2761,7 @@ function renderSkeletonCards(count = 6) {
 }
 
 function setLoadingState() {
+  isProductsLoading = true;
   setProductsGridBusy(true);
   resultMeta.textContent = "Loading products...";
   if (resultsFooter) {
@@ -2615,6 +2774,8 @@ function setLoadingState() {
 }
 
 function setErrorState(message) {
+  isProductsLoading = false;
+  hasCompletedInitialLoad = true;
   fullResultSet = [];
   visibleResultCount = 0;
   setProductsGridBusy(false);
@@ -2768,10 +2929,7 @@ function applyClientFilters(sourceProducts) {
   const selectedSort = mapSort(sortFilter?.value || "relevance");
   const checkedBrands = getSelectedBrands();
 
-  const queryMatchOnly = (item) => {
-    const collections = normalizeCollectionValues(item.collections, item.category);
-    return !query || `${item.name} ${item.brand} ${item.category} ${collections.join(" ")}`.toLowerCase().includes(query);
-  };
+  const queryMatchOnly = (item) => productMatchesSearchQuery(item, query);
 
   let items = sourceProducts.filter((item) => {
     const collections = normalizeCollectionValues(item.collections, item.category);
@@ -2814,6 +2972,21 @@ function applyClientFilters(sourceProducts) {
     items = items.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   } else if (selectedSort === "bestseller") {
     items = items.sort((a, b) => (Number(b.rating || 0) * (Number(b.reviewCount || 10))) - (Number(a.rating || 0) * (Number(a.reviewCount || 10))));
+  } else if (selectedSort === "relevance" && query) {
+    const expandedTokens = expandListingSearchTokens(query);
+    const mobileIntent = hasMobileListingIntent(expandedTokens);
+    items = items
+      .map((item, index) => ({
+        item,
+        index,
+        score: scoreProductRelevance(item, query, expandedTokens, mobileIntent)
+      }))
+      .sort((a, b) =>
+        (b.score - a.score) ||
+        (Number(b.item.rating || 0) - Number(a.item.rating || 0)) ||
+        (a.index - b.index)
+      )
+      .map((entry) => entry.item);
   }
 
   return items;
@@ -2937,12 +3110,14 @@ function setupMobileFiltersDrawer() {
 }
 
 async function fetchProductsFromApi() {
+  const fetchId = ++activeProductsFetchId;
   const { params, checkedBrands } = buildQueryParams();
   const activeQuery = searchInput.value.trim();
   const fallbackSource = mergeProductsById(fallbackProducts, loadCatalogProductsList());
   visibleResultCount = PRODUCTS_INITIAL_RENDER_LIMIT;
   syncQuickFilterChips();
   renderActiveFilterMeta();
+  isProductsLoading = true;
   setLoadingState();
   syncDynamicCategoryUI();
   syncDynamicBrandUI(fallbackSource);
@@ -2951,16 +3126,28 @@ async function fetchProductsFromApi() {
   try {
     response = await fetch(`${API_BASE_URL}/products?${params.toString()}`);
   } catch (error) {
-    updateDeptTreeCounts(fallbackSource);
-    renderProducts(applyClientFilters(fallbackSource));
+    if (fetchId !== activeProductsFetchId) {
+      return;
+    }
+    isProductsLoading = false;
+    hasCompletedInitialLoad = true;
+    const fallbackItems = applyClientFilters(fallbackSource);
+    updateDeptTreeCounts(fallbackItems);
+    renderProducts(fallbackItems);
     resultMeta.textContent = `${resultMeta.textContent} (Offline mode)`;
     return;
   }
 
   const data = await response.json().catch(() => null);
+  if (fetchId !== activeProductsFetchId) {
+    return;
+  }
   if (!response.ok || !data || !Array.isArray(data.products)) {
-    updateDeptTreeCounts(fallbackSource);
-    renderProducts(applyClientFilters(fallbackSource));
+    isProductsLoading = false;
+    hasCompletedInitialLoad = true;
+    const fallbackItems = applyClientFilters(fallbackSource);
+    updateDeptTreeCounts(fallbackItems);
+    renderProducts(fallbackItems);
     resultMeta.textContent = `${resultMeta.textContent} (Offline mode)`;
     return;
   }
@@ -2969,12 +3156,17 @@ async function fetchProductsFromApi() {
   const sourceItems = mergeProductsById(data.products, loadCatalogProductsList());
   syncDynamicCategoryUI();
   syncDynamicBrandUI(sourceItems);
-  updateDeptTreeCounts(sourceItems);
   let items = sourceItems;
   if (!activeQuery && checkedBrands.length > 1) {
     items = items.filter((item) => checkedBrands.some((b) => b.trim().toLowerCase() === String(item.brand || "").trim().toLowerCase()));
   }
   items = applyClientFilters(items);
+  if (fetchId !== activeProductsFetchId) {
+    return;
+  }
+  isProductsLoading = false;
+  hasCompletedInitialLoad = true;
+  updateDeptTreeCounts(items);
   renderProducts(items);
   window.setTimeout(() => {
     cacheCatalogProducts(data.products);

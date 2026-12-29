@@ -147,6 +147,151 @@ function categoryMatchesSelection(selectedCategory, productTokens) {
   return false;
 }
 
+const PRODUCT_SEARCH_SYNONYM_GROUPS = [
+  ["mobile", "mobiles", "phone", "phones", "smartphone", "smartphones", "cellphone", "cellphones", "tablet", "tablets"],
+  ["laptop", "laptops", "notebook", "notebooks"],
+  ["computer", "computers", "desktop", "desktops", "pc", "pcs"],
+  ["audio", "headphone", "headphones", "earphone", "earphones", "earbud", "earbuds", "speaker", "speakers"],
+  ["printer", "printers"],
+  ["accessory", "accessories"],
+  ["tv", "television", "televisions"]
+];
+
+const PRODUCT_MOBILE_INTENT_TOKENS = ["mobile", "mobiles", "phone", "phones", "smartphone", "smartphones", "cellphone", "cellphones", "tablet", "tablets"];
+
+const PRODUCT_ACCESSORY_PATTERN = /(battery|batteries|charger|charging|cable|cord|adapter|adaptor|case|cases|cover|covers|guard|tempered|skin|stylus|holder|stand|mount|powerbank|hub|dock|sleeve|bag|mouse|keyboard|accessor(?:y|ies))/i;
+
+function tokenizeProductSearchText(value) {
+  return String(value || "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function expandProductSearchTokens(query) {
+  const baseTokens = tokenizeProductSearchText(query);
+  const expanded = new Set(baseTokens);
+  baseTokens.forEach((token) => {
+    const group = PRODUCT_SEARCH_SYNONYM_GROUPS.find((items) => items.includes(token));
+    if (group) {
+      group.forEach((item) => expanded.add(item));
+    }
+  });
+  return expanded;
+}
+
+function hasMobileProductIntent(expandedTokens) {
+  return PRODUCT_MOBILE_INTENT_TOKENS.some((token) => expandedTokens.has(token));
+}
+
+function productSearchFields(product) {
+  const keywords = Array.isArray(product && product.keywords)
+    ? product.keywords.join(" ")
+    : String((product && product.keywords) || "");
+  const collections = normalizeCollectionValues(product && product.collections, product && product.category);
+  return {
+    name: String((product && product.name) || "").toLowerCase(),
+    brand: String((product && product.brand) || "").toLowerCase(),
+    sku: String((product && product.sku) || "").toLowerCase(),
+    keywords: keywords.toLowerCase(),
+    category: String((product && product.category) || "").toLowerCase(),
+    collections: collections.join(" ").toLowerCase(),
+    collectionTokens: collections.map((entry) => String(entry || "").toLowerCase())
+  };
+}
+
+function productMatchesSearch(product, query, expandedTokens) {
+  if (!query) {
+    return true;
+  }
+  const fields = productSearchFields(product);
+  const fullText = `${fields.name} ${fields.brand} ${fields.sku} ${fields.keywords} ${fields.category} ${fields.collections}`;
+  if (fullText.includes(query)) {
+    return true;
+  }
+  if (expandedTokens && expandedTokens.size > 1) {
+    const textTokens = new Set(tokenizeProductSearchText(fullText));
+    for (const token of expandedTokens) {
+      if (textTokens.has(token)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function scoreProductRelevance(product, query, expandedTokens, mobileIntent) {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) {
+    return 0;
+  }
+  const fields = productSearchFields(product);
+  const nameTokens = tokenizeProductSearchText(fields.name);
+  const allTokens = new Set([
+    ...nameTokens,
+    ...tokenizeProductSearchText(fields.keywords),
+    ...tokenizeProductSearchText(fields.category),
+    ...tokenizeProductSearchText(fields.collections)
+  ]);
+  let score = 0;
+
+  if (fields.name === q) score += 220;
+  else if (fields.name.startsWith(q)) score += 140;
+  else if (fields.name.includes(q)) score += 90;
+  if (fields.brand === q) score += 80;
+  else if (fields.brand.includes(q)) score += 45;
+  if (fields.sku.includes(q)) score += 35;
+  if (fields.keywords.includes(q)) score += 55;
+  if (fields.category.includes(q)) score += 60;
+  if (fields.collections.includes(q)) score += 60;
+
+  tokenizeProductSearchText(q).forEach((token) => {
+    if (
+      fields.name.includes(token) ||
+      fields.brand.includes(token) ||
+      fields.sku.includes(token) ||
+      fields.keywords.includes(token) ||
+      fields.category.includes(token) ||
+      fields.collections.includes(token)
+    ) {
+      score += 20;
+    }
+  });
+
+  expandedTokens.forEach((token) => {
+    if (token === q) {
+      return;
+    }
+    if (nameTokens.includes(token)) {
+      score += 70;
+    } else if (allTokens.has(token)) {
+      score += 45;
+    } else if (
+      fields.name.includes(token) ||
+      fields.keywords.includes(token) ||
+      fields.category.includes(token) ||
+      fields.collections.includes(token)
+    ) {
+      score += 20;
+    }
+  });
+
+  if (mobileIntent) {
+    const mobileCategory = ["mobile", "mobiles", "tablet", "tablets", "smartphone", "smartphones", "phones"]
+      .some((token) => fields.collectionTokens.includes(token) || fields.category === token);
+    const mobileName = /\b(phone|phones|smartphone|smartphones|tablet|tablets)\b/i.test(fields.name);
+    if (mobileCategory || mobileName) {
+      score += 90;
+    }
+    const accessoryText = `${fields.name} ${fields.category} ${fields.collections} ${fields.keywords}`;
+    if (PRODUCT_ACCESSORY_PATTERN.test(accessoryText)) {
+      score -= 120;
+    }
+  }
+
+  return score;
+}
+
 function normalizeImageUrl(value) {
   const raw = String(value || "").trim();
   if (!raw) {
@@ -375,13 +520,11 @@ router.get("/", (req, res) => {
   const hydration = hydrateProductsIfEmpty(liveBaseProducts, { status });
   const baseProducts = hydration.products;
 
+  const expandedQueryTokens = expandProductSearchTokens(query);
+  const mobileSearchIntent = hasMobileProductIntent(expandedQueryTokens);
+
   let products = baseProducts.filter((product) => {
-    const keywords = Array.isArray(product.keywords) ? product.keywords.join(" ").toLowerCase() : "";
-    const queryMatch = !query
-      || String(product.name || "").toLowerCase().includes(query)
-      || String(product.brand || "").toLowerCase().includes(query)
-      || String(product.sku || "").toLowerCase().includes(query)
-      || keywords.includes(query);
+    const queryMatch = productMatchesSearch(product, query, expandedQueryTokens);
     const categoryMatch = categoryMatchesSelection(normalizedCategoryFilter, productCategoryTokens(product));
     const segmentMatch = segment === "all" || (product.segment || "b2c") === segment;
     const brandMatch = brand === "all" || product.brand === brand;
@@ -397,6 +540,19 @@ router.get("/", (req, res) => {
     products = products.sort((a, b) => b.price - a.price);
   } else if (sort === "rating_desc") {
     products = products.sort((a, b) => b.rating - a.rating);
+  } else if (query && sort === "relevance") {
+    products = products
+      .map((product, index) => ({
+        product,
+        index,
+        relevance: scoreProductRelevance(product, query, expandedQueryTokens, mobileSearchIntent)
+      }))
+      .sort((a, b) =>
+        (b.relevance - a.relevance) ||
+        (Number(b.product.rating || 0) - Number(a.product.rating || 0)) ||
+        (a.index - b.index)
+      )
+      .map((entry) => entry.product);
   }
 
   const payload = { count: products.length, products };

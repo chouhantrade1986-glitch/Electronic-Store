@@ -516,7 +516,7 @@ curl -s https://api.electromart.in/api/metrics
 - [ ] **Container build order:** `Dockerfile` copies `backend/package*.json` to `./backend/`, runs `npm --prefix backend ci --omit=dev`, then copies `backend/`; never use `npm install` in the image.
 - [ ] **graceful shutdown:** `server.js` handles `SIGTERM` and `SIGINT` once by stopping all background schedulers (including the Phase 133A privacy retention scheduler), closing HTTP connections, draining in-flight write locks, checkpointing/closing SQLite WAL, and exiting non-zero if cleanup fails.
 - [ ] **PR/push CI gates:** `.github/workflows/release-guardrails.yml` runs `npm run verify:hygiene`, `npm run test:frontend`, backend `npm run test:unit`, `npm run test:contracts:sqlite`, `npm run test:contracts:razorpay`, `npm --prefix backend run security:audit`, and `npm run test:brand-safety` on `pull_request` and `push`.
-- [ ] **Current verified baseline:** 142 frontend suites and 81 backend test files (553 backend unit tests); `npm run test:regression` is the centralized 4-gate command. Historical section numbers above are preserved as phase history only.
+- [ ] **Current verified baseline:** 143 frontend suites and 82 backend test files (555 backend unit tests); `npm run test:regression` is the centralized 4-gate command. Historical section numbers above are preserved as phase history only.
 - [ ] **Protected-file truth:** `backend/src/data/db.json` and `db.json.bak` are tracked in git history; never modify them, and follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation. `backend/.env`, `opencode.json` and `openconfig.json` stay untouched.
 - [ ] **Read-only deployed check:** `npm --prefix backend run security:audit:live -- --url https://electromart-k4oy.onrender.com` plus `npm run release:summary:postdeploy` confirm the deployed health without writing data.
 
@@ -565,7 +565,7 @@ curl -s https://api.electromart.in/api/metrics
 - [ ] **B2B capture & validation:** checkout validates 15-character GSTIN, captures registered company name, PO number, billing address, bulk-invoice request and corporate credit terms (15/30/45/60 days, pending approval), sends `corporateDetails` with the order and mirrors company/PO/credit terms/payment terms on the invoice.
 - [ ] **Online payment retry/resume:** failed or closed online payments preserve the pending order context (`electromart_pending_gateway_order_v1`), display the assertive `paymentRetryPanel` live region and retry/resume with the same order id and idempotency key; successful orders clear the pending context and never create duplicate orders.
 - [ ] **Mobile/RTL/a11y:** cart/checkout/invoice CSS keeps mobile breakpoints, `[dir="rtl"]` layout rules, `:focus-visible` outlines, 44px touch targets and `prefers-reduced-motion` support; `invoiceMessage` is a `role="status" aria-live="polite"` region and checkout payment/OTP notices are announced.
-- [ ] **Verification:** `Phase 133B` contract `node --test backend/tests/phase133b-checkout-b2b-ux.test.js` and `node scratch/test-phase133b-checkout-b2b-ux.js`, plus 142 frontend suites, 81 backend test files (553 backend unit tests), security audit, brand-safety scan and read-only Render checks pass.
+- [ ] **Verification:** `Phase 133B` contract `node --test backend/tests/phase133b-checkout-b2b-ux.test.js` and `node scratch/test-phase133b-checkout-b2b-ux.js`, plus 143 frontend suites, 82 backend test files (555 backend unit tests), security audit, brand-safety scan and read-only Render checks pass.
 
 ---
 

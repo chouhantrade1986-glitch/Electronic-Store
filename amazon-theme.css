@@ -4482,10 +4482,17 @@ body:has(.cart-main) {
   color: #ffffff !important;
   font-size: 11px !important;
   font-weight: 700 !important;
-  padding: 2px 6px !important;
-  border-radius: 2px !important;
-  display: inline-block !important;
-  margin-right: 6px !important;
+  line-height: 1 !important;
+  padding: 3px 8px !important;
+  border-radius: 999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: flex-start !important;
+  width: fit-content !important;
+  max-width: max-content !important;
+  margin: 0 0 2px 0 !important;
+  white-space: nowrap !important;
   vertical-align: middle !important;
 }
 

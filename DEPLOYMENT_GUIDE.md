@@ -5,7 +5,7 @@
 
 This guide covers deploying ElectroMart to production on Render, Railway, DigitalOcean App Platform, or any VPS using Docker.
 
-> **Current verified baseline (Phase 133B):** 142 frontend suites, 81 backend test files (553 backend unit tests), `npm --prefix backend ci`, `npm --prefix backend start`, and `/api/health/ready` (the Render readiness probe). The previous Phase 133A baseline of 80 backend test files (547 backend unit tests), Phase 132 baseline of 79 backend test files (539 backend unit tests), Phase 131 baseline of 78 backend test files (528 backend unit tests) and the historical Phase 62 baseline of 101 frontend suites and 175 backend unit tests are kept below only as release history. Protected `backend/src/data/db.json` and `db.json.bak` are currently tracked in git history; follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation.
+> **Current verified baseline (Phase 133B):** 143 frontend suites, 82 backend test files (555 backend unit tests), `npm --prefix backend ci`, `npm --prefix backend start`, and `/api/health/ready` (the Render readiness probe). The previous Phase 133A baseline of 80 backend test files (547 backend unit tests), Phase 132 baseline of 79 backend test files (539 backend unit tests), Phase 131 baseline of 78 backend test files (528 backend unit tests) and the historical Phase 62 baseline of 101 frontend suites and 175 backend unit tests are kept below only as release history. Protected `backend/src/data/db.json` and `db.json.bak` are currently tracked in git history; follow `docs/PHASE-127-SECURITY-REMEDIATION-RUNBOOK.md` for controlled remediation.
 
 ## Phase 133B: Checkout/B2B UX & Accessibility Polish
 
